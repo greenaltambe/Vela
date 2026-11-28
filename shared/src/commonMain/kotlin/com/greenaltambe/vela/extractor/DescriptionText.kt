@@ -6,8 +6,9 @@ package com.greenaltambe.vela.extractor
  * Text with no tags is returned unchanged.
  */
 fun plainDescription(raw: String): String {
-    if ('<' !in raw && '&' !in raw) return raw
-    var s = raw
+    // YouTube's HTML keeps the carriage return of a "\r\n" line end beside the <br> it adds.
+    var s = raw.replace("\r", "")
+    if ('<' !in s && '&' !in s) return s
     s = Regex("<a\\s[^>]*?href\\s*=\\s*[\"']([^\"']*)[\"'][^>]*>(.*?)</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).replace(s) { m ->
         val href = unescape(m.groupValues[1])
         val text = unescape(m.groupValues[2].replace(Regex("<[^>]*>"), ""))

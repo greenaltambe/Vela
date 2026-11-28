@@ -15,13 +15,14 @@ val generateVersions = tasks.register("generateVersions") {
     val newpipe = libs.versions.newpipe.extractor.get()
     val released = libs.versions.newpipe.released.get()
     val ytdlp = libs.versions.ytdlp.verified.get()
+    val app = VelaVersion.read(rootProject.file("version.properties"))
     val out = generatedVersionsDir.map { it.file("com/greenaltambe/vela/health/GeneratedVersions.kt") }
-    inputs.property("v", "$newpipe|$released|$ytdlp")
+    inputs.property("v", "$newpipe|$released|$ytdlp|$app")
     outputs.file(out)
     doLast {
         out.get().asFile.apply { parentFile.mkdirs() }.writeText(
-            "package com.greenaltambe.vela.health\n\n/** Generated from gradle/libs.versions.toml by :shared:generateVersions. Do not edit. */\n" +
-                "object GeneratedVersions {\n    const val NEWPIPE = \"$newpipe\"\n    const val NEWPIPE_RELEASED = \"$released\"\n    const val YTDLP_VERIFIED = \"$ytdlp\"\n}\n",
+            "package com.greenaltambe.vela.health\n\n/** Generated from gradle/libs.versions.toml and version.properties by :shared:generateVersions. Do not edit. */\n" +
+                "object GeneratedVersions {\n    const val NEWPIPE = \"$newpipe\"\n    const val NEWPIPE_RELEASED = \"$released\"\n    const val YTDLP_VERIFIED = \"$ytdlp\"\n    const val APP = \"$app\"\n}\n",
         )
     }
 }

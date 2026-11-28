@@ -10,6 +10,10 @@ import androidx.compose.ui.semantics.Role
 import com.greenaltambe.vela.ui.components.Avatar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,22 +29,27 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.feed.SubscriptionGroup
+import com.greenaltambe.vela.feed.matchingChannels
+import com.greenaltambe.vela.feed.selectShown
 import com.greenaltambe.vela.ui.components.ActionChip
 import com.greenaltambe.vela.ui.components.ChipRow
 import com.greenaltambe.vela.ui.components.ExpressiveChip
 import com.greenaltambe.vela.ui.components.PrimaryButton
 import com.greenaltambe.vela.ui.components.SecondaryButton
+import com.greenaltambe.vela.ui.components.VelaSearchField
 import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.theme.AppIcons
@@ -81,31 +90,50 @@ internal fun GroupEditorSheet(
     initialMembers: Set<String> = emptySet(),
 ) {
     val store = services.subscriptionGroups
-    val channels = remember { services.subscriptions.all().sortedBy { it.name.lowercase() } }
+    // The channels already in the group come first. The order is set when the editor opens: a row does not move when it is ticked.
+    val channels = remember(group) {
+        val first = group?.channelIds ?: initialMembers
+        services.subscriptions.all().sortedWith(compareBy({ it.channelId !in first }, { it.name.lowercase() }))
+    }
+    var query by remember(group) { mutableStateOf("") }
+    val shown = remember(channels, query) { matchingChannels(channels, query) { it.name } }
+    val shownIds = shown.map { it.channelId }
+    val searching = query.isNotBlank()
+    val listState = rememberLazyListState()
+    LaunchedEffect(query) { listState.scrollToItem(0) }
+    val focus = LocalFocusManager.current
     var name by remember(group) { mutableStateOf(group?.name.orEmpty()) }
     var members by remember(group) { mutableStateOf(group?.channelIds ?: initialMembers) }
     var problem by remember { mutableStateOf<String?>(null) }
     val toasts = LocalUndoToasts.current
     VelaSheet(onDismiss, Modifier.testTag("group.sheet")) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(if (group == null) "New group" else "Edit group", style = MaterialTheme.typography.headlineSmall)
             OutlinedTextField(
                 name, { name = it; problem = null }, singleLine = true, label = { Text("Name") }, isError = problem != null, shape = MaterialTheme.shapes.large,
                 supportingText = problem?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth().testTag("group.name"),
+            )
+            if (channels.isNotEmpty()) VelaSearchField(
+                query, { query = it }, onSubmit = { focus.clearFocus() }, modifier = Modifier.fillMaxWidth(), placeholder = "Search your channels", compact = true, tag = "group.search",
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (members.isEmpty()) "Channels in this group" else "${members.size} channel${if (members.size == 1) "" else "s"} in this group",
                     Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                 )
-                if (channels.isNotEmpty()) TextButton(onClick = { members = if (members.size == channels.size) emptySet() else channels.map { it.channelId }.toSet() }, modifier = Modifier.testTag("group.all")) {
-                    Text(if (members.size == channels.size) "Select none" else "Select all")
+                if (shown.isNotEmpty()) TextButton(onClick = { members = selectShown(members, shownIds) }, modifier = Modifier.testTag("group.all")) {
+                    val every = members.containsAll(shownIds)
+                    Text(if (searching) (if (every) "Unselect shown" else "Select shown") else if (every) "Select none" else "Select all")
                 }
             }
             if (channels.isEmpty()) Text("You are not subscribed to any channel yet.", style = MaterialTheme.typography.bodyMedium)
-            else LazyColumn(Modifier.heightIn(max = 320.dp).testTag("group.channels"), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                items(channels, key = { it.channelId }) { c ->
-                    ChannelCheckRow(c.name, c.avatarUrl, c.channelId in members, { members = if (c.channelId in members) members - c.channelId else members + c.channelId })
+            // A long list keeps its height while it is searched, so the sheet does not move under the typing. It gives up room (to the keyboard) before the buttons do.
+            else Box(Modifier.weight(1f, fill = false).then(if (channels.size > 5) Modifier.height(320.dp) else Modifier.heightIn(max = 320.dp)).fillMaxWidth()) {
+                if (shown.isEmpty()) Text("No channel matches \"${query.trim()}\".", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("group.noMatch"))
+                else LazyColumn(Modifier.testTag("group.channels"), state = listState, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    items(shown, key = { it.channelId }) { c ->
+                        ChannelCheckRow(c.name, c.avatarUrl, c.channelId in members, { members = if (c.channelId in members) members - c.channelId else members + c.channelId }, Modifier.testTag("group.channel.${c.channelId}"))
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

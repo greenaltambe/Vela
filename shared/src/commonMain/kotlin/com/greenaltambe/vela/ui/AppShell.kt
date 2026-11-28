@@ -133,6 +133,10 @@ fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator(
     val toasts = remember { com.greenaltambe.vela.ui.look.UndoToasts() }
     com.greenaltambe.vela.ui.look.UndoHost(toasts, Modifier.fillMaxSize(), showHost = false) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         IncognitoFrame(services, navigator, homeFeed)
+        services.updates?.let { updates ->
+            LaunchedEffect(updates) { updates.checkOnStart() }
+            if (splashDone && !LocalInPictureInPicture.current) UpdatePrompt(updates)
+        }
         // The ship that sails while the first page loads: ready once Home has its videos (or Home is not the page the app opened on).
         if (!splashDone) com.greenaltambe.vela.ui.look.StartupSplash(isReady = { homeFeed.loadedAt != null || navigator.current != Route.Home }, onFinished = { splashDone = true; onSplashDone() })
         val rev by services.settings.revision.collectAsState()
@@ -601,6 +605,7 @@ fun routeTitle(route: Route): String = when (route) {
     is Route.CustomizePage -> "Customize"
     is Route.SettingsPage -> "Settings"
     is Route.Channel -> route.name.ifBlank { "Channel" }
+    is Route.ChannelLink -> "Channel"
     is Route.Playlist -> "Playlist"
     Route.History -> "History"
     Route.Notifications -> "Notifications"
@@ -672,6 +677,7 @@ private fun Destination(services: AppServices, navigator: Navigator, route: Rout
         is Route.Video -> Unit   // drawn by VideoLayer, above the screen
         is Route.ChannelPlaylist -> com.greenaltambe.vela.ui.screens.ChannelPlaylistScreen(services, navigator, route.id, modifier)
         is Route.Channel -> ChannelScreen(services, navigator, route.id, route.name, modifier, route.viaVideoId)
+        is Route.ChannelLink -> com.greenaltambe.vela.ui.screens.ChannelLinkScreen(services, navigator, route, modifier)
         is Route.Playlist -> PlaylistScreen(services, navigator, route.id, modifier)
         Route.History -> HistoryScreen(services, navigator, modifier)
         Route.Notifications -> com.greenaltambe.vela.ui.screens.NotificationsScreen(services, navigator, modifier)

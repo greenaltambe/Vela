@@ -720,6 +720,7 @@ fun VideoScreen(
                 onSearchTag = { tag: String -> navigator.push(Route.Search(tag)) },
                 onDismiss = { descriptionOpen = false },
                 modifier = Modifier.fillMaxSize(),
+                onOpenLink = navigator::openYoutubeLink,
             )
         }
     }

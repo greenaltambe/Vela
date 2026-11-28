@@ -5,6 +5,8 @@ sealed interface YoutubeLink {
     data class Video(val id: String, val startSeconds: Long? = null) : YoutubeLink
     data class Playlist(val id: String) : YoutubeLink
     data class Channel(val id: String) : YoutubeLink
+    /** A channel named instead of numbered (`/@handle`, `/c/name`, `/user/name`, the old `/name`): [path] is what follows youtube.com, with its slash. */
+    data class NamedChannel(val path: String, val url: String) : YoutubeLink
 }
 
 object YoutubeLinks {
@@ -12,6 +14,15 @@ object YoutubeLinks {
     private val videoId = Regex("[A-Za-z0-9_-]{11}")
     private val channelId = Regex("UC[A-Za-z0-9_-]{22}")
     private val playlistId = Regex("[A-Za-z0-9_-]{10,64}")
+    /** A name or handle as it stands in an address: letters of any script, digits, `. _ -`, or percent escapes. */
+    private val channelName = Regex("""[\p{L}\p{N}._%-]{1,100}""")
+    /** First path segments that are YouTube's own pages, so never an old-style channel name. */
+    private val ownPages = setOf(
+        "about", "account", "ads", "attribution_link", "channel_switcher", "clip", "creators", "feed", "gaming", "hashtag", "howyoutubeworks", "intl", "jobs", "kids",
+        "logout", "music", "new", "oops", "playlist", "post", "premium", "redirect", "results", "signin", "source", "studio", "subscription_center", "supported_browsers",
+        "t", "trending", "tv", "upload", "user", "c", "channel", "watch", "shorts", "live", "embed", "v", "yt", "error",
+    )
+    private val channelTabs = setOf("featured", "videos", "shorts", "streams", "playlists", "community", "posts", "about", "releases", "podcasts")
 
     /** The first YouTube address found in [text] (a shared message is often "title https://youtu.be/…"), or null. */
     fun find(text: String): YoutubeLink? =
@@ -37,8 +48,22 @@ object YoutubeLinks {
             "shorts", "live", "embed", "v" -> video(path.getOrNull(1))
             "playlist" -> query["list"]?.takeIf { playlistId.matches(it) }?.let { YoutubeLink.Playlist(it) }
             "channel" -> path.getOrNull(1)?.takeIf { channelId.matches(it) }?.let { YoutubeLink.Channel(it) }
-            else -> null
+            else -> if (host == "youtube.com") namedChannel(path, s) else null
         }
+    }
+
+    private fun namedChannel(path: List<String>, url: String): YoutubeLink.NamedChannel? {
+        val first = path.firstOrNull() ?: return null
+        val length = when {
+            first.startsWith("@") -> if (channelName.matches(first.drop(1))) 1 else return null
+            first == "c" || first == "user" -> if (path.getOrNull(1)?.let { channelName.matches(it) } == true) 2 else return null
+            // The old short form: one segment, perhaps followed by a tab. A dot at the end or a file name (favicon.ico, robots.txt) is no channel.
+            first !in ownPages && channelName.matches(first) && '.' !in first -> 1
+            else -> return null
+        }
+        val rest = path.drop(length)
+        if (rest.size > 1 || (rest.size == 1 && rest[0] !in channelTabs)) return null
+        return YoutubeLink.NamedChannel("/" + path.take(length).joinToString("/"), url)
     }
 
     /** "83", "83s", "1m23s", "1h2m3s" as seconds; null if it is none of those. */

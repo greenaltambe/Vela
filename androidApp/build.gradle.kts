@@ -66,6 +66,7 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.documentfile)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.work.runtime)
 
     implementation(libs.androidx.media3.exoplayer)

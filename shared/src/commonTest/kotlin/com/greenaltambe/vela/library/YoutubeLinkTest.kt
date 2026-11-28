@@ -23,6 +23,20 @@ class YoutubeLinkTest {
         assertEquals(YoutubeLink.Channel("UCuAXFkgsw1L7xaCfnd5JJOw"), YoutubeLinks.parse("https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw"))
     }
 
+    @Test fun namedChannels() {
+        fun path(url: String) = (YoutubeLinks.parse(url) as? YoutubeLink.NamedChannel)?.path
+        assertEquals("/Zerkaa", path("http://www.youtube.com/Zerkaa"))
+        assertEquals("/@sidemen", path("https://youtube.com/@sidemen"))
+        assertEquals("/@sidemen", path("https://www.youtube.com/@sidemen/videos"))
+        assertEquals("/c/SomeName", path("https://www.youtube.com/c/SomeName?sub_confirmation=1"))
+        assertEquals("/user/KSIOlajidebtHD", path("https://m.youtube.com/user/KSIOlajidebtHD/featured"))
+        listOf(
+            "https://www.youtube.com/", "https://www.youtube.com/results?search_query=a", "https://www.youtube.com/feed/subscriptions", "https://www.youtube.com/hashtag/a",
+            "https://www.youtube.com/redirect?q=x", "https://www.youtube.com/favicon.ico", "https://www.youtube.com/c/", "https://www.youtube.com/@", "https://www.youtube.com/name/whatever",
+            "https://youtube-nocookie.com/Zerkaa", "https://example.com/@sidemen",
+        ).forEach { assertNull(YoutubeLinks.parse(it), it) }
+    }
+
     @Test fun notYoutube() {
         assertNull(YoutubeLinks.parse("https://example.com/watch?v=$id"))
         assertNull(YoutubeLinks.parse("https://evil.com/youtube.com/watch?v=$id"))

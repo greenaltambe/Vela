@@ -1,25 +1,9 @@
 package com.greenaltambe.vela.library
 
-/** A social network a description links to: shown as a small round badge (its colour and a glyph) and the account name, like YouTube's own chips. */
-enum class Social(val glyph: String, val argb: Long, val label: String) {
-    TIKTOK("♪", 0xFF111111, "TikTok"),
-    INSTAGRAM("◎", 0xFFD6249F, "Instagram"),
-    FACEBOOK("f", 0xFF1877F2, "Facebook"),
-    X("X", 0xFF111111, "X"),
-    YOUTUBE("▶", 0xFFE62117, "YouTube"),
-    TWITCH("t", 0xFF9146FF, "Twitch"),
-    DISCORD("d", 0xFF5865F2, "Discord"),
-    REDDIT("r", 0xFFFF4500, "Reddit"),
-    GITHUB("g", 0xFF24292F, "GitHub"),
-    LINKEDIN("in", 0xFF0A66C2, "LinkedIn"),
-    SPOTIFY("♫", 0xFF1DB954, "Spotify"),
-    PATREON("p", 0xFFF96854, "Patreon"),
-    THREADS("@", 0xFF111111, "Threads"),
-    BLUESKY("b", 0xFF1185FE, "Bluesky"),
+/** A social network a description links to: shown as the network's icon and the account name, like YouTube's own chips. */
+enum class Social(val label: String) {
+    TIKTOK("TikTok"), INSTAGRAM("Instagram"), FACEBOOK("Facebook"), X("X"), YOUTUBE("YouTube"), TWITCH("Twitch"), DISCORD("Discord"), REDDIT("Reddit"), GITHUB("GitHub"), LINKEDIN("LinkedIn"), SPOTIFY("Spotify"), PATREON("Patreon"), THREADS("Threads"), BLUESKY("Bluesky"),
 }
-
-/** The glyph colour on every badge (the badges are dark enough for white). */
-const val SOCIAL_BADGE_TEXT: Long = 0xFFFFFFFF
 
 private val hosts = mapOf(
     "tiktok.com" to Social.TIKTOK, "instagram.com" to Social.INSTAGRAM, "facebook.com" to Social.FACEBOOK, "fb.com" to Social.FACEBOOK, "fb.me" to Social.FACEBOOK,

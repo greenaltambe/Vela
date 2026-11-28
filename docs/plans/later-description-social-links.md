@@ -1,6 +1,6 @@
 # Later: clickable social handles in video descriptions
 
-Status: deferred by the owner. Not started; the source format is not yet confirmed.
+Status: fixed (docs/reports/178-description-social-links.md), the owner reported the links work (2026-11-28); icons redone in report 179. The links were in the extractor's HTML; Vela dropped them while mapping it.
 
 ## Symptom
 A description like this (sample from a Defunctland video):

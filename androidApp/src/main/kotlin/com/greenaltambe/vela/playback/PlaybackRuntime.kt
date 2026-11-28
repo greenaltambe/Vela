@@ -219,6 +219,15 @@ class PlaybackRuntime private constructor(context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** Vela's own updates; kept here so a download outlives the activity that started it. */
+    val updates by lazy {
+        com.greenaltambe.vela.update.AppUpdater(
+            com.greenaltambe.vela.health.GeneratedVersions.APP,
+            com.greenaltambe.vela.core.http.ApiClient(com.greenaltambe.vela.net.OkHttpTransport(), com.greenaltambe.vela.core.http.InMemoryApiCache()),
+            SqlDelightSettingsStore(database), settings, com.greenaltambe.vela.update.AndroidUpdates(appContext), scope,
+        )
+    }
+
     private val flags = SqlDelightSettingsStore(database)
     private val wasPlayingKey = "battery.wasPlaying"
     private val explainedKey = "battery.explained"

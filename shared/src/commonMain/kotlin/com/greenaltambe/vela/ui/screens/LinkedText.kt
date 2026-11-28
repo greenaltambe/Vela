@@ -1,24 +1,15 @@
 package com.greenaltambe.vela.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.unit.em
-import androidx.compose.material3.MaterialTheme
 import com.greenaltambe.vela.library.Social
 import com.greenaltambe.vela.library.socialHandle
 import com.greenaltambe.vela.library.socialOf
+import com.greenaltambe.vela.ui.theme.SocialBadge
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -48,7 +39,7 @@ fun linkedText(raw: String, linkColor: Color, onSeek: (Long) -> Unit): Annotated
 class DescriptionText(val text: AnnotatedString, val inline: Map<String, InlineTextContent>)
 
 /**
- * Like [linkedText], but a link to a social network is YouTube's chip: the network's round badge, " / " and the account, on a tonal background, and still
+ * Like [linkedText], but a link to a social network is YouTube's chip: the network's icon, " / " and the account, on a tonal background, and still
  * a working link. Pass the result's text and [DescriptionText.inline] to `Text`. [raw] may be the description's HTML (anchors keep their addresses).
  */
 fun descriptionText(raw: String, linkColor: Color, chipColor: Color, chipTextColor: Color, onSeek: (Long) -> Unit): DescriptionText {
@@ -66,7 +57,7 @@ fun descriptionText(raw: String, linkColor: Color, chipColor: Color, chipTextCol
                     else withLink(LinkAnnotation.Url(part.url, chipStyle)) {
                         val id = "social.${social.name}"
                         inline.getOrPut(id) { socialBadge(social) }
-                        append(" "); appendInlineContent(id, social.glyph); append(" / ${socialHandle(part.text, part.url)} ")
+                        append(" "); appendInlineContent(id, social.label); append(" / ${socialHandle(part.text, part.url)} ")
                     }
                 }
             }
@@ -75,8 +66,4 @@ fun descriptionText(raw: String, linkColor: Color, chipColor: Color, chipTextCol
     return DescriptionText(text, inline)
 }
 
-private fun socialBadge(social: Social) = InlineTextContent(Placeholder(1.25.em, 1.25.em, PlaceholderVerticalAlign.Center)) {
-    Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(social.argb)), contentAlignment = Alignment.Center) {
-        Text(social.glyph, color = Color(com.greenaltambe.vela.library.SOCIAL_BADGE_TEXT), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-    }
-}
+private fun socialBadge(social: Social) = InlineTextContent(Placeholder(1.25.em, 1.25.em, PlaceholderVerticalAlign.Center)) { SocialBadge(social) }

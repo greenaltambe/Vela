@@ -10,8 +10,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
   - Turn it on for the whole app from the profile menu. It stays on, also after a restart, until you turn it off.
   - Android: "Open in incognito" on a video turns it on and plays the video; a bar with Exit shows on every screen, and coming back after 30 minutes asks whether to stay.
   - Desktop: "Open in incognito tab" and Ctrl+Shift+P open incognito tabs, marked in the tab row; other tabs carry on as usual.
+- A YouTube video, playlist or channel linked in a description opens inside Vela, including `@handle`, `/c/`, `/user/` and old-style channel addresses (which now also open when shared to Vela).
+- Updates from inside the app. Vela asks GitHub at most once a day whether a newer release exists and says so; "Download and open" saves the file for your system, checks it against the release's checksums and opens it. Android asks you to allow installing and to confirm; on desktop you install the package or unpack the archive. A copy installed with Flatpak or run from source gets a link to the release. Settings > Updates switches the check or beta versions off; About has "Check for updates".
+- New group and Edit group have a search field for your channels. Ticks stay while you search, "Select shown" ticks only what the search found, and a group's channels are listed first.
 
 ### Fixed
+- Social handles in video descriptions ("Twitter: someone" and the like) are links to the profile again, shown as chips with each network's own icon; they appeared as plain text.
 - Android: a video could fail to play through your account with "Requested format is not available"; Vela now asks YouTube a second way when the first offers nothing to play.
 - The player's error message and its buttons are readable over any thumbnail and stay inside the picture, and the account's reason is no longer cut off inside a word.
 

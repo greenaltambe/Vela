@@ -108,7 +108,8 @@ internal fun List<org.schabi.newpipe.extractor.stream.Frameset>?.bestStoryboard(
 internal fun StreamInfo.toVideoInfo() = VideoInfo(
     id = id,
     title = name,
-    description = com.greenaltambe.vela.extractor.plainDescription(description?.content.orEmpty()),
+    // As YouTube sends it (HTML): a named link ("Twitter: someone") keeps its address only there. Whoever wants text calls plainDescription.
+    description = description?.content.orEmpty(),
     channelId = channelIdFromUrl(uploaderUrl).orEmpty(),
     channelName = uploaderName.orEmpty(),
     durationSeconds = duration.coerceAtLeast(0),

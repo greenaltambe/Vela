@@ -113,6 +113,13 @@ class StreamMappingTest {
     }
 
     @Test
+    fun aNamedLinkInTheDescriptionKeepsItsAddress() {
+        val html = "Twitter:<br><a href=\"https://twitter.com/someone\">Twitter: someone</a>"
+        val info = info().apply { description = Description(html, Description.HTML) }
+        assertEquals(html, info.toVideoInfo().description)
+    }
+
+    @Test
     fun mapsVideoInfo() {
         val info = info().apply {
             description = Description("About", Description.PLAIN_TEXT)

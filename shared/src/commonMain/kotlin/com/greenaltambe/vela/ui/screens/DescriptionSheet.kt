@@ -110,8 +110,14 @@ fun DescriptionPanel(
     onSearchTag: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens a link of the description inside the app; false when it is not one the app shows, and it then goes to the system. */
+    onOpenLink: (String) -> Boolean = { false },
 ) {
     val motion = LocalMotion.current
+    val outside = androidx.compose.ui.platform.LocalUriHandler.current
+    val links = object : androidx.compose.ui.platform.UriHandler {
+        override fun openUri(uri: String) { if (onOpenLink(uri)) onDismiss() else runCatching { outside.openUri(uri) } }
+    }
     val haptics = rememberPlayerHaptics()
     var page by remember { mutableStateOf(DescriptionPage.MAIN) }
     val description = remember(info?.description) { com.greenaltambe.vela.extractor.plainDescription(info?.description.orEmpty()) }
@@ -193,7 +199,9 @@ fun DescriptionPanel(
                             Column(Modifier.fillMaxWidth().reveal(n++).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHigh).animateContentSize(VelaMotion.standard(motion)).padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 // Selectable: drag over a part of it to copy just that.
                                 androidx.compose.foundation.text.selection.SelectionContainer {
-                                    Text(text, inlineContent = content.inline, style = MaterialTheme.typography.bodyLarge, maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("video.description"))
+                                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides links) {
+                                        Text(text, inlineContent = content.inline, style = MaterialTheme.typography.bodyLarge, maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("video.description"))
+                                    }
                                 }
                                 if (description.count { it == '\n' } > 6 || description.length > 380) {
                                     androidx.compose.material3.FilledTonalButton(
