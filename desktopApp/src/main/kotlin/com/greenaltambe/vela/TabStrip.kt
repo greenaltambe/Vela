@@ -48,6 +48,7 @@ import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.routeTitle
 import com.greenaltambe.vela.ui.theme.AppIcons
+import com.greenaltambe.vela.ui.theme.ExtraColors
 
 private val MinTab = 120.dp
 private val MaxTab = 240.dp
@@ -91,13 +92,22 @@ fun TabStrip(window: WindowModel, workspace: Workspace, onNoWindowsLeft: () -> U
                     val dragging = draggedId == tab.id
                     val title by remember(tab, window) { derivedStateOf { tabTitle(tab.navigator, front = window.selected === tab) } }
                     val widthPx = with(density) { tabWidth.toPx() }
+                    // Incognito (the tab itself, or the app-wide switch) is shown on the tab: tinted, with the icon.
+                    val incognito = tab.incognito || workspace.incognito?.on == true
+                    val colors = MaterialTheme.colorScheme
+                    val fill = when {
+                        incognito -> if (selected) ExtraColors.incognito else ExtraColors.incognitoDim
+                        selected -> colors.background
+                        else -> androidx.compose.ui.graphics.Color.Transparent
+                    }
+                    val ink = if (incognito) ExtraColors.onIncognito else if (selected) colors.onBackground else colors.onSurfaceVariant
                     Row(
                         Modifier.width(tabWidth).height(window.stripHeight.dp - 6.dp)
                             .zIndex(if (dragging) 1f else 0f)
                             .graphicsLayer { if (dragging) { translationX = dragX; translationY = dragY.coerceIn(-8f, 80f) } }
                             .alpha(if (dragging && kotlin.math.abs(dragY) > 40f) 0.75f else 1f)
                             .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.background else androidx.compose.ui.graphics.Color.Transparent)
+                            .background(fill)
                             .clickable { window.select(tab) }
                             .onClick(matcher = PointerMatcher.mouse(PointerButton.Tertiary)) { if (workspace.closeTab(window, tab)) onNoWindowsLeft() }
                             .pointerInput(tab) {
@@ -118,10 +128,10 @@ fun TabStrip(window: WindowModel, workspace: Workspace, onNoWindowsLeft: () -> U
                             .testTag("tab.${tab.id}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(title, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (incognito) Icon(AppIcons.incognito, "Incognito tab", Modifier.padding(start = 10.dp).size(16.dp).testTag("tab.incognito"), tint = ink)
+                        Text(title, Modifier.weight(1f).padding(start = if (incognito) 6.dp else 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink)
                         IconButton(onClick = { if (workspace.closeTab(window, tab)) onNoWindowsLeft() }, modifier = Modifier.size(28.dp).padding(end = 4.dp).testTag("tab.close")) {
-                            Icon(AppIcons.close, "Close tab", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(AppIcons.close, "Close tab", Modifier.size(16.dp), tint = if (incognito) ink else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

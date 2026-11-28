@@ -63,6 +63,8 @@ class WrappersForwardEverythingTest {
         check("PacedExtractor") { PacedExtractor(it) }
         check("TimeoutExtractor") { TimeoutExtractor(it) }
         check("CaptchaAwareExtractor") { CaptchaAwareExtractor(it, CaptchaCoordinator()) }
+        check("IncognitoExtractor") { com.greenaltambe.vela.privacy.IncognitoExtractor(it) { true } }
+        check("IncognitoExtractor, off") { com.greenaltambe.vela.privacy.IncognitoExtractor(it) { false } }
         check("FaultInjectingExtractor") { FaultInjectingExtractor(it, FaultInjector()) }
         // The chain answers streamsPreferringOther with a plain streams() when nothing has been served yet (there is no "other" tier to prefer).
         check("FallbackChain", except = setOf("streamsPreferringOther")) { FallbackChain(listOf(ExtractorTier(TierId.ANONYMOUS, it)), { AccountFallbackMode.NEVER }, DiagnosticsLog(), FakeClock()) }

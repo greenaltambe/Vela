@@ -21,6 +21,9 @@ import com.greenaltambe.vela.feed.FeedService
 import com.greenaltambe.vela.downloads.Downloads
 import com.greenaltambe.vela.modules.Modules
 import com.greenaltambe.vela.player.PlayerHost
+import com.greenaltambe.vela.privacy.IncognitoExtractor
+import com.greenaltambe.vela.privacy.IncognitoSwitch
+import com.greenaltambe.vela.privacy.Privacy
 import kotlin.time.Clock
 
 /**
@@ -44,17 +47,17 @@ class AppServices(
     /** The accounts and which is active; defaults to a local-only manager whose credentials live in memory. */
     val accounts: AccountManager = AccountManager(database, CredentialStore(InMemorySecretStore())),
     /** Validates and adds Google accounts; null where the platform has no login yet. */
-    val login: AccountLogin? = null,
+    login: AccountLogin? = null,
     /** Starts a web sign-in on platforms that have one (Android's WebView); null elsewhere. */
-    val webLogin: (() -> Unit)? = null,
+    webLogin: (() -> Unit)? = null,
     /** Writes to the signed-in account (subscribe, like, Watch Later, playlists); null where there is no login. */
-    val actions: com.greenaltambe.vela.auth.AccountActions? = null,
+    actions: com.greenaltambe.vela.auth.AccountActions? = null,
     /** Which channel/profile of the account is used (experimental, off by default); null where there is no login. */
-    val profiles: com.greenaltambe.vela.auth.AccountProfiles? = null,
+    profiles: com.greenaltambe.vela.auth.AccountProfiles? = null,
     /** Reads from the signed-in account (Recommended Home, playlists); null where there is no login. */
-    val reads: com.greenaltambe.vela.auth.AccountReads? = null,
+    reads: com.greenaltambe.vela.auth.AccountReads? = null,
     /** Pulls account data (subscriptions) into the local tables; null where there is no login. */
-    val sync: com.greenaltambe.vela.auth.AccountSync? = null,
+    sync: com.greenaltambe.vela.auth.AccountSync? = null,
     /** Every request that carries account credentials passes through these; the audit log is what Diagnostics shows. */
     /** Canary checks of the anonymous tiers; null where the platform has none. */
     val health: com.greenaltambe.vela.health.ExtractorHealth? = null,
@@ -93,12 +96,38 @@ class AppServices(
     /** The current connection type (Android); null where unknown. Lets Sync skip mobile data when asked and stay quiet while offline. */
     val networkType: (() -> com.greenaltambe.vela.core.network.NetworkType)? = null,
     /** Where Sync's merge runs (tests pass an inline dispatcher). */
-    syncWork: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.Default,
+    private val syncWork: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.Default,
     val audit: DbAuditLog = DbAuditLog(database),
     val governors: GovernorRegistry = GovernorRegistry(clock, { governorLimits(settings) }, DbBreakerStore(database), audit),
+    /** The app-wide incognito switch; the platform passes the one its player follows. */
+    val incognito: IncognitoSwitch = IncognitoSwitch(com.greenaltambe.vela.data.SqlDelightSettingsStore(database)),
+    /** Set for a desktop incognito tab ([incognitoTab]): the app's services, whose shared state this view uses. */
+    private val origin: AppServices? = null,
 ) {
+    private val privacy = Privacy(incognito, always = origin != null)
+    /** Incognito here, now: this is an incognito tab, or the app-wide switch is on. Observable: a screen that reads it follows it. */
+    val isPrivate: Boolean get() = privacy.isPrivate
+
+    // Whatever acts as the account is absent while incognito, so every screen behaves as signed out without knowing why.
+    private val accountLogin = login
+    private val accountWebLogin = webLogin
+    private val accountActions = actions
+    private val accountProfiles = profiles
+    private val accountReads = reads
+    private val accountSync = sync
+    val login: AccountLogin? get() = accountLogin.takeUnless { isPrivate }
+    val webLogin: (() -> Unit)? get() = accountWebLogin.takeUnless { isPrivate }
+    val actions: com.greenaltambe.vela.auth.AccountActions? get() = accountActions.takeUnless { isPrivate }
+    val profiles: com.greenaltambe.vela.auth.AccountProfiles? get() = accountProfiles.takeUnless { isPrivate }
+    val reads: com.greenaltambe.vela.auth.AccountReads? get() = accountReads.takeUnless { isPrivate }
+    val sync: com.greenaltambe.vela.auth.AccountSync? get() = accountSync.takeUnless { isPrivate }
+
+    private val source = extractor
+
     /** Every screen's data source: bounded in time, so no screen can spin forever (a failure shows the message and Retry). */
-    val extractor: Extractor = if (extractor is com.greenaltambe.vela.extractor.TimeoutExtractor || extractor is com.greenaltambe.vela.extractor.CaptchaAwareExtractor) extractor else com.greenaltambe.vela.extractor.TimeoutExtractor(extractor)
+    val extractor: Extractor = IncognitoExtractor(
+        if (extractor is com.greenaltambe.vela.extractor.TimeoutExtractor || extractor is com.greenaltambe.vela.extractor.CaptchaAwareExtractor) extractor else com.greenaltambe.vela.extractor.TimeoutExtractor(extractor),
+    ) { isPrivate }
     /** The app database, for screens that need it directly (backup). */
     val database: com.greenaltambe.vela.data.db.VelaDatabase = database
     /** The automatic-download rules (stored as settings JSON). */
@@ -111,28 +140,31 @@ class AppServices(
     val activeId: String get() = accounts.active.value.id
     val subscriptions get() = SubscriptionRepository(db, activeId)
     /** Raised whenever a notification row is added, read or removed, so the bell badge and the page re-read. */
-    val notificationsRevision = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val notificationsRevision: kotlinx.coroutines.flow.MutableStateFlow<Int> = origin?.notificationsRevision ?: kotlinx.coroutines.flow.MutableStateFlow(0)
     val notifications get() = com.greenaltambe.vela.data.NotificationRepository(db, activeId) { notificationsRevision.value++ }
     val history get() = HistoryLibrary(db, activeId)
     val searchHistory get() = SearchHistoryRepository(db, activeId)
     /** The account's own watch history as last read (empty for the local account). */
     val accountWatched get() = com.greenaltambe.vela.data.AccountWatchedRepository(db, activeId)
     /** Reads that history by the `history.accountSync` setting; one per app so its status is shared by the screens. */
-    val accountHistory = com.greenaltambe.vela.auth.AccountHistoryService(reads, database, accounts, settings, clock)
+    val accountHistory: com.greenaltambe.vela.auth.AccountHistoryService = origin?.accountHistory ?: com.greenaltambe.vela.auth.AccountHistoryService(accountReads, database, accounts, settings, clock)
     /** What counts as watched right now: this device's history by progress and the synced account history. Reads the database; call off the main thread. */
     fun watchedLookup(): com.greenaltambe.vela.feed.WatchedLookup =
         com.greenaltambe.vela.feed.WatchedLookup.progress(history.watchedPercents(), if (accounts.active.value.isSignedIn) accountWatched.percents() else emptyMap())
     val playlists get() = PlaylistRepository(db, activeId)
     /** The one place playlists are changed (add, remove, rename, delete, sync with YouTube, overflow); every screen goes through it. */
-    val playlistService by lazy { com.greenaltambe.vela.auth.PlaylistService(database, accounts, actions, reads, clock, settings, extractor = this.extractor) }
+    val playlistService: com.greenaltambe.vela.auth.PlaylistService by lazy {
+        origin?.playlistService?.incognitoView(this.extractor)
+            ?: com.greenaltambe.vela.auth.PlaylistService(database, accounts, accountActions, accountReads, clock, settings, extractor = this.extractor, incognito = { isPrivate })
+    }
     /** What Home remembers (dismissed videos and channels, last visit) for the active account. */
     val homePrefs get() = com.greenaltambe.vela.home.HomePrefs(homeStore, activeId)
     /** Channels and title words the viewer blocked everywhere (shared by all accounts). */
-    val blocklist = com.greenaltambe.vela.feed.Blocklist(homeStore)
+    val blocklist: com.greenaltambe.vela.feed.Blocklist = origin?.blocklist ?: com.greenaltambe.vela.feed.Blocklist(homeStore)
     /** Automatic backups: daily, before the first sync and before a large sync change. */
-    val autoBackups by lazy { com.greenaltambe.vela.backup.AutoBackups(database, homeStore, backupStorage, backupFolders, accounts, clock) }
+    val autoBackups: com.greenaltambe.vela.backup.AutoBackups by lazy { origin?.autoBackups ?: com.greenaltambe.vela.backup.AutoBackups(database, homeStore, backupStorage, backupFolders, accounts, clock) }
     /** Keeps this device's local data in step with the viewer's other devices through a shared folder. */
-    val syncService by lazy { com.greenaltambe.vela.sync.SyncService(database, homeStore, accounts.credentials, syncFolders, lanTransport, webDavFactory, blocklist, accounts, deviceName, clock, work = syncWork, network = networkType, safetyBackup = { reason -> if (autoBackups.isAvailable) autoBackups.create(if (reason == "first") com.greenaltambe.vela.backup.BackupKind.FIRST_SYNC else com.greenaltambe.vela.backup.BackupKind.BEFORE_CHANGE) }) }
+    val syncService: com.greenaltambe.vela.sync.SyncService by lazy { origin?.syncService ?: com.greenaltambe.vela.sync.SyncService(database, homeStore, accounts.credentials, syncFolders, lanTransport, webDavFactory, blocklist, accounts, deviceName, clock, work = syncWork, network = networkType, safetyBackup = { reason -> if (autoBackups.isAvailable) autoBackups.create(if (reason == "first") com.greenaltambe.vela.backup.BackupKind.FIRST_SYNC else com.greenaltambe.vela.backup.BackupKind.BEFORE_CHANGE) }) }
     /** Time spent in Shorts today (for the daily limit); shared by all accounts. */
     val shortsUsage = com.greenaltambe.vela.viewing.DailyUsage(homeStore, "viewing.shortsToday", { clock.now().toEpochMilliseconds() }, { utcOffsetMinutes() })
     /** The active account's subscription groups. */
@@ -143,6 +175,7 @@ class AppServices(
      */
     suspend fun healHistoryTitles(limit: Int = 8): Int {
         var healed = 0
+        if (isPrivate) return healed
         for (r in history.recent(100).filter { it.title.isBlank() }.distinctBy { it.videoId }.take(limit)) {
             val info = (extractor.videoInfo(r.videoId) as? com.greenaltambe.vela.extractor.ExtractorResult.Success)?.value ?: continue
             if (info.title.isBlank()) continue
@@ -157,5 +190,14 @@ class AppServices(
 
     /** One feed service per account, so each keeps its own entries and refresh state. */
     val feed: FeedService
-        get() = activeId.let { id -> feeds.getOrPut(id) { FeedService(extractor, SubscriptionRepository(db, id), FeedRepository(db, id), clock, notifications = com.greenaltambe.vela.data.NotificationRepository(db, id) { notificationsRevision.value++ }, onNewUploads = { list -> onNewUploads(list) }, isBlocked = { v -> blocklist.rules().blocks(v) }) } }
+        // One per app, an incognito tab's too: what it fetches are the subscriptions' uploads, whoever is looking.
+        get() = origin?.feed ?: activeId.let { id -> feeds.getOrPut(id) { FeedService(this.extractor, SubscriptionRepository(db, id), FeedRepository(db, id), clock, notifications = com.greenaltambe.vela.data.NotificationRepository(db, id) { notificationsRevision.value++ }, onNewUploads = { list -> onNewUploads(list) }, isBlocked = { v -> blocklist.rules().blocks(v) }) } }
+
+    /** These services as a desktop incognito tab sees them: the same data and settings, always incognito, with modules that keep nothing. */
+    fun incognitoTab(): AppServices = AppServices(
+        source, settings, log, database, player, clock, utcOffsetMinutes, modules.forIncognitoTab(), downloads, accounts, accountLogin, accountWebLogin,
+        accountActions, accountProfiles, accountReads, accountSync, health, releases, managedYtDlp, faults, exportLog, autoDownloader, liveChat, captcha, solveCaptcha,
+        backupFiles, rebuildCaches, syncFolders, deviceName, lanTransport, webDavFactory, backupStorage, backupFolders, networkType, syncWork, audit, governors,
+        incognito, origin = origin ?: this,
+    )
 }

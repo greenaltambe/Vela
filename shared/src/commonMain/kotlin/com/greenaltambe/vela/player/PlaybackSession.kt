@@ -14,6 +14,9 @@ import com.greenaltambe.vela.extractor.StreamSet
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.library.SleepTimerMode
 import com.greenaltambe.vela.library.SleepTimerState
+import com.greenaltambe.vela.privacy.INCOGNITO_TITLE
+import com.greenaltambe.vela.privacy.IncognitoSwitch
+import com.greenaltambe.vela.privacy.Privacy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -101,11 +104,32 @@ class PlaybackSession(
     expiryMargin: Duration = 30.seconds,
     /** Features that watch playback (SponsorBlock). */
     private val addons: List<PlaybackAddon> = emptyList(),
+    /** Incognito: a viewing that is private at any moment writes no history, resumes nowhere and names no video to the system's media controls. */
+    private val privacy: Privacy = Privacy(),
 ) : AddonHost {
     private val sessionScope = scope
     private val leases = StreamLeases(extractor, clock, expiryMargin)
 
     init { addons.forEach { runCatching { it.attach(this) } } }
+
+    /** Latched: set when the current viewing was incognito at any moment, and only cleared by the next start. */
+    private var viewingPrivate = false
+
+    /** Follows the app-wide switch; a session that is always private (a desktop incognito tab) has nothing to follow. */
+    private val unlisten: () -> Unit = privacy.switch?.takeIf { !privacy.always }?.listen(object : IncognitoSwitch.Listener {
+        override fun beforeOn() = goPrivate()
+        // Leaving never records afterwards what was watched meanwhile: the incognito video stops.
+        override fun beforeOff() { if (videoId != null && viewingPrivate) stop() }
+    }) ?: {}
+
+    private fun goPrivate() {
+        if (videoId == null) return
+        persist() // still in the open: the last write of this viewing
+        forAddons { it.onPrivate() }
+        viewingPrivate = true
+    }
+
+    private fun metadata() = PlaybackMetadata(title = if (viewingPrivate || privacy.isPrivate) INCOGNITO_TITLE else title.ifEmpty { null })
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     val state: StateFlow<SessionState> = _state
@@ -275,6 +299,7 @@ class PlaybackSession(
         finishCurrent()
         clearPreviousVideo()
         if (_sleepTimer.value?.mode == SleepTimerMode.EndOfVideo) setSleepTimer(null)
+        viewingPrivate = privacy.isPrivate
         this.videoId = videoId
         title = hint?.title.orEmpty()
         channelId = hint?.channelId.orEmpty()
@@ -309,6 +334,7 @@ class PlaybackSession(
     fun startLocal(videoId: String, plan: PlaybackPlan.Local, title: String, channelId: String, captions: List<com.greenaltambe.vela.extractor.CaptionTrack> = emptyList()) {
         finishCurrent()
         clearPreviousVideo()
+        viewingPrivate = privacy.isPrivate
         this.videoId = videoId
         this.title = title; channelNameShown = ""; artworkUrl = null; channelAvatarUrl = null
         this.channelId = channelId
@@ -328,7 +354,7 @@ class PlaybackSession(
             val startMs = resumePosition(videoId)
             settled = false
             loadedAtMs = startMs
-            controller.load(plan, startMs, true, PlaybackMetadata(title = title.ifEmpty { null }))
+            controller.load(plan, startMs, true, metadata())
             controller.setSpeed(settings.resolve(Settings.defaultPlaybackSpeed, channelId.ifEmpty { null }, videoId))
             _state.value = SessionState.Ready(videoId, plan, emptyList(), null, OFFLINE_CLIENT)
         }
@@ -439,6 +465,7 @@ class PlaybackSession(
     /** Stops everything this session launched; call when it will not be used again. */
     fun release() {
         stop()
+        unlisten()
         observers.forEach(Job::cancel)
         observers = emptyList()
         ticker.cancel()
@@ -470,7 +497,7 @@ class PlaybackSession(
     private fun take(id: String, info: com.greenaltambe.vela.extractor.VideoInfo) {
         title = info.title.ifBlank { title }; channelId = info.channelId.ifBlank { channelId }; channelNameShown = info.channelName.ifBlank { channelNameShown }
         artworkUrl = info.thumbnailUrl ?: artworkUrl; channelAvatarUrl = info.channelAvatarUrl ?: channelAvatarUrl
-        runCatching { history.healMissing(accountId(), id, title, channelId) }
+        if (!viewingPrivate && !privacy.isPrivate) runCatching { history.healMissing(accountId(), id, title, channelId) }
     }
 
     /** The lookup of a start that does not wait for it. A failure leaves what the listing said; an answer for a video no longer on is dropped. */
@@ -513,7 +540,7 @@ class PlaybackSession(
         }
         settled = false
         loadedAtMs = positionMs
-        controller.load(plan, positionMs, playWhenReady, PlaybackMetadata(title = title.ifEmpty { null }))
+        controller.load(plan, positionMs, playWhenReady, metadata())
         controller.setSpeed(speedOverride ?: settings.resolve(Settings.defaultPlaybackSpeed, channelId.ifEmpty { null }, id))
         _state.value = SessionState.Ready(id, plan, StreamSelector.availableHeights(set, device), maxHeightOverride, set.client)
     }
@@ -525,6 +552,7 @@ class PlaybackSession(
     private fun needsRefresh(): Boolean = leases.isExpired(streams)
 
     private fun resumePosition(id: String): Long {
+        if (viewingPrivate) return 0
         val last = history.lastForVideo(accountId(), id) ?: return 0
         val nearEnd = last.durationMs > 0 && last.positionMs >= last.durationMs - RESUME_END_SLACK_MS
         return if (last.positionMs < RESUME_MIN_MS || nearEnd) 0 else last.positionMs
@@ -614,6 +642,7 @@ class PlaybackSession(
 
     private fun persist() {
         val id = videoId ?: return
+        if (viewingPrivate || privacy.isPrivate) { viewingPrivate = true; return }
         if (!settled) return
         accrue()
         // A player that was stopped or reset (IDLE) reports position 0; that must never overwrite the position the viewer had reached.

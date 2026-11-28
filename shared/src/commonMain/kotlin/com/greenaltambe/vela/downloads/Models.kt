@@ -15,6 +15,8 @@ data class DownloadRequest(
     val preferAvc: Boolean? = null,
     /** Keep the video's subtitles with the download; null follows the setting. */
     val subtitles: Boolean? = null,
+    /** Asked for while incognito: the download is listed like any other, but its requests never carry the account. */
+    val incognito: Boolean = false,
 )
 
 /** One stream the plan downloads. [fileName] is its final name in the storage; the partial file is [partName]. */
@@ -44,6 +46,7 @@ data class StoredPlan(
     /** The file the viewer gets (after merging, if there are two streams). */
     val finalName: String? = null,
     val container: String? = null,
+    val incognito: Boolean = false,
 )
 
 /** A row of the downloads list, as the UI shows it. */

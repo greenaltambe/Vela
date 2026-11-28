@@ -1,6 +1,7 @@
 package com.greenaltambe.vela.extractor.chain
 
 import com.greenaltambe.vela.core.settings.AccountFallbackMode
+import com.greenaltambe.vela.privacy.isPrivateRequest
 import com.greenaltambe.vela.auth.Redaction
 import com.greenaltambe.vela.extractor.*
 import kotlinx.coroutines.CancellationException
@@ -128,12 +129,12 @@ class FallbackChain(
     /** Tries the tiers other than the one that served streams last first; if they all fail, that one is tried too. */
     override suspend fun streamsPreferringOther(videoId: String): ExtractorResult<StreamSet> {
         val last = lastStreamsTier ?: return streams(videoId)
-        log.record(TierAttempt("streams($videoId)", last, AttemptOutcome.NOTE, null, "stream kept buffering; preferring another source", Duration.ZERO, clock.now()))
+        log.record(TierAttempt(if (isPrivateRequest()) hidden("streams()") else "streams($videoId)", last, AttemptOutcome.NOTE, null, "stream kept buffering; preferring another source", Duration.ZERO, clock.now()))
         return run("streams($videoId)", AccountOp.PLAYBACK, avoid = setOf(last)) { it.streams(videoId) }
     }
 
     private suspend fun <T> run(
-        subject: String,
+        asked: String,
         op: AccountOp,
         avoid: Set<TierId> = emptySet(),
         /** Tiers with this capability are tried before the others. */
@@ -142,10 +143,13 @@ class FallbackChain(
         remember: Boolean = true,
         call: suspend (Extractor) -> ExtractorResult<T>,
     ): ExtractorResult<T> {
+        // An incognito request: the account is never asked, and the log gets neither what was asked for nor the error text (it names the video).
+        val incognito = isPrivateRequest()
+        val subject = if (incognito) hidden(asked) else asked
         val account = signedInAccount?.invoke()
         if (signedInAccount != null && account != memoryOwner) { memory.clear(); memoryOwner = account }
         val skips = HashMap<TierId, String>()
-        val ordered = candidateTiers(subject, account, op, skips)
+        val ordered = candidateTiers(subject, account, op, skips, incognito)
         val all = if (first == null) ordered else ordered.sortedByDescending { first(it.extractor.capabilities) }
         // Preferred order for a retry: the others first, the avoided tier last (never dropped).
         val candidates = if (avoid.isEmpty()) all else all.filter { it.id !in avoid } + all.filter { it.id in avoid }
@@ -198,7 +202,7 @@ class FallbackChain(
                     return result
                 }
                 is ExtractorResult.Failure -> {
-                    record(subject, tier.id, AttemptOutcome.FAILED, result.error.reason, account?.takeIf { tier.id == TierId.AUTHENTICATED }?.let { "account $it: " }.orEmpty() + result.error.message, took)
+                    record(subject, tier.id, AttemptOutcome.FAILED, result.error.reason, if (incognito) null else account?.takeIf { tier.id == TierId.AUTHENTICATED }?.let { "account $it: " }.orEmpty() + result.error.message, took)
                     // "Not supported" says nothing about how the tier is doing.
                     if (remember && result.error.reason != FailureReason.TOKEN_NOT_MINE && result.error.reason != FailureReason.TOKEN_EXPIRED && result.error.message != NOT_SUPPORTED) {
                         memory.forgetWorked(tier.id)
@@ -234,6 +238,7 @@ class FallbackChain(
             tried != null -> AccountStatus.TRIED
             TierId.AUTHENTICATED !in ids -> AccountStatus.NO_ACCOUNT_TIER
             accountSkip == null -> AccountStatus.TRIED
+            accountSkip == INCOGNITO_SKIP -> AccountStatus.DISABLED
             accountSkip.startsWith("No signed-in") -> AccountStatus.SIGNED_OUT
             accountSkip.startsWith("Account fallback") || accountSkip.startsWith("The account is not used") -> AccountStatus.DISABLED
             else -> AccountStatus.PAUSED
@@ -244,7 +249,7 @@ class FallbackChain(
         val accountSentence = when (status) {
             AccountStatus.PAUSED -> "The account is paused: ${accountSkip!!.replaceFirstChar { it.lowercase() }}."
             AccountStatus.SIGNED_OUT -> "No account is signed in."
-            AccountStatus.DISABLED -> "Playing through the account is turned off."
+            AccountStatus.DISABLED -> if (accountSkip == INCOGNITO_SKIP) "Incognito does not use your account." else "Playing through the account is turned off."
             AccountStatus.NO_ACCOUNT_TIER -> "Playing through an account is not available on this device yet."
             AccountStatus.TRIED -> "The account also failed (${tried?.second?.let(::shortReason) ?: "no answer"})."
         }
@@ -269,8 +274,17 @@ class FallbackChain(
         e.reason == FailureReason.BLOCKED -> "blocked"
         e.reason == FailureReason.CAPTCHA -> "captcha required"
         e.reason == FailureReason.NETWORK -> "network error"
-        e.reason == FailureReason.TIER_UNAVAILABLE -> "unavailable: " + e.message.take(80)
-        else -> e.message.take(80)
+        e.reason == FailureReason.TIER_UNAVAILABLE -> "unavailable: " + brief(e.message)
+        "Requested format is not available" in e.message -> "no playable format"
+        else -> brief(e.message)
+    }
+
+    /** A source's own message for a one-line mention: without yt-dlp's "ERROR: [youtube] id:" lead, cut between words and marked when cut. */
+    private fun brief(message: String, limit: Int = 80): String {
+        val text = message.replace(ERROR_LEAD, "")
+        if (text.length <= limit) return text
+        val cut = text.take(limit)
+        return cut.substringBeforeLast(' ', cut).trimEnd(' ', ',', '.', ';', ':') + "…"
     }
 
     /** What served a request: the account (if it did), the exact client/profile when the result names one, and the code version behind the tier. */
@@ -282,10 +296,14 @@ class FallbackChain(
         ).joinToString("; ").ifEmpty { null }
 
     /** Applies the account fallback setting: drops or promotes the authenticated tier. */
-    private fun candidateTiers(subject: String, account: String?, op: AccountOp, skips: MutableMap<TierId, String>): List<ExtractorTier> {
+    /** "streams(abc123)" as the log may show it for an incognito request: "streams(incognito)". */
+    private fun hidden(subject: String) = if ('(' in subject) subject.substringBefore('(') + "(incognito)" else subject
+
+    private fun candidateTiers(subject: String, account: String?, op: AccountOp, skips: MutableMap<TierId, String>, incognito: Boolean): List<ExtractorTier> {
         val mode = accountMode()
         var usable = tiers.filter { tier ->
             val why = if (tier.id != TierId.AUTHENTICATED) null else when {
+                incognito -> INCOGNITO_SKIP
                 op == AccountOp.NEVER || (!accountMayServe(op) && op != AccountOp.DETAILS) -> "The account is not used for this"
                 signedInAccount != null && account == null -> "No signed-in account"
                 mode == AccountFallbackMode.NEVER -> "Account fallback is set to never"
@@ -311,6 +329,11 @@ class FallbackChain(
         detail: String?,
         duration: Duration,
     ) = log.record(TierAttempt(subject, tier, outcome, reason, detail?.let(Redaction::redact), duration, clock.now()))
+
+    private companion object {
+        const val INCOGNITO_SKIP = "Incognito: the account is not used"
+        val ERROR_LEAD = Regex("""^ERROR: \[[^\]]+] [^ :]+: """)
+    }
 }
 
 /** Tier messages that mean "age gate" (NewPipe, yt-dlp and the player API each word it differently). */

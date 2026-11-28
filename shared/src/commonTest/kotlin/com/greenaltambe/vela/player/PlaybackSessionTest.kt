@@ -965,5 +965,95 @@ class PlaybackSessionTest {
         s.start("vid", hint); runCurrent()
         assertNull(s.overrides.value.speed, "used once")
     }
-}
 
+    // ---- incognito ----
+
+    private val switch = com.greenaltambe.vela.privacy.IncognitoSwitch(InMemorySettingsStore())
+
+    /** What a reporter was told, in order: "start vid", "time vid 10000 final". */
+    private class Reports : ActivityReporter {
+        val log = mutableListOf<String>()
+        override fun started(key: String, videoId: String, durationMs: Long, offline: Boolean) { log += "start $videoId" }
+        override fun watchTime(key: String, videoId: String, positionMs: Long, durationMs: Long, segments: List<LongRange>, playing: Boolean, final: Boolean) { log += "time $videoId $positionMs${if (final) " final" else ""}" }
+    }
+
+    private val reports = Reports()
+
+    private fun TestScope.incognitoSession(always: Boolean = false): PlaybackSession {
+        val privacy = com.greenaltambe.vela.privacy.Privacy(switch, always)
+        return PlaybackSession(extractor, controller, settings, history, backgroundScope, clock, network = network,
+            addons = listOf(ActivityAddon(reports, clock, isPrivate = { privacy.isPrivate })), privacy = privacy)
+    }
+
+    private fun TestScope.watch(toMs: Long) {
+        controller.playing(1_000); runCurrent()
+        clock.advance(toMs); controller.playing(toMs); runCurrent()
+    }
+
+    @Test fun anIncognitoViewingWritesNothingReportsNothingAndIsNotNamed() = runTest {
+        switch.set(true)
+        val s = incognitoSession()
+        s.start("vid", hint); runCurrent()
+        assertEquals("Incognito", controller.loads.single().metadata.title)
+        watch(40_000); advanceTimeBy(60.seconds); controller.pause(); runCurrent(); s.stop(); runCurrent()
+        assertTrue(history.rows.isEmpty()); assertTrue(history.healed.isEmpty()); assertTrue(reports.log.isEmpty(), "${reports.log}")
+    }
+
+    @Test fun anIncognitoViewingDoesNotResumeFromHistory() = runTest {
+        history.begin("local", "vid", "UC1", "A title", clock.now(), 90_000, 200_000, 90_000)
+        switch.set(true)
+        val s = incognitoSession()
+        s.start("vid", hint); runCurrent()
+        assertEquals(0, controller.loads.single().startMs)
+    }
+
+    @Test fun aTabThatIsAlwaysIncognitoNeedsNoSwitch() = runTest {
+        val s = incognitoSession(always = true)
+        s.start("vid", hint); runCurrent(); watch(40_000); s.stop(); runCurrent()
+        assertTrue(history.rows.isEmpty()); assertTrue(reports.log.isEmpty())
+        switch.set(true); switch.set(false); runCurrent()
+        assertTrue(reports.log.isEmpty())
+    }
+
+    @Test fun turningIncognitoOnSavesAndReportsOnceThenNothing() = runTest {
+        val s = incognitoSession()
+        s.start("vid", hint); runCurrent(); watch(20_000)
+        switch.set(true); runCurrent()
+        assertEquals(20_000, history.rows.single().positionMs)
+        assertEquals("time vid 20000 final", reports.log.last())
+        val told = reports.log.size; val updates = history.updates
+        watch(80_000); advanceTimeBy(60.seconds); controller.pause(); runCurrent()
+        assertEquals(told, reports.log.size, "${reports.log}")
+        assertEquals(20_000, history.rows.single().positionMs); assertEquals(updates, history.updates)
+        assertIs<SessionState.Ready>(s.state.value) // it keeps playing
+    }
+
+    @Test fun turningIncognitoOffStopsTheVideoAndRecordsNothingOfIt() = runTest {
+        switch.set(true)
+        val s = incognitoSession()
+        s.start("vid", hint); runCurrent(); watch(40_000)
+        switch.set(false); runCurrent()
+        assertIs<SessionState.Idle>(s.state.value)
+        assertTrue(history.rows.isEmpty()); assertTrue(reports.log.isEmpty(), "${reports.log}")
+        s.start("next", VideoSummary("next", "Next", "UC1", "Chan")); runCurrent(); watch(30_000); s.stop(); runCurrent()
+        assertEquals("next", history.rows.single().videoId, "the next video is recorded as usual")
+        assertEquals("start next", reports.log.first())
+    }
+
+    @Test fun theNormalVideoBeforeAnIncognitoOneIsStillSaved() = runTest {
+        val s = incognitoSession()
+        s.start("vid", hint); runCurrent(); watch(30_000)
+        switch.set(true)
+        s.start("secret", VideoSummary("secret", "Secret", "UC9", "Other")); runCurrent(); watch(50_000); s.stop(); runCurrent()
+        assertEquals(listOf("vid"), history.rows.map { it.videoId })
+        assertTrue(reports.log.none { "secret" in it }, "${reports.log}")
+    }
+
+    @Test fun aReleasedSessionNoLongerFollowsTheSwitch() = runTest {
+        val s = incognitoSession()
+        s.start("vid", hint); runCurrent(); watch(10_000); s.release(); runCurrent()
+        val told = reports.log.size
+        switch.set(true); switch.set(false); runCurrent()
+        assertEquals(told, reports.log.size)
+    }
+}

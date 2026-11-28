@@ -193,6 +193,7 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
                             IconButton(onClick = { menu = true }, modifier = Modifier.testTag("playlist.itemMenu")) { Icon(AppIcons.more, "Options") }
                             DropdownMenu(menu, { menu = false }) {
                                 ShareMenuItem(v, onDone = { menu = false })
+                                com.greenaltambe.vela.ui.IncognitoMenuItem(services, v) { menu = false }
                                 if (summary?.isLocal == true && position > 1) DropdownMenuItem(text = { Text("Move to top") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, 0); localRevision++ })
                                 if (summary?.isLocal == true && position > 0) DropdownMenuItem(text = { Text("Move up") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position - 1); localRevision++ })
                                 if (summary?.isLocal == true && position < all.lastIndex) DropdownMenuItem(text = { Text("Move down") }, leadingIcon = { Icon(AppIcons.arrowDown, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position + 1); localRevision++ })

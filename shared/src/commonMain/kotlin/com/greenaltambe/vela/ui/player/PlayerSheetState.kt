@@ -98,6 +98,14 @@ class PlayerSheetState(
         (tabPlayer?.ensure() ?: services.player)?.session?.start(video.id, video)
     }
 
+    /** Takes the sheet away at once, with no animation to wait for and no Undo (incognito is going off). The player is stopped by its session. */
+    fun discard() {
+        currentVideo = null
+        startSeconds = null
+        restoredId = null
+        scope.launch { slideAnimatable.snapTo(0f); animatable.snapTo(0f); swipeX.snapTo(0f); swipeY.snapTo(0f) }
+    }
+
     private fun finishClose() {
         (tabPlayer?.host ?: services.player)?.session?.stop()
         currentVideo = null

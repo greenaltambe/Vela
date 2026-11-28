@@ -27,6 +27,8 @@ class SegmentRepository(
     private val clock: Clock = Clock.System,
     private val refreshAfter: Duration = 24.hours,
     private val json: Json = Json { ignoreUnknownKeys = true },
+    /** False while incognito: stored copies are read, none is written. */
+    private val writable: () -> Boolean = { true },
 ) {
     private val serializer = ListSerializer(Segment.serializer())
 
@@ -55,6 +57,7 @@ class SegmentRepository(
     }
 
     fun store(videoId: String, segments: List<Segment>) {
+        if (!writable()) return
         db.apiCacheQueries.upsertSegments(videoId, json.encodeToString(serializer, segments), clock.now().toEpochMilliseconds())
     }
 

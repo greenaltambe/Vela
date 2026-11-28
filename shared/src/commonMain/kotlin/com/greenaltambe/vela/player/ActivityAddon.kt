@@ -34,6 +34,8 @@ class ActivityAddon(
     private val reporter: ActivityReporter,
     private val clock: Clock = Clock.System,
     private val interval: Duration = 30.seconds,
+    /** Incognito: while this says so nothing at all is reported, whatever the "Tell YouTube what I watch" setting says. */
+    private val isPrivate: () -> Boolean = { false },
 ) : PlaybackAddon {
     private val instance = (0 until 6).map { "abcdefghijklmnopqrstuvwxyz0123456789"[kotlin.random.Random.nextInt(36)] }.joinToString("")
     private var count = 0
@@ -50,12 +52,15 @@ class ActivityAddon(
 
     override fun onVideo(videoId: String, channelId: String, offline: Boolean) {
         finish()
+        if (isPrivate()) { this.videoId = null; return }
         this.videoId = videoId; this.offline = offline
         key = "$instance-${++count}"
         started = false; playingNow = false; segmentStart = -1; lastPosition = 0; duration = 0; segments.clear()
     }
 
     override fun onPlayerState(state: PlayerState) {
+        // Incognito without having been told first: drop the viewing, sending nothing.
+        if (isPrivate()) { forget(); return }
         val id = videoId ?: return
         if (state.durationMs > 0) duration = state.durationMs
         when (state.status) {
@@ -83,7 +88,12 @@ class ActivityAddon(
         }
     }
 
-    override fun onStop() { finish(); videoId = null }
+    override fun onStop() { if (isPrivate()) forget() else finish(); videoId = null }
+
+    /** What was watched up to now was watched in the open: it is reported (final), and this viewing is never mentioned again. */
+    override fun onPrivate() { finish(); forget() }
+
+    private fun forget() { videoId = null; started = false; playingNow = false; segmentStart = -1; segments.clear() }
 
     private fun closeSegment() {
         if (segmentStart >= 0 && lastPosition > segmentStart) segments += segmentStart..lastPosition

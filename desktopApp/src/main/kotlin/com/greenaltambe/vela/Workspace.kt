@@ -9,10 +9,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import com.greenaltambe.vela.extractor.VideoSummary
+import com.greenaltambe.vela.privacy.IncognitoSwitch
+import com.greenaltambe.vela.ui.incognitoPages
 import com.greenaltambe.vela.ui.nav.Navigator
+import com.greenaltambe.vela.ui.nav.Route
 
 /** One tab: its own page stack (back, forward, scroll) and its own video player ([player], made by the [Workspace]); the data and settings are the app's. */
-class TabModel(val navigator: Navigator = Navigator()) {
+class TabModel(
+    val navigator: Navigator = Navigator(),
+    /** An incognito tab: always incognito, whatever the app-wide switch says, for as long as it is open. The flag travels with the tab. */
+    val incognito: Boolean = false,
+) {
+    /** An incognito tab's view of the app's services, made when it first shows. */
+    var incognitoServices: AppServices? = null
     val id: Long = nextId.getAndIncrement()
     /** This tab's player, like a browser tab's own media: created on first use, released when the tab closes. Null in tests / without a factory. */
     var player: com.greenaltambe.vela.ui.nav.TabPlayer? = null
@@ -52,6 +62,8 @@ class WindowModel(val id: Int, first: List<TabModel>, val state: WindowState) {
  */
 class Workspace(
     private val firstSize: DpSize, private val firstPosition: WindowPosition, firstPlacement: WindowPlacement,
+    /** The app-wide incognito switch (null in tests that do not need it). */
+    val incognito: IncognitoSwitch? = null,
     /** Makes the player of a new tab (null: tabs have none, as in tests). */
     private val playerFor: (TabModel) -> com.greenaltambe.vela.ui.nav.TabPlayer? = { null },
 ) {
@@ -60,7 +72,16 @@ class Workspace(
     /** The window the user used last: where a link, Ctrl+T from the media keys or a second launch lands. */
     var focused: WindowModel? by mutableStateOf(null)
 
-    init { open(listOf(TabModel()), firstSize, firstPosition, firstPlacement) }
+    init {
+        open(listOf(TabModel()), firstSize, firstPosition, firstPlacement)
+        // The app-wide switch reaches every ordinary tab, shown or not; incognito tabs are as they were either way.
+        incognito?.listen(object : IncognitoSwitch.Listener {
+            override fun beforeOn() = ordinaryTabs().forEach { incognitoPages(it.navigator, it.homeFeed).beforeOn() }
+            override fun beforeOff() = ordinaryTabs().forEach { incognitoPages(it.navigator, it.homeFeed).beforeOff() }
+        })
+    }
+
+    private fun ordinaryTabs() = allTabs().filter { !it.incognito }
 
     fun open(tabs: List<TabModel>, size: DpSize = firstSize, position: WindowPosition = WindowPosition.PlatformDefault, placement: WindowPlacement = WindowPlacement.Floating): WindowModel {
         tabs.forEach { if (it.player == null) it.player = playerFor(it) }
@@ -76,10 +97,24 @@ class Workspace(
 
     fun activeNavigator(): Navigator? = (focused ?: windows.firstOrNull())?.selected?.navigator
 
-    fun newTab(window: WindowModel, at: Int = window.tabs.size): TabModel {
-        val tab = TabModel().also { it.player = playerFor(it) }
+    fun newTab(window: WindowModel, at: Int = window.tabs.size, incognito: Boolean = false): TabModel {
+        val tab = TabModel(incognito = incognito).also { it.player = playerFor(it) }
         window.tabs.add(at.coerceIn(0, window.tabs.size), tab); window.selected = tab
         return tab
+    }
+
+    /** "Open in incognito tab": a new incognito tab beside the one in front, on [video]. */
+    fun openIncognito(window: WindowModel, video: VideoSummary): TabModel =
+        newTab(window, window.indexOf(window.selected) + 1, incognito = true).also { it.navigator.push(Route.Video(video)) }
+
+    /**
+     * "Open normally" (a video that incognito could not play): the app-wide switch goes off, and a video from an incognito tab opens in an ordinary tab of its own,
+     * since that tab stays incognito.
+     */
+    fun openNormally(window: WindowModel, from: TabModel, video: VideoSummary) {
+        incognito?.set(false)
+        if (from.incognito) newTab(window, window.indexOf(from) + 1).navigator.push(Route.Video(video))
+        else from.navigator.replaceWithVideo(video)
     }
 
     /** Closes a tab; the last one of a window closes the window. Returns true when no window is left. */

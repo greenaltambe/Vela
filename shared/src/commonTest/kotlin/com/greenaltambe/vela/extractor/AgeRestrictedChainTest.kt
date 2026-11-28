@@ -91,6 +91,14 @@ class AgeRestrictedChainTest {
         assertTrue("The account also failed" in e.message)
     }
 
+    @Test fun theAccountsOwnMessageIsShortAndNeverCutInsideAWord() = runTest {
+        suspend fun said(message: String) = assertIs<TiersFailed>(chain(ytDlpFails(), account = StubExtractor(ExtractorError.ParseFailure(message))).failure()).message
+        val noFormat = said("ERROR: [youtube] v: Requested format is not available. Use --list-formats for a list of available formats")
+        assertTrue("The account also failed (no playable format)." in noFormat, noFormat)
+        val long = said("ERROR: [youtube] v: " + "something unexpected happened ".repeat(6))
+        assertTrue("The account also failed (something unexpected happened something unexpected happened something…)." in long, long)
+    }
+
     /** Android today: no yt-dlp, no account tier. The message must say there is no anonymous path. */
     @Test fun androidShapeSaysNoAnonymousPathExists() = runTest {
         val e = assertIs<TiersFailed>(chain(ytDlp = null, accountTier = false).failure())

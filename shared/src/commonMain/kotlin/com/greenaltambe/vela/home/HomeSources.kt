@@ -21,6 +21,8 @@ class HomeSources(private val services: AppServices) {
      * network or a tier handing over); an answer that is simply empty is not retried.
      */
     suspend fun load(shelf: HomeShelf, dismissed: HomeDismissed): ShelfData? {
+        // Incognito asks YouTube for nothing that is derived from this device's history.
+        if (services.isPrivate && shelf in FROM_HISTORY) return null
         suspend fun once(): Result<ShelfData?> = runCatching {
             when (shelf) {
                 HomeShelf.CONTINUE -> null              // read from the watch history by the screen (it is local and instant)
@@ -36,7 +38,10 @@ class HomeSources(private val services: AppServices) {
         return data?.let { it.copy(videos = it.videos.withoutDismissed(dismissed)) }?.takeIf { it.videos.isNotEmpty() }
     }
 
-    private companion object { const val RETRY_AFTER_MS = 1_500L }
+    private companion object {
+        const val RETRY_AFTER_MS = 1_500L
+        val FROM_HISTORY = setOf(HomeShelf.BECAUSE, HomeShelf.CHANNELS, HomeShelf.INTERESTS)
+    }
 
     /** The newest uploads of the subscribed channels: what the feed already holds; an empty feed is filled once first. */
     private suspend fun subscriptions(): ShelfData? {
@@ -97,5 +102,5 @@ class HomeSources(private val services: AppServices) {
     }
 
     /** The topics shown as chips: the same words the interests shelf searches. */
-    fun topics(): List<String> = topKeywords(services.history.recent(150).map { it.title }, n = 3)
+    fun topics(): List<String> = if (services.isPrivate) emptyList() else topKeywords(services.history.recent(150).map { it.title }, n = 3)
 }

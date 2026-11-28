@@ -141,6 +141,8 @@ class DeArrow(
     private val settings: SettingsResolver,
     private val log: ModuleLog,
     private val clock: Clock = Clock.System,
+    /** Incognito: nothing is submitted. */
+    private val isPrivate: () -> Boolean = { false },
 ) : FeatureModule {
     override val id = "dearrow"
     override val enabledSetting = Settings.deArrowEnabled
@@ -216,6 +218,7 @@ class DeArrow(
 
     /** Suggests the frame at [timestampMs] as the thumbnail. Only called after the viewer has confirmed. */
     suspend fun submitThumbnail(videoId: String, timestampMs: Long, videoDurationMs: Long, userId: String): ApiResult {
+        if (isPrivate()) return ApiResult.Failed(com.greenaltambe.vela.core.http.FailureKind.REJECTED, null, "Not available in incognito")
         val body = buildJsonObject {
             put("videoID", videoId)
             put("userID", userId)

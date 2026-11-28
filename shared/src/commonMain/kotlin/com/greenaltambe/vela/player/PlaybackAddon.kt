@@ -25,6 +25,9 @@ interface PlaybackAddon {
 
     fun onPlayerState(state: PlayerState) {}
 
+    /** The app is about to turn incognito while this video is on: whatever is still owed about the viewing is sent now, and nothing after. */
+    fun onPrivate() {}
+
     /** The session was stopped. */
     fun onStop() {}
 }

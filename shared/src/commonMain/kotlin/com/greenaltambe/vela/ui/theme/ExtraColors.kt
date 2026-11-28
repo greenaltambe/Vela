@@ -9,7 +9,8 @@ import androidx.compose.ui.graphics.luminance
 
 /**
  * Colours Material has no role for: the seek-bar markers (one per SponsorBlock category), and what is drawn over video (icons and text on
- * the picture, the dimming behind them, the letterbox). They do not change with light and dark: video is video.
+ * the picture, the dimming behind them, the letterbox). They do not change with light and dark: video is video. Incognito's violet is the
+ * same in every theme too, so it is recognised and never glares (the scheme's inverse colours are near white in a dark theme).
  */
 data class ExtraColorTokens(
     val markers: Map<String, Color>,
@@ -18,6 +19,13 @@ data class ExtraColorTokens(
     val mediaBackground: Color = Color(0xFF000000),
     /** The white-hot middle of the Lightning seek bar: its bolt, sparks and head burn from the accent colour towards this. */
     val lightningCore: Color = Color(0xFFFFFFFF),
+    /** What marks incognito: the selected tab, the bar, the ring in place of the account's picture. */
+    val incognito: Color = Color(0xFF5B46A0),
+    /** An incognito tab that is not the one showing. */
+    val incognitoDim: Color = Color(0xFF3B3159),
+    val onIncognito: Color = Color(0xFFF5F1FF),
+    /** A button on [incognito] (the bar's Exit). */
+    val incognitoAccent: Color = Color(0xFFE0D4FF),
 ) {
     companion object {
         val Default = ExtraColorTokens(
@@ -50,6 +58,10 @@ object ExtraColors {
     val lightningCore: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.lightningCore
     val mediaScrim: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.mediaScrim
     val mediaBackground: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.mediaBackground
+    val incognito: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.incognito
+    val incognitoDim: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.incognitoDim
+    val onIncognito: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.onIncognito
+    val incognitoAccent: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.incognitoAccent
     val activeOnMedia: Color @Composable @ReadOnlyComposable get() = mediaAccentFor(MaterialTheme.colorScheme, LocalMediaAccent.current)
     /** The tick of a chapter on the seek bar: the page's text colour, so it shows on either theme. */
     val chapterMarker: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onBackground

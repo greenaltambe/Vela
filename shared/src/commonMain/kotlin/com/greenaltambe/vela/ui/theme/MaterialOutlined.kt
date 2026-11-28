@@ -72,6 +72,7 @@ import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.VolumeUp
@@ -138,6 +139,7 @@ internal object MaterialOutlined {
             "link" to Icons.Outlined.Link,
             "cloud" to Icons.Outlined.Cloud,
             "visibility" to Icons.Outlined.Visibility,
+            "incognito" to Icons.Outlined.VisibilityOff,
             "bolt" to Icons.Outlined.Bolt,
             "explore" to Icons.Outlined.Explore,
             "skipNext" to Icons.Outlined.SkipNext,

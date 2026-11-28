@@ -1,5 +1,8 @@
 package com.greenaltambe.vela.ui.player
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -123,6 +126,8 @@ fun PlayerView(
     onClose: (() -> Unit)? = null,
     /** Ends the active account's pause (the caller owns the governor); null when there is nothing to end. PlayerView asks first, then retries. */
     tryAccountNow: (() -> Unit)? = null,
+    /** Incognito only: a video that would not play can be opened outside it. Never done without a tap. */
+    openNormally: (() -> Unit)? = null,
     /** One line shown under the spinner while resolving takes long (see [resolveNote]); null shows nothing. */
     resolvingNote: String? = null,
     /** Opens Settings (the age-restricted switch lives there); null hides the button. */
@@ -353,40 +358,54 @@ fun PlayerView(
         if (resolving && failed == null && resolvingNote != null && controlsEnabled) Text(resolvingNote, Modifier.align(Alignment.BottomCenter).padding(Spacing.gutter).testTag("player.resolvingNote"), color = onMedia, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
 
         if (failed != null && controlsEnabled) {
-            Column(Modifier.align(Alignment.Center).padding(Spacing.md), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // The poster behind can be any picture: a scrim keeps the message and its buttons readable.
+            Box(Modifier.matchParentSize().background(ExtraColors.mediaScrim.copy(alpha = 0.78f)).testTag("player.errorScrim"))
+            // Clear of the back and close buttons; the buttons share a line, so the small portrait player has room for the whole message.
+            Column(Modifier.align(Alignment.Center).padding(start = Spacing.md, end = Spacing.md, top = if (onBack != null || onClose != null) Spacing.minTouch else Spacing.sm, bottom = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 val tiersFailed = failed.extractorError as? com.greenaltambe.vela.extractor.TiersFailed
                 val needsSignIn = failed.extractorError?.reason == com.greenaltambe.vela.extractor.FailureReason.SIGN_IN_REQUIRED
+                val ageDisabled = failed.extractorError is com.greenaltambe.vela.extractor.ExtractorError.AgeRestrictedDisabled
                 val uri = androidx.compose.ui.platform.LocalUriHandler.current
                 var confirmingTry by remember { mutableStateOf(false) }
-                if (failed.extractorError is com.greenaltambe.vela.extractor.ExtractorError.AgeRestrictedDisabled) {
-                    Text(com.greenaltambe.vela.extractor.ExtractorError.AgeRestrictedDisabled.MESSAGE, color = onMedia, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.testTag("player.error"))
-                    if (openAgeSetting != null) OutlinedButton(onClick = openAgeSetting, modifier = Modifier.testTag("player.openAgeSetting")) { Text("Open setting", maxLines = 1) }
-                    OutlinedButton(onClick = { runCatching { uri.openUri("https://www.youtube.com/watch?v=${video.id}") } }, modifier = Modifier.testTag("player.openInBrowser")) { Text("Open in browser", maxLines = 1) }
-                } else if (tiersFailed != null) {
-                    // Says which tiers failed and why, and what the account did; the buttons are the actions that can change the outcome.
-                    Text(tiersFailed.message, color = onMedia, style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.testTag("player.error"))
-                    if (tiersFailed.account == com.greenaltambe.vela.extractor.AccountStatus.PAUSED && tryAccountNow != null) {
-                        OutlinedButton(onClick = { confirmingTry = true }, modifier = Modifier.testTag("player.tryAccountNow")) { Text("Try account now", maxLines = 1) }
+                Text(
+                    when {
+                        ageDisabled -> com.greenaltambe.vela.extractor.ExtractorError.AgeRestrictedDisabled.MESSAGE
+                        // Says which tiers failed and why, and what the account did; the buttons are the actions that can change the outcome.
+                        tiersFailed != null -> tiersFailed.message
+                        // Retrying cannot help: YouTube wants a signed-in viewer (age limit or bot check). Say so once, and offer the browser.
+                        needsSignIn -> "YouTube only plays this video to a signed-in viewer (age limit or bot check). Vela could not use an account for it. Retrying will not change that."
+                        else -> failed.message
+                    },
+                    // A long message gives up its last lines before a button is pushed out of the picture.
+                    modifier = Modifier.weight(1f, fill = false).testTag("player.error"),
+                    color = onMedia, style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                    maxLines = 8, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    val action: @Composable (String, String, () -> Unit) -> Unit = { label, tag, onClick ->
+                        OutlinedButton(onClick, Modifier.testTag(tag), colors = ButtonDefaults.outlinedButtonColors(contentColor = onMedia), border = BorderStroke(1.dp, onMedia.copy(alpha = 0.7f))) { Text(label, maxLines = 1) }
                     }
-                    OutlinedButton(onClick = { runCatching { uri.openUri("https://www.youtube.com/watch?v=${video.id}") } }, modifier = Modifier.testTag("player.openInBrowser")) { Text("Open in browser", maxLines = 1) }
-                    if (confirmingTry) androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { confirmingTry = false },
-                        title = { Text("Try the account now?") },
-                        text = { Text("The pause protects the account. Trying early sends one request; if Google pushes back again the pause gets longer.") },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmingTry = false; tryAccountNow?.invoke(); session.start(video.id, video) }, modifier = Modifier.testTag("player.tryAccountNowConfirm")) { Text("Try now") } },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmingTry = false }) { Text("Keep paused") } },
-                    )
-                } else if (needsSignIn) {
-                    // Retrying cannot help: YouTube wants a signed-in viewer (age limit or bot check). Say so once, and offer the browser.
-                    Text(
-                        "YouTube only plays this video to a signed-in viewer (age limit or bot check). Vela could not use an account for it. Retrying will not change that.",
-                        color = onMedia, style = MaterialTheme.typography.bodyMedium, maxLines = 5, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.testTag("player.error"),
-                    )
-                    OutlinedButton(onClick = { runCatching { uri.openUri("https://www.youtube.com/watch?v=${video.id}") } }, modifier = Modifier.testTag("player.openInBrowser")) { Text("Open in browser", maxLines = 1) }
-                } else {
-                    Text(failed.message, color = onMedia, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.testTag("player.error"))
-                    OutlinedButton(onClick = { session.start(video.id, video) }, modifier = Modifier.testTag("player.retry")) { Text("Retry", maxLines = 1) }
+                    val browser = { runCatching { uri.openUri("https://www.youtube.com/watch?v=${video.id}") }; Unit }
+                    if (ageDisabled) {
+                        if (openAgeSetting != null) action("Open setting", "player.openAgeSetting", openAgeSetting)
+                        action("Open in browser", "player.openInBrowser", browser)
+                    } else if (tiersFailed != null) {
+                        if (tiersFailed.account == com.greenaltambe.vela.extractor.AccountStatus.PAUSED && tryAccountNow != null) action("Try account now", "player.tryAccountNow") { confirmingTry = true }
+                        action("Open in browser", "player.openInBrowser", browser)
+                    } else if (needsSignIn) {
+                        action("Open in browser", "player.openInBrowser", browser)
+                    } else {
+                        action("Retry", "player.retry") { session.start(video.id, video) }
+                    }
+                    if (openNormally != null) action("Open normally", "player.openNormally", openNormally)
                 }
+                if (confirmingTry) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { confirmingTry = false },
+                    title = { Text("Try the account now?") },
+                    text = { Text("The pause protects the account. Trying early sends one request; if Google pushes back again the pause gets longer.") },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmingTry = false; tryAccountNow?.invoke(); session.start(video.id, video) }, modifier = Modifier.testTag("player.tryAccountNowConfirm")) { Text("Try now") } },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmingTry = false }) { Text("Keep paused") } },
+                )
             }
         }
 
@@ -425,7 +444,7 @@ fun PlayerView(
     }
 
         AnimatedVisibility(showControls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(ExtraColors.mediaScrim.copy(alpha = 0.35f))) {
+            Box(Modifier.fillMaxSize().background(ExtraColors.mediaScrim.copy(alpha = if (failed == null) 0.35f else 0f))) {
                 // In fullscreen the controls keep clear of the screen's edges (a phone's rounded corners and bezel swallow anything flush against them).
                 Box(Modifier.fillMaxSize().then(if (fullscreen) Modifier.padding(horizontal = Spacing.gutter * 1.5f, vertical = Spacing.md) else Modifier)) {
                 // Top: back.
@@ -438,7 +457,7 @@ fun PlayerView(
                     }
                     // The small portrait player keeps its top bar to three things (back, captions, settings); quality, speed, soundtrack and the
                     // sleep timer live one tap away in the settings sheet (the bottom of the picture is for the time, chapter and seek bar).
-                    if (compact) {
+                    if (compact && failed == null) {
                         Box(Modifier.weight(1f))
                         captionsButton()
                         castButton()
@@ -449,8 +468,8 @@ fun PlayerView(
                 // Centre: previous video, play / pause, next video (seeking is the double tap).
                 // In the small portrait player the seek bar and the buttons share little height: the buttons sit higher and smaller so a press on
                 // pause can never land on the seek bar.
-                // While buffering the spinner takes the centre; the buttons would be drawn on top of it.
-                if (active && !buffering) Row(Modifier.align(Alignment.Center).offset(y = if (compact) (-8).dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) Spacing.lg else Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                // While buffering the spinner takes the centre, and after a failure the message does; the buttons would be drawn on top of them.
+                if (active && !buffering && failed == null) Row(Modifier.align(Alignment.Center).offset(y = if (compact) (-8).dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) Spacing.lg else Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                     ControlButton({ touch(); onPrevious?.invoke() }, enabled = onPrevious != null, size = if (fullscreen) PlayerButtonSizes.transportFullscreen else PlayerButtonSizes.transportCompact, pressShift = (-5).dp, modifier = Modifier.testTag("player.previous")) { Icon(AppIcons.skipPrevious, "Previous video", tint = onMedia.copy(alpha = if (onPrevious != null) 1f else 0.35f)) }
                     ControlButton({ touch(); if (playing) session.pause() else session.play() }, size = if (fullscreen) PlayerButtonSizes.playFullscreen else PlayerButtonSizes.playCompact, haptic = if (playing) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON, modifier = Modifier.testTag("player.playPause")) {
                         SwapIcon(if (playing) AppIcons.pause else AppIcons.play, if (playing) "Pause" else "Play", onMedia, Modifier.size(40.dp))
@@ -462,7 +481,8 @@ fun PlayerView(
                 // In the small portrait player the whole block sits 8 dp lower, so the seek bar lies near the picture's bottom edge (as in YouTube) and the
                 // time/chapter pills have the room above it, clear of the play buttons. Not lower: the thumb grows to about 13 dp while held, and what
                 // lies below the picture is cut off.
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Spacing.xs).then(if (compact) Modifier.offset(y = 8.dp) else Modifier)) {
+                // The small player has no room for a seek bar under a failure's message, and nothing to seek in.
+                if (failed == null || !compact) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Spacing.xs).then(if (compact) Modifier.offset(y = 8.dp) else Modifier)) {
                     val shown = preview?.let { (it * duration).toLong() } ?: position
                     // The time and the chapter are two quiet pills on one line (the way YouTube shows them), the fullscreen button at the far end.
                     val pill = Modifier.clip(CircleShape).background(ExtraColors.mediaScrim.copy(alpha = 0.30f))

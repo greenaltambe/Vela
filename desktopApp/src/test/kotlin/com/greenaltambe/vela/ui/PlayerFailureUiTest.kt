@@ -6,10 +6,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.core.settings.InMemorySettingsStore
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.data.JvmDatabaseDriverFactory
@@ -79,6 +84,23 @@ class PlayerFailureUiTest {
             onNodeWithTag("player.openInBrowser", useUnmergedTree = true).assertIsDisplayed()
             assertTrue(runCatching { onNodeWithTag("player.tryAccountNow", useUnmergedTree = true).assertIsDisplayed() }.isFailure, "$status must not offer Try now")
         }
+    }
+
+    @Test fun aLongMessageOnAPhoneSizedPlayerKeepsEveryButtonInsideThePicture() = runDesktopComposeUiTest(360, 640) {
+        val long = "Sign-in required: anonymous tiers failed — NewPipe (sign-in required), alt client (sign-in required), yt-dlp (sign-in required). The account also failed (no playable format). ".repeat(3)
+        val (s, host) = session(TiersFailed(long, emptyList(), AccountStatus.PAUSED, "account cooling down until 09:25 UTC", false, emptyList()))
+        setContent { PlayerView(host, FakeData.videos[0], emptyList(), emptyList(), tryAccountNow = { }, onBack = { }) }
+        s.start("v01", FakeData.videos[0]); waitUntil(timeoutMillis = 5_000) { s.state.value is com.greenaltambe.vela.player.SessionState.Failed }; waitForIdle()
+        val picture = onNodeWithTag("player.view", useUnmergedTree = true).getBoundsInRoot()
+        for (tag in listOf("player.error", "player.tryAccountNow", "player.openInBrowser")) {
+            val b = onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+            assertTrue(b.top >= picture.top && b.bottom <= picture.bottom, "$tag $b is outside $picture")
+        }
+        onNodeWithTag("player.errorScrim", useUnmergedTree = true).assertIsDisplayed()
+        for (tag in listOf("player.playPause", "player.seek", "player.settings")) onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+        val back = onNodeWithTag("player.back", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(onNodeWithTag("player.error", useUnmergedTree = true).getBoundsInRoot().top >= back.bottom - 8.dp, "the message runs into Back")
+        System.getenv("VELA_SHOT")?.let { javax.imageio.ImageIO.write(onRoot(useUnmergedTree = true).captureToImage().toAwtImage(), "png", java.io.File(it)) }
     }
 
     @Test fun ageRestrictedDisabledShowsTheClearMessageAndAButtonToTheSetting() = runDesktopComposeUiTest(800, 600) {

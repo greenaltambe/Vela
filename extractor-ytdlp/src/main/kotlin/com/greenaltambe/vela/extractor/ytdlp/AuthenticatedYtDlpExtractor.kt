@@ -24,6 +24,9 @@ class AccountCookies(val accountId: String, val label: String, val jar: CookieJa
  *
  * Measured (docs/reports/13-accounts.md): with cookies and a JS runtime, an age-restricted video that is unplayable
  * anonymously returns its formats; without a JS runtime yt-dlp returns storyboards only, which this reports as Unplayable.
+ *
+ * @param noFormatsArgs flags used instead of [extraArgs] for one more try when a video's request found no format at all
+ * (a YouTube client that is given images only for that video, docs/reports/174). Null: no second try.
  */
 class AuthenticatedYtDlpExtractor(
     private val account: () -> AccountCookies?,
@@ -33,14 +36,29 @@ class AuthenticatedYtDlpExtractor(
     private val runner: ProcessRunner = SystemProcessRunner(),
     private val binary: () -> String = { "yt-dlp" },
     private val extraArgs: () -> List<String> = { emptyList() },
+    noFormatsArgs: (() -> List<String>)? = null,
 ) : Extractor {
     private val lock = Mutex()
     @Volatile private var cookieFile: File? = null
 
-    private val inner = YtDlpExtractor(
+    private fun ytDlp(args: () -> List<String>) = YtDlpExtractor(
         runner = runner, binary = binary,
-        extraArgs = { extraArgs() + (cookieFile?.let { listOf("--cookies", it.path) } ?: emptyList()) },
+        extraArgs = { args() + (cookieFile?.let { listOf("--cookies", it.path) } ?: emptyList()) },
     )
+
+    private val inner = ytDlp(extraArgs)
+    private val second = noFormatsArgs?.let(::ytDlp)
+
+    /** [call] with the usual arguments, and once more with [noFormatsArgs] when yt-dlp found nothing to select. */
+    private suspend fun <T> withSecondTry(call: suspend (Extractor) -> ExtractorResult<T>, adjust: (T) -> T = { it }): ExtractorResult<T> =
+        withAccount(CallKind.PLAYBACK) { first ->
+            val result = call(first)
+            if (second == null || result !is ExtractorResult.Failure || NO_FORMATS !in result.error.message) return@withAccount result
+            when (val retried = call(second)) {
+                is ExtractorResult.Success -> ExtractorResult.Success(adjust(retried.value))
+                is ExtractorResult.Failure -> retried
+            }
+        }
 
     private suspend fun <T> withAccount(kind: CallKind = CallKind.BROWSE, call: suspend (Extractor) -> ExtractorResult<T>): ExtractorResult<T> {
         val acct = account() ?: return ExtractorResult.Failure(ExtractorError.TierUnavailable("No signed-in account"))
@@ -83,8 +101,8 @@ class AuthenticatedYtDlpExtractor(
 
     override val capabilities get() = inner.capabilities
     override suspend fun search(query: String, continuation: String?) = withAccount { it.search(query, continuation) }
-    override suspend fun videoInfo(videoId: String) = withAccount(CallKind.PLAYBACK) { it.videoInfo(videoId) }
-    override suspend fun streams(videoId: String) = withAccount(CallKind.PLAYBACK) { it.streams(videoId) }
+    override suspend fun videoInfo(videoId: String) = withSecondTry({ it.videoInfo(videoId) })
+    override suspend fun streams(videoId: String) = withSecondTry({ it.streams(videoId) }, { it.withoutEmbeddedPlayerUrls() })
     override suspend fun channel(channelId: String) = withAccount { it.channel(channelId) }
     override suspend fun channelVideos(channelId: String, continuation: String?) = withAccount { it.channelVideos(channelId, continuation) }
     override suspend fun comments(videoId: String, sort: CommentSort, continuation: String?) = withAccount { it.comments(videoId, sort, continuation) }
@@ -98,4 +116,22 @@ class AuthenticatedYtDlpExtractor(
     override suspend fun playlistVideos(playlistId: String, continuation: String?) = withAccount { it.playlistVideos(playlistId, continuation) }
     override suspend fun playlistPage(playlistId: String, continuation: String?) = withAccount { it.playlistPage(playlistId, continuation) }
     override suspend fun recentUploads(channelId: String) = withAccount { it.recentUploads(channelId) }
+}
+
+private const val NO_FORMATS = "Requested format is not available"
+
+/**
+ * For a signed-in account, plain URLs of the embedded player answer 403 past about 1 MiB without a PO token
+ * (docs/reports/65), so they are dropped and the HLS manifest plays instead. Without a manifest they are all there is, and stay.
+ */
+internal fun StreamSet.withoutEmbeddedPlayerUrls(): StreamSet {
+    if (hlsUrl == null) return this
+    fun embedded(url: String) = StreamUrls.queryParam(url, "c") == "WEB_EMBEDDED_PLAYER"
+    val video = videoStreams.filterNot { embedded(it.url) }
+    val audio = audioStreams.filterNot { embedded(it.url) }
+    if (video.size == videoStreams.size && audio.size == audioStreams.size) return this
+    return copy(
+        videoStreams = video, audioStreams = audio,
+        expiresAt = (video.map { it.url } + audio.map { it.url }).mapNotNull(StreamUrls::expiryOf).minOrNull(),
+    )
 }

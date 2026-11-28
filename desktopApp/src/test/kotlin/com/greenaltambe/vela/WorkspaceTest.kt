@@ -4,6 +4,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
+import com.greenaltambe.vela.core.settings.InMemorySettingsStore
+import com.greenaltambe.vela.extractor.VideoSummary
+import com.greenaltambe.vela.privacy.IncognitoSwitch
+import com.greenaltambe.vela.ui.nav.Route
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -109,5 +113,48 @@ class WorkspaceTest {
     @Test fun libmpvHintNamesTheRightPackageManager() {
         assertTrue("dnf" in libmpvInstallHint("ID=fedora\n", "Linux")); assertTrue("apt" in libmpvInstallHint("ID=ubuntu\nID_LIKE=debian\n", "Linux"))
         assertTrue("pacman" in libmpvInstallHint("ID=arch\n", "Linux")); assertTrue("libmpv" in libmpvInstallHint("ID=gentoo\n", "Linux"))
+    }
+
+    // ---- incognito ----
+
+    private fun switched() = IncognitoSwitch(InMemorySettingsStore()).let { it to Workspace(DpSize(800.dp, 600.dp), WindowPosition.PlatformDefault, WindowPlacement.Floating, incognito = it) }
+    private val video = VideoSummary("v1", "Title", "UC", "C")
+
+    @Test fun openInIncognitoTabMakesAnIncognitoTabBesideTheOneInFront() {
+        val (_, ws) = switched(); val w = ws.windows[0]; val first = w.selected; val last = ws.newTab(w); w.select(first)
+        val tab = ws.openIncognito(w, video)
+        assertTrue(tab.incognito); assertSame(tab, w.selected); assertEquals(listOf(first, tab, last), w.tabs.toList())
+        assertFalse(first.incognito)
+        assertFalse(ws.newTab(w).incognito, "Ctrl+T always opens an ordinary tab")
+    }
+
+    @Test fun theIncognitoFlagTravelsWithTheTab() {
+        val (_, ws) = switched(); val w = ws.windows[0]
+        val tab = ws.newTab(w, incognito = true)
+        val other = ws.tearOff(tab, w, 10, 10)!!
+        assertTrue(other.tabs.single().incognito)
+        ws.moveTab(tab, other, w, 0)
+        assertTrue(w.tabs[0].incognito)
+    }
+
+    @Test fun turningTheSwitchOffResetsOnlyTheOrdinaryTabsThatSawIt() {
+        val (switch, ws) = switched(); val w = ws.windows[0]
+        val untouched = w.tabs[0]; untouched.navigator.push(Route.Library)
+        val seen = ws.newTab(w); val own = ws.newTab(w, incognito = true); own.navigator.push(Route.Library)
+        switch.set(true)
+        seen.navigator.touchedIncognito = true // as its shell does while it shows
+        seen.navigator.push(Route.Search("private words"))
+        switch.set(false)
+        assertEquals(Route.Home, seen.navigator.current); assertFalse(seen.navigator.canGoBack)
+        assertEquals(Route.Library, untouched.navigator.current)
+        assertEquals(Route.Library, own.navigator.current); assertTrue(own.incognito)
+    }
+
+    @Test fun openNormallyFromAnIncognitoTabOpensAnOrdinaryOne() {
+        val (switch, ws) = switched(); val w = ws.windows[0]
+        val own = ws.openIncognito(w, video)
+        switch.set(true)
+        ws.openNormally(w, own, video)
+        assertFalse(switch.on); assertFalse(w.selected.incognito); assertTrue(own in w.tabs)
     }
 }

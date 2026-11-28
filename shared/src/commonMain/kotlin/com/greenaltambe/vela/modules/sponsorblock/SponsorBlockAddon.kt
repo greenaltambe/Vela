@@ -45,6 +45,8 @@ class SponsorBlockAddon(
     private val clock: Clock = Clock.System,
     /** The active account: each account submits under its own private id, so two accounts can never be linked through SponsorBlock. */
     private val accountId: () -> String = { com.greenaltambe.vela.data.LOCAL_ACCOUNT },
+    /** Incognito: nothing is submitted (a submission carries this install's private id). */
+    private val isPrivate: () -> Boolean = { false },
 ) : PlaybackAddon, FeatureModule {
     override val id = "sponsorblock"
     override val enabledSetting = Settings.sponsorBlockEnabled
@@ -125,6 +127,7 @@ class SponsorBlockAddon(
      * triggered by playback.
      */
     suspend fun submit(category: SegmentCategory, startMs: Long, endMs: Long, videoDurationMs: Long): SubmitOutcome {
+        if (isPrivate()) return SubmitOutcome.Failed("Not available in incognito")
         val id = videoId ?: return SubmitOutcome.Failed("No video is playing")
         if (category != SegmentCategory.POI_HIGHLIGHT && endMs <= startMs) return SubmitOutcome.Failed("The end must be after the start")
         val result = api.submit(id, startMs, if (category == SegmentCategory.POI_HIGHLIGHT) startMs else endMs, category, userId(), videoDurationMs)

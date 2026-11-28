@@ -94,6 +94,8 @@ class ShortsFeedStore {
     /** What playing a Short found out about it (a listing may name no channel, or no title), by video id. */
     val lookedUp = androidx.compose.runtime.mutableStateMapOf<String, com.greenaltambe.vela.player.MediaInfo>()
     var feed: ShortsFeed? = null
+
+    fun clear() { madeFor = null; shorts = videoPagedList(); page = 0; lookedUp.clear(); feed = null }
 }
 
 /** A channel Shorts can be taken from: its id, name and picture. */
@@ -188,7 +190,7 @@ fun ShortsScreen(
 ) {
     val revision by services.settings.revision.collectAsState()
     val region = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion) }
-    val madeFor = "${services.accounts.active.value.id}|$region"
+    val madeFor = "${services.accounts.active.value.id}|$region|${services.isPrivate}"
     // Another account or region is another feed: the page starts afresh, and an answer still on its way for the old one is dropped.
     androidx.compose.runtime.key(madeFor, start?.id) { ShortsPages(services, navigator, modifier, start, following, stayOnChannel, fromYouTubeRow, madeFor) }
 }
@@ -412,7 +414,7 @@ private fun ShortsPages(
                 val live = current && (sessionState as? SessionState.Ready)?.videoId == v.id
                 val votes = remember(rydRevision, v.id) { services.modules.ryd.cached(v.id) }
                 fun rate(target: VideoRating) {
-                    if (!canRate) { note = "Sign in to rate videos"; return }
+                    if (!canRate) { note = if (services.isPrivate) "Rating is not available in incognito" else "Sign in to rate videos"; return }
                     val (wasLiked, wasDisliked) = (liked[v.id] == true) to (disliked[v.id] == true)
                     liked[v.id] = target == VideoRating.LIKE; disliked[v.id] = target == VideoRating.DISLIKE
                     scope.launch { val r = services.actions!!.rate(v.id, target); (r as? ActionResult.Queued)?.let { note = it.message }; (r as? ActionResult.Failed)?.let { liked[v.id] = wasLiked; disliked[v.id] = wasDisliked; note = "Could not rate: ${it.message}" } ?: services.playlistService.noteRating(v, target) }

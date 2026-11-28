@@ -97,6 +97,50 @@ class AuthenticatedYtDlpExtractorTest {
         assertIs<ExtractorError.TierUnavailable>(third); assertEquals(2, runner.commands.size)
     }
 
+    private val noFormats = "ERROR: [youtube] v: Requested format is not available. Use --list-formats for a list of available formats"
+
+    private fun twoTries(runner: ProcessRunner) = AuthenticatedYtDlpExtractor(
+        { AccountCookies("a1", "google:a1", jar()) }, GovernorRegistry(limits = { GovernorLimits(minSpacingMs = 0) }), { _, _ -> }, dir, runner,
+        extraArgs = { listOf("first-client") }, noFormatsArgs = { listOf("second-client") },
+    )
+
+    @Test fun noFormatsIsTriedOnceMoreWithTheOtherArguments() = runTest {
+        for (call in listOf<suspend (Extractor) -> ExtractorResult<*>>({ it.streams("v") }, { it.videoInfo("v") })) {
+            val runner = FakeRunner { cmd -> if ("first-client" in cmd) ProcessOutput(1, "", noFormats) else ProcessOutput(0, stdout, "") }
+            assertIs<ExtractorResult.Success<*>>(call(twoTries(runner)))
+            assertEquals(2, runner.commands.size)
+            assertTrue("second-client" in runner.commands[1] && "first-client" !in runner.commands[1])
+            assertTrue("--cookies" in runner.commands[1], "the second try is still the account's")
+            assertEquals(0, dir.listFiles()!!.size)
+        }
+    }
+
+    @Test fun thereIsNoThirdTry() = runTest {
+        val runner = FakeRunner.failing(1, noFormats)
+        assertIs<ExtractorResult.Failure>(twoTries(runner).streams("v"))
+        assertEquals(2, runner.commands.size)
+    }
+
+    @Test fun successAndOtherFailuresAreNotTriedAgain() = runTest {
+        for (runner in listOf(FakeRunner.ok(stdout), FakeRunner.failing(1, "ERROR: [youtube] v: Video unavailable"))) {
+            twoTries(runner).streams("v")
+            assertEquals(1, runner.commands.size)
+        }
+        val without = FakeRunner.failing(1, noFormats)
+        tier({ AccountCookies("a1", "google:a1", jar()) }, { _, _ -> }, dir, without).streams("v")
+        assertEquals(1, without.commands.size, "no second arguments, no second try")
+    }
+
+    @Test fun embeddedPlayerUrlsAreDroppedOnlyWhenAManifestCanPlayInstead() {
+        fun video(client: String, expire: Int) = VideoStream("https://r.example/videoplayback?expire=$expire&c=$client", "video/mp4", "avc1", 1, 640, 360, 30, true)
+        val set = StreamSet(videoStreams = listOf(video("WEB_EMBEDDED_PLAYER", 100), video("TVHTML5", 200)), audioStreams = emptyList(), hlsUrl = "https://m.example/index.m3u8")
+        val kept = set.withoutEmbeddedPlayerUrls()
+        assertEquals(listOf(set.videoStreams[1]), kept.videoStreams)
+        assertEquals(kotlin.time.Instant.fromEpochSeconds(200), kept.expiresAt)
+        val noManifest = set.copy(hlsUrl = null)
+        assertEquals(noManifest, noManifest.withoutEmbeddedPlayerUrls())
+    }
+
     @Test fun cookieValuesNeverAppearOnTheCommandLineAndAnonymousCallsHaveNoCookiesFlag() = runTest {
         val authRunner = FakeRunner.ok(stdout)
         AuthenticatedYtDlpExtractor({ AccountCookies("a1", "google:a1", jar()) }, GovernorRegistry(limits = { GovernorLimits(minSpacingMs = 0) }), { _, _ -> }, dir, authRunner).videoInfo("v")

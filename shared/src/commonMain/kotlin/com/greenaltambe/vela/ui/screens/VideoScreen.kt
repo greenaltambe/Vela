@@ -413,10 +413,11 @@ fun VideoScreen(
 
     val attemptLog by services.log.attempts.collectAsState()
     val resolveStart = androidx.compose.runtime.remember(video.id) { kotlin.time.Clock.System.now() }
-    val resolvingNote = resolveNote(attemptLog, video.id, resolveStart, services.accounts.active.value.isSignedIn, services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountFallbackMode) != com.greenaltambe.vela.core.settings.AccountFallbackMode.NEVER)
+    val resolvingNote = resolveNote(attemptLog, video.id, resolveStart, services.accounts.active.value.isSignedIn && !services.isPrivate, services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountFallbackMode) != com.greenaltambe.vela.core.settings.AccountFallbackMode.NEVER)
 
     val settingsRevision by services.settings.revision.collectAsState()
     val autoplay = remember(settingsRevision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.autoplayNext) }
+    val incognitoActions = com.greenaltambe.vela.ui.LocalIncognitoActions.current
     val playerBox: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().testTag("video.player")) {
             if (host != null) PlayerView(
@@ -429,7 +430,8 @@ fun VideoScreen(
                 controlsEnabled = (fullyExpanded && !inPip),
                 isLive = info?.isLive == true, resolvingNote = resolvingNote, storyboard = info?.storyboard,
                 openAgeSetting = { navigator.selectTab(com.greenaltambe.vela.ui.nav.Route.Settings) },
-                tryAccountNow = services.accounts.active.value.takeIf { it.isSignedIn }?.let { a -> { services.governors.forAccount(a.id).tryNow() } }, showChapterTitle = size != WindowSizeClass.COMPACT,
+                openNormally = incognitoActions?.takeIf { services.isPrivate }?.let { a -> { a.openNormally(video) } },
+                tryAccountNow = services.accounts.active.value.takeIf { it.isSignedIn && !services.isPrivate }?.let { a -> { services.governors.forAccount(a.id).tryNow() } }, showChapterTitle = size != WindowSizeClass.COMPACT,
                 overlay = { SponsorBlockOverlay(prompt, notice, onAccept = sponsorBlock::acceptPrompt, onUndo = { n -> sponsorBlock.undo(n); notice = null }) },
             ) else Box(Modifier.fillMaxSize().padding(Spacing.gutter), contentAlignment = Alignment.Center) {
                 Text("No video player is available on this system: nothing will play. (On Linux install mpv-libs.)", Modifier.testTag("video.noPlayer"), maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -506,7 +508,7 @@ fun VideoScreen(
                 // unreachable there is no count: the like says "Like", the dislike button stays and says "Dislike".
                 val canRate = services.actions != null && services.accounts.active.value.isSignedIn
                 fun rate(target: VideoRating) {
-                    if (!canRate) { actionNote = "Sign in to rate videos"; return }
+                    if (!canRate) { actionNote = if (services.isPrivate) "Rating is not available in incognito" else "Sign in to rate videos"; return }
                     val (wasLiked, wasDisliked) = liked to disliked
                     liked = target == VideoRating.LIKE; disliked = target == VideoRating.DISLIKE
                     scope.launch { val r = services.actions!!.rate(video.id, target); (r as? ActionResult.Queued)?.let { actionNote = it.message }; (r as? ActionResult.Failed)?.let { liked = wasLiked; disliked = wasDisliked; actionError = "Could not rate on the account: ${it.message}" } ?: services.playlistService.noteRating(video, target) }
@@ -568,7 +570,7 @@ fun VideoScreen(
                                 onClick = {
                                     val st = services.settings
                                     services.player?.onBeforePlayback()
-                                    services.downloads.manager.enqueue(com.greenaltambe.vela.downloads.DownloadRequest(video, audioOnly = st.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsAudioOnlyDefault), maxHeight = st.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsDefaultQuality).height, preferAvc = st.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsPreferAvc)))
+                                    services.downloads.manager.enqueue(com.greenaltambe.vela.downloads.DownloadRequest(video, audioOnly = st.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsAudioOnlyDefault), maxHeight = st.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsDefaultQuality).height, preferAvc = st.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsPreferAvc), incognito = services.isPrivate))
                                     actionNote = "Download queued"
                                 },
                                 modifier = Modifier.testTag("video.download"),
@@ -599,7 +601,7 @@ fun VideoScreen(
                 ActionChip(AppIcons.share, "Share", { shareOpen = true }, Modifier.testTag("video.share"))
             }
         }
-        if (host != null && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.showContribute)) item {
+        if (host != null && !services.isPrivate && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.showContribute)) item {
             ContributeSection(modules = modules, videoId = video.id, positionMs = player?.positionMs ?: 0, durationMs = player?.durationMs ?: 0, status = submitting, onStatus = { submitting = it })
         }
         // Comments are one wide button, right under the description (also in the wide layout, where related videos sit in the side column): it opens the panel here.
@@ -726,7 +728,7 @@ fun VideoScreen(
     // Two columns (related videos beside the player) only in a really wide window; narrower ones, desktop windows included, stack like the phone.
     val twoColumn = LocalWindowWidthDp.current >= 1000f
     if (!twoColumn || notFullyOpen) {
-        val topInsetPx = WindowInsets.safeDrawing.getTop(density).toFloat()
+        val topInsetPx = (if (com.greenaltambe.vela.ui.LocalStatusBarTaken.current) 0 else WindowInsets.safeDrawing.getTop(density)).toFloat()
         val topInsetDp = with(density) { topInsetPx.toDp() }
         val bottomInsetPx = WindowInsets.safeDrawing.getBottom(density).toFloat()
         val bg = MaterialTheme.colorScheme.background
@@ -827,7 +829,7 @@ fun VideoScreen(
         }
     } else {
         val bg = MaterialTheme.colorScheme.background
-        val topInsetDp = with(density) { WindowInsets.safeDrawing.getTop(density).toDp() }
+        val topInsetDp = with(density) { (if (com.greenaltambe.vela.ui.LocalStatusBarTaken.current) 0 else WindowInsets.safeDrawing.getTop(density)).toDp() }
         Row(modifier.fillMaxSize().drawBehind { drawRect(bg) }) {
             Column(Modifier.weight(1.6f).fillMaxSize()) {
                 Spacer(Modifier.height(topInsetDp))

@@ -123,10 +123,11 @@ fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, onDismiss:
                     androidx.compose.material3.Switch(preferAvc, { preferAvc = it }, Modifier.testTag("download.preferAvc"))
                 }
             }
+            if (services.isPrivate) Text("Downloads stay in your library after incognito.", Modifier.testTag("download.incognitoNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             com.greenaltambe.vela.ui.components.PrimaryButton(
                 "Download", onClick = {
                     services.player?.onBeforePlayback() // asks for the notification permission once on Android; no-op elsewhere
-                    videos.forEach { downloads.manager.enqueue(DownloadRequest(it, audioOnly = audioOnly, maxHeight = height, preferAvc = preferAvc, subtitles = subtitles)) }
+                    videos.forEach { downloads.manager.enqueue(DownloadRequest(it, audioOnly = audioOnly, maxHeight = height, preferAvc = preferAvc, subtitles = subtitles, incognito = services.isPrivate)) }
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth().testTag("download.confirm"),
