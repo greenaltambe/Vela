@@ -219,7 +219,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     val watched = rememberAsync(accountId, navigator.current, keepWhileLoading = true, first = { emptySet<String>() }, compute = { services.history.watchedVideoIds() })
     // The visit before this one, for the "New" marker on the subscription shelf; this visit is recorded at once.
     val lastOpened = remember(accountId) { services.homePrefs.lastOpened() }
-    LaunchedEffect(accountId) { services.homePrefs.markOpened(services.clock.now()) }
+    LaunchedEffect(accountId) { if (!services.isPrivate) services.homePrefs.markOpened(services.clock.now()) }
 
     // Each shelf loads on its own and fails on its own: one that has nothing or breaks is simply not drawn, and the rest carry on. A shelf loads
     // when its place in the list is about to come into view (the first two at once), at most three at a time. What was loaded before (however
@@ -317,7 +317,8 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     }
     // Signed out the list has no videos, so every shelf lands at the top in order. The card comes right after Continue watching (which is something to do, so it
     // stays first) and before the other shelves: at the end it would sit below several screens of shelves, where nobody would see it.
-    val injections = if (signedOutHome) {
+    // Not in incognito: there is nothing to sign in to there.
+    val injections = if (signedOutHome && !services.isPrivate) {
         val card = Injection(0, "signin", "home-signin") { SignInCard(onSignIn = { navigator.push(Route.Accounts) }, onExplore = { navigator.selectTab(Route.Explore) }) }
         shelfInjections.takeWhile { it.key == HomeShelf.CONTINUE.name } + card + shelfInjections.dropWhile { it.key == HomeShelf.CONTINUE.name }
     } else shelfInjections

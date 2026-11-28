@@ -56,6 +56,13 @@ class HomeFeedStore {
     fun keepShelf(account: String, id: String, at: Instant, data: com.greenaltambe.vela.home.ShelfData?) { shelves["$account|$id"] = at to data }
     fun forgetShelves() = shelves.clear()
 
+    /** Everything loaded, as if Home had never been opened. */
+    fun clear() {
+        accountId = null; list = com.greenaltambe.vela.home.HomeList(); loadedAt = null; note = null
+        chips = emptyList(); selectedChip = null; chipsAccount = null; emptyChips.clear(); chipEntries.clear(); shelves.clear()
+        scroll = ScrollMemory()
+    }
+
     fun usable(account: String, now: Instant) = accountId == account && videos.items.isNotEmpty() && loadedAt?.let { (now - it).inWholeMilliseconds < MAX_AGE_MS } == true
 
     companion object { const val MAX_AGE_MS = 30 * 60 * 1000L; const val SHELF_MAX_AGE_MS = 20 * 60 * 1000L }

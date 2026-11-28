@@ -26,22 +26,31 @@ class Modules(
     val client: ApiClient,
     /** Another SponsorBlock addon over the same segment cache, with its own state: one per desktop tab, since the addon follows one playback session. */
     val newSponsorBlock: () -> SponsorBlockAddon = { sponsorBlock },
+    /** The same modules for a desktop incognito tab: they read the stored copies and write nothing, log nothing and submit nothing. */
+    val forIncognitoTab: () -> Modules,
 ) {
     val all: List<FeatureModule> get() = listOf(sponsorBlock, ryd, dearrow)
 }
 
-fun createModules(transport: HttpTransport, database: VelaDatabase, settings: SettingsResolver, clock: Clock = Clock.System, accountId: () -> String = { com.greenaltambe.vela.data.LOCAL_ACCOUNT }): Modules {
-    val log = ModuleLog()
-    val client = ApiClient(transport, LayeredApiCache(InMemoryApiCache(), database), clock)
+/** [isPrivate]: incognito right now (the app-wide switch; always, for an incognito tab's set). */
+fun createModules(
+    transport: HttpTransport, database: VelaDatabase, settings: SettingsResolver, clock: Clock = Clock.System,
+    accountId: () -> String = { com.greenaltambe.vela.data.LOCAL_ACCOUNT }, isPrivate: () -> Boolean = { false },
+): Modules {
+    val log = ModuleLog(quiet = isPrivate)
+    val writable = { !isPrivate() }
+    val client = ApiClient(transport, LayeredApiCache(InMemoryApiCache(), database, writable), clock)
     val api = SponsorBlockApi(client, server = { settings.resolve(Settings.sponsorBlockServer) })
-    val segments = SegmentRepository(api, database, clock)
+    val segments = SegmentRepository(api, database, clock, writable = writable)
+    fun addon() = SponsorBlockAddon(segments, api, settings, log, clock, accountId, isPrivate)
     return Modules(
         log = log,
-        sponsorBlock = SponsorBlockAddon(segments, api, settings, log, clock, accountId),
-        newSponsorBlock = { SponsorBlockAddon(segments, api, settings, log, clock, accountId) },
+        sponsorBlock = addon(),
+        newSponsorBlock = ::addon,
         segments = segments,
         ryd = ReturnYouTubeDislike(client, settings, log, clock),
-        dearrow = DeArrow(client, settings, log, clock),
+        dearrow = DeArrow(client, settings, log, clock, isPrivate),
         client = client,
+        forIncognitoTab = { createModules(transport, database, settings, clock, accountId, isPrivate = { true }) },
     )
 }

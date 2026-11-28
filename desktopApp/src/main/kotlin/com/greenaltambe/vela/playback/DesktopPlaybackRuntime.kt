@@ -10,6 +10,8 @@ import com.greenaltambe.vela.player.mpv.MpvConfig
 import com.greenaltambe.vela.player.mpv.MpvLibrary
 import com.greenaltambe.vela.player.mpv.MpvPlayerController
 import com.greenaltambe.vela.player.mpv.constraintsFromDecoderList
+import com.greenaltambe.vela.privacy.IncognitoExtractor
+import com.greenaltambe.vela.privacy.Privacy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +28,7 @@ class DesktopPlaybackRuntime private constructor(
     history: WatchHistoryRepository,
     addons: List<PlaybackAddon>,
     accountId: () -> String,
+    privacy: Privacy,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -37,21 +40,21 @@ class DesktopPlaybackRuntime private constructor(
     val cast = com.greenaltambe.vela.cast.CastManager(com.greenaltambe.vela.cast.dlna.DlnaCastBackend(scope), switching)
 
     val session = PlaybackSession(
-        com.greenaltambe.vela.extractor.TimeoutExtractor(extractor), switching, settings, history, scope,
-        network = FixedNetworkMonitor(), constraints = { constraints.copy(castOnly = cast.casting) }, addons = addons, accountId = accountId,
+        IncognitoExtractor(com.greenaltambe.vela.extractor.TimeoutExtractor(extractor)) { privacy.isPrivate }, switching, settings, history, scope,
+        network = FixedNetworkMonitor(), constraints = { constraints.copy(castOnly = cast.casting) }, addons = addons, accountId = accountId, privacy = privacy,
     )
 
     override fun close() {
-        session.stop()
+        session.release() // stops it, and it follows the incognito switch no more
         cast.stopDiscovery()
         scope.cancel()
         controller.release()
     }
 
     companion object {
-        fun create(extractor: Extractor, settings: SettingsResolver, history: WatchHistoryRepository, addons: List<PlaybackAddon> = emptyList(), accountId: () -> String = { com.greenaltambe.vela.data.LOCAL_ACCOUNT }): Result<DesktopPlaybackRuntime> =
+        fun create(extractor: Extractor, settings: SettingsResolver, history: WatchHistoryRepository, addons: List<PlaybackAddon> = emptyList(), accountId: () -> String = { com.greenaltambe.vela.data.LOCAL_ACCOUNT }, privacy: Privacy = Privacy()): Result<DesktopPlaybackRuntime> =
             MpvLibrary.load().mapCatching { backend ->
-                DesktopPlaybackRuntime(MpvPlayerController(backend, MpvConfig()), extractor, settings, history, addons, accountId)
+                DesktopPlaybackRuntime(MpvPlayerController(backend, MpvConfig()), extractor, settings, history, addons, accountId, privacy)
             }
     }
 }

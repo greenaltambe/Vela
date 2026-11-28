@@ -75,6 +75,25 @@ class DownloadManagerTest {
     private fun DownloadManager.state(id: Long) = items.value.first { it.id == id }.state
     private fun summary(id: String) = VideoSummary(id, "Title $id", "UCc", "Chan")
 
+    // ---- incognito ----
+
+    @Test fun aDownloadAskedForInIncognitoMakesItsRequestsAsIncognitoOnes() = test {
+        val marked = mutableListOf<Boolean>()
+        val watched = object : com.greenaltambe.vela.extractor.Extractor by extractor {
+            override suspend fun streams(videoId: String) = extractor.streams(videoId).also { marked += com.greenaltambe.vela.privacy.isPrivateRequest() }
+        }
+        val m = DownloadManager(repo, StreamLeases(watched), { storage }, fetcher, merger, OfflineCollector(watched, modules, fetcher, { storage }, settings), settings, network, managerScope(), notifier, chunkBytes = CHUNK)
+        m.start(); runCurrent()
+        val id = m.enqueue(DownloadRequest(SomeVideo, preferAvc = true, incognito = true))
+        advanceUntilIdle()
+        assertEquals(DownloadState.COMPLETED, m.state(id))
+        assertTrue(marked.isNotEmpty() && marked.all { it }, "$marked")
+        marked.clear()
+        m.enqueue(DownloadRequest(summary("open"), preferAvc = true))
+        advanceUntilIdle()
+        assertTrue(marked.isNotEmpty() && marked.none { it }, "$marked")
+    }
+
     // ---- the happy path ----
 
     @Test fun workingFilesNoDownloadOwnsAreRemovedAtStartup() = test {

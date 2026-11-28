@@ -87,8 +87,8 @@ class MprisService private constructor(
             "mpris:trackid" to Variant(DBusPath("/com/greenaltambe/vela/track/${m.videoId.filter { it.isLetterOrDigit() || it == '_' }}")),
             "xesam:title" to Variant(m.title),
             "xesam:artist" to Variant(arrayOf(m.channelName), "as"),
-            "xesam:url" to Variant("https://www.youtube.com/watch?v=${m.videoId}"),
         )
+        if (m.videoId != com.greenaltambe.vela.INCOGNITO_MEDIA_ID) out["xesam:url"] = Variant("https://www.youtube.com/watch?v=${m.videoId}")
         if (state.value.durationMs > 0) out["mpris:length"] = Variant(state.value.durationMs * 1000, "x")
         m.artworkUrl?.let { out["mpris:artUrl"] = Variant(it) }
         return out

@@ -87,7 +87,8 @@ fun ChannelPlaylistScreen(services: AppServices, navigator: Navigator, playlistI
         services.playlistService.launch { val r = services.playlistService.delete(mine.id, fromAccount); toasts.show(r.message ?: if (r.ok) "Removed from your library" else "Could not remove it") }
     }
     // Read to its end on this page: the saved copy takes it over.
-    LaunchedEffect(mine?.id, playlist.complete) { if (mine?.isSaved == true && playlist.complete) services.playlistService.launch { services.playlistService.refreshSaved(mine.id, playlist) } }
+    // Not in incognito: looking at a page writes nothing, not even to a saved copy of it.
+    LaunchedEffect(mine?.id, playlist.complete) { if (mine?.isSaved == true && playlist.complete && !services.isPrivate) services.playlistService.launch { services.playlistService.refreshSaved(mine.id, playlist) } }
     downloadFor?.let { DownloadDialog(services, it, onDismiss = { downloadFor = null }) }
     addFor?.let { SaveManySheet(services, it, onDismiss = { addFor = null }) }
     whole?.let { wanted ->

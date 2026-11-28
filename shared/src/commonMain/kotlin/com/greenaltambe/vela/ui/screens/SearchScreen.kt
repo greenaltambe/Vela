@@ -90,7 +90,9 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
     var historyRevision by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
-    val history = remember(historyRevision, query) { if (query.isBlank()) services.searchHistory.recent() else emptyList() }
+    // Incognito neither keeps a search nor offers the earlier ones.
+    val incognito = services.isPrivate
+    val history = remember(historyRevision, query, incognito) { if (query.isBlank() && !incognito) services.searchHistory.recent() else emptyList() }
 
     var type by remember(query) { mutableStateOf(SearchType.ALL) }
     val channelFeed = remember(query) { TabFeed<ChannelRef>() }
@@ -173,7 +175,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
     }
     LaunchedEffect(query) {
         if (query.isNotBlank()) {
-            services.searchHistory.add(query, services.clock.now())
+            if (!services.isPrivate) services.searchHistory.add(query, services.clock.now())
             // Coming back to a search that was just made: its results are already here.
             if (cached == null) load(more = false)
         } else runCatching { focus.requestFocus() }

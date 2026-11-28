@@ -5,6 +5,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Incognito. While it is on, no history, searches or resume positions are saved, nothing is told to YouTube about what you watch, and no request uses your account; it does not hide your IP address.
+  - Turn it on for the whole app from the profile menu. It stays on, also after a restart, until you turn it off.
+  - Android: "Open in incognito" on a video turns it on and plays the video; a bar with Exit shows on every screen, and coming back after 30 minutes asks whether to stay.
+  - Desktop: "Open in incognito tab" and Ctrl+Shift+P open incognito tabs, marked in the tab row; other tabs carry on as usual.
+
+### Fixed
+- Android: a video could fail to play through your account with "Requested format is not available"; Vela now asks YouTube a second way when the first offers nothing to play.
+- The player's error message and its buttons are readable over any thumbnail and stay inside the picture, and the account's reason is no longer cut off inside a word.
+
 ## [0.6.1-beta.7]
 
 ### Added

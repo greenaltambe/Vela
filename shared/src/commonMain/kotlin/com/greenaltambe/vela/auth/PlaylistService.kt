@@ -67,14 +67,32 @@ class PlaylistService(
     private val limit: Int = YOUTUBE_PLAYLIST_LIMIT,
     /** Reads the originals of saved playlists; without it their copies are not refreshed. */
     private val extractor: Extractor? = null,
+    /**
+     * Incognito: what a viewer's change may not do right now is anything that reaches the account (a change to a synced playlist could even wait in the
+     * outbox and be sent later), so it is refused. Local playlists work as always. The scheduled sync is not the viewer's doing and carries on.
+     */
+    private val incognito: () -> Boolean = { false },
+    private val shared: Shared = Shared(),
 ) {
+    /** What every view of the service has in common: one change at a time, one revision to watch. */
+    class Shared {
+        val revision = MutableStateFlow(0)
+        val lock = Mutex()
+        var startHandled = false
+        val reading = MutableStateFlow(emptySet<Long>())
+        /** Lives as long as the app: a change started from a sheet that closes at once must still finish. */
+        val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    }
+
+    /** The same playlists as an incognito tab may use them: [extractor] is the tab's, so reading an original is an incognito request. */
+    fun incognitoView(extractor: Extractor) = PlaylistService(db, accounts, actions, reads, clock, settings, limit, extractor, { true }, shared)
+
     /** Raised after every change, so a screen showing playlists re-reads. */
-    val revision = MutableStateFlow(0)
-    private val lock = Mutex()
-    private var startHandled = false
-    /** Lives as long as the app: a change started from a sheet that closes at once must still finish. */
-    private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
-    fun launch(block: suspend () -> Unit) { appScope.launch { block() } }
+    val revision get() = shared.revision
+    private val lock get() = shared.lock
+    fun launch(block: suspend () -> Unit) { shared.appScope.launch { block() } }
+    /** The refusal for something that would reach the account while incognito, or null when it may go on. */
+    private fun refused(touchesAccount: Boolean = true): PlaylistResult? = if (touchesAccount && incognito()) PlaylistResult.failed(NOT_IN_INCOGNITO) else null
     private var pulledTotal = 0
     private val store get() = SqlDelightSettingsStore(db)
 
@@ -88,6 +106,7 @@ class PlaylistService(
     val syncAvailable: Boolean get() = actions != null && reads != null && accounts.active.value.isSignedIn
     /** Why the box is off, for the viewer; null when it is available. */
     fun unavailableReason(): String? = when {
+        incognito() -> NOT_IN_INCOGNITO
         actions == null || reads == null -> "Sign in to a Google account to sync"
         accounts.active.value.kind != AccountKind.GOOGLE -> "Sign in to a Google account to sync"
         accounts.active.value.authState != AuthState.OK -> "Sign in again to sync"
@@ -101,6 +120,7 @@ class PlaylistService(
 
     /** A new playlist; with [synced] it is also created on the account (private) and then synced. When the account refuses, nothing is created. */
     suspend fun create(name: String, synced: Boolean): PlaylistResult {
+        refused(synced)?.let { return it }
         val id = repo.create(name, now()); changed()
         if (!synced) return PlaylistResult.ok(id = id)
         val r = link(id)
@@ -183,6 +203,7 @@ class PlaylistService(
     suspend fun add(id: Long, videos: List<VideoSummary>): PlaylistResult = lock.withLock {
         val p = repo.get(id) ?: return PlaylistResult.failed("That playlist is gone.")
         if (p.isReadOnly) return PlaylistResult.failed(if (p.isSaved) NOT_YOURS else "Liked videos follows your likes; add by liking a video.")
+        refused(p.isSynced)?.let { return it }
         if (!p.isSynced) { repo.add(id, videos, now()); changed(); return PlaylistResult.ok() }
         val fresh = videos.filter { !repo.contains(id, it.id) }.distinctBy { it.id }
         if (fresh.isEmpty()) return PlaylistResult.ok()
@@ -211,6 +232,7 @@ class PlaylistService(
     suspend fun remove(id: Long, videoIds: List<String>): PlaylistResult = lock.withLock {
         val p = repo.get(id) ?: return PlaylistResult.failed("That playlist is gone.")
         if (p.isReadOnly) return PlaylistResult.failed(if (p.isSaved) NOT_YOURS else "Liked videos follows your likes; remove by un-liking a video.")
+        refused(p.isSynced)?.let { return it }
         if (!p.isSynced) { videoIds.forEach { repo.remove(id, it) }; changed(); return PlaylistResult.ok() }
         val tombstoned = ArrayList<String>()
         for (v in videoIds) when (repo.rowState(id, v)) {
@@ -238,6 +260,7 @@ class PlaylistService(
         if (p.isSaved) return PlaylistResult.failed(NOT_YOURS)
         if (p.isWatchLater || p.isReadOnly) return PlaylistResult.failed("This playlist keeps its name.")
         val clean = name.trim(); if (clean.isEmpty()) return PlaylistResult.failed("A playlist needs a name.")
+        refused(p.isSynced)?.let { return it }
         val old = p.name
         repo.rename(id, clean, now())
         if (!p.isSynced) { changed(); return PlaylistResult.ok() }
@@ -260,6 +283,7 @@ class PlaylistService(
         if (p.isWatchLater) return PlaylistResult.failed("Watch later cannot be deleted.")
         if (p.isReadOnly) return PlaylistResult.failed("Liked videos cannot be deleted.")
         if (!p.isSynced) { repo.delete(id); changed(); return PlaylistResult.ok() }
+        refused()?.let { return it }
         val a = actions ?: return PlaylistResult.failed("Sign in to delete it on YouTube, or stop syncing it first.")
         when (val r = a.deletePlaylist(p.remoteId!!)) {
             is ActionResult.Failed -> PlaylistResult.failed("Could not delete it on your YouTube account: ${r.message}")
@@ -319,12 +343,13 @@ class PlaylistService(
         return result
     }
 
-    private val reading = MutableStateFlow(emptySet<Long>())
+    private val reading get() = shared.reading
     /** The saved playlists whose originals are being read now. */
     val refreshing: StateFlow<Set<Long>> get() = reading
 
     /** Reads a saved playlist's original when its copy is older than [SAVED_FRESH] (or was never read whole). */
     suspend fun refreshSavedIfStale(id: Long): PlaylistResult? {
+        if (incognito()) return null // opening a page records nothing, not even when it was last read
         val p = repo.get(id)?.takeIf { it.isSaved } ?: return null
         val at = p.lastSyncedAt
         if (at != null && now() - Instant.fromEpochMilliseconds(at) < SAVED_FRESH) return null
@@ -343,7 +368,7 @@ class PlaylistService(
         // A page left open can hold an older reading than the copy: it must not undo a later one.
         val readAt = read?.readAt
         if (readAt != null && before.lastSyncedAt?.let { readAt.toEpochMilliseconds() < it } == true) return PlaylistResult.ok(id = id)
-        val playlist = read?.takeIf { it.id == source } ?: RemotePlaylist(source, extractor ?: return PlaylistResult.failed("It cannot be read here."), reads)
+        val playlist = read?.takeIf { it.id == source } ?: RemotePlaylist(source, extractor ?: return PlaylistResult.failed("It cannot be read here."), reads.takeUnless { incognito() })
         // One read of a playlist at a time.
         if (id in reading.getAndUpdate { it + id }) return PlaylistResult.ok()
         try {
@@ -383,6 +408,7 @@ class PlaylistService(
      * instead of waiting for the next sync, which only confirms it. Local only: nothing is sent. A no-op until Liked videos has been brought in.
      */
     fun noteRating(video: VideoSummary, rating: VideoRating) {
+        if (incognito()) return
         val liked = repo.byRemote("LL") ?: return
         if (rating == VideoRating.LIKE) {
             if (repo.add(liked.id, listOf(video), now(), RowState.SYNCED) > 0) { val n = repo.items(liked.id).size; if (n > 1) repo.move(liked.id, n - 1, 0) }
@@ -403,6 +429,7 @@ class PlaylistService(
      * Only videos the target accepted leave the source; anything that fails stays where it was.
      */
     suspend fun moveOverflow(fromId: Long, targetId: Long?): PlaylistResult {
+        refused()?.let { return it }
         val from = repo.get(fromId) ?: return PlaylistResult.failed("That playlist is gone.")
         var left = repo.rows(fromId).filter { it.rowState == RowState.OVERFLOW }
         if (left.isEmpty()) return PlaylistResult.ok("Nothing is waiting.")
@@ -653,10 +680,10 @@ class PlaylistService(
     }
 
     /** Syncs one playlist (and sends what waits for it). */
-    suspend fun syncPlaylist(id: Long): PlaylistResult = lock.withLock { syncOne(id, pull = true) }
+    suspend fun syncPlaylist(id: Long): PlaylistResult = refused() ?: lock.withLock { syncOne(id, pull = true) }
 
     /** Lets a playlist that gave up try again, then syncs it. */
-    suspend fun retry(id: Long): PlaylistResult = lock.withLock {
+    suspend fun retry(id: Long): PlaylistResult = refused() ?: lock.withLock {
         ops.retry(id); repo.setState(id, PlaylistSync.SYNCED, null); syncOne(id, pull = true)
     }
 
@@ -757,8 +784,8 @@ class PlaylistService(
      */
     suspend fun runScheduled(trigger: LibrarySyncTrigger): SyncResult? {
         if (!syncAvailable) return null
-        if (trigger == LibrarySyncTrigger.START && startHandled) return null
-        if (trigger == LibrarySyncTrigger.START) startHandled = true
+        if (trigger == LibrarySyncTrigger.START && shared.startHandled) return null
+        if (trigger == LibrarySyncTrigger.START) shared.startHandled = true
         if (ops.count() > 0) drain()
         val account = accounts.active.value.id
         if (mode() != AccountHistorySync.OFF && isDue(trigger, account) && trigger != LibrarySyncTrigger.MANUAL) {
@@ -768,13 +795,14 @@ class PlaylistService(
     }
 
     /** The viewer's "Sync now". */
-    suspend fun syncNow(): SyncResult = syncAll().also { if (it.failure == null) store.put(lastKey(accountId), SettingLayer.Global, now().toEpochMilliseconds().toString()) }
+    suspend fun syncNow(): SyncResult = if (incognito()) SyncResult(0, 0, NOT_IN_INCOGNITO) else syncAll().also { if (it.failure == null) store.put(lastKey(accountId), SettingLayer.Global, now().toEpochMilliseconds().toString()) }
 
     private fun lastKey(accountId: String) = "library.accountSync.lastAt.$accountId"
     private fun lastRun(accountId: String): Instant? = store.get(lastKey(accountId), SettingLayer.Global)?.toLongOrNull()?.let { Instant.fromEpochMilliseconds(it) }
 
     companion object {
         private const val MAX_ATTEMPTS = 3
+        const val NOT_IN_INCOGNITO = "Not available in incognito: it would use your YouTube account."
         private const val NOT_YOURS = "This playlist belongs to its owner. Use \"Add all to a playlist\" for a copy you can change."
         private val SAVED_FRESH = 10.minutes
         private val SIX_HOURS = 6.hours

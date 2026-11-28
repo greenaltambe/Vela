@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
             reads = runtime.reads,
             profiles = runtime.profiles,
             audit = runtime.audit,
+            incognito = runtime.incognito,
             health = runtime.health,
             governors = runtime.governors,
             faults = runtime.faults,
@@ -217,7 +218,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        com.greenaltambe.vela.ui.platform.configureImageLoader(applicationContext)
+        com.greenaltambe.vela.ui.platform.configureImageLoader(applicationContext) { runtime.incognito.on }
         requestHighRefreshRate()
         // The data layer (database, accounts/Keystore, extractor tiers, modules) is built lazily; start building it off the main thread now so the first
         // composition, which needs all of it, mostly finds it ready. The lazies are synchronized, so nothing is built twice.
@@ -286,11 +287,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Back after a long while with incognito still on and nothing playing: the app asks whether to stay in it (it never switches by itself).
+        runtime.incognito.returned(System.currentTimeMillis()) { runtime.switching.state.value.status == PlaybackStatus.PLAYING }
         val token = SessionToken(this, ComponentName(this, VelaPlaybackService::class.java))
         mediaController = MediaController.Builder(this, token).buildAsync()
     }
 
     override fun onStop() {
+        runtime.incognito.leftApp(System.currentTimeMillis())
         // Leaving the app: publish what changed (a short wait lets a burst of edits become one sync).
         services.syncService.nudge(CoroutineScope(SupervisorJob() + Dispatchers.IO), 2_000)
         mediaController?.let(MediaController::releaseFuture)

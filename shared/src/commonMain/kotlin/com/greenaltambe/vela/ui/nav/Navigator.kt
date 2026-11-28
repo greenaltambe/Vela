@@ -94,6 +94,28 @@ class Navigator(start: Route = Route.Home) {
     var pageRefresh by mutableIntStateOf(0)
         private set
     fun refreshPage() { videoPageCache.clear(); searchStore.clear(); channelStore.clear(); playlistStore.clear(); pageRefresh++ }
+
+    /** Throws away everything the pages loaded, so each is built and fetched again (incognito turned on or off). */
+    fun forgetPages() { shortsFeed.clear(); exploreStore.clear(); playlistStore.fill = null; refreshPage() }
+
+    /** Set while the app-wide incognito was on for this page stack: what it visited then must not be reachable afterwards. */
+    var touchedIncognito = false
+
+    /**
+     * Incognito is going off: the video, the queue and every page visited meanwhile go, and Home shows. Without this, Back onto an old search page would
+     * run the search again in the open and record it. A stack incognito never touched is left alone.
+     */
+    fun leaveIncognito() {
+        if (!touchedIncognito) return
+        pendingOpen = null; pendingMini = null
+        playerSheetState?.discard()
+        clearNowPlaying()
+        sheetWasExpanded = false; repeatOne = false; expandDrive = -1f; growFromMini = false; shrinkToMini = false
+        lastAction = NavAction.TAB
+        stack.clear(); stack.add(Route.Home)
+        forgetPages()
+        touchedIncognito = false
+    }
     var playerSheetState: com.greenaltambe.vela.ui.player.PlayerSheetState? = null
         set(value) {
             field = value

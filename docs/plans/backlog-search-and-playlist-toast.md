@@ -8,6 +8,12 @@
 - To investigate: where the `/` key handler is registered and whether the results screen swallows or never receives it
   (focus owner, key-event consumption).
 
+### 5. Android: video fails in every tier, account tier says "Requested format is not available"
+- Fixed in report 174 (second try with other clients); the owner reported it works (2026-11-28).
+
+### 6. Android: player error text is unreadable
+- Fixed in report 174; to be looked at on the phone.
+
 ## Features
 
 ### 2. Toast / notification when a video is added to a playlist

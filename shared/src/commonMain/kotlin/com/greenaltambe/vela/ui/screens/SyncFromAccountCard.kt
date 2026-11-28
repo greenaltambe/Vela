@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SyncFromAccountCard(services: AppServices, navigator: Navigator, onSynced: () -> Unit, modifier: Modifier = Modifier) {
+    if (services.isPrivate) return // no account in incognito, so nothing to offer
     val account by services.accounts.active.collectAsState()
     val sync = services.sync
     val scope = rememberCoroutineScope()

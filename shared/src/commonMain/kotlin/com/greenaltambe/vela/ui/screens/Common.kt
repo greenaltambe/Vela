@@ -194,10 +194,15 @@ fun VideoMenuSheet(
                 if (onRemoveFromContinue != null) VideoMenuSheetItem(
                     icon = AppIcons.close, title = "Remove from Continue watching", onClick = { onDismiss(); onRemoveFromContinue() }, modifier = Modifier.testTag("video.menu.removeContinue"),
                 )
-                if (onNotInterested != null) VideoMenuSheetItem(
+                val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
+                if (incognito != null && !services.isPrivate) VideoMenuSheetItem(
+                    icon = AppIcons.incognito, title = incognito.openLabel, onClick = { onDismiss(); incognito.openInIncognito(video) }, modifier = Modifier.testTag("video.menu.incognito"),
+                )
+                // What Home should show less of is a lasting note about the viewer: not taken while incognito.
+                if (onNotInterested != null && !services.isPrivate) VideoMenuSheetItem(
                     icon = AppIcons.close, title = "Not interested", onClick = { onDismiss(); onNotInterested() }, modifier = Modifier.testTag("video.menu.notInterested"),
                 )
-                if (onHideChannel != null && video.channelId.isNotBlank()) VideoMenuSheetItem(
+                if (onHideChannel != null && !services.isPrivate && video.channelId.isNotBlank()) VideoMenuSheetItem(
                     icon = AppIcons.close, title = "Hide ${video.channelName.ifBlank { "this channel" }} from Home", onClick = { onDismiss(); onHideChannel() }, modifier = Modifier.testTag("video.menu.hideChannel"),
                 )
                 if (video.channelId.isNotBlank()) VideoMenuSheetItem(

@@ -23,14 +23,14 @@ class InMemoryApiCache(private val capacity: Int = 512) : ApiCache {
     }
 }
 
-/** Memory in front of SQLite: reads hit memory first and fill it, writes go to both. */
-class LayeredApiCache(private val memory: ApiCache, private val db: VelaDatabase) : ApiCache {
+/** Memory in front of SQLite: reads hit memory first and fill it, writes go to both (to memory only while [writable] says no: incognito). */
+class LayeredApiCache(private val memory: ApiCache, private val db: VelaDatabase, private val writable: () -> Boolean = { true }) : ApiCache {
     override fun get(key: String): CachedResponse? = memory.get(key) ?: db.apiCacheQueries.selectEntry(key).executeAsOneOrNull()?.let {
         CachedResponse(it.status.toInt(), it.body, Instant.fromEpochMilliseconds(it.fetchedAt))
     }?.also { memory.put(key, it) }
 
     override fun put(key: String, response: CachedResponse) {
         memory.put(key, response)
-        db.apiCacheQueries.upsertEntry(key, response.status.toLong(), response.body, response.fetchedAt.toEpochMilliseconds())
+        if (writable()) db.apiCacheQueries.upsertEntry(key, response.status.toLong(), response.body, response.fetchedAt.toEpochMilliseconds())
     }
 }

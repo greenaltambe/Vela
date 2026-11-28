@@ -12,11 +12,11 @@ class ModuleEvent(val moduleId: String, val ok: Boolean, val message: String, va
  * Modules never block playback or the feed: when the network or an API fails they go quietly inactive, and this is
  * where that shows. Keeps the latest events (bounded) and the last known state per module.
  */
-class ModuleLog(private val capacity: Int = 200) {
+class ModuleLog(private val capacity: Int = 200, /** Incognito: while true nothing is kept (the lines name videos). */ private val quiet: () -> Boolean = { false }) {
     private val _events = MutableStateFlow<List<ModuleEvent>>(emptyList())
     val events: StateFlow<List<ModuleEvent>> = _events
 
-    fun record(event: ModuleEvent) = _events.update { (it + event).takeLast(capacity) }
+    fun record(event: ModuleEvent) { if (!quiet()) _events.update { (it + event).takeLast(capacity) } }
 
     /** The newest event of each module, i.e. whether it is working right now. */
     fun status(): Map<String, ModuleEvent> = _events.value.associateBy { it.moduleId }

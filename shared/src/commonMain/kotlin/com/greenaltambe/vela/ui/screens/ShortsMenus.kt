@@ -83,6 +83,8 @@ internal fun ShortsMenus(
             PlayerMenuRow("Copy link", false, { clipboard.setText(AnnotatedString("https://youtube.com/shorts/${video.id}")); toasts.show("Link copied"); close() }, 4, leading = AppIcons.link)
             if (video.channelId.isNotBlank()) PlayerMenuRow("Go to ${video.channelName.ifBlank { "channel" }}", false, { close(); navigator.push(Route.Channel(video.channelId, video.channelName)) }, 5, leading = AppIcons.account)
             PlayerMenuRow("Open as a normal video", false, { close(); session.stop(); navigator.push(Route.Video(video, null, asVideoPage = true)) }, 6, leading = AppIcons.fullscreen)
+            val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
+            if (incognito != null && !services.isPrivate) PlayerMenuRow(incognito.openLabel, false, { close(); session.stop(); incognito.openInIncognito(video.copy(isShort = true)) }, 7, leading = AppIcons.incognito)
         }
         ShortsMenu.CAPTIONS -> PlayerMenuSheet("Captions", { onMenu(ShortsMenu.OPTIONS) }, subtitle = active?.label ?: "Off") {
             PlayerMenuRow("Off", active == null, { session.selectCaption(null); onCaptionsOn(false); close() }, 0)

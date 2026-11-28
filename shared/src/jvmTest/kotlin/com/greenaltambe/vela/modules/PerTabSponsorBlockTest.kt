@@ -17,7 +17,7 @@ class PerTabSponsorBlockTest {
         assertNotSame(a, b, "separate state (prompt, notices, current video) per tab")
         assertNotSame(a, m.sponsorBlock)
         // A Modules built by hand (tests, Android) hands out its one addon.
-        val plain = Modules(m.log, m.sponsorBlock, m.segments, m.ryd, m.dearrow, m.client)
+        val plain = Modules(m.log, m.sponsorBlock, m.segments, m.ryd, m.dearrow, m.client, forIncognitoTab = m.forIncognitoTab)
         assertSame(plain.sponsorBlock, plain.newSponsorBlock())
     }
 }

@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -128,6 +129,7 @@ internal object MaterialFilled {
             "link" to Icons.Filled.Link,
             "cloud" to Icons.Filled.Cloud,
             "visibility" to Icons.Filled.Visibility,
+            "incognito" to Icons.Filled.VisibilityOff,
             "bolt" to Icons.Filled.Bolt,
             "explore" to Icons.Filled.Explore,
             "skipNext" to Icons.Filled.SkipNext,

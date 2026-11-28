@@ -53,6 +53,7 @@ class ExploreStore {
     var topic: String = DEFAULT_TOPIC
     private val entries = HashMap<String, Entry>()
     fun entry(topic: String) = entries.getOrPut(topic) { Entry() }
+    fun clear() { entries.clear(); topic = DEFAULT_TOPIC }
     fun fresh(topic: String, now: Instant) = entry(topic).takeIf { e -> e.videos.items.isNotEmpty() && e.at?.let { (now - it).inWholeMilliseconds < 30 * 60 * 1000L } == true }
 }
 

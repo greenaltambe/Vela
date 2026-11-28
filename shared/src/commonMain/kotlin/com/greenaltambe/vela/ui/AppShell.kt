@@ -1,6 +1,7 @@
 package com.greenaltambe.vela.ui
 
 import com.greenaltambe.vela.ui.theme.Accent
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.MaterialTheme
 import com.greenaltambe.vela.ui.theme.LocalMotion
 import kotlinx.coroutines.launch
@@ -131,7 +132,7 @@ fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator(
     // Every settings change raises an undo toast from here, over whatever page is open.
     val toasts = remember { com.greenaltambe.vela.ui.look.UndoToasts() }
     com.greenaltambe.vela.ui.look.UndoHost(toasts, Modifier.fillMaxSize(), showHost = false) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        AppShellContent(services, navigator, homeFeed)
+        IncognitoFrame(services, navigator, homeFeed)
         // The ship that sails while the first page loads: ready once Home has its videos (or Home is not the page the app opened on).
         if (!splashDone) com.greenaltambe.vela.ui.look.StartupSplash(isReady = { homeFeed.loadedAt != null || navigator.current != Route.Home }, onFinished = { splashDone = true; onSplashDone() })
         val rev by services.settings.revision.collectAsState()
@@ -139,6 +140,45 @@ fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator(
         // 90 Hz phones: 11.1 ms is the frame budget; the report prints through the platform log.
         com.greenaltambe.vela.ui.debug.FrameStatsOverlay(on, budgetMs = 11.1, onReport = { println("VELA-FRAMES $it") }, modifier = Modifier.align(Alignment.TopEnd))
     } }
+}
+
+/**
+ * Incognito around the shell. A host with its own way of showing it (desktop tabs) provides [LocalIncognitoHost]; without one the shell follows the
+ * app-wide switch itself: the bar with Exit on every screen, the question on coming back, and "Open in incognito" turning the switch on.
+ */
+@Composable
+private fun IncognitoFrame(services: AppServices, navigator: Navigator, homeFeed: com.greenaltambe.vela.ui.screens.HomeFeedStore) {
+    val host = LocalIncognitoHost.current
+    val switch = services.incognito
+    val own = remember(services, navigator) {
+        IncognitoActions(
+            openLabel = "Open in incognito",
+            openInIncognito = { v ->
+                switch.set(true); navigator.clearQueue()
+                // A Short stays in the Shorts player: that page is rebuilt by the switch and would take the one player back from a video page opened over it.
+                if (v.isShort && navigator.shortsInPlayer) navigator.push(Route.ShortsPlayer(v)) else navigator.replaceWithVideo(v)
+            },
+            openNormally = { v -> switch.set(false); navigator.replaceWithVideo(v) },
+        )
+    }
+    if (host == null) androidx.compose.runtime.DisposableEffect(switch, navigator, homeFeed) {
+        val remove = switch.listen(incognitoPages(navigator, homeFeed))
+        onDispose { remove() }
+    }
+    val on = switch.on
+    androidx.compose.runtime.SideEffect { if (on) navigator.touchedIncognito = true }
+    val window = LocalWindowControls.current
+    val bar = host == null && on && window?.isFullscreen != true && !LocalInPictureInPicture.current
+    CompositionLocalProvider(LocalIncognitoActions provides (host ?: own), LocalStatusBarTaken provides bar) {
+        Column(Modifier.fillMaxSize()) {
+            if (bar) IncognitoBar(onExit = { switch.set(false) })
+            // The same box with or without the bar, so turning it on never rebuilds the app under it.
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (bar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier)) {
+                AppShellContent(services, navigator, homeFeed)
+            }
+        }
+    }
+    if (host == null && on && switch.askStay) StillIncognitoDialog(onStay = switch::stay, onExit = { switch.set(false) })
 }
 
 @Composable
@@ -217,7 +257,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         if (playing != null) {
             // This tab's page stack already has a video (the tab was switched away from and back): its player is still playing it.
             sheetState.adopt(playing, expanded = navigator.sheetWasExpanded)
-        } else if (persists) {
+        } else if (persists && !services.isPrivate) {
             com.greenaltambe.vela.ui.nav.NowPlayingSnapshot.decodeAll(services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.restoreNowPlaying))?.let { (video, picks) ->
                 navigator.restore(video); tabPlayer?.ensure(); (tabPlayer?.host ?: services.player)?.session?.restoreOverrides(video.id, picks)
             }
@@ -226,7 +266,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
     }
     val picks = host?.session?.overrides?.collectAsState()?.value
     LaunchedEffect(navigator.nowPlaying, restored, picks) {
-        if (!restored || !persists) return@LaunchedEffect
+        if (!restored || !persists || services.isPrivate) return@LaunchedEffect
         runCatching { services.settings.set(com.greenaltambe.vela.core.settings.Settings.restoreNowPlaying, com.greenaltambe.vela.ui.nav.NowPlayingSnapshot.encode(navigator.nowPlaying, picks)) }
     }
 
@@ -240,7 +280,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             // "Delete after watching": a finished download is removed once it has played to the end.
             val finished = navigator.nowPlaying
             val downloads = services.downloads
-            if (finished != null && downloads != null && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsDeleteAfterWatch)) {
+            if (finished != null && downloads != null && !services.isPrivate && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsDeleteAfterWatch)) {
                 downloads.repo.completedFor(finished.id)?.let { downloads.manager.remove(it.id) }
             }
             // "Repeat" on: the same video again (no history entry, no queue step).

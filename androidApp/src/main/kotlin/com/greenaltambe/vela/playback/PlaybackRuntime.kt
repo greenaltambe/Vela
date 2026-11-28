@@ -69,7 +69,9 @@ class PlaybackRuntime private constructor(context: Context) {
     /** Captcha challenges from anonymous requests (see CaptchaActivity) and the exemption cookie they yield. */
     val captcha = com.greenaltambe.vela.extractor.CaptchaCoordinator()
     val exemption by lazy { com.greenaltambe.vela.extractor.SettingsExemptionCookie(SqlDelightSettingsStore(database)) }
-    val modules by lazy { createModules(OkHttpTransport(), database, settings, accountId = { accounts.active.value.id }) }
+    /** The app-wide incognito switch: one for the screens, the player and the modules. */
+    val incognito by lazy { com.greenaltambe.vela.privacy.IncognitoSwitch(SqlDelightSettingsStore(database)) }
+    val modules by lazy { createModules(OkHttpTransport(), database, settings, accountId = { accounts.active.value.id }, isPrivate = { incognito.on }) }
     /** Accounts and their credentials (Keystore-encrypted, excluded from backup). */
     val accounts by lazy { AccountManager(database, CredentialStore(AndroidKeystoreSecretStore(appContext))) }
     val audit by lazy { DbAuditLog(database, sink = logFile) }
@@ -90,7 +92,7 @@ class PlaybackRuntime private constructor(context: Context) {
     val activity by lazy {
         com.greenaltambe.vela.innertube.InnertubeAccountActivity(
             accounts, governors,
-            enabled = { settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountReportActivity) },
+            enabled = { !incognito.on && settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountReportActivity) },
             note = { line -> log.record(com.greenaltambe.vela.extractor.chain.TierAttempt("activity report", com.greenaltambe.vela.extractor.chain.TierId.AUTHENTICATED, com.greenaltambe.vela.extractor.chain.AttemptOutcome.NOTE, null, line, kotlin.time.Duration.ZERO, kotlin.time.Clock.System.now())) },
             profiles = profileStore,
         )
@@ -155,6 +157,8 @@ class PlaybackRuntime private constructor(context: Context) {
                 // Measured on the phone (docs/reports/65): yt-dlp's own pick for a signed-in account is WEB_EMBEDDED_PLAYER, whose
                 // googlevideo URLs answer 403 for any byte range past ~1 MiB without a PO token, so nothing plays. web_safari plays.
                 extraArgs = { listOf("--extractor-args", "youtube:player_client=web_safari") },
+                // Some videos give web_safari images only (docs/reports/174): ask once more with yt-dlp's own clients and the embedded one.
+                noFormatsArgs = { listOf("--extractor-args", "youtube:player_client=default,web_embedded") },
             ), ytDlpLabel),
             ExtractorTier(TierId.YT_DLP, PacedExtractor(com.greenaltambe.vela.extractor.ytdlp.YtDlpExtractor(ytDlpRunner, timeout = kotlin.time.Duration.parse("90s"))), ytDlpLabel),
         ).withFaults(faults)
@@ -244,9 +248,11 @@ class PlaybackRuntime private constructor(context: Context) {
 
     val session: PlaybackSession by lazy {
         PlaybackSession(
-            com.greenaltambe.vela.extractor.CaptchaAwareExtractor(com.greenaltambe.vela.extractor.TimeoutExtractor(chain), captcha), switching, settings, SqlDelightWatchHistoryRepository(database), scope,
-            network = network, constraints = { deviceConstraints(appContext).copy(castOnly = cast.casting) }, addons = listOf(modules.sponsorBlock, com.greenaltambe.vela.player.ActivityAddon(activity)),
-            accountId = { accounts.active.value.id },
+            com.greenaltambe.vela.privacy.IncognitoExtractor(com.greenaltambe.vela.extractor.CaptchaAwareExtractor(com.greenaltambe.vela.extractor.TimeoutExtractor(chain), captcha)) { incognito.on },
+            switching, settings, SqlDelightWatchHistoryRepository(database), scope,
+            network = network, constraints = { deviceConstraints(appContext).copy(castOnly = cast.casting) },
+            addons = listOf(modules.sponsorBlock, com.greenaltambe.vela.player.ActivityAddon(activity, isPrivate = { incognito.on })),
+            accountId = { accounts.active.value.id }, privacy = com.greenaltambe.vela.privacy.Privacy(incognito),
         )
     }
 

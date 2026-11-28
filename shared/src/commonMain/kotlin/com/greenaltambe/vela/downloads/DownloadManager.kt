@@ -10,6 +10,9 @@ import com.greenaltambe.vela.data.DownloadState
 import com.greenaltambe.vela.data.db.Download
 import com.greenaltambe.vela.extractor.ExtractorResult
 import com.greenaltambe.vela.extractor.StreamSet
+import com.greenaltambe.vela.privacy.PrivateRequest
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.withContext
 import com.greenaltambe.vela.player.PlaybackConstraints
 import com.greenaltambe.vela.player.PlaybackPlan
 import com.greenaltambe.vela.player.PlaybackPrefs
@@ -129,6 +132,8 @@ class DownloadManager(
     fun enqueue(request: DownloadRequest): Long {
         val kind = if (request.audioOnly) DownloadKind.AUDIO_ONLY else DownloadKind.VIDEO
         repo.find(request.video.id, kind)?.let { existing ->
+            // Asked for again while incognito: what is still to be fetched is fetched without the account.
+            if (request.incognito && existing.state != DownloadState.COMPLETED) repo.plan(existing).takeIf { !it.incognito }?.let { repo.savePlan(existing.id, it.copy(incognito = true), existing.qualityLabel, existing.bytesTotal) }
             when (existing.state) {
                 DownloadState.PAUSED -> resume(existing.id)
                 DownloadState.FAILED -> retry(existing.id)
@@ -142,6 +147,7 @@ class DownloadManager(
             audioOnly = request.audioOnly,
             keepOriginalAudio = settings.resolve(Settings.downloadsKeepOriginalAudio),
             subtitles = request.subtitles ?: settings.resolve(Settings.downloadsSubtitles),
+            incognito = request.incognito,
         )
         val label = if (request.audioOnly) "Audio" else request.maxHeight?.let { "up to ${it}p" } ?: "Best"
         val id = repo.insert(request, plan, label)
@@ -241,10 +247,11 @@ class DownloadManager(
             synchronized(lock) { live[id] = LiveProgress() }
             refresh()
             val row = repo.get(id) ?: return
-            val finalUri = transfer(row)
+            val marker = if (repo.plan(row).incognito) PrivateRequest else EmptyCoroutineContext
+            val finalUri = withContext(marker) { transfer(row) }
             repo.setPaths(id, null, null, finalUri)
             val fresh = repo.get(id)!!
-            val collected = try { collector.collect(fresh) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            val collected = try { withContext(marker) { collector.collect(fresh) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             collected?.let { repo.saveOfflineData(it.data) }
             repo.setState(id, DownloadState.COMPLETED, collected?.missing?.takeIf { it.isNotEmpty() }?.let { "Saved without: ${it.joinToString()}" })
             notifier?.completed(row.title)

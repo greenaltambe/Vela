@@ -197,6 +197,7 @@ private fun HistoryRow(
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("history.rowMenu")) { Icon(AppIcons.more, "Options") }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text("Remove from history") }, leadingIcon = { Icon(AppIcons.delete, null) }, onClick = { menu = false; onRemove() }, modifier = Modifier.testTag("history.remove"))
+                    com.greenaltambe.vela.ui.IncognitoMenuItem(services, v) { menu = false }
                     DropdownMenuItem(text = { Text("Save to playlist") }, leadingIcon = { Icon(AppIcons.save, null) }, onClick = { menu = false; onSave() })
                     if (services.downloads != null) DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(AppIcons.download, null) }, onClick = { menu = false; onDownload() })
                 }

@@ -132,7 +132,7 @@ fun PlayerSheet(
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
     val haptics = rememberPlayerHaptics()
     val bottomInsetPx = WindowInsets.safeDrawing.getBottom(density).toFloat()
-    val topInsetPx = WindowInsets.safeDrawing.getTop(density).toFloat()
+    val topInsetPx = (if (com.greenaltambe.vela.ui.LocalStatusBarTaken.current) 0 else WindowInsets.safeDrawing.getTop(density)).toFloat()
 
     // Progress is NOT read here: reading it in composition recomposed this sheet and the whole video page on every animation frame. It is read
     // in the layout / draw lambdas below (and through the coarse flags), so a frame only re-measures and redraws.

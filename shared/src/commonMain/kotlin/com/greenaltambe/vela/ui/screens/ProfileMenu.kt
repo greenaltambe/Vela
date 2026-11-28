@@ -51,8 +51,12 @@ fun ProfileButton(services: AppServices, onClick: () -> Unit) {
     val account by services.accounts.active.collectAsState()
     // The picture round, on a tonal ring of the same shape, so none of it is cut away.
     val cookie = androidx.compose.foundation.shape.CircleShape
-    androidx.compose.foundation.layout.Box(Modifier.size(44.dp).clip(cookie).background(MaterialTheme.colorScheme.primaryContainer).border(1.dp, MaterialTheme.colorScheme.outlineVariant, cookie).clickable(onClick = onClick).padding(4.dp).testTag("profile.button"), contentAlignment = Alignment.Center) {
-        Avatar(if (account.kind == AccountKind.LOCAL) "Local" else account.displayName, size = 36.dp, url = account.avatarUrl.takeIf { account.kind != AccountKind.LOCAL }, shape = cookie)
+    val incognito = services.isPrivate
+    val ring = if (incognito) com.greenaltambe.vela.ui.theme.ExtraColors.incognito else MaterialTheme.colorScheme.primaryContainer
+    androidx.compose.foundation.layout.Box(Modifier.size(44.dp).clip(cookie).background(ring).border(1.dp, MaterialTheme.colorScheme.outlineVariant, cookie).clickable(onClick = onClick).padding(4.dp).testTag("profile.button"), contentAlignment = Alignment.Center) {
+        // Incognito takes the account's picture away: nobody is watching.
+        if (incognito) androidx.compose.material3.Icon(AppIcons.incognito, "Incognito", Modifier.size(24.dp).testTag("profile.incognitoIcon"), tint = com.greenaltambe.vela.ui.theme.ExtraColors.onIncognito)
+        else Avatar(if (account.kind == AccountKind.LOCAL) "Local" else account.displayName, size = 36.dp, url = account.avatarUrl.takeIf { account.kind != AccountKind.LOCAL }, shape = cookie)
     }
 }
 
@@ -70,6 +74,8 @@ fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Un
     var switching by remember { mutableStateOf(false) }
     fun go(route: Route) { onDismiss(); navigator.push(route) }
     val local = account.kind == AccountKind.LOCAL
+    val incognito = services.isPrivate
+    val everywhere = services.incognito.on
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -84,17 +90,22 @@ fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Un
                 }
             }
             // Account actions only. Everything else (Customize, Downloads, History, Backup, Health) has its own place: the Settings page and the Library tab.
-            if (local) MenuLine("Sign in", "profile.signIn", AppIcons.account) { go(Route.Accounts) }
+            if (local && !incognito) MenuLine("Sign in", "profile.signIn", AppIcons.account) { go(Route.Accounts) }
             // Switching is offered whenever there is another account to switch to, including from the local profile.
             if (all.size > 1) MenuLine("Switch account", "profile.switch", if (switching) AppIcons.chevronUp else AppIcons.chevronDown) { switching = !switching }
             if (switching) all.filter { it.id != account.id }.forEach { a ->
                 MenuLine(if (a.kind == AccountKind.LOCAL) "Local" else a.displayName, "profile.switchTo", null, leading = { Avatar(if (a.kind == AccountKind.LOCAL) "Local" else a.displayName, size = 32.dp, url = a.avatarUrl) }) { services.accounts.switchTo(a.id); onDismiss() }
             }
             if (!local) {
-                MenuLine("Add account", "profile.add", AppIcons.add) { go(Route.Accounts) }
+                if (!incognito) MenuLine("Add account", "profile.add", AppIcons.add) { go(Route.Accounts) }
                 MenuLine("Sign out", "profile.signOut", AppIcons.close) { confirmSignOut = true }
             }
             androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = Spacing.xs), color = MaterialTheme.colorScheme.outlineVariant)
+            // The full switch. In an incognito tab it is still offered: it turns the other tabs incognito too.
+            MenuLine(
+                if (everywhere) "Turn off incognito" else if (incognito) "Turn on incognito everywhere" else "Turn on incognito", "profile.incognito", AppIcons.incognito,
+                supporting = if (everywhere) "Nothing is being recorded." else (if (incognito) "This tab is incognito. " else "") + "No history, no searches, no account. Your IP address stays visible.",
+            ) { onDismiss(); services.incognito.set(!everywhere) }
             MenuLine("Settings", "profile.settings", AppIcons.settings) { go(Route.Settings) }
             MenuLine("About", "profile.about", AppIcons.info) { showAbout = true }
         }
@@ -111,9 +122,10 @@ fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Un
 
 /** One line of the profile menu: a Material list item (icon, text) that closes the menu when it acts. */
 @Composable
-private fun MenuLine(label: String, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+private fun MenuLine(label: String, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, leading: (@Composable () -> Unit)? = null, supporting: String? = null, onClick: () -> Unit) {
     androidx.compose.material3.ListItem(
         headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = supporting?.let { s -> { Text(s, maxLines = 3, overflow = TextOverflow.Ellipsis) } },
         leadingContent = leading ?: icon?.let { i -> { androidx.compose.material3.Icon(i, null) } },
         colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).testTag(tag),

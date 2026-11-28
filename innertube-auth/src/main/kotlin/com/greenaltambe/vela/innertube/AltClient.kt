@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.innertube
 
+import com.greenaltambe.vela.privacy.isPrivateRequest
 import com.greenaltambe.vela.extractor.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -155,7 +156,7 @@ class AltClientExtractor(
             when (status) {
                 "OK" -> {
                     val r = handle(p, json)
-                    if (r is ExtractorResult.Success) { onProfile("${p.name} served $videoId"); return r }
+                    if (r is ExtractorResult.Success) { onProfile("${p.name} served ${if (isPrivateRequest()) "(incognito)" else videoId}"); return r }
                     last = (r as ExtractorResult.Failure).error
                 }
                 "LOGIN_REQUIRED" -> last = ExtractorError.SignInRequired("${p.name}: $reason")

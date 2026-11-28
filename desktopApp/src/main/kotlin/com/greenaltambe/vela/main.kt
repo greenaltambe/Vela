@@ -103,7 +103,9 @@ fun main(args: Array<String>) {
     val log = DiagnosticsLog(sink = logFile)
     // The account manager is built a few lines below (inside the wiring); the modules only need its active id when a segment is submitted.
     val activeAccountId = java.util.concurrent.atomic.AtomicReference<() -> String>({ com.greenaltambe.vela.data.LOCAL_ACCOUNT })
-    val modules = createModules(OkHttpTransport(), database, settings, accountId = { activeAccountId.get()() })
+    // The app-wide incognito switch; a tab can also be incognito by itself (see TabModel).
+    val incognito = com.greenaltambe.vela.privacy.IncognitoSwitch(SqlDelightSettingsStore(database))
+    val modules = createModules(OkHttpTransport(), database, settings, accountId = { activeAccountId.get()() }, isPrivate = { incognito.on })
     // Credentials: libsecret when a keyring answers, else an encrypted file (Diagnostics shows which).
     // Simulated failures exist only when started with VELA_DEBUG=1 (e.g. `VELA_DEBUG=1 ./gradlew :desktopApp:run`).
     val faults = if (System.getenv("VELA_DEBUG") == "1") com.greenaltambe.vela.extractor.chain.FaultInjector() else null
@@ -150,7 +152,7 @@ fun main(args: Array<String>) {
     // Tells the signed-in account what is watched (Settings > Privacy, off by default); each tab's player feeds it through an ActivityAddon.
     val activity = com.greenaltambe.vela.innertube.InnertubeAccountActivity(
         accounts, governors,
-        enabled = { settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountReportActivity) },
+        enabled = { !incognito.on && settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountReportActivity) },
         note = { line -> log.record(com.greenaltambe.vela.extractor.chain.TierAttempt("activity report", com.greenaltambe.vela.extractor.chain.TierId.AUTHENTICATED, com.greenaltambe.vela.extractor.chain.AttemptOutcome.NOTE, null, line, kotlin.time.Duration.ZERO, kotlin.time.Clock.System.now())) },
         profiles = profileStore,
     )
@@ -161,11 +163,12 @@ fun main(args: Array<String>) {
         var tabsMade = 0
         val playerFor: (TabModel) -> com.greenaltambe.vela.ui.nav.TabPlayer? = {
             if (libmpv.isFailure) null else {
-                val sponsorBlock = modules.newSponsorBlock()
-                val first = tabsMade++ == 0 // only the first tab keeps the "restore the last video" snapshot
+                val privacy = com.greenaltambe.vela.privacy.Privacy(incognito, always = it.incognito)
+                val sponsorBlock = if (it.incognito) modules.forIncognitoTab().newSponsorBlock() else modules.newSponsorBlock()
+                val first = !it.incognito && tabsMade++ == 0 // only the first ordinary tab keeps the "restore the last video" snapshot
                 com.greenaltambe.vela.ui.nav.TabPlayer(
                     create = { register ->
-                        DesktopPlaybackRuntime.create(chain, settings, SqlDelightWatchHistoryRepository(database), listOf(sponsorBlock, com.greenaltambe.vela.player.ActivityAddon(activity)), accountId = { accounts.active.value.id })
+                        DesktopPlaybackRuntime.create(chain, settings, SqlDelightWatchHistoryRepository(database), listOf(sponsorBlock, com.greenaltambe.vela.player.ActivityAddon(activity, isPrivate = { privacy.isPrivate })), accountId = { accounts.active.value.id }, privacy = privacy)
                             .onFailure { System.err.println("Vela: no video playback: ${it.message}") }
                             .getOrNull()?.let { rt -> register(rt); DesktopPlayerHost(rt) }
                     },
@@ -176,7 +179,9 @@ fun main(args: Array<String>) {
 
         // The window opens where and as large as it was left (maximized too); the first start, or a screen that is gone, uses the default size.
         val geometry = remember { SavedGeometry.load(SqlDelightSettingsStore(database)) ?: SavedGeometry.Default }
-        val workspace = remember { Workspace(geometry.size(), geometry.position(), geometry.placement(), playerFor) }
+        val workspace = remember { Workspace(geometry.size(), geometry.position(), geometry.placement(), incognito, playerFor) }
+        // Before the first picture is asked for: thumbnails are not written to disk while any tab, or the app, is incognito.
+        remember(workspace) { com.greenaltambe.vela.ui.platform.configureDesktopImageLoader { incognito.on || workspace.allTabs().any { it.incognito } } }
         // mpv is in-process: quitting must stop every tab's player and release the audio device before the JVM exits. The hook covers exits that bypass the window (SIGTERM, System.exit); release() is idempotent.
         remember(workspace) { Runtime.getRuntime().addShutdownHook(Thread({ runCatching { workspace.releaseAllPlayers() } }, "vela-mpv-shutdown")) }
         val geometryStore = remember { SqlDelightSettingsStore(database) }
@@ -194,7 +199,7 @@ fun main(args: Array<String>) {
             AppServices(chain, settings, log, database, null, utcOffsetMinutes = { TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000 }, modules = modules, downloads = downloads, accounts = accounts, login = if (accountsAvailable(secretStore)) InnertubeAccountLogin(accounts, governors) else null, sync = InnertubeAccountSync(accounts, governors, database, profiles = profileStore), actions = com.greenaltambe.vela.innertube.InnertubeAccountActions(accounts, governors, profiles = profileStore), reads = com.greenaltambe.vela.innertube.InnertubeAccountReads(accounts, governors, profiles = profileStore,
                     onFailure = { log.record(com.greenaltambe.vela.extractor.chain.TierAttempt("account feed", com.greenaltambe.vela.extractor.chain.TierId.AUTHENTICATED, com.greenaltambe.vela.extractor.chain.AttemptOutcome.FAILED, null, it, kotlin.time.Duration.ZERO, kotlin.time.Clock.System.now())) },
                     region = { settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion) },
-                    onNote = { log.record(com.greenaltambe.vela.extractor.chain.TierAttempt("account feed", com.greenaltambe.vela.extractor.chain.TierId.AUTHENTICATED, com.greenaltambe.vela.extractor.chain.AttemptOutcome.NOTE, null, it, kotlin.time.Duration.ZERO, kotlin.time.Clock.System.now())) }), profiles = com.greenaltambe.vela.innertube.InnertubeAccountProfiles(accounts, governors, profileStore), audit = audit, governors = governors, health = health, releases = releases, managedYtDlp = wiring.ytDlpUpdater, faults = faults,
+                    onNote = { log.record(com.greenaltambe.vela.extractor.chain.TierAttempt("account feed", com.greenaltambe.vela.extractor.chain.TierId.AUTHENTICATED, com.greenaltambe.vela.extractor.chain.AttemptOutcome.NOTE, null, it, kotlin.time.Duration.ZERO, kotlin.time.Clock.System.now())) }), profiles = com.greenaltambe.vela.innertube.InnertubeAccountProfiles(accounts, governors, profileStore), audit = audit, governors = governors, incognito = incognito, health = health, releases = releases, managedYtDlp = wiring.ytDlpUpdater, faults = faults,
                 backupFiles = AwtBackupFiles(), syncFolders = AwtSyncFolders(), backupStorage = com.greenaltambe.vela.backup.fileBackupStorage(java.io.File(XdgPaths.dataDir(), "backups").path, "This app's folder"), backupFolders = AwtBackupFolders(), webDavFactory = { u, n, pw -> com.greenaltambe.vela.syncwebdav.WebDavSyncBackend(u, n, pw) }, lanTransport = com.greenaltambe.vela.synclan.LanSyncTransport(java.io.File(com.greenaltambe.vela.data.XdgPaths.dataDir(), "sync-lan")), deviceName = runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Linux desktop", liveChat = com.greenaltambe.vela.innertube.LiveChatClient(), autoDownloader = autoDownloader,
                 exportLog = { val dir = java.io.File(System.getProperty("user.home"), "Downloads").takeIf { it.isDirectory } ?: java.io.File(System.getProperty("user.home")); val out = java.io.File(dir, "vela-log-${System.currentTimeMillis() / 1000}.txt"); out.writeText(logFile.readAll()); out.path })
         }
