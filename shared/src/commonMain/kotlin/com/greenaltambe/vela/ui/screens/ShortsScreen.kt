@@ -494,7 +494,7 @@ private fun ShortsPages(
                 onSeek = { ms: Long -> host?.session?.seekTo(ms) }, onOpenChapters = {},
                 onOpenChannel = { navigator.push(Route.Channel(descriptionInfo?.channelId?.takeIf { it.isNotBlank() } ?: dv.channelId, dv.channelName)) },
                 onSearchTag = { tag: String -> navigator.push(Route.Search(tag)) },
-                onDismiss = { descriptionOpen = false }, modifier = Modifier.fillMaxSize(),
+                onDismiss = { descriptionOpen = false }, modifier = Modifier.fillMaxSize(), onOpenLink = navigator::openYoutubeLink,
             ) else if (comments != null) CommentsPanel(comments, canSort = services.extractor.capabilities.supportsCommentSort, onDismiss = { commentsOpen = false }, modifier = Modifier.fillMaxSize(), onSeek = { seconds -> host?.session?.seekTo(seconds * 1000) })
         }
     }

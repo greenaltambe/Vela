@@ -31,6 +31,8 @@ sealed interface Route {
     /** A YouTube playlist from a channel's Playlists tab (not one of the app's own, which are [Playlist]). */
     data class ChannelPlaylist(val id: String, val title: String) : Route
     data class Channel(val id: String, val name: String, val viaVideoId: String = "") : Route
+    /** A channel known only by the name in its address: looked up, then replaced by its [Channel] page. */
+    data class ChannelLink(val path: String, val url: String) : Route
     data class Playlist(val id: Long) : Route
     data object History : Route
     data object Notifications : Route
@@ -56,7 +58,7 @@ val TopLevelRoutes: List<Route> = listOf(Route.Home, Route.Explore, Route.Shorts
 
 /** The part of the stack that top-level destination [route] belongs to. */
 fun Route.topLevel(): Route = when (this) {
-    Route.Home, is Route.Video, is Route.ShortsPlayer, is Route.Search, is Route.Channel, is Route.ChannelPlaylist, is Route.HomeShelf, Route.Notifications -> Route.Home
+    Route.Home, is Route.Video, is Route.ShortsPlayer, is Route.Search, is Route.Channel, is Route.ChannelLink, is Route.ChannelPlaylist, is Route.HomeShelf, Route.Notifications -> Route.Home
     Route.Shorts -> Route.Shorts
     Route.Explore -> Route.Explore
     Route.Subscriptions, Route.ManageSubscriptions -> Route.Subscriptions
@@ -377,6 +379,7 @@ class Navigator(start: Route = Route.Home) {
             is com.greenaltambe.vela.library.YoutubeLink.Video -> push(Route.Video(com.greenaltambe.vela.extractor.VideoSummary(link.id, "", "", ""), link.startSeconds))
             is com.greenaltambe.vela.library.YoutubeLink.Playlist -> push(Route.ChannelPlaylist(link.id, "Playlist"))
             is com.greenaltambe.vela.library.YoutubeLink.Channel -> push(Route.Channel(link.id, ""))
+            is com.greenaltambe.vela.library.YoutubeLink.NamedChannel -> push(Route.ChannelLink(link.path, link.url))
         }
         return true
     }

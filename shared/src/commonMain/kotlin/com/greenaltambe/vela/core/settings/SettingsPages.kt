@@ -42,7 +42,7 @@ object SettingsPages {
         SettingsPage("storage", "Storage", SettingsGroup.OFFLINE, 11, owns = { it.key in storageKeys }),
         SettingsPage("sync", "Sync between devices", SettingsGroup.MAINTENANCE, 17, SettingsLink.SYNC),
         SettingsPage("backup", "Backup & restore", SettingsGroup.MAINTENANCE, 12, SettingsLink.BACKUP),
-        SettingsPage("updates", "Updates", SettingsGroup.MAINTENANCE, 13, owns = prefix("ytdlp.", "remoteConfig.")),
+        SettingsPage("updates", "Updates", SettingsGroup.MAINTENANCE, 13, owns = prefix("updates.", "ytdlp.", "remoteConfig.")),
         SettingsPage("health", "Health & diagnostics", SettingsGroup.MAINTENANCE, 14, SettingsLink.HEALTH, owns = prefix("debug.")),
     )
 
@@ -80,7 +80,7 @@ object SettingsPages {
             else -> "When the account is used"
         }
         "feed" -> if (s.key.startsWith("feed.hide") || s.key.startsWith("feed.watched") || s.key.startsWith("feed.min")) "Hide videos" else "Keyword rules"
-        "updates" -> if (s.key.startsWith("ytdlp.")) "yt-dlp" else "Remote settings"
+        "updates" -> if (s.key.startsWith("updates.")) "Vela" else if (s.key.startsWith("ytdlp.")) "yt-dlp" else "Remote settings"
         else -> ""
     }
 
@@ -128,7 +128,7 @@ object SettingsSummaries {
         "storage" -> "Cap ${num(s.v(Settings.downloadsStorageCapGb))} GB${if (s.v(Settings.downloadsDeleteAfterWatch)) " · delete after watching" else ""}"
         "backup" -> "Save or restore your data"
         "sync" -> "Keep your phone and computer in step"
-        "updates" -> "yt-dlp: ${s.label(Settings.ytDlpAutoUpdate).lowercase()}"
+        "updates" -> "Vela check ${onOff(s.v(Settings.updatesCheck))} · yt-dlp: ${s.label(Settings.ytDlpAutoUpdate).lowercase()}"
         "health" -> "Source checks and the tier log${if (s.resolve(Settings.debugFrameStats)) " · frame times shown" else ""}"
         else -> ""
     }

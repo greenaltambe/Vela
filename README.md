@@ -14,6 +14,7 @@ video fails, Vela quietly tries the next one. It looks like Material 3 Expressiv
 - Optional Google accounts, used only when everything else fails
 - Keyboard shortcuts and media keys on desktop
 - Sync using webdav and lan
+- Tells you when a newer release is out and downloads it for you, checked against `SHA256SUMS` (asks GitHub at most once a day; a switch in Settings > Updates)
 
 ## Install
 

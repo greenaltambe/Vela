@@ -107,7 +107,8 @@ fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Un
                 supporting = if (everywhere) "Nothing is being recorded." else (if (incognito) "This tab is incognito. " else "") + "No history, no searches, no account. Your IP address stays visible.",
             ) { onDismiss(); services.incognito.set(!everywhere) }
             MenuLine("Settings", "profile.settings", AppIcons.settings) { go(Route.Settings) }
-            MenuLine("About", "profile.about", AppIcons.info) { showAbout = true }
+            val newer = services.updates?.state?.collectAsState()?.value?.release
+            MenuLine("About", "profile.about", AppIcons.info, supporting = newer?.let { "Version ${it.version} is available." }) { showAbout = true }
         }
     }
     if (confirmSignOut) AlertDialog(
@@ -117,7 +118,7 @@ fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Un
         confirmButton = { TextButton(onClick = { services.accounts.signOut(account.id); confirmSignOut = false; onDismiss() }, modifier = Modifier.testTag("profile.signOut.confirm")) { Text("Sign out") } },
         dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
     )
-    if (showAbout) AboutDialog { showAbout = false }
+    if (showAbout) AboutDialog(services) { showAbout = false }
 }
 
 /** One line of the profile menu: a Material list item (icon, text) that closes the menu when it acts. */
@@ -133,16 +134,17 @@ private fun MenuLine(label: String, tag: String, icon: androidx.compose.ui.graph
 }
 
 @Composable
-fun AboutDialog(onDismiss: () -> Unit) {
+fun AboutDialog(services: AppServices, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("About Vela") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.testTag("about.text")) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.verticalScroll(rememberScrollState()).testTag("about.text")) {
+                services.updates?.let { com.greenaltambe.vela.ui.UpdateSection(it) }
                 Text("A YouTube client that keeps working: several sources for every video, your data on your device.", style = MaterialTheme.typography.bodyMedium)
                 Text("NewPipeExtractor ${com.greenaltambe.vela.health.NewPipeVersion.VERSION}; yt-dlp (checked ${com.greenaltambe.vela.health.GeneratedVersions.YTDLP_VERIFIED}).", style = MaterialTheme.typography.bodySmall)
                 Text("Vela is free software under the GNU General Public License v3.0 or later. It is an independent project, not affiliated with or endorsed by YouTube or Google.", style = MaterialTheme.typography.bodySmall)
-                Text("Open-source parts include NewPipeExtractor and youtubedl-android (GPL-3.0), yt-dlp (Unlicense), Python and QuickJS, libmpv (GPL/LGPL), AndroidX, Compose, OkHttp, SQLDelight and Coil (Apache-2.0), Lucide icons (ISC). The full list with licences is THIRD_PARTY_NOTICES.md in the source repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Open-source parts include NewPipeExtractor and youtubedl-android (GPL-3.0), yt-dlp (Unlicense), Python and QuickJS, libmpv (GPL/LGPL), AndroidX, Compose, OkHttp, SQLDelight and Coil (Apache-2.0), Lucide icons (ISC), Simple Icons (CC0). The full list with licences is THIRD_PARTY_NOTICES.md in the source repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },

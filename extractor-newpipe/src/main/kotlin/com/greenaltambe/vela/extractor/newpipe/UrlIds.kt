@@ -5,7 +5,9 @@ import kotlin.time.Instant
 
 internal fun videoUrl(videoId: String) = "https://www.youtube.com/watch?v=$videoId"
 
-internal fun channelUrl(channelId: String) = "https://www.youtube.com/channel/$channelId"
+internal fun channelUrl(channelId: String) =
+    // A leading slash marks a named address ("/@handle", "/c/name"), which NewPipe resolves to the channel.
+    if (channelId.startsWith("/")) "https://www.youtube.com$channelId" else "https://www.youtube.com/channel/$channelId"
 
 /** The video id from a watch, shorts, live or youtu.be URL; null if none can be found. */
 internal fun videoIdFromUrl(url: String): String? {

@@ -24,7 +24,7 @@ internal fun htmlToPlain(html: String): String {
         if (label.trim() == href || label.contains("...") || label.isBlank()) href else "$label ($href)"
     }
     return decodeEntities(
-        withAnchors.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+        withAnchors.replace("\r", "").replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("<[^>]*>"), ""),
     )

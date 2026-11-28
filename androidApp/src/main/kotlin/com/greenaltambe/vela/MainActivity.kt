@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
             profiles = runtime.profiles,
             audit = runtime.audit,
             incognito = runtime.incognito,
+            updates = runtime.updates,
             health = runtime.health,
             governors = runtime.governors,
             faults = runtime.faults,

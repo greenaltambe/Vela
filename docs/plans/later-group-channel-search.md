@@ -1,6 +1,6 @@
 # Later: search channels in the New group / Edit group dialog
 
-Status: deferred by the owner. Not started.
+Status: built (docs/reports/176-group-channel-search.md); the owner reported it works (2026-11-28). "Show selected only" was not built.
 
 ## Problem
 Subs > "New group" (and editing a group) opens a dialog with a Name field and "Channels in this group": a plain, alphabetical list of

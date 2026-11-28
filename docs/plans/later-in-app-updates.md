@@ -1,6 +1,6 @@
 # Later: in-app updates from GitHub Releases
 
-Status: deferred by the owner. Not started.
+Status: first version built (docs/reports/177-in-app-updates.md), to be tested by the owner. Decided: the check is on by default and switchable; download, verify, open.
 
 ## Idea
 The app checks the latest GitHub release (`/repos/<owner>/<repo>/releases/latest`, tag `v<VERSION_NAME>`), compares it with its own

@@ -30,14 +30,15 @@ fun VelaSearchField(
     placeholder: String = "Search videos", focusRequester: FocusRequester? = null,
     /** A slimmer field (desktop: 48 dp instead of 56). */
     compact: Boolean = false,
+    tag: String = "search",
 ) {
     TextField(
         value, onValueChange,
-        modifier = modifier.heightIn(min = if (compact) 48.dp else 56.dp).let { if (focusRequester != null) it.focusRequester(focusRequester) else it }.testTag("search.field"),
+        modifier = modifier.heightIn(min = if (compact) 48.dp else 56.dp).let { if (focusRequester != null) it.focusRequester(focusRequester) else it }.testTag("$tag.field"),
         singleLine = true, shape = CircleShape,
         placeholder = { Text(placeholder, maxLines = 1) },
-        leadingIcon = { IconButton(onClick = onSubmit, enabled = value.isNotBlank(), modifier = Modifier.testTag("search.submit")) { Icon(AppIcons.search, "Search") } },
-        trailingIcon = if (value.isNotEmpty()) ({ IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(40.dp).testTag("search.clear")) { Icon(AppIcons.close, "Clear") } }) else null,
+        leadingIcon = { IconButton(onClick = onSubmit, enabled = value.isNotBlank(), modifier = Modifier.testTag("$tag.submit")) { Icon(AppIcons.search, "Search") } },
+        trailingIcon = if (value.isNotEmpty()) ({ IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(40.dp).testTag("$tag.clear")) { Icon(AppIcons.close, "Clear") } }) else null,
         colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
     )

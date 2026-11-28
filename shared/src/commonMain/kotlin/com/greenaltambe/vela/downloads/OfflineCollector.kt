@@ -43,7 +43,7 @@ class OfflineCollector(
 
         val info = (extractor.videoInfo(videoId) as? ExtractorResult.Success)?.value
         if (info == null) missing += "info"
-        val chapters = info?.let { effectiveChapters(it.chapters, it.description, it.durationSeconds) }.orEmpty()
+        val chapters = info?.let { effectiveChapters(it.chapters, com.greenaltambe.vela.extractor.plainDescription(it.description), it.durationSeconds) }.orEmpty()
 
         // YouTube serves a picture for every id, so a failed video lookup does not leave the download without one.
         val thumbnailPath = (info?.thumbnailUrl ?: "https://i.ytimg.com/vi/$videoId/mqdefault.jpg").let { saveImage(it, "${videoId}.jpg") }

@@ -17,6 +17,10 @@ Maintainers only. The workflows never push, tag or publish by themselves: a tag 
 9. **Rollback**: do not delete users' ability to update. If a release is bad, mark it pre-release or delete the *release* (not the tag history of signed builds you want to keep), publish a fixed version with a higher `VERSION_NAME`
    (Android refuses downgrades, so a fix is always a new, higher version), and note it in the changelog.
 
+### In-app updates
+
+The app looks at this repository's releases (`UPDATE_REPO` in `AppRelease.kt`) and offers the highest version newer than its own; drafts are ignored, and pre-releases are offered unless "Offer beta versions" is off. So a release the app can update to needs: a tag `v<VERSION_NAME>`, the file names of step 8, `SHA256SUMS`, and an APK signed with the **same key** as the installed one (Android refuses anything else). Marking a bad release as pre-release does not hide it from people who take betas; delete the release.
+
 ### Secrets used by the release workflow
 
 | Secret | Content |

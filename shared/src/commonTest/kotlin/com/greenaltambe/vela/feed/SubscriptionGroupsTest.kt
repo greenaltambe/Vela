@@ -12,6 +12,18 @@ class SubscriptionGroupsTest {
     private val store = InMemorySettingsStore()
     private fun g(account: String = "a") = SubscriptionGroups(store, account)
 
+    @Test fun theEditorsSearchIgnoresCaseAndSelectsOnlyWhatIsShown() {
+        val names = listOf("Be Smart", "Computerphile", "TED-Ed", "Smarter Every Day")
+        assertEquals(names, matchingChannels(names, "  ") { it })
+        assertEquals(listOf("Be Smart", "Smarter Every Day"), matchingChannels(names, " sMaRt ") { it })
+        assertEquals(emptyList(), matchingChannels(names, "zzz") { it })
+
+        val shown = listOf("b", "c")
+        assertEquals(setOf("a", "b", "c"), selectShown(setOf("a", "b"), shown), "some ticked: the rest of the shown are ticked")
+        assertEquals(setOf("a"), selectShown(setOf("a", "b", "c"), shown), "all shown ticked: they are unticked, hidden members stay")
+        assertEquals(setOf("a"), selectShown(setOf("a"), emptyList()))
+    }
+
     @Test fun createRenameDeleteAndTheNamesStayUnique() {
         val s = g()
         val music = assertNotNull(s.create("Music", setOf("UC1")))

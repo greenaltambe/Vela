@@ -8,6 +8,15 @@ import kotlinx.coroutines.flow.StateFlow
 /** A named set of subscribed channels ("Music", "Learning"). A channel can be in several groups. */
 data class SubscriptionGroup(val id: String, val name: String, val channelIds: Set<String>)
 
+/** The group editor's search: the channels whose name holds [query], ignoring case and the spaces around it; all of them for a blank query. */
+fun <T> matchingChannels(channels: List<T>, query: String, name: (T) -> String): List<T> {
+    val q = query.trim()
+    return if (q.isEmpty()) channels else channels.filter { name(it).contains(q, ignoreCase = true) }
+}
+
+/** "Select all" over the channels on screen: ticks them, or unticks them when every one is ticked. Members that are not on screen stay as they were. */
+fun selectShown(members: Set<String>, shown: Collection<String>): Set<String> = if (members.containsAll(shown)) members - shown.toSet() else members + shown
+
 /**
  * The viewer's subscription groups for one account, kept as one plain settings row (one group per line: `id<TAB>name<TAB>channelId,channelId`) so Backup and
  * restore carries them. [revision] is shared by every instance: it changes with each edit, so screens refilter.

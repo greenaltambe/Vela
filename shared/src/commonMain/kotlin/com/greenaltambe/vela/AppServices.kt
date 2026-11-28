@@ -103,6 +103,8 @@ class AppServices(
     val incognito: IncognitoSwitch = IncognitoSwitch(com.greenaltambe.vela.data.SqlDelightSettingsStore(database)),
     /** Set for a desktop incognito tab ([incognitoTab]): the app's services, whose shared state this view uses. */
     private val origin: AppServices? = null,
+    /** Vela's own updates; null where there are none (tests). */
+    val updates: com.greenaltambe.vela.update.AppUpdater? = null,
 ) {
     private val privacy = Privacy(incognito, always = origin != null)
     /** Incognito here, now: this is an incognito tab, or the app-wide switch is on. Observable: a screen that reads it follows it. */
@@ -198,6 +200,6 @@ class AppServices(
         source, settings, log, database, player, clock, utcOffsetMinutes, modules.forIncognitoTab(), downloads, accounts, accountLogin, accountWebLogin,
         accountActions, accountProfiles, accountReads, accountSync, health, releases, managedYtDlp, faults, exportLog, autoDownloader, liveChat, captcha, solveCaptcha,
         backupFiles, rebuildCaches, syncFolders, deviceName, lanTransport, webDavFactory, backupStorage, backupFolders, networkType, syncWork, audit, governors,
-        incognito, origin = origin ?: this,
+        incognito, origin = origin ?: this, updates = updates,
     )
 }
