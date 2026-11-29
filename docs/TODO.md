@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 192, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 194, uncommitted changes).
 
 ## How to keep it
 
@@ -20,6 +20,10 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T04 | To confirm | `/` on the search results page |
 | T05 | To confirm | Undo toast after adding to a playlist |
 | T06 | To confirm | Overflow of a full synced playlist |
+| T07 | To confirm | Colour emoji on Linux |
+| T16 | To confirm | YouTube links in comments, posts and About open inside Vela |
+| T17 | To confirm | "Show selected only" in the group editor |
+| T18 | To confirm | Channel search in the group editor ignores accents |
 | T21 | To confirm | The "Most hyped" group on Home |
 | T22 | To confirm | A link's timestamp on a newly opened video |
 | T23 | To confirm | Shorts and short videos off Continue watching |
@@ -32,7 +36,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T32 | To confirm | Android background sync makes a safety backup |
 | T34 | To confirm | Lower memory use of the desktop app |
 | T33 | Fix | Desktop packages of different betas have the same package version |
-| T07 | Fix | Emoji drawn as outlines on Linux |
 | T28 | Feature | Sync removals from Continue watching |
 | T30 | Feature | "Sync from your account" can also remove channels |
 | T08 | Investigate | Playlist sync with YouTube |
@@ -43,9 +46,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T13 | Feature | Incognito extras |
 | T14 | Feature | Prank mode |
 | T15 | Small | Hide "Continue watching" and subscriptions while incognito (undecided) |
-| T16 | Small | YouTube links in comments, posts and About open inside Vela |
-| T17 | Small | "Show selected only" in the group editor |
-| T18 | Small | Channel search in the group editor ignores accents |
 | T19 | Small | Explore: Home chips for Live and Music when signed in |
 | T20 | Small | Blocking a channel leaves its Shorts in a Home row |
 
@@ -133,6 +133,24 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** six decoder threads and memory release are in; hardware decoding used more memory. In real use the playing app was not visibly lower (about 800 MB after seven minutes). After closing a video it fell to 609 MB, then settled at about 740 (0.6.1-beta.8 stayed at about 800). Unexplained: native memory (about 500 MB) and what the graphics driver reports; image cache and Java heap limit not measured.
 - **Refs:** reports 191, 192.
 
+### T07 · Colour emoji on Linux
+- **What:** in the running app, emoji in titles, comments, community posts and live chat are in colour.
+- **Notes:** checked by rendering inside the Flatpak, not in the app window. Windows not looked at.
+- **Refs:** report 193.
+
+### T16 · YouTube links in comments, posts and About open inside Vela
+- **What:** tap such links in a comment, a post and About; a link with a time to the open video seeks it.
+- **Notes:** only comment links are covered by a test.
+- **Refs:** reports 180, 194.
+
+### T17 · "Show selected only" in the group editor
+- **What:** try it on the phone and on desktop.
+- **Refs:** report 194.
+
+### T18 · Channel search in the group editor ignores accents
+- **What:** typing a name without its accent finds the channel.
+- **Refs:** report 194.
+
 ## Fixes
 
 ### T33 · Desktop packages of different betas have the same package version
@@ -140,14 +158,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** `rpm` refused a same-version package in a throwaway database. Expected for .deb and .msi too, not tested. Likely fix: pass the beta number as `--linux-app-release`; the .msi needs its own answer.
   Left for later (owner, 2026-11-29): the versioning will be redone, with simpler numbers, at the move to a full release after the open issues are fixed. The new number must be higher than 0.6.1, or Android and the in-app update will not take it.
 - **Refs:** report 189.
-
-### T07 · Emoji drawn as outlines on Linux
-- **What:** in comments and community posts on Linux, some emoji are colour and some are monochrome outlines. Android is expected to be fine; Windows is unchecked.
-- **Notes:** cause not confirmed. Likely: Compose Desktop (Skia) picks a fallback font per character; the development machine has `Noto Color Emoji` (COLRv1) and the monochrome `Noto Emoji`, and COLRv1 support is patchy.
-  Newer emoji, ZWJ sequences and `U+FE0F` are the suspects.
-  - To confirm: note which emoji fail and what they share; check titles and the search box; remove `google-noto-emoji-fonts` temporarily; check Windows.
-  - Options, in order: a font family list with `Noto Color Emoji` first; bundle a bitmap colour emoji font (about 10 MB, add to third-party notices); map emoji to images.
-  - Rendering can only be confirmed by running the app.
 
 ## Investigations
 
@@ -200,18 +210,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 ### T15 · Hide "Continue watching" and subscriptions while incognito
 - **What:** both shelves show the usual viewing on screen while incognito. Decide whether to hide them.
 - **Refs:** report 175.
-
-### T16 · YouTube links in comments, posts and About open inside Vela
-- **What:** the same in-app handling that description links have; they go to the system today.
-- **Refs:** report 180.
-
-### T17 · "Show selected only" in the group editor
-- **What:** a toggle to review which channels are in the group.
-- **Refs:** report 176.
-
-### T18 · Channel search in the group editor ignores accents
-- **What:** typing "pokemon" should find "Pokémon".
-- **Refs:** report 176.
 
 ### T19 · Explore: Home chips for Live and Music when signed in
 - **What:** use YouTube's own chips of the same name for better results. Signed out must keep working as now.

@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.components.LoadingSpinner
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -165,7 +166,7 @@ fun DescriptionPanel(
                         verticalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
                         var n = 0
-                        Text(title, Modifier.reveal(n++), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(title.colorEmoji(), Modifier.reveal(n++), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
 
                         // Numbers.
                         val stats = listOfNotNull(
@@ -233,7 +234,7 @@ fun DescriptionPanel(
                                     supportingContent = { Text(r.subtitle, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                     trailingContent = { Icon(AppIcons.chevronRight, null) },
                                     modifier = Modifier.testTag(r.tag),
-                                ) { Text(r.title, maxLines = if (r.avatar) 2 else 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) }
+                                ) { Text(r.title.colorEmoji(), maxLines = if (r.avatar) 2 else 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) }
                             }
                         }
 

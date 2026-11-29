@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import kotlinx.coroutines.flow.first
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
@@ -360,21 +361,24 @@ fun ChannelScreen(
     // Full About Bottom Sheet
     if (aboutSheetOpen) {
         com.greenaltambe.vela.ui.components.VelaSheet({ aboutSheetOpen = false }, Modifier.testTag("channel.aboutSheet")) {
-            ChannelAboutContent(
-                services = services,
-                channelId = channelId,
-                aboutToken = landing?.aboutToken,
-                initialAbout = st.about,
-                onAboutLoaded = { st.about = it },
-                onOpenLink = { url -> uriHandler.openUri(url) }
-            )
+            InAppLinks(onOpened = { aboutSheetOpen = false }) {
+                val links = LocalUriHandler.current
+                ChannelAboutContent(
+                    services = services,
+                    channelId = channelId,
+                    aboutToken = landing?.aboutToken,
+                    initialAbout = st.about,
+                    onAboutLoaded = { st.about = it },
+                    onOpenLink = { url -> links.openUri(url) }
+                )
+            }
         }
     }
 
     // Post Detail Sheet with comments
     activePostDetail?.let { post ->
         com.greenaltambe.vela.ui.components.VelaSheet({ activePostDetail = null }, Modifier.testTag("channel.postDetailSheet")) {
-            PostDetailContent(services, navigator, post, onDismiss = { activePostDetail = null })
+            InAppLinks(onOpened = { activePostDetail = null }) { PostDetailContent(services, navigator, post, onDismiss = { activePostDetail = null }) }
         }
     }
 }
@@ -383,7 +387,7 @@ fun ChannelScreen(
 @Composable
 private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, menu: List<PageAction>) {
     TopAppBar(
-        title = { AnimatedVisibility(showTitle, enter = fadeIn(), exit = fadeOut()) { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        title = { AnimatedVisibility(showTitle, enter = fadeIn(), exit = fadeOut()) { Text(name.colorEmoji(), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
         actions = {
             if (menu.isNotEmpty()) {
@@ -429,7 +433,7 @@ private fun ChannelHeader(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Avatar(name, size = 72.dp, url = page?.avatarUrl, shape = avatarShape)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("channel.name"))
+                Text(name.colorEmoji(), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("channel.name"))
                 page?.handle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("channel.handle")) }
                 val stats = listOfNotNull(
                     formatCount(page?.subscriberCount)?.let { "$it subscribers" },
@@ -503,7 +507,7 @@ private fun WideChannelHeader(
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.Top) {
             Avatar(name, size = 136.dp, url = page?.avatarUrl, shape = CircleShape)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(name, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("channel.name"))
+                Text(name.colorEmoji(), style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("channel.name"))
                 val stats = listOfNotNull(
                     page?.handle,
                     formatCount(page?.subscriberCount)?.let { "$it subscribers" },
@@ -877,7 +881,7 @@ private fun ShortCard(video: VideoSummary, onClick: () -> Unit, modifier: Modifi
                 )
             }
         }
-        Text(video.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp).testTag("card.title"))
+        Text(video.title.colorEmoji(), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp).testTag("card.title"))
     }
 }
 
@@ -903,18 +907,20 @@ private fun PostCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Avatar(post.authorName, size = 40.dp, url = post.authorAvatarUrl)
             Column(Modifier.weight(1f)) {
-                Text(post.authorName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(post.authorName.colorEmoji(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 post.publishedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
             }
         }
 
         if (post.text.isNotBlank()) {
             val annotated = remember(post.text, linkColor) { linkedText(post.text, linkColor) {} }
-            Text(
-                annotated, style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (expanded) Int.MAX_VALUE else foldAt, overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
-            )
+            InAppLinks {
+                Text(
+                    annotated, style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (expanded) Int.MAX_VALUE else foldAt, overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
+                )
+            }
             if (overflowing && !expanded && !inHorizontalShelf) {
                 Text("Read more", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { expanded = true }.padding(vertical = 2.dp))
             }
@@ -956,7 +962,7 @@ private fun PostCard(
             }
             is PostAttachment.Video -> {
                 if (inHorizontalShelf) {
-                    Text(att.video.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    Text(att.video.title.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { navigator.push(Route.Video(att.video)) }.padding(Spacing.sm))
                 } else {
                     VideoCard(att.video, { navigator.push(Route.Video(att.video)) }, showChannelAvatar = false, style = VideoCardStyle.HORIZONTAL, containerShape = com.greenaltambe.vela.ui.settings.segmentedShape(0, 1))

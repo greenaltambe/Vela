@@ -86,7 +86,7 @@ fun PlaylistHeader(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("playlist.cover"),
                 contentScale = ContentScale.Crop,
             )
-            if (title != null) Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.title"))
+            if (title != null) Text(title.colorEmoji(), style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.title"))
             if (owner != null) Row(
                 Modifier.clip(MaterialTheme.shapes.medium).let { if (onOwner != null) it.clickable(onClick = onOwner) else it }.heightIn(min = Spacing.minTouch).testTag("playlist.owner"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),

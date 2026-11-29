@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.player
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -172,7 +173,7 @@ fun FloatingPipOverlay(
         AnimatedVisibility(showControls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scrim.copy(alpha = 0.55f), Color.Transparent, scrim.copy(alpha = 0.35f))))) {
                 Row(Modifier.fillMaxWidth().padding(start = Spacing.sm).align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically) {
-                    Text(video.title, Modifier.weight(1f).testTag("pip.title"), style = MaterialTheme.typography.labelLarge, color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(video.title.colorEmoji(), Modifier.weight(1f).testTag("pip.title"), style = MaterialTheme.typography.labelLarge, color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     IconButton(onClick = onExpand, modifier = Modifier.size(36.dp).testTag("pip.expand")) { Icon(AppIcons.fullscreen, "Open the video page", Modifier.size(20.dp), tint = white) }
                     IconButton(onClick = onClose, modifier = Modifier.size(36.dp).testTag("pip.close")) { Icon(AppIcons.close, "Close player", Modifier.size(20.dp), tint = white) }
                 }

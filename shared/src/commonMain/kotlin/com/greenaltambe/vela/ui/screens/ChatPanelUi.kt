@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
@@ -150,8 +151,8 @@ private fun ChatBubble(m: ChatMessage, modifier: Modifier = Modifier) {
         ChatKind.TEXT -> Row(modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) { Text(initial, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1) }
             Column(Modifier.weight(1f)) {
-                Text(m.author, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(m.text, style = MaterialTheme.typography.bodyMedium)
+                Text(m.author.colorEmoji(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(m.text.colorEmoji(), style = MaterialTheme.typography.bodyMedium)
             }
         }
         ChatKind.SUPERCHAT, ChatKind.MEMBER -> {
@@ -159,13 +160,13 @@ private fun ChatBubble(m: ChatMessage, modifier: Modifier = Modifier) {
             Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = if (paid) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer, contentColor = if (paid) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer) {
                 Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Text(m.author, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(m.author.colorEmoji(), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val pill = m.amount ?: if (paid) null else "Member"
                         if (pill != null) Surface(shape = CircleShape, color = if (paid) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary, contentColor = if (paid) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary) {
                             Text(pill, Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
-                    if (m.text.isNotBlank()) Text(m.text, style = MaterialTheme.typography.bodyMedium)
+                    if (m.text.isNotBlank()) Text(m.text.colorEmoji(), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
