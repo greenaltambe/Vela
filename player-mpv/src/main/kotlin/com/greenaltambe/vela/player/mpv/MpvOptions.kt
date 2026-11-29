@@ -14,9 +14,16 @@ data class MpvConfig(
     val readAheadSeconds: Int = 60,
     /** Seconds that must be buffered before resuming after a stall (Android: 5 s). */
     val resumeAfterStallSeconds: Int = 5,
+    /**
+     * Threads of the software video decoder; each holds frames of its own. ffmpeg's choice (13 on 12 processors) cost about 110 MB more at 4K than six,
+     * which still held 60 fps there (report 192).
+     */
+    val decoderThreads: Int = Runtime.getRuntime().availableProcessors().coerceAtMost(MAX_DECODER_THREADS),
     /** Applied last, so they win. For experiments and per-machine tuning. */
     val extraOptions: Map<String, String> = emptyMap(),
 )
+
+const val MAX_DECODER_THREADS = 6
 
 /** One `loadfile`, fully worked out. Pure data so it can be tested without libmpv. */
 data class MpvLoad(
@@ -63,6 +70,7 @@ object MpvOptions {
         "sub-auto" to "no",
         "sid" to "no",
         "hwdec" to config.hwdec,
+        "vd-lavc-threads" to config.decoderThreads.toString(),
         "cache" to "yes",
         "cache-secs" to config.readAheadSeconds.toString(),
         "demuxer-readahead-secs" to config.readAheadSeconds.toString(),

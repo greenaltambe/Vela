@@ -12,9 +12,21 @@ class SyncEngineTest {
         override suspend fun delete(name: String) { files.remove(name) }
     }
 
+    /** The app being closed: the sync stops where it is. */
+    private class Closed : RuntimeException()
+
     private class MemDomain(override val prefix: String = "sub/", val data: MutableMap<String, String> = HashMap()) : SyncDomain {
+        /** Closes the app after this many incoming changes have been written. */
+        var closeAfter = Int.MAX_VALUE
         override fun read() = data.toMap()
-        override fun apply(changes: Map<String, String?>) { for ((k, v) in changes) if (v == null) data.remove(k) else data[k] = v }
+        override fun apply(changes: Map<String, String?>) {
+            var written = 0
+            for (k in changes.keys.sorted()) {
+                if (written++ >= closeAfter) throw Closed()
+                val v = changes[k]
+                if (v == null) data.remove(k) else data[k] = v
+            }
+        }
     }
 
     private class MemState : SyncStateStore {
@@ -70,6 +82,85 @@ class SyncEngineTest {
         a.engine.sync()
         val r = a.engine.sync()
         assertEquals(0, r.authored); assertEquals(0, r.appliedLocally)
+    }
+
+    private suspend fun Dev.syncAndClose(after: Int) {
+        domain.closeAfter = after
+        assertFailsWith<Closed> { engine.sync() }
+        domain.closeAfter = Int.MAX_VALUE
+    }
+
+    @Test fun additionsCutOffWhileBeingWrittenAreFinished() = runTest {
+        val b = MemBackend()
+        val a = Dev("A", b, clock); val p = Dev("B", b, clock)
+        repeat(30) { p.domain.data["sub/${100 + it}"] = "v" }; p.engine.sync()
+        a.syncAndClose(after = 10)
+        assertEquals(0, a.engine.sync().authored, "what had been written is not a change made here")
+        p.engine.sync()
+        assertEquals(30, a.domain.data.size); assertEquals(a.domain.data, p.domain.data)
+    }
+
+    @Test fun aNewerEditElsewhereBeatsOneWrittenByACutOffSync() = runTest {
+        val b = MemBackend()
+        val a = Dev("A", b, clock); val p = Dev("B", b, clock)
+        p.domain.data["sub/1"] = "old"; p.domain.data["sub/2"] = "old"; p.engine.sync(); a.engine.sync()
+        p.domain.data["sub/1"] = "second"; p.domain.data["sub/2"] = "second"; p.engine.sync()
+        a.syncAndClose(after = 1)
+        p.domain.data["sub/1"] = "third"; p.engine.sync()
+        a.engine.sync(); p.engine.sync()
+        assertEquals(mapOf("sub/1" to "third", "sub/2" to "second"), a.domain.data)
+        assertEquals(a.domain.data, p.domain.data)
+    }
+
+    @Test fun aLargeDeletionCutOffNearItsEndDoesNotStopSync() = runTest {
+        val b = MemBackend()
+        val a = Dev("A", b, clock)
+        val from = MemDomain(); val p = SyncEngine("B", listOf(from), b, PlainCodec, MemState(), clock, massDeleteFloor = Int.MAX_VALUE)
+        repeat(30) { from.data["sub/${100 + it}"] = "v" }; p.sync(); a.engine.sync()
+        repeat(25) { from.data.remove("sub/${100 + it}") }; p.sync()
+        a.syncAndClose(after = 20)
+        a.engine.sync()
+        assertEquals(5, a.domain.data.size)
+        a.engine.sync(); p.sync()
+        assertEquals(a.domain.data, from.data)
+    }
+
+    @Test fun aChangeMadeHereAfterACutOffIsKept() = runTest {
+        val b = MemBackend()
+        val a = Dev("A", b, clock); val p = Dev("B", b, clock)
+        p.domain.data["sub/1"] = "one"; p.domain.data["sub/2"] = "two"; p.domain.data["sub/3"] = "three"; p.engine.sync()
+        a.syncAndClose(after = 2)
+        // Before the next sync: one written item is edited, another removed, and the one not yet written is added by hand.
+        a.domain.data["sub/1"] = "mine"; a.domain.data["sub/3"] = "also mine"
+        a.engine.sync(); p.engine.sync()
+        assertEquals(mapOf("sub/1" to "mine", "sub/2" to "two", "sub/3" to "also mine"), a.domain.data)
+        assertEquals(a.domain.data, p.domain.data)
+    }
+
+    @Test fun aSecondCutOffIsFinishedToo() = runTest {
+        val b = MemBackend()
+        val a = Dev("A", b, clock); val p = Dev("B", b, clock)
+        repeat(9) { p.domain.data["sub/$it"] = "v" }; p.engine.sync()
+        a.syncAndClose(after = 3); a.syncAndClose(after = 3)
+        assertEquals(6, a.domain.data.size)
+        a.engine.sync(); p.engine.sync()
+        assertEquals(9, a.domain.data.size); assertEquals(a.domain.data, p.domain.data)
+    }
+
+    @Test fun aChangePublishedByACutOffSyncIsNotDatedAnew() = runTest {
+        val b = MemBackend()
+        val p = Dev("B", b, clock)
+        var close = false
+        val mine = MemDomain()
+        val a = SyncEngine("A", listOf(mine), b, PlainCodec, MemState(), clock, beforeApply = { if (close) throw Closed() })
+        mine.data["sub/1"] = "start"; a.sync(); p.engine.sync()
+        mine.data["sub/1"] = "fromA"; p.domain.data["sub/2"] = "incoming"; p.engine.sync()
+        close = true; assertFailsWith<Closed> { a.sync() }   // published, then closed before anything was written
+        p.engine.sync()
+        p.domain.data["sub/1"] = "later"; p.engine.sync()
+        close = false; a.sync(); p.engine.sync()
+        assertEquals(mapOf("sub/1" to "later", "sub/2" to "incoming"), mine.data)
+        assertEquals(mine.data, p.domain.data)
     }
 
     @Test fun newDeviceBootstrapsWithoutDeletingAnything() = runTest {

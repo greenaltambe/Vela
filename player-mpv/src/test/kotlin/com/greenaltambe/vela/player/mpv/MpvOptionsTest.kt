@@ -74,6 +74,13 @@ class MpvOptionsTest {
     }
 
     @Test
+    fun theDecoderUsesAFewThreadsAndNoMoreThanThereAreProcessors() {
+        val usual = MpvOptions.initOptions(MpvConfig()).toMap().getValue("vd-lavc-threads").toInt()
+        assertEquals(minOf(Runtime.getRuntime().availableProcessors(), MAX_DECODER_THREADS), usual)
+        assertEquals("2", MpvOptions.initOptions(MpvConfig(decoderThreads = 2)).toMap()["vd-lavc-threads"])
+    }
+
+    @Test
     fun initOptionsKeepMpvInert() {
         val o = MpvOptions.initOptions(MpvConfig(hwdec = "vaapi-copy", extraOptions = mapOf("sws-scaler" to "bilinear"))).toMap()
         assertEquals("libmpv", o["vo"]); assertEquals("no", o["ytdl"]); assertEquals("no", o["config"])
