@@ -431,7 +431,7 @@ fun PlayerSheet(
                     // Paused: a flat bar, no wave running in the background.
                     amplitude = { if (miniPlaying) 1f else 0f }, waveSpeed = if (miniPlaying) 40.dp else 0.dp,
                     modifier = Modifier.fillMaxWidth().align(Alignment.BottomStart).graphicsLayer { alpha = cardAlphaNow() },
-                    color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    color = com.greenaltambe.vela.ui.theme.Accent.seek, trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 // The bar's top edge, so it reads as a bar between the page and the navigation.
                 HorizontalDivider(Modifier.align(Alignment.TopStart).graphicsLayer { alpha = cardAlphaNow() }, color = MaterialTheme.colorScheme.outlineVariant)

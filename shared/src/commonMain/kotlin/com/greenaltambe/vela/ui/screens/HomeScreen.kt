@@ -271,13 +271,18 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     var healed by remember(accountId) { mutableStateOf(0) }
     LaunchedEffect(accountId) { healed = withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { services.healHistoryTitles() }.getOrDefault(0) } }
     var continueTick by remember(accountId) { mutableStateOf(0) }
+    // Blocked channels and words, and what was sent away from Home, stay off this shelf too.
+    val blockedRevision by services.blocklist.revision.collectAsState()
     val continueWatching = rememberAsync(
-        accountId, healed, continueTick,
+        accountId, healed, continueTick, blockedRevision, dismissed,
         navigator.current,
         navigator.nowPlaying?.id,
         keepWhileLoading = true,
         first = { emptyList<WatchRecord>() },
-        compute = { services.history.continueWatching() }
+        compute = {
+            val rules = services.blocklist.rules()
+            services.history.continueWatching { r -> VideoSummary(r.videoId, r.title, r.channelId, "").let { rules.blocks(it) || dismissed.hides(it) } }
+        }
     )
 
     // One read of the subscriptions and of the card numbers for the whole screen (feed and every shelf), not one per shelf.
@@ -477,12 +482,20 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
     WatchRecordCarousel(
         "Continue watching", records, navigator, tag = "home.continueWatching", onSeeAll = { navigator.push(Route.History) }, channelNames = channelNames,
         trailing = { v ->
-            VideoMenu(services, v, onRemoveFromContinue = {
-                if (services.history.dismissContinue(v.id)) {
+            VideoMenu(
+                services, v,
+                onRemoveFromContinue = {
+                    if (services.history.dismissContinue(v.id)) {
+                        onRemoved()
+                        toasts.show("Removed from Continue watching") { services.history.restoreContinue(v.id); onRemoved() }
+                    }
+                },
+                onRemoveFromHistory = {
+                    val undo = services.history.removeVideo(v.id)
                     onRemoved()
-                    toasts.show("Removed from Continue watching") { services.history.restoreContinue(v.id); onRemoved() }
-                }
-            })
+                    toasts.show("Removed from history") { undo(); onRemoved() }
+                },
+            )
         },
     )
 }

@@ -1,0 +1,25 @@
+-- Changes to a YouTube account (subscribe, unsubscribe, a rating) still waiting to be sent, kept so closing the app does not lose them.
+-- One per thing: a later change replaces an earlier one. Local to the device; never in backups or Sync, which would send them twice.
+CREATE TABLE PendingAccountWrite (
+    accountId TEXT NOT NULL,
+    writeKey TEXT NOT NULL,
+    value TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    attempts INTEGER NOT NULL,
+    PRIMARY KEY (accountId, writeKey)
+);
+
+upsert:
+INSERT OR REPLACE INTO PendingAccountWrite(accountId, writeKey, value, createdAt, attempts) VALUES (?, ?, ?, ?, ?);
+
+selectAll:
+SELECT * FROM PendingAccountWrite ORDER BY createdAt, writeKey;
+
+selectOne:
+SELECT * FROM PendingAccountWrite WHERE accountId = ? AND writeKey = ?;
+
+deleteOne:
+DELETE FROM PendingAccountWrite WHERE accountId = ? AND writeKey = ?;
+
+clearForAccount:
+DELETE FROM PendingAccountWrite WHERE accountId = ?;

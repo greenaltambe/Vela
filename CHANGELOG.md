@@ -5,7 +5,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.1-beta.8]
+
 ### Added
+- Continue watching: a card's "..." menu also has "Remove from watch history" (with Undo), which deletes every watch of that video on this device.
 - Incognito. While it is on, no history, searches or resume positions are saved, nothing is told to YouTube about what you watch, and no request uses your account; it does not hide your IP address.
   - Turn it on for the whole app from the profile menu. It stays on, also after a restart, until you turn it off.
   - Android: "Open in incognito" on a video turns it on and plays the video; a bar with Exit shows on every screen, and coming back after 30 minutes asks whether to stay.
@@ -15,6 +18,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - New group and Edit group have a search field for your channels. Ticks stay while you search, "Select shown" ticks only what the search found, and a group's channels are listed first.
 
 ### Fixed
+- Watched progress in History and playlists, in the mini player and in the floating player has the same colour as on video cards and the seek bar (red in Classic).
+- Signed in, subscribing and unsubscribing from a channel page, from the channel card in search and from the channel list now reach YouTube too, as from the video page; a refusal puts the list back.
+- Account changes held back by the hourly limit (subscriptions and ratings) are kept when Vela is closed, are sent for the account they were made on, and say so if YouTube keeps refusing them. "Sync from your account" no longer brings back a channel that is waiting to be unsubscribed.
+- A link with a timestamp opens the video at that time, also when it was not playing yet.
+- A video removed from Continue watching no longer comes back because the player was closed after a restart. A video that was loaded but never played adds nothing to the history.
+- Continue watching no longer loses an unfinished video after many later ones, and leaves out videos of up to 3 minutes (Shorts among them), blocked channels and words, and what was hidden from Home.
+- Continue watching and resuming agree: a video counts as finished in its last 10 seconds, or past 90 % with 3 minutes or less left.
 - Social handles in video descriptions ("Twitter: someone" and the like) are links to the profile again, shown as chips with each network's own icon; they appeared as plain text.
 - Android: a video could fail to play through your account with "Requested format is not available"; Vela now asks YouTube a second way when the first offers nothing to play.
 - The player's error message and its buttons are readable over any thumbnail and stay inside the picture, and the account's reason is no longer cut off inside a word.
@@ -285,7 +295,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.7...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.8...HEAD
+[0.6.1-beta.8]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.7...v0.6.1-beta.8
 [0.6.1-beta.7]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.6...v0.6.1-beta.7
 [0.6.1-beta.6]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.5...v0.6.1-beta.6
 [0.6.1-beta.5]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.4...v0.6.1-beta.5

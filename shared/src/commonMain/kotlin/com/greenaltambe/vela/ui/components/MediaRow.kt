@@ -51,6 +51,8 @@ fun MediaRow(
     duration: String? = null,
     /** 0..1 along the foot of the picture (watched so far, or download progress); null for none. */
     progress: Float? = null,
+    /** The colour of that line; null: the colour of watched progress, as on the cards and the seek bar. */
+    progressColor: androidx.compose.ui.graphics.Color? = null,
     supporting: List<String> = emptyList(),
     supportingColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
     selected: Boolean = false,
@@ -73,7 +75,7 @@ fun MediaRow(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(ExtraColors.mediaBackground.copy(alpha = 0.75f), CircleShape).padding(horizontal = 6.dp, vertical = 1.dp),
             )
             if (progress != null && progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(ExtraColors.mediaBackground.copy(alpha = 0.5f))) {
-                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(progressColor ?: com.greenaltambe.vela.ui.theme.Accent.seek))
             }
             overlay?.invoke(this)
             if (selected) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {

@@ -17,6 +17,8 @@ class InnertubeAccountSync(
     private val base: String = "https://www.youtube.com/youtubei/v1",
     /** The chosen profile per account (null = never a non-default one). */
     private val profiles: com.greenaltambe.vela.auth.ProfileStore? = null,
+    /** Changes not yet sent: a channel waiting to be unsubscribed is not brought back. */
+    private val pending: PendingWrites = DbPendingWrites(db),
 ) : AccountSync {
     override suspend fun pullSubscriptions(): SyncResult {
         val account = accounts.active.value
@@ -37,7 +39,8 @@ class InnertubeAccountSync(
         val now = clock.now()
         var added = 0
         db.transaction {
-            for (c in remote) if (!repo.isSubscribed(c.channelId)) { repo.subscribe(c.channelId, c.title, c.avatarUrl, now); added++ }
+            val leaving = pending.unsubscribing(account.id)
+            for (c in remote) if (c.channelId !in leaving && !repo.isSubscribed(c.channelId)) { repo.subscribe(c.channelId, c.title, c.avatarUrl, now); added++ }
         }
         return SyncResult(added, remote.size - added)
     }

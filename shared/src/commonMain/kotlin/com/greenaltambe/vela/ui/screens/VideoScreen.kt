@@ -219,6 +219,7 @@ fun VideoScreen(
     var disliked by remember(video.id) { mutableStateOf(false) }
     var actionError by remember(video.id) { mutableStateOf<String?>(null) }
     var actionNote by remember(video.id) { mutableStateOf<String?>(null) }
+    val changeSubscription = rememberSubscriptionChange(services)
     // Messages about what you did (queued, saved to the account, could not rate...) come as a toast over the page, not as a line that pushes the buttons down.
     val actionToasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
     LaunchedEffect(actionError) { actionError?.let { actionToasts.show(it) } }
@@ -471,15 +472,8 @@ fun VideoScreen(
             // The channel id the video's own details give (a real UC… id) beats what a listing carried, which can be empty or a @handle: the account
             // rejects those with HTTP 400.
             val chId = info?.channelId?.takeIf { it.startsWith("UC") } ?: video.channelId
-            // Optimistic: the local table and the button change at once; the account call follows, and a failure puts both back and says why.
             val toggleSubscription: () -> Unit = {
-                    if (subscribed) {
-                        services.subscriptions.unsubscribe(chId); subscribed = false
-                        scope.launch { val r = services.actions?.unsubscribe(chId); (r as? ActionResult.Queued)?.let { actionNote = it.message }; (r as? ActionResult.Failed)?.let { services.subscriptions.subscribe(chId, video.channelName, video.channelAvatarUrl ?: info?.channelAvatarUrl, services.clock.now()); subscribed = true; actionError = "Could not unsubscribe on the account: ${it.message}" } }
-                    } else {
-                        services.subscriptions.subscribe(chId, video.channelName, video.channelAvatarUrl ?: info?.channelAvatarUrl, services.clock.now()); subscribed = true
-                        scope.launch { val r = services.actions?.subscribe(chId); (r as? ActionResult.Queued)?.let { actionNote = it.message }; (r as? ActionResult.Failed)?.let { services.subscriptions.unsubscribe(chId); subscribed = false; actionError = "Could not subscribe on the account: ${it.message}" } }
-                    }
+                changeSubscription(chId, video.channelName, video.channelAvatarUrl ?: info?.channelAvatarUrl, !subscribed) { subscribed = it }
             }
             // The name has priority: up to two lines beside ONE small control. Subscribe is a word button; once subscribed it becomes a bell + chevron
             // pill whose menu holds the notification level and Unsubscribe (see SubscribedPill).

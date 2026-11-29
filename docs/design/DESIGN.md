@@ -91,7 +91,7 @@ A switch in Customize. When ON, a subtle outline appears on customisable parts; 
 video card, the player controls or the top bar opens a bottom sheet (dialog on Linux) with that part's settings (the same controls as
 the settings pages, not a second implementation) and a "More in Customize" link. A part's sheet can also reorder/hide that part.
 
-## 9. Later (not in these tasks): prank mode (docs/plans/later-fun-ideas.md), Replay-style yearly recap, Chromecast, Flatpak.
+## 9. Later (not in these tasks): prank mode (docs/TODO.md, T14), Replay-style yearly recap, Chromecast, Flatpak.
 
 ## 10. Quality bars
 - Layout invariants tests (no clipped/wrapped-mid-word labels) at phone, tablet, desktop sizes and with font scale 1.3.

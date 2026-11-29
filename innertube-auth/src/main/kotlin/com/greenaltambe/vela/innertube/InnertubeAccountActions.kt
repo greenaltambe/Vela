@@ -2,9 +2,12 @@ package com.greenaltambe.vela.innertube
 
 import com.greenaltambe.vela.auth.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /** [AccountActions] over youtubei for the active account. Every call is a `CallKind.WRITE` through that account's governor. */
 class InnertubeAccountActions(
@@ -16,16 +19,21 @@ class InnertubeAccountActions(
     private val base: String = "https://www.youtube.com/youtubei/v1",
     /** The chosen profile per account (null = never a non-default one). */
     private val profiles: com.greenaltambe.vela.auth.ProfileStore? = null,
+    /** Where changes held back by the hourly limit wait; the apps keep them in the database. */
+    private val pending: PendingWrites = MemoryPendingWrites(),
+    /** True while nothing waiting may be sent (incognito: no request uses the account). */
+    private val paused: () -> Boolean = { false },
 ) : AccountActions {
 
     private sealed interface Attempt<out T> {
-        class Done<T>(val result: ActionResult, val value: T?) : Attempt<T>
+        /** [transient]: the failure says nothing about the change itself (no connection, YouTube asking to wait), so it can be sent again. */
+        class Done<T>(val result: ActionResult, val value: T?, val transient: Boolean = false) : Attempt<T>
         class Denied(val denial: GovernorDenied) : Attempt<Nothing>
     }
 
-    private suspend fun <T> attempt(block: InnertubeClient.() -> T): Attempt<T> {
-        val account = accounts.active.value
-        if (!account.isSignedIn) return Attempt.Done(ActionResult.LocalOnly, null)
+    private suspend fun <T> attempt(accountId: String = accounts.active.value.id, block: InnertubeClient.() -> T): Attempt<T> {
+        val account = accounts.active.value.takeIf { it.id == accountId } ?: accounts.all.value.firstOrNull { it.id == accountId }
+        if (account == null || !account.isSignedIn) return Attempt.Done(ActionResult.LocalOnly, null)
         if (profiles?.blocksWrites(account.id) == true) return Attempt.Done(ActionResult.Failed("The chosen profile is not verified; nothing is written to it."), null)
         val jar = accounts.cookies(account.id) ?: return Attempt.Done(ActionResult.Failed("Credentials are missing; sign in again."), null)
         return try {
@@ -37,11 +45,11 @@ class InnertubeAccountActions(
             Attempt.Denied(e)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
-            Attempt.Done(ActionResult.Failed(Redaction.redact(e.message ?: e.javaClass.simpleName)), null)
+            Attempt.Done(ActionResult.Failed(Redaction.redact(e.message ?: e.javaClass.simpleName)), null, transient = e is java.io.IOException || e is AuthFailure.RateLimited || e is AuthFailure.Blocked)
         }
     }
 
-    private suspend fun <T> run(block: InnertubeClient.() -> T): Pair<ActionResult, T?> = when (val a = attempt(block)) {
+    private suspend fun <T> run(block: InnertubeClient.() -> T): Pair<ActionResult, T?> = when (val a = attempt(block = block)) {
         is Attempt.Done -> a.result to a.value
         is Attempt.Denied -> ActionResult.Failed(friendly(a.denial)) to null
     }
@@ -61,68 +69,113 @@ class InnertubeAccountActions(
 
     // ---- the queue: a write the hourly limit refused is kept (the UI keeps its local change) and sent when the limit frees a slot ----
 
-    private class Pending(val accountId: String, val block: InnertubeClient.() -> Unit)
-    private val pending = LinkedHashMap<String, Pending>()
+    private val lock = Any()
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private var drain: kotlinx.coroutines.Job? = null
-    private var nextTry: kotlin.time.Instant = kotlin.time.Instant.DISTANT_PAST
+    @Volatile private var nextTry: kotlin.time.Instant = kotlin.time.Instant.DISTANT_PAST
+    private val problem = MutableStateFlow<String?>(null)
+    override val problems: StateFlow<String?> get() = problem
+    override fun problemShown() { problem.value = null }
 
     /** Writes waiting for the limit (shown in tests and diagnostics). */
-    val queuedCount: Int get() = synchronized(pending) { pending.size }
+    val queuedCount: Int get() = pending.all().size
+
+    // What an earlier run of the app left waiting goes out too.
+    init { if (pending.all().isNotEmpty()) startDrain() }
+
+    private fun InnertubeClient.send(key: String, value: String) {
+        if (key.startsWith(PendingWrite.SUBSCRIPTION)) {
+            val channelId = key.removePrefix(PendingWrite.SUBSCRIPTION)
+            if (value == PendingWrite.SUBSCRIBED) subscribe(channelId) else unsubscribe(channelId)
+        } else {
+            rate(key.removePrefix(PendingWrite.RATING), VideoRating.valueOf(value))
+        }
+    }
 
     /**
      * Runs a write. When only the hourly limit stands in the way, the write is queued under [key] (a later write on the same thing replaces an
      * earlier one: like then un-like sends only the last) and the result is [ActionResult.Queued].
      */
-    private suspend fun queueable(key: String, block: InnertubeClient.() -> Unit): ActionResult = when (val a = attempt(block)) {
-        is Attempt.Done -> a.result
-        is Attempt.Denied -> {
-            val until = a.denial.until
-            if (a.denial.reason != DenyReason.BUDGET || until == null) ActionResult.Failed(friendly(a.denial))
-            else {
-                val account = accounts.active.value.id
-                synchronized(pending) { pending.remove(key); pending[key] = Pending(account, block); nextTry = until }
-                startDrain()
-                ActionResult.Queued("Saved here. It will reach your account after ${localTime(until)} (hourly account-action limit).")
-            }
-        }
-    }
-
-    private fun startDrain() {
-        synchronized(pending) {
-            if (drain?.isActive == true) return
-            drain = scope.launch {
-                while (true) {
-                    val wait = (nextTry - clock.now()).inWholeMilliseconds.coerceAtLeast(1_000) + 500
-                    kotlinx.coroutines.delay(wait)
-                    val batch = synchronized(pending) { pending.entries.toList().map { it.key to it.value } }
-                    if (batch.isEmpty()) break
-                    for ((key, op) in batch) {
-                        if (accounts.active.value.id != op.accountId) { synchronized(pending) { pending.remove(key) }; continue }
-                        when (val a = attempt(op.block)) {
-                            is Attempt.Denied -> { a.denial.until?.let { synchronized(pending) { nextTry = it } }; break }
-                            is Attempt.Done -> synchronized(pending) { pending.remove(key) }
-                        }
-                    }
-                    if (synchronized(pending) { pending.isEmpty() }) break
+    private suspend fun queueable(key: String, value: String): ActionResult {
+        val account = accounts.active.value.id
+        // This write supersedes a waiting one, which comes back if this one is refused (the caller then returns to the state that one stands for).
+        val older = pending.get(account, key)
+        pending.remove(account, key)
+        return when (val a = attempt(account) { send(key, value) }) {
+            is Attempt.Done -> { if (a.result is ActionResult.Failed) older?.let(pending::put); a.result }
+            is Attempt.Denied -> {
+                val until = a.denial.until
+                if (a.denial.reason != DenyReason.BUDGET || until == null) { older?.let(pending::put); ActionResult.Failed(friendly(a.denial)) }
+                else {
+                    pending.put(PendingWrite(account, key, value, clock.now().toEpochMilliseconds()))
+                    nextTry = until
+                    startDrain()
+                    ActionResult.Queued("Saved here. It will reach your account after ${localTime(until)} (hourly account-action limit).")
                 }
             }
         }
     }
 
+    private fun startDrain() {
+        synchronized(lock) {
+            if (drain?.isActive == true) return
+            drain = scope.launch {
+                while (true) {
+                    val wait = (nextTry - clock.now()).inWholeMilliseconds.coerceAtLeast(1_000) + 500
+                    kotlinx.coroutines.delay(wait)
+                    sendDue()
+                    // Decided under the lock, so a write queued just now either is seen here or starts a new loop.
+                    synchronized(lock) { if (pending.all().isEmpty()) { drain = null; return@launch } }
+                }
+            }
+        }
+    }
+
+    /** One pass over what is waiting, oldest first; sets [nextTry] for what has to stay. */
+    internal suspend fun sendDue() {
+        nextTry = clock.now() + RETRY_AFTER
+        if (paused()) return
+        for (write in pending.all()) {
+            val known = accounts.all.value.firstOrNull { it.id == write.accountId }
+            if (known == null) { pending.remove(write.accountId, write.key); continue }
+            if (!known.isSignedIn) continue // kept until the account is signed in again
+            when (val a = attempt(write.accountId) { send(write.key, write.value) }) {
+                is Attempt.Denied -> { a.denial.until?.let { nextTry = it }; return }
+                is Attempt.Done -> {
+                    if (pending.get(write.accountId, write.key) != write) continue // replaced while this one was on its way
+                    val result = a.result
+                    if (result == ActionResult.Ok) pending.remove(write.accountId, write.key)
+                    else if (result is ActionResult.Failed) {
+                        if (a.transient) return
+                        if (write.attempts + 1 < MAX_ATTEMPTS) pending.put(write.copy(attempts = write.attempts + 1))
+                        else { pending.remove(write.accountId, write.key); problem.value = gaveUp(write, result.message) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun gaveUp(write: PendingWrite, why: String): String {
+        val what = when {
+            !write.key.startsWith(PendingWrite.SUBSCRIPTION) -> "send a rating to"
+            write.value == PendingWrite.SUBSCRIBED -> "subscribe on"
+            else -> "unsubscribe on"
+        }
+        return "Could not $what your YouTube account: $why"
+    }
 
     /**
      * A playlist write. Nothing is queued here: the playlist outbox (in the database) is the queue, so when the hourly limit or a cool-down refuses the
      * call the answer is [ActionResult.Queued] and the caller keeps the work.
      */
-    private suspend fun deferrable(block: InnertubeClient.() -> Unit): ActionResult = when (val a = attempt(block)) {
+    private suspend fun deferrable(block: InnertubeClient.() -> Unit): ActionResult = when (val a = attempt(block = block)) {
         is Attempt.Done -> a.result
         is Attempt.Denied -> if (a.denial.reason == DenyReason.BUDGET || a.denial.reason == DenyReason.COOLING_DOWN) ActionResult.Queued(friendly(a.denial)) else ActionResult.Failed(friendly(a.denial))
     }
 
-    override suspend fun subscribe(channelId: String) = queueable("sub:$channelId") { subscribe(channelId) }
-    override suspend fun unsubscribe(channelId: String) = queueable("sub:$channelId") { unsubscribe(channelId) }
-    override suspend fun rate(videoId: String, rating: VideoRating) = queueable("rate:$videoId") { rate(videoId, rating) }
+    override suspend fun subscribe(channelId: String) = queueable(PendingWrite.SUBSCRIPTION + channelId, PendingWrite.SUBSCRIBED)
+    override suspend fun unsubscribe(channelId: String) = queueable(PendingWrite.SUBSCRIPTION + channelId, PendingWrite.UNSUBSCRIBED)
+    override suspend fun rate(videoId: String, rating: VideoRating) = queueable(PendingWrite.RATING + videoId, rating.name)
     override suspend fun addToPlaylist(playlistId: String, videoId: String) = deferrable { addToPlaylist(playlistId, videoId) }
     override suspend fun removeFromPlaylist(playlistId: String, videoId: String) = deferrable { removeFromPlaylist(playlistId, videoId) }
     override suspend fun addManyToPlaylist(playlistId: String, videoIds: List<String>) = deferrable { addManyToPlaylist(playlistId, videoIds) }
@@ -131,4 +184,9 @@ class InnertubeAccountActions(
     override suspend fun deletePlaylist(playlistId: String) = deferrable { deletePlaylist(playlistId) }
     override suspend fun savePlaylist(playlistId: String) = deferrable { savePlaylist(playlistId) }
     override suspend fun unsavePlaylist(playlistId: String) = deferrable { unsavePlaylist(playlistId) }
+
+    private companion object {
+        val RETRY_AFTER = 60.seconds
+        const val MAX_ATTEMPTS = 5
+    }
 }

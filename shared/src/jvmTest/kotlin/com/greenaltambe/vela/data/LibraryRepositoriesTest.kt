@@ -55,26 +55,45 @@ class LibraryRepositoriesTest {
 
     @Test fun continueWatchingFiltersStartedAndUnfinishedVideos() {
         val repo = SqlDelightWatchHistoryRepository(db)
-        repo.begin("local", "not_started", "UC", "Not Started", at(1), 0, 100_000, 0)
-        repo.begin("local", "half_watched", "UC", "Half Watched", at(2), 50_000, 100_000, 50_000)
-        repo.begin("local", "completed", "UC", "Completed", at(3), 95_000, 100_000, 95_000)
-        repo.begin("local", "started_recent", "UC", "Started Recent", at(4), 10_000, 100_000, 10_000)
+        repo.begin("local", "not_started", "UC", "Not Started", at(1), 0, 600_000, 0)
+        repo.begin("local", "half_watched", "UC", "Half Watched", at(2), 300_000, 600_000, 1)
+        repo.begin("local", "completed", "UC", "Completed", at(3), 570_000, 600_000, 1)
+        repo.begin("local", "started_recent", "UC", "Started Recent", at(4), 60_000, 600_000, 1)
+        repo.begin("local", "barely", "UC", "Barely", at(5), 4_000, 600_000, 1)
+        repo.begin("local", "short", "UC", "Short", at(6), 20_000, 180_000, 1)
+        repo.begin("local", "long_near_end", "UC", "Long", at(7), 10_260_000, 10_800_000, 1)
+        repo.begin("local", "unknown_length", "UC", "Unknown", at(8), 6_000, 0, 1)
 
         val lib = HistoryLibrary(db)
-        val cw = lib.continueWatching()
-        assertEquals(listOf("started_recent", "half_watched"), cw.map { it.videoId })
+        assertEquals(listOf("unknown_length", "long_near_end", "started_recent", "half_watched"), lib.continueWatching().map { it.videoId })
+        assertEquals(listOf("long_near_end", "started_recent"), lib.continueWatching(limit = 2) { it.videoId == "unknown_length" }.map { it.videoId }, "the limit counts after what is hidden")
+    }
+
+    @Test fun anUnfinishedVideoStaysHoweverMuchWasWatchedSince() {
+        val repo = SqlDelightWatchHistoryRepository(db)
+        repo.begin("local", "movie", "UC", "Movie", at(1), 1_800_000, 7_200_000, 1)
+        repeat(300) { repo.begin("local", "s$it", "UC", "S", at(10L + it), 30_000, 30_000, 1) }
+        assertEquals(listOf("movie"), HistoryLibrary(db).continueWatching().map { it.videoId })
+    }
+
+    @Test fun onlyTheLatestWatchOfAVideoDecides() {
+        val repo = SqlDelightWatchHistoryRepository(db)
+        // Finished later than it was left half way, whatever order the rows were written in (as after a sync).
+        repo.begin("local", "a", "UC", "A", at(5), 600_000, 600_000, 1)
+        repo.begin("local", "a", "UC", "A", at(2), 300_000, 600_000, 1)
+        assertTrue(HistoryLibrary(db).continueWatching().isEmpty())
     }
 
     @Test fun removedFromContinueWatchingStaysOffUntilWatchedAgain() {
         val repo = SqlDelightWatchHistoryRepository(db)
-        repo.begin("local", "a", "UC", "A", at(1), 10_000, 100_000, 10_000)
-        repo.begin("local", "b", "UC", "B", at(2), 10_000, 100_000, 10_000)
+        repo.begin("local", "a", "UC", "A", at(1), 60_000, 600_000, 10_000)
+        repo.begin("local", "b", "UC", "B", at(2), 60_000, 600_000, 10_000)
         val lib = HistoryLibrary(db)
         assertTrue(lib.dismissContinue("a"))
         assertEquals(listOf("b"), lib.continueWatching().map { it.videoId })
         assertEquals(setOf("a", "b"), lib.watchedVideoIds(), "history is untouched")
         // Watched again and left unfinished: back on the shelf.
-        repo.begin("local", "a", "UC", "A", at(5), 20_000, 100_000, 10_000)
+        repo.begin("local", "a", "UC", "A", at(5), 120_000, 600_000, 10_000)
         assertEquals(listOf("a", "b"), lib.continueWatching().map { it.videoId })
         // Removed again, and undo brings it back at once.
         lib.dismissContinue("a")
@@ -83,9 +102,34 @@ class LibraryRepositoriesTest {
         assertEquals(listOf("a", "b"), lib.continueWatching().map { it.videoId })
         // Deleting the video from history forgets the removal: a later watch is simply new.
         lib.dismissContinue("a"); lib.deleteVideo("a")
-        repo.begin("local", "a", "UC", "A", at(3), 20_000, 100_000, 10_000)
+        repo.begin("local", "a", "UC", "A", at(3), 120_000, 600_000, 10_000)
         assertTrue("a" in lib.continueWatching().map { it.videoId })
         assertFalse(lib.dismissContinue("never-watched"))
+    }
+
+    @Test fun removingAVideoFromHistoryCanBeUndone() {
+        val repo = SqlDelightWatchHistoryRepository(db)
+        repo.begin("local", "a", "UC", "A", at(1), 60_000, 600_000, 10_000)
+        val latest = repo.begin("local", "a", "UC", "A", at(2), 120_000, 600_000, 10_000)
+        repo.begin("local", "b", "UC", "B", at(3), 60_000, 600_000, 10_000)
+        repo.begin("someone", "a", "UC", "A", at(4), 60_000, 600_000, 10_000)
+        val lib = HistoryLibrary(db)
+        val before = lib.recent().map { Triple(it.id, it.videoId, it.positionMs) }
+
+        val undo = lib.removeVideo("a")
+        assertEquals(listOf("b"), lib.recent().map { it.videoId }, "every watch of the video is gone")
+        assertEquals(listOf("b"), lib.continueWatching().map { it.videoId })
+        assertEquals(1, HistoryLibrary(db, "someone").recent().size, "other accounts keep theirs")
+        undo()
+        assertEquals(before, lib.recent().map { Triple(it.id, it.videoId, it.positionMs) })
+        // A session that was writing to a restored row still reaches it.
+        repo.update(latest, at(5), 30_000, 600_000, 20_000)
+        assertEquals(30_000, repo.lastForVideo("local", "a")?.positionMs)
+
+        // A removal from Continue watching comes back with the history.
+        lib.dismissContinue("a")
+        lib.removeVideo("a")()
+        assertEquals(listOf("b"), lib.continueWatching().map { it.videoId })
     }
 
     @Test fun watchLaterExistsFromTheStartAndCannotBeRenamedOrDeleted() {

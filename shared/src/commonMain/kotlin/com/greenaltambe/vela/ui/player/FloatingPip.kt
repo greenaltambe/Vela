@@ -186,7 +186,7 @@ fun FloatingPipOverlay(
         LinearProgressIndicator(
             progress = { controller.value.let { c -> if (c.durationMs > 0) (c.positionMs.toFloat() / c.durationMs).coerceIn(0f, 1f) else 0f } },
             modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomStart),
-            color = MaterialTheme.colorScheme.primary, trackColor = white.copy(alpha = 0.25f),
+            color = com.greenaltambe.vela.ui.theme.Accent.seek, trackColor = white.copy(alpha = 0.25f),
         )
         Box(Modifier.fillMaxSize().border(1.dp, white.copy(alpha = 0.18f), MaterialTheme.shapes.medium))
     }

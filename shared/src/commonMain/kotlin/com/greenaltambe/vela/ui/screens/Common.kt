@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 /** The "⋮" on a video row: Watch later and the user's playlists in a bottom sheet. */
 @Composable
-fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null) {
+fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf(false) }
     if (download) DownloadDialog(services, listOf(video), onDismiss = { download = false })
@@ -76,6 +76,7 @@ fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = M
                 onNotInterested = onNotInterested,
                 onHideChannel = onHideChannel,
                 onRemoveFromContinue = onRemoveFromContinue,
+                onRemoveFromHistory = onRemoveFromHistory,
             )
         }
     }
@@ -94,6 +95,8 @@ fun VideoMenuSheet(
     onHideChannel: (() -> Unit)? = null,
     /** Continue watching only: take this video off the shelf (it returns when watched again). */
     onRemoveFromContinue: (() -> Unit)? = null,
+    /** Continue watching only: delete every watch of this video from this device's history. */
+    onRemoveFromHistory: (() -> Unit)? = null,
 ) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -193,6 +196,9 @@ fun VideoMenuSheet(
                 }
                 if (onRemoveFromContinue != null) VideoMenuSheetItem(
                     icon = AppIcons.close, title = "Remove from Continue watching", onClick = { onDismiss(); onRemoveFromContinue() }, modifier = Modifier.testTag("video.menu.removeContinue"),
+                )
+                if (onRemoveFromHistory != null) VideoMenuSheetItem(
+                    icon = AppIcons.delete, title = "Remove from watch history", onClick = { onDismiss(); onRemoveFromHistory() }, modifier = Modifier.testTag("video.menu.removeHistory"),
                 )
                 val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
                 if (incognito != null && !services.isPrivate) VideoMenuSheetItem(

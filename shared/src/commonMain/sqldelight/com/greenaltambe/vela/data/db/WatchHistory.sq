@@ -25,6 +25,20 @@ insert:
 INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- The latest watch of every video, newest first.
+latestPerVideo:
+SELECT * FROM WatchHistory AS w WHERE w.accountId = ?
+AND w.id = (SELECT l.id FROM WatchHistory AS l WHERE l.accountId = w.accountId AND l.videoId = w.videoId ORDER BY l.watchedAt DESC, l.id DESC LIMIT 1)
+ORDER BY w.watchedAt DESC, w.id DESC;
+
+selectForVideo:
+SELECT * FROM WatchHistory WHERE accountId = ? AND videoId = ?;
+
+-- Undo of removing a video: the row comes back as it was, with its id, so a session still playing it keeps writing to it.
+restore:
+INSERT OR IGNORE INTO WatchHistory(id, accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
 -- A session's row is written once and then kept current while the video plays.
 updateSession:
 UPDATE WatchHistory SET watchedAt = ?, positionMs = ?, durationMs = ?, watchedMs = ? WHERE id = ?;

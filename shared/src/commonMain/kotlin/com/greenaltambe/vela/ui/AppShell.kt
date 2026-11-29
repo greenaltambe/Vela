@@ -132,7 +132,11 @@ fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator(
     // Every settings change raises an undo toast from here, over whatever page is open.
     val toasts = remember { com.greenaltambe.vela.ui.look.UndoToasts() }
     com.greenaltambe.vela.ui.look.UndoHost(toasts, Modifier.fillMaxSize(), showHost = false) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        IncognitoFrame(services, navigator, homeFeed)
+        val accountScope = androidx.compose.runtime.rememberCoroutineScope()
+        CompositionLocalProvider(com.greenaltambe.vela.ui.screens.LocalAccountScope provides accountScope) { IncognitoFrame(services, navigator, homeFeed) }
+        // A waiting account change that had to be given up on is said, whatever page is open.
+        val problem = services.actions?.problems?.collectAsState()?.value
+        LaunchedEffect(problem) { if (problem != null) { toasts.show(problem); services.actions?.problemShown() } }
         services.updates?.let { updates ->
             LaunchedEffect(updates) { updates.checkOnStart() }
             if (splashDone && !LocalInPictureInPicture.current) UpdatePrompt(updates)

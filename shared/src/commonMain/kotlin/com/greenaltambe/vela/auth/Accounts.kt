@@ -154,6 +154,8 @@ class AccountManager(
             db.accountWatchedQueries.clearForAccount(id)
             db.feedItemQueries.clearForAccount(id)
             db.accountAuditQueries.clearForAccount(id)
+            db.pendingAccountWriteQueries.clearForAccount(id)
+            db.continueDismissedQueries.clearForAccount(id)
             q.delete(id)
         }
         if (_active.value.id == id) switchTo(LOCAL_ACCOUNT)
@@ -234,7 +236,13 @@ interface AccountActions {
     /** Puts somebody else's playlist into the account's YouTube library (YouTube's "Save to library"). [ActionResult.Queued] works as for playlist edits. */
     suspend fun savePlaylist(playlistId: String): ActionResult = ActionResult.Failed("Saving to YouTube is not available here.")
     suspend fun unsavePlaylist(playlistId: String): ActionResult = ActionResult.Failed("Saving to YouTube is not available here.")
+
+    /** What to tell the viewer about a waiting change that was given up on; null when there is nothing. */
+    val problems: StateFlow<String?> get() = NoProblems
+    fun problemShown() {}
 }
+
+private val NoProblems = MutableStateFlow<String?>(null)
 
 /** Videos per write when many are added at once. */
 const val ADD_CHUNK = 50
