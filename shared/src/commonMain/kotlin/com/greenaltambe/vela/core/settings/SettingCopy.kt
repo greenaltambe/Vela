@@ -71,6 +71,7 @@ object SettingCopy {
         "downloads.auto.deleteAfterDays" to Copy("Delete automatic downloads after", "Days after you watched them. 0 keeps them.", " days"),
         "downloads.commentPages" to Copy("Comment pages to save", "Saved with each download.", " pages"),
         "account.profilesExperimental" to Copy("Choose another profile", "Experimental. Unverified with more than one profile; it only reads."),
+        "account.syncRemovesChannels" to Copy("Sync also removes channels", "A channel you unfollowed on YouTube is removed here at the next sync."),
         "account.useForChannels" to Copy("Use the account for channel pages", "Channels load through your account."),
         "account.useForDetails" to Copy("Use the account for details and comments", "Video details and comments load through your account."),
         "account.downloadsMayUseAccount" to Copy("Downloads may use the account", "Only when an anonymous download fails."),

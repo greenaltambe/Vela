@@ -585,6 +585,13 @@ object Settings {
         codec = SettingCodecs.boolean, section = SettingSection.ACCOUNT,
     )
 
+    val accountSyncRemovesChannels = Setting(
+        key = "account.syncRemovesChannels", default = false, scope = SettingScope.GLOBAL,
+        label = "Sync also removes channels",
+        keywords = listOf("account", "subscriptions", "sync", "remove", "unsubscribe"),
+        codec = SettingCodecs.boolean, section = SettingSection.ACCOUNT,
+    )
+
     /** The mini player's video, kept so it comes back after the OS kills the process (not user-facing, so not in [all]). */
     val restoreNowPlaying = Setting(
         key = "session.nowPlaying", default = "", scope = SettingScope.GLOBAL, label = "Last playing video",
@@ -726,7 +733,7 @@ object Settings {
 
     val all: List<Setting<*>> = listOf(
         historyAccountSync, libraryAccountSync, libraryNewPlaylistSync, accountReportActivity, hideWatched, hideMembersOnly, watchedThresholdPercent, minLengthSeconds, blockKeywords, allowKeywords, keywordsAreRegex,
-        debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountUseForDetails, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck, updatesIncludeBeta,
+        debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountSyncRemovesChannels, accountUseForDetails, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck, updatesIncludeBeta,
         accountPlaybackPerHour, accountBrowsePerMinute, accountWritesPerHour, shortsMode, defaultPlaybackSpeed, autoplayNext, seekStepSeconds, holdSpeed, maxQualityUnmetered, maxQualityMetered, preferredCodec, breakReminder, miniPlayerStyle, shortsDailyLimit, volumeBoost, captionSize, captionBackground, captionCreatorStyle, audioOnly, ytDlpPath,
         sponsorBlockEnabled, returnYouTubeDislikeEnabled, deArrowEnabled,
         sponsorBlockMinSegmentSeconds, sponsorBlockNotifications, showContribute, sponsorBlockServer, sponsorBlockUserId, rydInFeed, rydServer,

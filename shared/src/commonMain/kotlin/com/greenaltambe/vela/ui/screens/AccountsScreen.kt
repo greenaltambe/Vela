@@ -102,13 +102,13 @@ fun AccountsScreen(services: AppServices, navigator: Navigator, modifier: Modifi
         }
         if (active.isSignedIn && services.sync != null) settingsSection("sync", "Sync", listOf("sync"), { it }) { _, shape ->
             InfoActionRow(
-                title = if (busy) "Syncing…" else "Sync subscriptions now", description = "Adds the channels you subscribe to on Google to this account's subscriptions. Nothing is removed.",
+                title = if (busy) "Syncing…" else "Sync subscriptions now", description = if (services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountSyncRemovesChannels)) "Adds the channels you follow on Google to this account's subscriptions and removes those you unfollowed." else "Adds the channels you subscribe to on Google to this account's subscriptions. Nothing is removed.",
                 icon = AppIcons.refresh, shape = shape, enabled = !busy, tag = "accounts.sync",
                 onClick = {
                     busy = true; message = "Syncing…"
                     scope.launch {
-                        val r = services.sync!!.pullSubscriptions()
-                        message = r.failure?.let { "Sync failed: $it" } ?: "Added ${r.added} new channel(s); ${r.alreadyHad} were already here."
+                        val r = services.syncSubscriptionsFromAccount()
+                        message = r?.summary() ?: "Sync is not available here."
                         services.feed.reload(); busy = false
                     }
                 },

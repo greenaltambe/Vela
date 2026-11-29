@@ -163,6 +163,15 @@ class AppServices(
     val homePrefs get() = com.greenaltambe.vela.home.HomePrefs(homeStore, activeId)
     /** Channels and title words the viewer blocked everywhere (shared by all accounts). */
     val blocklist: com.greenaltambe.vela.feed.Blocklist = origin?.blocklist ?: com.greenaltambe.vela.feed.Blocklist(homeStore)
+    /**
+     * Reads the account's subscriptions into this device; with "Sync also removes channels", also takes away those no longer followed, after a safety
+     * backup. Null where there is no account to read (signed out of the platform, incognito).
+     */
+    suspend fun syncSubscriptionsFromAccount(): com.greenaltambe.vela.auth.SyncResult? = sync?.pullSubscriptions(
+        removeMissing = settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountSyncRemovesChannels),
+        beforeRemoving = { if (autoBackups.isAvailable) autoBackups.create(com.greenaltambe.vela.backup.BackupKind.BEFORE_CHANGE) },
+    )
+
     /** Which Shorts on Home are by a channel blocked since the app started. */
     val blockedShorts by lazy { com.greenaltambe.vela.feed.BlockedShorts(blocklist, this.extractor) }
     /** Automatic backups: daily, before the first sync and before a large sync change. */

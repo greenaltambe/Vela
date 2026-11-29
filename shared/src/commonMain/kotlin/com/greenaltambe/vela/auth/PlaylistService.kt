@@ -222,9 +222,11 @@ class PlaylistService(
         val out = drainOne(id)
         when {
             out.failure != null -> {
-                // R4: a refused write is rolled back. (Overflow rows were never sent; they go too, because the whole change failed.)
-                for (v in fresh) { ops.cancelAdd(id, v.id); repo.remove(id, v.id) }
-                changed(); PlaylistResult.failed(out.failure)
+                // R4: a refused write is rolled back, as far as it was refused: what YouTube had already taken (earlier batches) stays. The rest goes,
+                // overflow rows too, which were never sent.
+                val (taken, back) = fresh.partition { repo.rowState(id, it.id) == RowState.SYNCED }
+                for (v in back) { ops.cancelAdd(id, v.id); repo.remove(id, v.id) }
+                changed(); PlaylistResult.failed(if (taken.isEmpty()) out.failure else "${taken.size} added; ${back.size} could not be: ${out.failure}")
             }
             out.queued != null -> PlaylistResult.pending(out.queued).copy(overflow = over.size)
             else -> PlaylistResult.ok(if (over.isEmpty()) null else "${over.size} did not fit on YouTube.", overflow = over.size)
@@ -547,21 +549,27 @@ class PlaylistService(
                         val chunk = ArrayList<com.greenaltambe.vela.data.PlaylistOpRow>()
                         while (i < list.size && list[i].kind == OpKind.ADD && chunk.size < ADD_CHUNK) chunk += list[i++]
                         val ids = chunk.mapNotNull { it.videoId }
+                        var left: List<com.greenaltambe.vela.data.PlaylistOpRow> = chunk   // what YouTube has not taken yet
                         var r = a.addManyToPlaylist(remote, ids)
                         // One request for many is unverified against YouTube: when it is refused (and it is not the limit or a full playlist), the same videos go one at a time.
                         if (r is ActionResult.Failed && ids.size > 1 && !isFull(r.message)) {
                             var res: ActionResult = ActionResult.Ok
-                            for (v in ids) { res = a.addToPlaylist(remote, v); if (res !is ActionResult.Ok && res !is ActionResult.LocalOnly) break }
+                            for (o in chunk) {
+                                res = a.addToPlaylist(remote, o.videoId.orEmpty())
+                                if (res !is ActionResult.Ok && res !is ActionResult.LocalOnly) break
+                                // Noted at once: a later refusal or the hourly limit must neither take it back here nor send it again.
+                                if (res is ActionResult.Ok) { repo.setRowState(pid, o.videoId.orEmpty(), RowState.SYNCED); ops.done(o.id); sent++; left = left.drop(1) }
+                            }
                             r = res
                         }
                         when (r) {
                             is ActionResult.Queued -> return Drain(queued = r.message, sent = sent)
                             is ActionResult.Failed -> {
-                                if (isFull(r.message)) { for (o in chunk) { repo.setRowState(pid, o.videoId.orEmpty(), RowState.OVERFLOW); ops.done(o.id) }; stop = false }
-                                else { for (o in chunk) ops.failed(o.id, r.message); failure = r.message; stop = true }
+                                if (isFull(r.message)) { for (o in left) { repo.setRowState(pid, o.videoId.orEmpty(), RowState.OVERFLOW); ops.done(o.id) }; stop = false }
+                                else { for (o in left) ops.failed(o.id, r.message); failure = r.message; stop = true }
                             }
                             is ActionResult.LocalOnly -> return Drain(queued = "Sign in to send it to YouTube.", sent = sent)
-                            else -> { for (o in chunk) { repo.setRowState(pid, o.videoId.orEmpty(), RowState.SYNCED); ops.done(o.id) }; sent += chunk.size }
+                            else -> { for (o in left) { repo.setRowState(pid, o.videoId.orEmpty(), RowState.SYNCED); ops.done(o.id) }; sent += left.size }
                         }
                     }
                     OpKind.REMOVE -> {

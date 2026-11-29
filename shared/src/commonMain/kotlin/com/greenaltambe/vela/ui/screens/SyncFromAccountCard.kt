@@ -58,6 +58,7 @@ fun SyncFromAccountCard(services: AppServices, navigator: Navigator, onSynced: (
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val canSync = account.isSignedIn && sync != null
+    var removes by remember { mutableStateOf(services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountSyncRemovesChannels)) }
 
     Surface(modifier.fillMaxWidth().animateContentSize().testTag("subs.syncCard"), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -72,22 +73,23 @@ fun SyncFromAccountCard(services: AppServices, navigator: Navigator, onSynced: (
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Sync from your account", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (canSync) "Adds the channels you follow on YouTube. Nothing is removed." else "Sign in to bring in the channels you follow on YouTube.",
+                        if (canSync) (if (removes) "Adds the channels you follow on YouTube and removes those you unfollowed there." else "Adds the channels you follow on YouTube. Nothing is removed.") else "Sign in to bring in the channels you follow on YouTube.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     )
                 }
             }
+            if (canSync) com.greenaltambe.vela.ui.settings.SwitchRow(
+                "Also remove unfollowed channels", "Off: nothing is ever removed.", removes,
+                { removes = it; services.settings.set(com.greenaltambe.vela.core.settings.Settings.accountSyncRemovesChannels, it) },
+                MaterialTheme.shapes.large, "subs.syncRemoves",
+            )
             Button(
                 onClick = {
                     if (!canSync) { navigator.push(Route.Accounts); return@Button }
                     busy = true; result = null
                     scope.launch {
-                        val r = try { sync!!.pullSubscriptions() } catch (e: Exception) { null }
-                        result = when {
-                            r == null -> "Sync failed. Try again in a moment."
-                            r.failure != null -> "Sync failed: ${r.failure}"
-                            else -> "Added ${r.added} new channel${if (r.added == 1) "" else "s"}; ${r.alreadyHad} already here."
-                        }
+                        val r = try { services.syncSubscriptionsFromAccount() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                        result = r?.summary() ?: "Sync failed. Try again in a moment."
                         if (r?.failure == null && r != null) { services.feed.reload(); onSynced() }
                         busy = false
                     }
