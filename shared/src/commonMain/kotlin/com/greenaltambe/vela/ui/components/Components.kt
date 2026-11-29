@@ -515,10 +515,12 @@ val DesktopTopBarHeight = 56.dp
 fun DesktopTopBar(
     onToggleSideBar: () -> Unit, onHome: () -> Unit, onBack: (() -> Unit)?, showSearch: Boolean, onSearch: () -> Unit,
     unread: Boolean, onNotifications: () -> Unit, profile: @Composable () -> Unit, modifier: Modifier = Modifier, searchText: String = "", region: String? = null,
+    /** Laid over the page: it paints no background of its own, and what is beneath it frosts the page. */
+    translucent: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     // Three places in one box (weights left gaps when the pill is capped): the menu and mark at the left edge, the pill in the middle of the bar, the bell and profile at the right edge.
-    Box(modifier.fillMaxWidth().height(DesktopTopBarHeight).background(cs.background).padding(horizontal = Spacing.sm).testTag("topbar")) {
+    Box(modifier.fillMaxWidth().height(DesktopTopBarHeight).then(if (translucent) Modifier else Modifier.background(cs.background)).padding(horizontal = Spacing.sm).testTag("topbar")) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
             IconButton(onClick = onToggleSideBar, modifier = Modifier.testTag("rail.toggle")) { Icon(AppIcons.menu, "Show or hide the navigation") }

@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.nav.holdsClicks
 import kotlin.math.roundToInt
 import com.greenaltambe.vela.ui.nav.recordsBackdrop
 import com.greenaltambe.vela.ui.nav.frostedArea
@@ -391,7 +392,7 @@ fun ChannelScreen(
             pageList(Modifier.fillMaxSize().then(if (blurOk) Modifier.recordsBackdrop(backdrop) else Modifier))
         }
         val cs = MaterialTheme.colorScheme
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("channel.top")) {
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("channel.top").holdsClicks()) {
             Box(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
                 ChannelTopBar(name, showTitle = titleVisible || tabsPinned, onBack = { navigator.back() }, menu = menu, translucent = true)
             }

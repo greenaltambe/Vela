@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
@@ -61,6 +62,9 @@ fun Modifier.frostedBackdrop(backdrop: BarBackdrop, tint: Color, fallbackTint: C
     }
     return hazeBlur(input = HazeInput.Sources(backdrop.state), style = style)
 }
+
+/** On a header laid over a page: it takes the clicks that land on its empty parts, which would otherwise reach whatever is hidden behind it. */
+fun Modifier.holdsClicks(): Modifier = pointerInput(Unit) {}
 
 /**
  * One frosted surface for a group of neighbours (the top bar with Home's chip strip; the mini player with the bottom bar), so they read as a single piece with no

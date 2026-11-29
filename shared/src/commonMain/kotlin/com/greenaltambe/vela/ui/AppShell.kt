@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.ui
 
+import com.greenaltambe.vela.ui.nav.holdsClicks
+import androidx.compose.foundation.layout.height
 import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.MaterialTheme
@@ -473,28 +475,36 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             // The page behind see-through bars is shown blurred where the platform can (Android 12+, desktop); elsewhere the bars are just more opaque.
             val blurOk = remember { com.greenaltambe.vela.ui.platform.backdropBlurSupported() }
             val backdrop = com.greenaltambe.vela.ui.nav.rememberBarBackdrop()
+            // With translucent bars the desktop's bar is laid over the window's top edge, and a page that has no header of its own runs under it.
+            val underDesktopBar = chrome && desktopBar && nav.translucentBar
+            val desktopTop: @Composable (Boolean) -> Unit = { clear ->
+                com.greenaltambe.vela.ui.components.DesktopTopBar(
+                    onToggleSideBar = { toggleSideBar() }, onHome = { navigator.selectTab(Route.Home) },
+                    onBack = if (shellBarRoute && navigator.baseCanGoBack) ({ navigator.back() }) else null,
+                    showSearch = !(uiRoute is Route.Search && (uiRoute.query.isBlank() || uiRoute.edit)), searchText = (uiRoute as? Route.Search)?.query.orEmpty(), onSearch = { openSearch() },
+                    unread = notifUnread, onNotifications = { navigator.push(Route.Notifications) },
+                    profile = { ProfileButton(services) { profileOpen = true } },
+                    region = regionCode,
+                    translucent = clear,
+                )
+            }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-            if (chrome && desktopBar) com.greenaltambe.vela.ui.components.DesktopTopBar(
-                onToggleSideBar = { toggleSideBar() }, onHome = { navigator.selectTab(Route.Home) },
-                onBack = if (shellBarRoute && navigator.baseCanGoBack) ({ navigator.back() }) else null,
-                showSearch = !(uiRoute is Route.Search && (uiRoute.query.isBlank() || uiRoute.edit)), searchText = (uiRoute as? Route.Search)?.query.orEmpty(), onSearch = { openSearch() },
-                unread = notifUnread, onNotifications = { navigator.push(Route.Notifications) },
-                profile = { ProfileButton(services) { profileOpen = true } },
-                region = regionCode,
-            )
+            if (chrome && desktopBar && !underDesktopBar) desktopTop(false)
             Row(Modifier.weight(1f).fillMaxWidth().then(if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier)) {
-                if (chrome && rail && desktopBar) com.greenaltambe.vela.ui.nav.DesktopSideBar(navEntries(nav.tabs), nav.selected(uiRoute), nav.railCollapsed, onSelect = navigator::openTab, showLabels = nav.showLabels)
+                if (chrome && rail && desktopBar) com.greenaltambe.vela.ui.nav.DesktopSideBar(navEntries(nav.tabs), nav.selected(uiRoute), nav.railCollapsed, onSelect = navigator::openTab, showLabels = nav.showLabels, modifier = Modifier.padding(top = if (underDesktopBar) com.greenaltambe.vela.ui.components.DesktopTopBarHeight else 0.dp))
                 else if (chrome && rail) com.greenaltambe.vela.ui.nav.AppNavigationRail(
                     navEntries(nav.tabs), nav.selected(uiRoute), nav.railCollapsed,
                     onToggleCollapsed = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) },
                     onSelect = navigator::openTab, showLabels = nav.showLabels,
                 )
-                Column(Modifier.weight(1f).fillMaxHeight()) {
+                // A page that does not run under the desktop's bar starts below it.
+                Column(Modifier.weight(1f).fillMaxHeight().padding(top = if (underDesktopBar && !shellBarRoute) com.greenaltambe.vela.ui.components.DesktopTopBarHeight else 0.dp)) {
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     val topBarShown = chrome && !desktopBar && shellBarRoute
                     val barShown = chrome && uiRoute !is Route.ShortsPlayer && !rail
                     // See-through bars: the page runs underneath and the bars are laid over its edges. Top and bottom are independent (a wide window without a bottom bar still has a top bar).
-                    val overlayTop = nav.translucentBar && topBarShown
+                    val overlayTop = nav.translucentBar && (topBarShown || (underDesktopBar && shellBarRoute))
                     val overlayBar = nav.translucentBar && barShown
                     // What a page hangs under the top bar (Home's chip strip) is shown inside the same frosted top area, so the two are one surface.
                     val topExtras = remember(overlayTop) { com.greenaltambe.vela.ui.nav.TopExtras(overlayTop) }
@@ -562,11 +572,18 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                         val cs = MaterialTheme.colorScheme
                         val frostSource = if (blurOk) backdrop else null
                         if (overlayTop) Column(
-                            Modifier.align(Alignment.TopCenter)
+                            // As wide as the page: under the desktop's bar there may be nothing in it but room.
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth()
                                 .frostedArea(frostSource, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true)
+                                .testTag("shell.top")
+                                .holdsClicks()
                                 // The room kept for the lists is not re-measured while the strip is slid away on scroll, so they do not jump.
                                 .onSizeChanged { if (!topExtras.held) topChrome = with(density) { it.height.toDp() } },
-                        ) { topArea(true); topExtras.content?.invoke() }
+                        ) {
+                            // The desktop's bar is drawn over this room, so that it, what hangs under it and Home's chips are one blurred strip.
+                            if (underDesktopBar) Spacer(Modifier.height(com.greenaltambe.vela.ui.components.DesktopTopBarHeight))
+                            topArea(true); topExtras.content?.invoke()
+                        }
                         if (overlayBar) Column(
                             Modifier.align(Alignment.BottomCenter)
                                 .frostedArea(
@@ -582,6 +599,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     if (!overlayBar) bottomBar()
                 }
             }
+            }
+            if (underDesktopBar) desktopTop(true)
             }
             // Persistent video player sheet (seamless GPU-interpolated morphing between collapsed and expanded)
             com.greenaltambe.vela.ui.player.PlayerSheet(
