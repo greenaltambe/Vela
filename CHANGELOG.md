@@ -18,6 +18,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Android: a waiting playlist change could be sent twice, adding a video twice on YouTube.
 - A synced playlist deleted while the hourly limit was reached came back at the next sync and stayed.
 - Incognito: scheduled playlist sync, the history read, waiting playlist changes, background downloads and the background feed check no longer use your account while it is on.
+- Opening the search field on a results page (with "/" or the search pill) puts the cursor after the query, not before it.
 - Linux: emoji in titles, channel names, descriptions, comments, community posts and live chat are drawn in colour; many came out as black and white outlines.
 - Sync: closing Vela while a sync was writing changes could later overwrite a newer change from another device, or stop Sync with its data protection warning. The next sync now finishes the writing.
 - Android: a sync running in the background makes the same safety backup first as one in the app.
