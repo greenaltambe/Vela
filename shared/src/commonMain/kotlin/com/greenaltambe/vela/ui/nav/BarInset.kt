@@ -1,8 +1,13 @@
 package com.greenaltambe.vela.ui.nav
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -31,5 +36,27 @@ class TopExtras(val active: Boolean) {
 
 val LocalTopExtras = compositionLocalOf<TopExtras?> { null }
 
-/** The pages whose lists add [LocalBarInset] themselves, so they can show through the bar. Every other page is padded by the shell and simply ends above the bar. */
-fun Route.drawsUnderBar(): Boolean = this == Route.Home || this == Route.Explore || this == Route.Subscriptions
+/** A list's [base] padding with the room the see-through bars cover added at its start and end, so the first and the last row can be scrolled clear of them. */
+@Composable
+fun barPadding(base: PaddingValues): PaddingValues {
+    val top = LocalTopBarInset.current
+    val bottom = LocalBarInset.current
+    if (top == 0.dp && bottom == 0.dp) return base
+    val direction = LocalLayoutDirection.current
+    return PaddingValues(
+        start = base.calculateStartPadding(direction), end = base.calculateEndPadding(direction),
+        top = base.calculateTopPadding() + top, bottom = base.calculateBottomPadding() + bottom,
+    )
+}
+
+/**
+ * The pages whose lists add these insets themselves, so they can show through the bars. The others are padded by the shell and simply end at the bars' edges:
+ * Shorts (over video) and the passing page that looks a channel up. A new page has to be put on one side or the other.
+ */
+fun Route.drawsUnderBar(): Boolean = when (this) {
+    Route.Shorts, is Route.ShortsPlayer, is Route.Video, is Route.ChannelLink -> false
+    Route.Home, Route.Explore, Route.Subscriptions, Route.Library, Route.History, Route.Downloads, Route.Notifications, Route.ManageSubscriptions,
+    Route.Settings, Route.Customize, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.DownloadRules, Route.Blocklist, Route.Diagnostics,
+    is Route.Search, is Route.Channel, is Route.ChannelPlaylist, is Route.Playlist, is Route.HomeShelf, is Route.SettingsPage, is Route.CustomizePage,
+    -> true
+}

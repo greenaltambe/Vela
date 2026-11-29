@@ -308,7 +308,7 @@ fun ChannelScreen(
                             },
                         )
                     },
-                contentPadding = PaddingValues(bottom = 96.dp),
+                contentPadding = com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(bottom = 96.dp)),
             ) {
                 item(key = "header", contentType = "header") {
                     ChannelHeader(

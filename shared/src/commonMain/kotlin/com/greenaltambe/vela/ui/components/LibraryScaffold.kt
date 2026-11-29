@@ -114,7 +114,7 @@ fun LibraryScaffold(
         val list: @Composable (Modifier) -> Unit = { listModifier ->
             LazyColumn(
                 listModifier.testTag(listTag), state = state,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = 96.dp),
+                contentPadding = com.greenaltambe.vela.ui.nav.barPadding(androidx.compose.foundation.layout.PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = 96.dp)),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs), content = content,
             )
         }
@@ -122,7 +122,7 @@ fun LibraryScaffold(
             if (side == null) list(Modifier.widthIn(max = 1040.dp).fillMaxSize())
             else Row(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.width(PLAYLIST_HEADER_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = Spacing.gutter, top = Spacing.sm, bottom = 96.dp).testTag("playlist.side"),
+                    Modifier.width(PLAYLIST_HEADER_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = Spacing.gutter, top = Spacing.sm, bottom = 96.dp + com.greenaltambe.vela.ui.nav.LocalBarInset.current).testTag("playlist.side"),
                 ) { side() }
                 list(Modifier.weight(1f).fillMaxHeight())
             }

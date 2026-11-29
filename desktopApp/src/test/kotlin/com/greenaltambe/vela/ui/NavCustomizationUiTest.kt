@@ -132,11 +132,10 @@ class NavCustomizationUiTest {
     @Test fun aPageTheShellPadsItselfStaysClearOfATranslucentBar() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false)
         f.settings.set(LookSettings.translucentNavBar, true)
-        f.navigator.selectTab(Route.Library)
+        // Looking a channel up: nothing to scroll, so the shell ends the page at the bar.
+        f.navigator.push(Route.ChannelLink("@nobody", "https://www.youtube.com/@nobody"))
         setContent { AppUnderTest(f) }; waitForIdle()
-        val bar = barBounds()
-        val lowest = onAllNodes(isRoot().not() and hasText("Library", substring = true), useUnmergedTree = true).fetchSemanticsNodes().filter { it.boundsInRoot.top < bar.top }.maxOfOrNull { it.boundsInRoot.bottom } ?: 0f
-        assertTrue(lowest <= bar.top + 2f, "Library's content ends above the bar")
+        assertTrue(bounds("channel.link").bottom <= barBounds().top + 2f, "the page ends above the bar")
     }
 
     private fun ComposeUiTest.bounds(tag: String) = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot

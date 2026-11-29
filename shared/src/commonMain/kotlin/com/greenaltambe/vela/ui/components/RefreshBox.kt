@@ -59,7 +59,8 @@ fun RefreshBox(isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier 
             onClick = onRefresh, enabled = !isRefreshing,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = Spacing.md, bottom = Spacing.md)
+                // Above a see-through bottom bar, where the page runs under it.
+                .padding(end = Spacing.md, bottom = Spacing.md + com.greenaltambe.vela.ui.nav.LocalBarInset.current)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .testTag("page.refresh"),

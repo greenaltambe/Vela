@@ -95,7 +95,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     // The whole width, from the left (a capped, centred column left empty bands either side of it on a wide desktop window).
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 156.dp), Modifier.fillMaxSize().testTag("library.list"), contentPadding = Spacing.contentPadding,
+            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 156.dp), Modifier.fillMaxSize().testTag("library.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
@@ -125,7 +125,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         }
     }
 
-    libraryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.gutter).testTag("library.error")) }
+    libraryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = com.greenaltambe.vela.ui.nav.LocalTopBarInset.current).padding(horizontal = Spacing.gutter).testTag("library.error")) }
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
     fun report(r: com.greenaltambe.vela.auth.PlaylistResult, done: String? = null) {
         if (!r.ok) libraryError = r.message else { libraryError = null; (r.message ?: done)?.let { toasts.show(it) } }

@@ -149,7 +149,7 @@ fun ShortsGrid(videos: List<VideoSummary>, onOpen: (VideoSummary) -> Unit, onEnd
     val nearEnd by remember(state, videos.size) { derivedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= videos.size - 4 } }
     LaunchedEffect(nearEnd, videos.size) { if (nearEnd) onEndReached() }
     LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), modifier.fillMaxSize().testTag("search.shorts.grid"), state = state, contentPadding = Spacing.contentPadding,
+        GridCells.Adaptive(150.dp), modifier.fillMaxSize().testTag("search.shorts.grid"), state = state, contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         items(videos, key = { it.id }, contentType = { "short" }) { v ->
