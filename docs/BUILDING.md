@@ -32,7 +32,7 @@ Screenshot tests write to `docs/reports/...` locally; with the environment varia
 `version.properties` holds `VERSION_NAME`, the single source of truth (`buildSrc/src/main/kotlin/VelaVersion.kt`). It is three plain numbers:
 
 - `0.x.y` is a beta (the app and the release title say so); `1.0.0` is the first official release.
-- A release with new things raises the middle number (`0.7.0`, `0.8.0`); one with only fixes raises the last (`0.7.1`). Endings such as `-beta.2` are refused.
+- A larger release raises the middle number (`0.7.0`, `0.8.0`); a small one, fixes or a little new, raises the last (`0.7.1`). Endings such as `-beta.2` are refused.
 - Android `versionName` = that string; `versionCode` = `major*1,000,000 + minor*10,000 + patch*100` (`0.7.0` = 70000, above every release before the numbers were simplified).
 - Desktop packages carry the same version, so each release upgrades the one before. The .rpm accepts a leading `0` (verified); .deb and .msi are produced by CI.
 - Release builds take the version from the tag (`v0.7.0`); the workflow fails if the tag and `version.properties` differ.

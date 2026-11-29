@@ -7,43 +7,58 @@ video fails, Vela quietly tries the next one. It looks like Material 3 Expressiv
 
 ## What you get
 
-- Home, search, channels, playlists, Shorts, live streams and chat, chapters, captions, speed, sleep timer, mini player and picture-in-picture
-- SponsorBlock, Return YouTube Dislike and DeArrow, each one a switch you can turn off
-- Downloads with subtitles, automatic download rules, backup and restore
-- Local history, subscriptions with new-upload notifications, and playlists, all without signing in
-- Optional Google accounts, used only when everything else fails
-- Keyboard shortcuts and media keys on desktop
-- Sync using webdav and lan
-- Tells you when a newer release is out and downloads it for you, checked against `SHA256SUMS` (asks GitHub at most once a day; a switch in Settings > Updates)
+**Watching**
+- Videos, Shorts, live streams with chat, chapters, captions, comments and community posts
+- Quality and speed choice, sleep timer, mini player, background audio and picture-in-picture, casting to a TV (DLNA)
+- SponsorBlock, Return YouTube Dislike and DeArrow, each one a switch (DeArrow starts off)
+- Desktop tabs with a player each, keyboard shortcuts and media keys
+
+**Finding and keeping**
+- Search with filters, Explore, channels and playlists
+- Subscriptions with groups and new-upload notifications, local playlists, watch history and Continue watching, all without signing in
+- Your own Home feeds, made from search words, channels, length and age
+- Downloads with subtitles and automatic download rules, usable offline
+- A blocklist for channels and words, and a choice of hiding Shorts
+
+**With a Google account (optional)**
+- Your YouTube Home with its chips; create, change, rename and delete YouTube's custom feeds
+- Subscribe, like, Watch later and playlist sync
+- The account is otherwise the last resort for playback, with limits on how much Vela asks of it. Telling YouTube what you watch is off unless you switch it on
+
+**Yours**
+- Incognito: nothing watched or searched is recorded, and no request made for it carries your account
+- Sync between your devices over your network, a shared folder or WebDAV, encrypted with your own code
+- Backup and restore, themes and colour schemes
+- Tells you when a newer release is out and downloads it, checked against `SHA256SUMS` (asks GitHub at most once a day; a switch in Settings > Updates)
 
 ## Install
 
-Grab a file from the [Releases](../../releases) page.
+Get a file from the [Releases](../../releases) page.
 
-- **Android 7.0+**: open the `.apk` (you may need to allow installs from your browser or files app).
-- **Linux**: `.deb` (`sudo apt install ./Vela-<version>-linux-amd64.deb`), `.rpm` (`sudo dnf install ./Vela-<version>-linux-x86_64.rpm`) or the portable `.tar.gz`.
-  Vela needs `libmpv` for playback; `ffmpeg` is nice to have for merging downloads.
+- **Android 7.0+ (64-bit ARM)**: open the `.apk` (you may need to allow installs from your browser or files app).
+- **Linux**: `.deb` (`sudo apt install ./Vela-<version>-linux-amd64.deb`), `.rpm` (`sudo dnf install ./Vela-<version>-linux-x86_64.rpm`), the `.flatpak` bundle
+  (`flatpak install ./Vela-<version>-linux-x86_64.flatpak`) or the portable `.tar.gz`. Except for the Flatpak, Vela needs `libmpv` for playback; `ffmpeg` is recommended for downloads.
 - **Windows (experimental)**: the `.msi` or `.zip`. Expect rough edges, and SmartScreen will warn because the installer isn't code-signed.
 
-Each release has a `SHA256SUMS` file if you want to check your download.
+Each release has a `SHA256SUMS` file to check a download against.
 
 ## Build it yourself
 
 ```
 git clone <this repository> && cd Vela
-./gradlew :androidApp:assembleDebug      # Android (needs the Android SDK)
-./gradlew :desktopApp:run                # desktop (needs libmpv)
+./gradlew :androidApp:assembleDebug
+./gradlew :desktopApp:run
 ```
 
-More in [docs/BUILDING.md](docs/BUILDING.md). Tests: `./gradlew allTests`. Releasing: [docs/RELEASING.md](docs/RELEASING.md).
+The first command builds the Android app (needs the Android SDK), the second runs the desktop app (needs libmpv). More in [docs/BUILDING.md](docs/BUILDING.md).
 
 ## A word of caution
 
 Vela is an independent project and is **not affiliated with YouTube or Google**. Third-party clients may go against YouTube's terms, so use it at your own risk,
-and if you sign in, use a throwaway account. More detail in [docs/SPEC.md](docs/SPEC.md).
+and if you sign in, use a throwaway account. Incognito does not hide your IP address.
 
 ## More
 
-[Docs](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Documentation](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 Vela is free software under the **GPL v3 or later** ([LICENSE](LICENSE)). It builds on NewPipeExtractor and youtubedl-android.

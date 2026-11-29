@@ -3,8 +3,7 @@ import java.util.Properties
 
 /**
  * The one version of the app: `VERSION_NAME` in `version.properties` at the repository root, three plain numbers such as `0.7.0`. Everything below 1.0.0
- * is a beta; 1.0.0 is the first official release. A release with new things raises the middle number, one with only fixes the last, so no two releases
- * share a number. The Android versionName and the desktop packages carry the string as it is, the Android versionCode is derived from it
+ * is a beta; 1.0.0 is the first official release. A larger release raises the middle number, a small one the last, so no two releases share a number. The Android versionName and the desktop packages carry the string as it is, the Android versionCode is derived from it
  * ([versionCode]). A release build of a tag `v0.7.0` must carry exactly this version (CI checks it).
  */
 object VelaVersion {
