@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.theme.IconSlot
 import com.greenaltambe.vela.ui.components.colorEmoji
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -510,8 +511,8 @@ fun VideoScreen(
                     scope.launch { val r = services.actions!!.rate(video.id, target); (r as? ActionResult.Queued)?.let { actionNote = it.message }; (r as? ActionResult.Failed)?.let { liked = wasLiked; disliked = wasDisliked; actionError = "Could not rate on the account: ${it.message}" } ?: services.playlistService.noteRating(video, target) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                    ActionChip(AppIcons.like, votes?.let { compact(it.likes) } ?: "Like", { rate(if (liked) VideoRating.NONE else VideoRating.LIKE) }, Modifier.testTag("video.votes"), selected = liked, selectedIcon = AppIcons.likeFilled, position = com.greenaltambe.vela.ui.components.ActionPosition.LEADING)
-                    ActionChip(AppIcons.dislike, votes?.let { compact(it.dislikes) } ?: "Dislike", { rate(if (disliked) VideoRating.NONE else VideoRating.DISLIKE) }, Modifier.testTag("video.dislike"), selected = disliked, selectedIcon = AppIcons.dislikeFilled, position = com.greenaltambe.vela.ui.components.ActionPosition.TRAILING)
+                    ActionChip(AppIcons.like, votes?.let { compact(it.likes) } ?: "Like", { rate(if (liked) VideoRating.NONE else VideoRating.LIKE) }, Modifier.testTag("video.votes"), selected = liked, selectedIcon = AppIcons.of(IconSlot.LIKE, true), position = com.greenaltambe.vela.ui.components.ActionPosition.LEADING)
+                    ActionChip(AppIcons.dislike, votes?.let { compact(it.dislikes) } ?: "Dislike", { rate(if (disliked) VideoRating.NONE else VideoRating.DISLIKE) }, Modifier.testTag("video.dislike"), selected = disliked, selectedIcon = AppIcons.of(IconSlot.DISLIKE, true), position = com.greenaltambe.vela.ui.components.ActionPosition.TRAILING)
                 }
                 if (services.downloads != null) {
                     // The button follows the download itself: idle (download now / choose), in progress (a loader with the percentage, and a cancel), failed (retry),
@@ -593,7 +594,7 @@ fun VideoScreen(
                     )
                 }
                 val isSaved = rememberAsync(video.id, saveRevision, keepWhileLoading = true, first = { false }, compute = { services.playlists.all().any { services.playlists.contains(it.id, video.id) } })
-                ActionChip(AppIcons.save, "Save", { saveMenu = true }, Modifier.testTag("video.save"), selected = isSaved, selectedIcon = AppIcons.saveFilled)
+                ActionChip(AppIcons.save, "Save", { saveMenu = true }, Modifier.testTag("video.save"), selected = isSaved, selectedIcon = AppIcons.of(IconSlot.SAVE, true))
                 ActionChip(AppIcons.share, "Share", { shareOpen = true }, Modifier.testTag("video.share"))
             }
         }

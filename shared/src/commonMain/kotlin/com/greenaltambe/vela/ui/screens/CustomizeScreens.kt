@@ -2,6 +2,9 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.theme.IconSlot
+import com.greenaltambe.vela.ui.theme.IconSets
+import com.greenaltambe.vela.ui.theme.AppIconSet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.luminance
@@ -87,7 +90,7 @@ object CustomizePages {
     fun settingsOn(page: String): List<Setting<*>> = LookSettings.all.filter { pageFor(it) == page }
 
     /** Every look setting has a visible row on the hub or on one of the pages: used by a test. */
-    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.railCollapsed")
+    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.iconTheme", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.railCollapsed")
 }
 
 /** The top bar's menu of a Customize screen: "Reset this page" for the settings [settings] on it, with one Undo. */
@@ -114,6 +117,7 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
     ) {
         settingsSection("look", "Look", listOf(LookSettings.theme, LookSettings.amoled), { it.key }) { st, shape -> SettingItem(s, st, revision, shape) }
         item(key = "colorScheme") { ColorSchemePicker(s, revision, toasts) }
+        iconThemeItems(s, revision, toasts)
         val pages = CustomizePages.titles.keys.toList()
         settingsSection("pages", "Make it yours", pages, { it }) { id, _ ->
             val index = pages.indexOf(id)
@@ -195,6 +199,33 @@ private fun LazyListScope.navigationItems(services: AppServices, navigator: Navi
     }
     settingsSection("look", "Look", listOf(LookSettings.translucentNavBar, LookSettings.animateNavIcons), { it.key }) { st, shape -> SettingItem(s, st, revision, shape) }
     settingsSection("names", "Names", listOf(LookSettings.showNavLabels), { it.key }) { st, shape -> SettingItem(s, st, revision, shape) }
+}
+
+/** The icon themes as a radio list, each shown by a row of its own icons. */
+private fun LazyListScope.iconThemeItems(s: SettingsResolver, revision: Int, toasts: UndoToasts) {
+    val themes = IconTheme.entries
+    fun label(raw: String) = LookSettings.iconTheme.choices.first { it.raw == raw }.label
+    settingsSection("icons", "Icons", themes, { it.name }) { theme, _ ->
+        val current = remember(revision) { s.resolve(LookSettings.iconTheme) }
+        SegmentedListItem(
+            selected = theme == current, onClick = { s.setWithUndo(LookSettings.iconTheme, theme.name, toasts, ::label) },
+            shapes = ListItemDefaults.segmentedShapes(themes.indexOf(theme), themes.size), colors = segmentedItemColors(),
+            leadingContent = { RadioButton(selected = theme == current, onClick = null) },
+            supportingContent = { IconThemePreview(IconSets.of(theme)) },
+            modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton }.testTag("icons.${theme.name}"),
+        ) { Text(label(theme.name), maxLines = 1) }
+    }
+}
+
+/** Some of a theme's icons: a selected tab, others not selected, and one switched on. They wrap in a narrow pane. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun IconThemePreview(set: AppIconSet) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        for ((slot, on) in listOf(IconSlot.HOME to true, IconSlot.SUBSCRIPTIONS to false, IconSlot.LIBRARY to false, IconSlot.SEARCH to false, IconSlot.NOTIFICATIONS to false, IconSlot.LIKE to true, IconSlot.SAVE to false, IconSlot.SETTINGS to false)) {
+            Icon(set[slot, on], null)
+        }
+    }
 }
 
 /** The seek-bar styles as a radio list: the chosen one animates its preview (40 % played, drawn by the scrubber's own code), the others are still. */

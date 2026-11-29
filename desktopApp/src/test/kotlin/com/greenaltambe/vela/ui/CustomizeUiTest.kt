@@ -15,7 +15,7 @@ class CustomizeUiTest {
         f.navigator.selectTab(Route.Settings); f.navigator.push(Route.Customize)
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("setting.look.theme.pills.1").assertExists()
-        onNodeWithTag("customize.row.progress").assertExists(); onNodeWithTag("customize.row.home").assertExists()
+        for (row in listOf("progress", "home")) { onNodeWithTag("customize.list").performScrollToNode(hasTestTag("customize.row.$row")); onNodeWithTag("customize.row.$row").assertExists() }
         onNodeWithTag("customize.list").performScrollToNode(hasTestTag("setting.look.nav.railCollapsed"))
         onNodeWithTag("setting.look.nav.railCollapsed.switch").performClick(); waitForIdle()
         assertTrue(f.settings.resolve(LookSettings.railCollapsed))

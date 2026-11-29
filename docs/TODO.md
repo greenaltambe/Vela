@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 212, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 214, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T43` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T44` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -31,6 +31,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T42 | To confirm | Change what a YouTube custom feed shows |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
+| T43 | To confirm | Icon themes, with Phosphor |
 
 ## To confirm (built, not reported as tested)
 
@@ -115,3 +116,9 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** an open custom feed > "Edit" > "Change what it shows": edit the description, Update; check the videos and youtube.com.
 - **Notes:** the requests ran on the test account, the screen only against a fake. YouTube may rename the feed.
 - **Refs:** report 210.
+
+### T43 · Icon themes, with Phosphor
+- **What:** Customize > "Icons": switch to Phosphor and back; check icons everywhere, on and off states and the player, desktop and phone.
+- **Notes:** seen only in desktop test screenshots (light). Notification and picture-in-picture icons do not follow the theme, on purpose.
+- **Refs:** reports 213, 214.
+

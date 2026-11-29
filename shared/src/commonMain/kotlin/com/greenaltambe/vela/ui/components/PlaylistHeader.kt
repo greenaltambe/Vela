@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.components
 
+import com.greenaltambe.vela.ui.theme.IconSlot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -98,7 +99,7 @@ fun PlaylistHeader(
             PrimaryButton("Play all", onClick = actions.playAll.onClick, enabled = actions.playAll.enabled, modifier = Modifier.fillMaxWidth().testTag("playlist.playAll"))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 actions.save?.let { save ->
-                    if (save.saved) FilledIconButton(onClick = save.onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("playlist.saved")) { Icon(AppIcons.saveFilled, "Saved to your library. Remove") }
+                    if (save.saved) FilledIconButton(onClick = save.onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("playlist.saved")) { Icon(AppIcons.of(IconSlot.SAVE, true), "Saved to your library. Remove") }
                     else HeaderButton(HeaderAction(onClick = save.onClick), AppIcons.save, "Save to library", "playlist.save")
                 }
                 actions.shuffle?.let { HeaderButton(it, AppIcons.shuffle, "Shuffle", "playlist.shuffle") }

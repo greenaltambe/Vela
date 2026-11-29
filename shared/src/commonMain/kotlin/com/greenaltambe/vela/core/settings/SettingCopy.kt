@@ -91,6 +91,7 @@ object SettingCopy {
         "dearrow.playerTitle" to Copy("In the player and notification", "Use the DeArrow title here."),
         "look.colorScheme" to Copy("Color scheme", "Choose the accent colour and the tint of the surfaces."),
         "look.theme" to Copy("Theme", "Follow the system, or choose light or dark."),
+        "look.iconTheme" to Copy("Icons", "The shapes of the app's icons."),
         "look.progressStyle" to Copy("Progress bar", "How the player's seek bar looks."),
         "look.home.density" to Copy("Shelves between videos", "How often a shelf appears among Home's videos."),
         "look.home.chips" to Copy("Chips on Home", "The row above Home: the Filter button, your own feeds and, when signed in, YouTube's chips."),

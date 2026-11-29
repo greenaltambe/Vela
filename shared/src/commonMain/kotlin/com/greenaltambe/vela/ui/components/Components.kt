@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.components
 
+import com.greenaltambe.vela.ui.theme.IconSlot
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButton
@@ -318,13 +319,13 @@ fun navEntries(tabs: List<NavTab>) = tabs.map { NavEntry(it, when (it) {
 
 @Composable
 internal fun NavEntry.icon(selected: Boolean = false): ImageVector = when (tab) {
-    NavTab.HOME -> if (selected) AppIcons.homeFilled else AppIcons.home
-    NavTab.SHORTS -> if (selected) AppIcons.boltFilled else AppIcons.bolt
-    NavTab.SUBSCRIPTIONS -> if (selected) AppIcons.subscriptionsFilled else AppIcons.subscriptions
-    NavTab.LIBRARY -> if (selected) AppIcons.libraryFilled else AppIcons.library
+    NavTab.HOME -> AppIcons.of(IconSlot.HOME, selected)
+    NavTab.SHORTS -> AppIcons.of(IconSlot.SHORTS, selected)
+    NavTab.SUBSCRIPTIONS -> AppIcons.of(IconSlot.SUBSCRIPTIONS, selected)
+    NavTab.LIBRARY -> AppIcons.of(IconSlot.LIBRARY, selected)
     NavTab.SEARCH -> AppIcons.search
-    NavTab.DOWNLOADS -> if (selected) AppIcons.downloadFilled else AppIcons.download
-    NavTab.EXPLORE -> if (selected) AppIcons.exploreFilled else AppIcons.explore
+    NavTab.DOWNLOADS -> AppIcons.of(IconSlot.DOWNLOAD, selected)
+    NavTab.EXPLORE -> AppIcons.of(IconSlot.EXPLORE, selected)
 }
 
 /** One entry of a top bar's overflow menu. */
@@ -389,7 +390,7 @@ fun VelaTopBar(
             }
             if (onNotifications != null) IconButton(onClick = onNotifications, modifier = Modifier.testTag("nav.notifications")) {
                 androidx.compose.material3.BadgedBox(badge = { if (unread) androidx.compose.material3.Badge(Modifier.testTag("nav.notifications.unread"), containerColor = com.greenaltambe.vela.ui.theme.LocalSeekColor.current ?: MaterialTheme.colorScheme.error) }) {
-                    Icon(if (unread) AppIcons.notificationsFilled else AppIcons.notifications, if (unread) "Notifications, unread" else "Notifications")
+                    Icon(AppIcons.of(IconSlot.NOTIFICATIONS, unread), if (unread) "Notifications, unread" else "Notifications")
                 }
             }
             if (menu.isNotEmpty()) {
@@ -532,7 +533,7 @@ fun DesktopTopBar(
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNotifications, modifier = Modifier.testTag("nav.notifications")) {
                 androidx.compose.material3.BadgedBox(badge = { if (unread) androidx.compose.material3.Badge(Modifier.testTag("nav.notifications.unread"), containerColor = com.greenaltambe.vela.ui.theme.LocalSeekColor.current ?: cs.error) }) {
-                    Icon(if (unread) AppIcons.notificationsFilled else AppIcons.notifications, if (unread) "Notifications, unread" else "Notifications")
+                    Icon(AppIcons.of(IconSlot.NOTIFICATIONS, unread), if (unread) "Notifications, unread" else "Notifications")
                 }
             }
             Spacer(Modifier.width(Spacing.sm))
