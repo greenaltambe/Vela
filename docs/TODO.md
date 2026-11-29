@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 204, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 207, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T41` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T43` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -27,11 +27,13 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T39 | To confirm | A refused large addition keeps what YouTube took |
 | T13 | To confirm | Android incognito extras |
 | T40 | To confirm | Desktop: no error when something skips ahead while a video opens |
+| T11 | To confirm | Your own feeds on Home |
+| T12 | To confirm | Create, rename and delete YouTube custom feeds |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
 | T33 | Fix | Desktop packages of different betas have the same package version |
-| T11 | Feature | Local rule feeds |
-| T12 | Feature | Create, rename and delete YouTube custom feeds |
+| T41 | Feature | Make a feed from a sentence |
+| T42 | Feature | Change what a YouTube custom feed shows |
 | T14 | Feature | Prank mode |
 
 ## To confirm (built, not reported as tested)
@@ -108,6 +110,16 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** reproduced and fixed with the real libmpv 0.41 on a local file; present in 0.6.1-beta.8. Flatpak's older mpv not tested.
 - **Refs:** report 204.
 
+### T11 · Your own feeds on Home
+- **What:** "New feed" in Home's chip row; make, open, edit, move and delete one, on desktop and phone.
+- **Notes:** an age rule on a quiet search topic can leave little: search cannot be asked for by date. No "load more".
+- **Refs:** report 206.
+
+### T12 · Create, rename and delete YouTube custom feeds
+- **What:** signed in: "New feed" > "On YouTube" makes one; "Edit" on an open one renames or deletes it. Check on youtube.com too.
+- **Notes:** the requests ran on the test account; the screens only against a fake. YouTube's limit on the number of feeds is unmeasured.
+- **Refs:** report 207.
+
 ## Fixes
 
 ### T33 · Desktop packages of different betas have the same package version
@@ -118,15 +130,15 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 ## Features
 
-### T11 · Local rule feeds
-- **What:** a named feed made of rules, shown as a chip on Home: search words, channels to include or exclude, duration range, live only, age range, hide watched. Create, edit, reorder and delete in a sheet, with "+" at the end of the chip row.
-- **Notes:** results come from search, subscriptions and history: local, private, works signed out, but without YouTube's ranking. Open: where they are stored, whether backup and sync carry them, how many fit in the row.
-  Later idea: turn a sentence into rules, first by keyword extraction; a language model only as an opt-in, off by default, saying that the text leaves the device.
+### T41 · Make a feed from a sentence
+- **What:** type what you want to watch and get a feed's rules filled in.
+- **Notes:** first by picking out key words; a language model only as an opt-in, off by default, saying that the text leaves the device.
+- **Refs:** report 206.
 
-### T12 · Create, rename and delete YouTube custom feeds
-- **What:** manage YouTube's custom feeds inside Vela. Existing ones already show as Home chips.
-- **Notes:** measured 2026-11-24: Rename is a form submit with `params`, Delete a `/youtubei/v1/feedback` call with a token; neither was tested (they change the account).
-  The request that creates a feed is not in the Home response; finding it means reading the web client's script or capturing the mobile app. Parked by the owner.
+### T42 · Change what a YouTube custom feed shows
+- **What:** describe more or differently what an existing custom feed should show, as YouTube's own apps offer.
+- **Notes:** an open feed's answer carries the same form as creating (`feedCustomizationFormViewModel`); not tried.
+- **Refs:** report 207.
 
 ### T14 · Prank mode
 - **What:** harmless, obviously-a-joke tricks on one's own Vela install: a video swapped for the famous song (per video, channel or "1 in N"), joke titles and thumbnails, flipped controls, a delayed trigger, a shareable "prank Look".

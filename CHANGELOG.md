@@ -5,6 +5,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Signed in, Home can make a custom feed on YouTube from your description ("New feed" > "On YouTube"), and rename or delete your custom feeds ("Edit" beside the open one).
+- Your own feeds on Home: "New feed" in the chip row makes one from search words, channels to include or leave out, length, age, live only and hide watched. They work signed out, are carried by backup and Sync, and are hidden in incognito.
+
 ## [0.6.1-beta.9]
 
 ### Added

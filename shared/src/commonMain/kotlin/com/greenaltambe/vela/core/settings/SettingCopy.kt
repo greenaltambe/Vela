@@ -93,7 +93,7 @@ object SettingCopy {
         "look.theme" to Copy("Theme", "Follow the system, or choose light or dark."),
         "look.progressStyle" to Copy("Progress bar", "How the player's seek bar looks."),
         "look.home.density" to Copy("Shelves between videos", "How often a shelf appears among Home's videos."),
-        "look.home.chips" to Copy("Chips on Home", "The row above Home: the Filter button and, when signed in, YouTube's own chips."),
+        "look.home.chips" to Copy("Chips on Home", "The row above Home: the Filter button, your own feeds and, when signed in, YouTube's chips."),
         "look.home.hideChipsOnScroll" to Copy("Hide filter chips while scrolling", "Scrolling down slides Home's chips away; scrolling up brings them back."),
         "look.nav.hideBarOnScroll" to Copy("Hide the bottom bar while scrolling", "Scrolling down slides the navigation bar away; scrolling up brings it back."),
         "look.nav.hideChannelTabsOnScroll" to Copy("Hide channel tabs while scrolling", "On a channel page, scrolling down slides the tabs away; scrolling up brings them back."),

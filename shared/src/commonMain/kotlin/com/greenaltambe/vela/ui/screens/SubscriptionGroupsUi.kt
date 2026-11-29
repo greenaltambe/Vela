@@ -68,7 +68,7 @@ internal fun GroupChips(groups: List<SubscriptionGroup>, selected: String?, onSe
 
 /** One channel as a selectable row: its picture, name and a checkbox; a ticked row is tinted so the choice reads at a glance. */
 @Composable
-private fun ChannelCheckRow(name: String, avatarUrl: String?, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChannelCheckRow(name: String, avatarUrl: String?, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val container by androidx.compose.animation.animateColorAsState(if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer, label = "groupRow")
     ListItem(
         headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },

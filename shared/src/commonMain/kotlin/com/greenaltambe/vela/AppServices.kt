@@ -182,6 +182,24 @@ class AppServices(
     val shortsUsage = com.greenaltambe.vela.viewing.DailyUsage(homeStore, "viewing.shortsToday", { clock.now().toEpochMilliseconds() }, { utcOffsetMinutes() })
     /** The active account's subscription groups. */
     val subscriptionGroups get() = com.greenaltambe.vela.feed.SubscriptionGroups(homeStore, activeId)
+    /** The feeds the active account made from rules, shown as chips on Home. */
+    val localFeeds get() = com.greenaltambe.vela.feed.LocalFeeds(homeStore, activeId)
+    /** Fills one of [localFeeds]. */
+    val localFeedSource get() = com.greenaltambe.vela.feed.LocalFeedSource(
+        this.extractor,
+        subscribed = {
+            if (subscriptions.all().isNotEmpty()) feed.refreshIfStale()
+            feed.entries.value.map { it.video.copy(uploadedAt = it.video.uploadedAt ?: it.publishedAt) }
+        },
+        history = { history.recent(500) },
+        watched = {
+            val lookup = watchedLookup()
+            val threshold = settings.resolve(com.greenaltambe.vela.core.settings.Settings.watchedThresholdPercent).toInt().coerceIn(1, 100)
+            val known: (com.greenaltambe.vela.extractor.VideoSummary) -> Boolean = { v -> (v.watchedPercent ?: -1) >= threshold || lookup.isWatched(v.id, threshold) }
+            known
+        },
+        clock = clock, isPrivate = { isPrivate },
+    )
     /**
      * Looks up the title of videos in the history that were saved without one (opened from a link, before this was fixed) and fills them in. Returns how
      * many it healed. A few at a time and best effort: a failed lookup just leaves the row for the next visit.
