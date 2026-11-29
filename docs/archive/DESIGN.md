@@ -1,3 +1,5 @@
+> **Archived.** An early design brief. The app has moved on (Material 3 Expressive); parts of this were never built. Kept for its reasoning.
+
 # Vela design brief (the "fun part")
 
 Owner reference: a polished customisable music app (screens reviewed in chat on 2026-10-28). We copy its STRUCTURE and FEEL

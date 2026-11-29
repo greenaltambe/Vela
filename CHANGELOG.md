@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.7.1]
+
 ### Added
 - A custom YouTube feed's "Edit" also has "Change what it shows": change its description and YouTube picks the videos again (it may rename the feed).
 
@@ -337,7 +339,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/greenaltambe/Vela/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.9...v0.7.0
 [0.6.1-beta.9]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.8...v0.6.1-beta.9
 [0.6.1-beta.8]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.7...v0.6.1-beta.8

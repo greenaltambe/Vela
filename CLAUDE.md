@@ -18,7 +18,7 @@
 
 ## Build notes
 
-- Modules: `:shared` (KMP), `:androidApp`, `:desktopApp`, `:extractor-newpipe`, `:extractor-ytdlp`.
+- Modules: `:shared` (KMP), `:androidApp`, `:desktopApp`, `:extractor-newpipe`, `:extractor-ytdlp`, `:innertube-auth`, `:player-mpv`, `:net-okhttp`, `:sync-lan`, `:sync-webdav`, `:cast-dlna` (`docs/SPEC.md` section 2).
 - Offline tests: `./gradlew allTests` (plain `test` skips :shared). Live tests (real network / real binaries) live in each module's `liveTest` source
   set and are never part of `check`: `./gradlew :extractor-newpipe:liveTest :extractor-ytdlp:liveTest`.
 - The agent cannot run the Android app; anything Android-runtime is "compile-only" in reports.

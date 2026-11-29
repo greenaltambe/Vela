@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 210, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 212, uncommitted changes).
 
 ## How to keep it
 
@@ -51,7 +51,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 ### T06 · Overflow of a full synced playlist
 - **What:** when YouTube's size limit is hit, the leftovers stay local and can be moved to another synced playlist or a new one.
-- **Refs:** task `docs/tasks/84-playlist-sync.md`.
+- **Refs:** task `docs/archive/tasks/84-playlist-sync.md`.
 
 ### T21 · The "Most hyped" group on Home
 - **What:** when YouTube sends it, it should appear as a titled row and disappear with "YouTube's groups on Home" switched off; if not, keep the Diagnostics line.
