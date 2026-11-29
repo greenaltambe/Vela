@@ -22,26 +22,26 @@ class StartupSplashTest {
     }
 
     @Test fun staysWhileLoadingThenSailsOffAndFinishes() = run { ready, finished ->
-        mainClock.advanceTimeBy(600) // the ship has arrived
+        mainClock.advanceTimeBy(450) // the ship has arrived
         onNodeWithTag("startup.splash").assertExists()
-        mainClock.advanceTimeBy(1_500) // still loading: it waits
+        mainClock.advanceTimeBy(800) // still loading: it waits
         assertEquals(0, finished(), "the splash waits for the app")
         onNodeWithTag("startup.splash").assertExists()
         ready.value = true
-        mainClock.advanceTimeBy(1_400) // leaves to the right and the sea drains
+        mainClock.advanceTimeBy(700) // leaves to the right and the sea drains
         assertEquals(1, finished(), "the splash ends once the app is ready")
     }
 
     @Test fun leavesAfterTheCapEvenIfNothingEverLoads() = run { _, finished ->
-        mainClock.advanceTimeBy(2_800 + 1_400)
+        mainClock.advanceTimeBy(1_600 + 700)
         assertEquals(1, finished(), "a failed load must not keep the ship at sea")
     }
 
     @Test fun readyEarlyStillShowsTheShipForABeat() = run { ready, finished ->
         ready.value = true
-        mainClock.advanceTimeBy(600)
+        mainClock.advanceTimeBy(450)
         assertEquals(0, finished(), "ship arrives and stays a moment even when the app was already ready")
-        mainClock.advanceTimeBy(2_000)
+        mainClock.advanceTimeBy(800)
         assertTrue(finished() == 1)
     }
 }

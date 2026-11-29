@@ -6,6 +6,7 @@ import com.greenaltambe.vela.data.WatchHistoryRepository
 import com.greenaltambe.vela.extractor.Extractor
 import com.greenaltambe.vela.player.PlaybackAddon
 import com.greenaltambe.vela.player.PlaybackSession
+import com.greenaltambe.vela.player.mpv.FreeMemory
 import com.greenaltambe.vela.player.mpv.MpvConfig
 import com.greenaltambe.vela.player.mpv.MpvLibrary
 import com.greenaltambe.vela.player.mpv.MpvPlayerController
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * The libmpv player and the [PlaybackSession] that drives it, as one unit with one [close]. [create] returns null
@@ -43,6 +45,9 @@ class DesktopPlaybackRuntime private constructor(
         IncognitoExtractor(com.greenaltambe.vela.extractor.TimeoutExtractor(extractor)) { privacy.isPrivate }, switching, settings, history, scope,
         network = FixedNetworkMonitor(), constraints = { constraints.copy(castOnly = cast.casting) }, addons = addons, accountId = accountId, privacy = privacy,
     )
+
+    // Memory the video freed goes back to the system (Linux); off the main thread, though a call takes only milliseconds.
+    init { scope.launch(Dispatchers.Default) { FreeMemory.keepReleasing(controller.state) } }
 
     override fun close() {
         session.release() // stops it, and it follows the incognito switch no more

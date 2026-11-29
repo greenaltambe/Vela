@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 188, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 192, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T33` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T35` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -15,7 +15,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | ID | Section | Item |
 |---|---|---|
 | T01 | Next | Release 0.6.1-beta.8 |
-| T02 | To confirm | In-app update: a real download and install |
+| T02 | To confirm | In-app update: release over release |
 | T03 | To confirm | Player error screen on the phone |
 | T04 | To confirm | `/` on the search results page |
 | T05 | To confirm | Undo toast after adding to a playlist |
@@ -28,8 +28,10 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T26 | To confirm | One "finished" rule for the shelf and resume |
 | T27 | To confirm | A removed video stays removed after a restart |
 | T29 | To confirm | Subscribing and unsubscribing reach YouTube |
-| T31 | Fix | A sync cut off while writing can lose a change or stop Sync |
-| T32 | Fix | Android background sync makes no safety backup |
+| T31 | To confirm | A sync cut off while writing is finished on the next run |
+| T32 | To confirm | Android background sync makes a safety backup |
+| T34 | To confirm | Lower memory use of the desktop app |
+| T33 | Fix | Desktop packages of different betas have the same package version |
 | T07 | Fix | Emoji drawn as outlines on Linux |
 | T28 | Feature | Sync removals from Continue watching |
 | T30 | Feature | "Sync from your account" can also remove channels |
@@ -57,10 +59,10 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 ## To confirm (built, not reported as tested)
 
-### T02 · In-app update: a real download and install
-- **What:** run the checklist of report 177 on the phone and on a packaged desktop build. No real download or install has been run, and Android's "install unknown apps" step is untested.
-- **Notes:** needs `VERSION_NAME` temporarily lowered (for example `0.6.1-beta.1`) so that an update is offered; restore it afterwards.
-- **Refs:** report 177.
+### T02 · In-app update: release over release
+- **What:** when the next release is out, update the installed release app from inside itself.
+- **Notes:** download and open worked on Android and desktop from test builds (owner, 2026-11-29).
+- **Refs:** reports 177, 189.
 
 ### T03 · Player error screen on the phone
 - **What:** on a failing video (or a simulated failure from Diagnostics), small player and fullscreen, light and dark: text and buttons readable, Back works, nothing overlaps.
@@ -116,17 +118,28 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** tested with a fake account only.
 - **Refs:** reports 185, 186.
 
+### T31 · A sync cut off while writing is finished on the next run
+- **What:** nothing to see in normal use: check that Sync still behaves between two real devices, also after closing the app during a sync.
+- **Notes:** tested with in-memory storage only.
+- **Refs:** reports 187, 190.
+
+### T32 · Android background sync makes a safety backup
+- **What:** on the phone, a large change arriving while the app is closed leaves a "Before a large sync change" backup.
+- **Notes:** compile-only.
+- **Refs:** reports 187, 190.
+
+### T34 · Lower memory use of the desktop app
+- **What:** play videos in the changed app (report 192, checklist): no stutter, and memory lower than the 700-800 MB measured in 0.6.1-beta.8.
+- **Notes:** six decoder threads and memory release are in; hardware decoding used more memory. In real use the playing app was not visibly lower (about 800 MB after seven minutes). After closing a video it fell to 609 MB, then settled at about 740 (0.6.1-beta.8 stayed at about 800). Unexplained: native memory (about 500 MB) and what the graphics driver reports; image cache and Java heap limit not measured.
+- **Refs:** reports 191, 192.
+
 ## Fixes
 
-### T31 · A sync cut off while writing can lose a change or stop Sync
-- **What:** if the app is killed while incoming changes are being written, the next sync takes what was written for local changes. It can overwrite a newer change from another device, or, after a large deletion, be stopped by the mass-delete guard.
-- **Notes:** both reproduced in a test; the window is short and how often it happens is not measured. Idea: save what is about to be applied first, and finish that merge on the next run.
-- **Refs:** report 187.
-
-### T32 · Android background sync makes no safety backup
-- **What:** `SyncWorker` builds its sync without the safety backup, so a large merge done in the background keeps no copy first.
-- **Notes:** from code reading.
-- **Refs:** report 187.
+### T33 · Desktop packages of different betas have the same package version
+- **What:** every `0.6.1-beta.N` builds `vela-0.6.1-1`, so an installed .rpm does not update to the next beta; the in-app update downloads the file and the system calls it already installed.
+- **Notes:** `rpm` refused a same-version package in a throwaway database. Expected for .deb and .msi too, not tested. Likely fix: pass the beta number as `--linux-app-release`; the .msi needs its own answer.
+  Left for later (owner, 2026-11-29): the versioning will be redone, with simpler numbers, at the move to a full release after the open issues are fixed. The new number must be higher than 0.6.1, or Android and the in-app update will not take it.
+- **Refs:** report 189.
 
 ### T07 · Emoji drawn as outlines on Linux
 - **What:** in comments and community posts on Linux, some emoji are colour and some are monochrome outlines. Android is expected to be fine; Windows is unchecked.

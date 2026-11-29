@@ -3,11 +3,15 @@ package com.greenaltambe.vela.playback
 import android.content.Context
 import android.os.Build
 import androidx.work.*
+import com.greenaltambe.vela.backup.AutoBackups
+import com.greenaltambe.vela.backup.fileBackupStorage
 import com.greenaltambe.vela.data.SqlDelightSettingsStore
 import com.greenaltambe.vela.feed.Blocklist
+import com.greenaltambe.vela.sync.AndroidBackupFolders
 import com.greenaltambe.vela.sync.AndroidSyncFolders
 import com.greenaltambe.vela.sync.SyncService
 import com.greenaltambe.vela.syncwebdav.WebDavSyncBackend
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -19,9 +23,15 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result = try {
         val rt = PlaybackRuntime.get(applicationContext)
         val store = SqlDelightSettingsStore(rt.database)
+        // The same copies the app makes before a sync, in the same two places.
+        val backups = AutoBackups(
+            rt.database, store, fileBackupStorage(File(applicationContext.filesDir, "backups").path, "This app's folder"),
+            AndroidBackupFolders(applicationContext) { null }, rt.accounts,
+        )
         SyncService(
             rt.database, store, rt.accounts.credentials, AndroidSyncFolders(applicationContext) { null }, null,
             { u, n, p -> WebDavSyncBackend(u, n, p) }, Blocklist(store), rt.accounts, Build.MODEL ?: "Android", network = { rt.network.type.value },
+            safetyBackup = { reason -> backups.beforeSync(reason) },
         ).syncInBackground()
         Result.success()
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Result.retry() }

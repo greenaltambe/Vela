@@ -27,6 +27,9 @@ class SyncWrongCodeException : Exception("This sync code does not open the files
  * key is the highest [Hlc]. Merging is commutative and idempotent, so repeated, partial, duplicated or reordered syncs converge.
  *
  * Local changes are found by diffing the domains against what the last sync left behind (no hooks in each repository).
+ *
+ * The app can be closed at any point. What was published is remembered at once, and what is about to be written here is noted down first, so the next
+ * run finishes that writing instead of taking it for changes made here (which would give old values a new date).
  */
 class SyncEngine(
     private val deviceId: String,
@@ -42,13 +45,45 @@ class SyncEngine(
     private val beforeApply: (suspend (changes: Int) -> Unit)? = null,
 ) {
     @Serializable
-    private data class Saved(val lastWall: Long = 0, val lastCounter: Int = 0, val records: Map<String, SyncRecord> = emptyMap(), val publishedSig: String = "", val publishedAt: Long = 0, val seenLocal: Set<String>? = null)
+    private data class Saved(
+        val lastWall: Long = 0, val lastCounter: Int = 0, val records: Map<String, SyncRecord> = emptyMap(), val publishedSig: String = "", val publishedAt: Long = 0, val seenLocal: Set<String>? = null,
+        /** A merge being written here: each key with the value it had before. Empty or null when nothing is half done. */
+        val applying: Map<String, String?>? = null,
+    )
 
     private val json = Json { ignoreUnknownKeys = true }
     private fun fileName(device: String) = "$device.vsync"
 
+    private fun readLocal(): Map<String, String> = HashMap<String, String>().also { local ->
+        for (d in domains) for ((k, v) in d.read()) {
+            require(k.startsWith(d.prefix)) { "key $k is outside ${d.prefix}" }
+            local[k] = v
+        }
+    }
+
+    /**
+     * Finishes a merge that was cut off: writes what had not been written yet and counts all of it as seen here. A key that has changed here since is left
+     * alone, so it is read as the change made here that it is. Keys of a domain that is not there now (an account signed out) wait for it.
+     */
+    private fun finishCutOff(saved: Saved): Saved {
+        val before = saved.applying.orEmpty()
+        val here = before.keys.filterTo(HashSet()) { k -> domains.any { k.startsWith(it.prefix) } }
+        if (here.isEmpty()) return saved
+        val local = readLocal()
+        for (d in domains) {
+            val changes = here.filter { it.startsWith(d.prefix) && local[it] == before[it] && local[it] != saved.records[it]?.value }.associateWith { saved.records[it]?.value }
+            if (changes.isNotEmpty()) d.apply(changes)
+        }
+        val seen = saved.seenLocal.orEmpty().toMutableSet()
+        for (k in here) if (saved.records[k]?.value != null) seen += k else seen -= k
+        val done = saved.copy(seenLocal = seen, applying = (before - here).ifEmpty { null })
+        state.save(json.encodeToString(done))
+        return done
+    }
+
     suspend fun sync(): SyncResult {
-        val saved = state.load()?.let { runCatching { json.decodeFromString<Saved>(it) }.getOrNull() } ?: Saved()
+        val loaded = state.load()?.let { runCatching { json.decodeFromString<Saved>(it) }.getOrNull() } ?: Saved()
+        val saved = finishCutOff(loaded)
         val known = saved.records.toMutableMap()
         var wall = saved.lastWall
         var counter = saved.lastCounter
@@ -59,11 +94,7 @@ class SyncEngine(
         }
 
         // 1. Local changes since the last sync.
-        val local = HashMap<String, String>()
-        for (d in domains) for ((k, v) in d.read()) {
-            require(k.startsWith(d.prefix)) { "key $k is outside ${d.prefix}" }
-            local[k] = v
-        }
+        val local = readLocal()
         val authored = ArrayList<SyncRecord>()
         for ((k, v) in local) if (known[k]?.value != v) {
             val at = domains.first { k.startsWith(it.prefix) }.happenedAt(v)
@@ -118,12 +149,20 @@ class SyncEngine(
             publishedAt = now()
         }
 
+        // Published: these changes are on record from here, so a run cut off after this does not date them anew.
+        val seenNow = had + local.keys
+        state.save(json.encodeToString(Saved(wall, counter, saved.records + authored.associateBy { it.key }, sig, publishedAt, seenNow, saved.applying)))
+
         // 4. Apply what differs locally. Only after the upload succeeded, so a failed sync changes nothing here.
         val pending = domains.map { d ->
             d to HashMap<String, String?>().also { m -> for ((k, r) in known) if (k.startsWith(d.prefix) && local[k] != r.value) m[k] = r.value }
         }.filter { it.second.isNotEmpty() }
         val total = pending.sumOf { it.second.size }
-        if (total > 0) beforeApply?.invoke(total)
+        if (total > 0) {
+            beforeApply?.invoke(total)
+            val before = pending.flatMap { it.second.keys }.associateWith { local[it] }
+            state.save(json.encodeToString(Saved(wall, counter, known, sig, publishedAt, seenNow, saved.applying.orEmpty() + before)))
+        }
         var applied = 0
         for ((d, changes) in pending) { d.apply(changes); applied += changes.size }
 
@@ -131,7 +170,7 @@ class SyncEngine(
         val cutoff = now() - 90L * 24 * 3600 * 1000
         known.entries.removeAll { it.value.value == null && it.value.hlc.wallMs < cutoff }
         val seen = (had.filter { k -> domains.none { k.startsWith(it.prefix) } } + known.filter { (k, r) -> r.value != null && domains.any { k.startsWith(it.prefix) } }.keys).toSet()
-        state.save(json.encodeToString(Saved(wall, counter, known, sig, publishedAt, seen)))
+        state.save(json.encodeToString(Saved(wall, counter, known, sig, publishedAt, seen, saved.applying)))
         return SyncResult(authored.size, applied, devicesRead, skipped, wrongCode, devices)
     }
 }

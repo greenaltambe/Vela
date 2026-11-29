@@ -45,13 +45,13 @@ private const val HULL = "M146,346L388,346C380,376 352,392 322,392L196,392C168,3
 /**
  * The start-up screen: the sea rises, the logo's ship sails in fast from the left (bow up, settling level) and rides animated waves in the middle
  * while the app loads; once [isReady] says the first page is there (or after [maxMs]) it speeds off to the right and the sea drains away down the
- * screen, uncovering the app. Short on purpose: about two seconds when the app is ready, [maxMs] at most. It covers the app and swallows touches
+ * screen, uncovering the app. Short on purpose: about one second when the app is ready, about two at most ([maxMs] and the way out). It covers the app and swallows touches
  * until it is done, then calls [onFinished] (the caller drops it from the tree).
  *
  * The red sea matches the system splash of Android 12+ so the hand-over from the system's static icon is not a flash.
  */
 @Composable
-fun StartupSplash(isReady: () -> Boolean, onFinished: () -> Unit, modifier: Modifier = Modifier, maxMs: Long = 2_800, minDwellMs: Long = 800) {
+fun StartupSplash(isReady: () -> Boolean, onFinished: () -> Unit, modifier: Modifier = Modifier, maxMs: Long = 1_600, minDwellMs: Long = 200) {
     // Classic (neutral primary) keeps the red sea with white foam; every other scheme paints it in its own primary.
     val brandRed = com.greenaltambe.vela.ui.theme.LocalSeekColor.current
     val sea = brandRed ?: MaterialTheme.colorScheme.primary
@@ -77,15 +77,15 @@ fun StartupSplash(isReady: () -> Boolean, onFinished: () -> Unit, modifier: Modi
 
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
-        launch { rise.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
-        x.animateTo(0f, tween(520, easing = CubicBezierEasing(0.1f, 0.7f, 0.2f, 1f))) // in fast, settling at the centre
+        launch { rise.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+        x.animateTo(0f, tween(340, easing = CubicBezierEasing(0.1f, 0.7f, 0.2f, 1f))) // in fast, settling at the centre
         // Stay while loading: a beat at least, and never past the cap.
         var waited = 0L
         while (waited < minDwellMs || (!isReady() && (withFrameNanos { it } - start) / 1_000_000 < maxMs)) { delay(40); waited += 40 }
         // Off to the right, bow up as it picks up speed.
-        launch { dash.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
-        x.animateTo(1.3f, tween(440, easing = CubicBezierEasing(0.6f, 0f, 0.9f, 0.45f)))
-        drain.animateTo(1f, tween(380, easing = CubicBezierEasing(0.5f, 0f, 0.8f, 0.4f)))
+        launch { dash.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+        x.animateTo(1.3f, tween(260, easing = CubicBezierEasing(0.6f, 0f, 0.9f, 0.45f)))
+        drain.animateTo(1f, tween(240, easing = CubicBezierEasing(0.5f, 0f, 0.8f, 0.4f)))
         onFinished()
     }
 

@@ -85,6 +85,11 @@ class AutoBackups(
         return written
     }
 
+    /** The copy a sync makes first: before the first one on a device ([reason] "first"), and before one that changes a lot at once. */
+    suspend fun beforeSync(reason: String) {
+        if (isAvailable) create(if (reason == "first") BackupKind.FIRST_SYNC else BackupKind.BEFORE_CHANGE)
+    }
+
     /** Checks shortly after start and then every hour while the app runs (the backup itself happens at most once a day). */
     fun startAuto(scope: kotlinx.coroutines.CoroutineScope) {
         scope.launch {
