@@ -172,6 +172,7 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
     var revision by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    val changeSubscription = rememberSubscriptionChange(services)
     val channels = remember(revision) { services.subscriptions.all() }
     val levels = remember(revision) { services.subscriptions.notifyLevels() }
     val shown = remember(channels, query) { if (query.isBlank()) channels else channels.filter { it.name.contains(query.trim(), ignoreCase = true) } }
@@ -230,7 +231,7 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
                             DropdownMenu(menu, { menu = false }) {
                                 DropdownMenuItem(
                                     text = { Text("Unsubscribe") },
-                                    onClick = { menu = false; services.subscriptions.unsubscribe(c.channelId); revision++; services.feed.reload() },
+                                    onClick = { menu = false; changeSubscription(c.channelId, c.name, c.avatarUrl, false) { revision++ } },
                                     modifier = Modifier.testTag("subs.unsubscribe"),
                                 )
                             }

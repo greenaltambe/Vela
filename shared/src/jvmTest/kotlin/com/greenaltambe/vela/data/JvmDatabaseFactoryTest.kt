@@ -45,6 +45,7 @@ class JvmDatabaseFactoryTest {
 
     /** Takes a current database back to what version 12 looked like: no saved playlists. */
     private fun SqlDriver.dropVersion13Changes() {
+        execute(null, "DROP TABLE PendingAccountWrite", 0) // version 14
         execute(null, "DROP INDEX Playlist_source", 0)
         listOf("sourceId", "ownerName", "ownerChannelId", "coverUrl", "onAccount", "unavailableSince").forEach { execute(null, "ALTER TABLE Playlist DROP COLUMN $it", 0) }
     }

@@ -238,6 +238,7 @@ private fun DownloadRow(services: AppServices, navigator: Navigator, item: Downl
         onClick = { if (selecting) toggle() else if (playable) navigator.push(Route.Video(VideoSummary(item.videoId, item.title, item.channelId, ""))) },
         onLongClick = toggle,
         progress = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) item.progress else null,
+        progressColor = MaterialTheme.colorScheme.primary, // how much is downloaded, not how much was watched
         selected = selected, dimmed = !playable,
         supporting = listOf(statusLine(item)), supportingColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag("downloads.row"),

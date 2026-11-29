@@ -74,6 +74,10 @@ fun ChannelScreen(
 
     var landing by st::landing
     var subscribed by remember(channelId) { mutableStateOf(services.subscriptions.isSubscribed(channelId)) }
+    // A page opened by an @handle learns the channel's real id from the page itself; that is the one stored and sent to the account.
+    val realId = st.landing?.header?.id?.takeIf { it.startsWith("UC") }
+    val subscriptionId = if (realId == null || channelId.startsWith("UC") || services.subscriptions.isSubscribed(channelId)) channelId else realId
+    LaunchedEffect(subscriptionId) { if (subscriptionId.isNotBlank()) subscribed = services.subscriptions.isSubscribed(subscriptionId) }
     val scope = rememberCoroutineScope()
     val shortsOn = services.settings.shortsEnabled()
     val uriHandler = LocalUriHandler.current
@@ -307,7 +311,7 @@ fun ChannelScreen(
             ) {
                 item(key = "header", contentType = "header") {
                     ChannelHeader(
-                        services = services, channelId = channelId, name = name, page = pageHeader,
+                        services = services, channelId = subscriptionId, name = name, page = pageHeader,
                         subscribed = subscribed, onSubscribedChange = { subscribed = it }, onOpenAbout = { aboutSheetOpen = true },
                     )
                 }
@@ -409,6 +413,7 @@ private fun ChannelHeader(
     onOpenAbout: () -> Unit,
 ) {
     val avatarShape = CircleShape
+    val changeSubscription = rememberSubscriptionChange(services)
     // On a wide window the header is laid out like YouTube's: a wide banner, then a big round picture with the name, the details, a one-line description
     // and a Subscribe button at its natural size (a full-width button is for a phone).
     if (com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) {
@@ -451,8 +456,7 @@ private fun ChannelHeader(
                 subscribed, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("channel.subscribe"),
                 position = if (subscribed) ActionPosition.LEADING else ActionPosition.ALONE,
                 onClick = {
-                    if (subscribed) { services.subscriptions.unsubscribe(channelId); services.feed.reload(); onSubscribedChange(false) }
-                    else { services.subscriptions.subscribe(channelId, name, page?.avatarUrl, services.clock.now()); onSubscribedChange(true) }
+                    changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange)
                 },
             )
             AnimatedVisibility(subscribed, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + fadeOut()) { ChannelBell(services, channelId) }
@@ -491,6 +495,7 @@ private fun AutoDownloadRow(services: AppServices, channelId: String, name: Stri
 private fun WideChannelHeader(
     services: AppServices, channelId: String, name: String, page: ChannelPage?, subscribed: Boolean, onSubscribedChange: (Boolean) -> Unit, onOpenAbout: () -> Unit,
 ) {
+    val changeSubscription = rememberSubscriptionChange(services)
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         page?.bannerUrl?.let { banner ->
             AsyncImage(banner, null, Modifier.fillMaxWidth().aspectRatio(6.2f).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("channel.banner"), contentScale = ContentScale.Crop)
@@ -516,8 +521,7 @@ private fun WideChannelHeader(
                         subscribed, modifier = Modifier.heightIn(min = 48.dp).testTag("channel.subscribe"),
                         position = if (subscribed) ActionPosition.LEADING else ActionPosition.ALONE,
                         onClick = {
-                            if (subscribed) { services.subscriptions.unsubscribe(channelId); services.feed.reload(); onSubscribedChange(false) }
-                            else { services.subscriptions.subscribe(channelId, name, page?.avatarUrl, services.clock.now()); onSubscribedChange(true) }
+                            changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange)
                         },
                     )
                     AnimatedVisibility(subscribed, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + fadeOut()) { ChannelBell(services, channelId) }

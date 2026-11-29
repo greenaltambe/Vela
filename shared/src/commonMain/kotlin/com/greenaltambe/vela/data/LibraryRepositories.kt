@@ -77,6 +77,19 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
 
     fun clear() { q.clearForAccount(accountId); dq.clearForAccount(accountId) }
 
+    /** [deleteVideo] with a way back: returns what puts the removed watches (and a removal from Continue watching) back as they were. */
+    fun removeVideo(videoId: String): () -> Unit {
+        val rows = q.selectForVideo(accountId, videoId).executeAsList()
+        val dismissedAt = dq.selectForAccount(accountId).executeAsList().firstOrNull { it.videoId == videoId }?.dismissedAt
+        db.transaction { deleteVideo(videoId) }
+        return {
+            db.transaction {
+                for (r in rows) q.restore(r.id, r.accountId, r.videoId, r.channelId, r.title, r.watchedAt, r.positionMs, r.durationMs, r.watchedMs, r.syncedToYoutube)
+                if (dismissedAt != null) dq.upsert(accountId, videoId, dismissedAt)
+            }
+        }
+    }
+
     /**
      * Takes [videoId] off Continue watching without touching the history. It stays off until it is watched again (a watch newer than the latest one now),
      * then it shows up again like any started video, until it is removed again. Returns false when the video has no watch.
@@ -108,23 +121,17 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
     }
 
     /**
-     * Videos that were started but not watched completely, newest first.
-     * Filtered to videos with a recorded position (at least 3 seconds or >= 2% watched)
-     * and less than 90% watched. Videos the viewer removed ([dismissContinue]) are left out until watched again.
+     * Videos that were started and not finished ([ResumeRule.onShelf], by the latest watch of each), newest first, from the whole history.
+     * Videos the viewer removed ([dismissContinue]) are left out until watched again, and so are those [hidden] says to keep off.
      */
-    fun continueWatching(limit: Int = 10): List<WatchRecord> {
-        val records = recent(100).distinctBy { it.videoId }
+    fun continueWatching(limit: Int = 10, hidden: (WatchRecord) -> Boolean = { false }): List<WatchRecord> {
         val dismissed = dq.selectForAccount(accountId).executeAsList().associate { it.videoId to it.dismissedAt }
-        return records.filter { r ->
+        return q.latestPerVideo(accountId).executeAsList().asSequence()
+            .map { WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs) }
             // Removed by the viewer and not watched since: the latest watch is not newer than the one that was current at removal.
-            if (dismissed[r.videoId]?.let { r.watchedAt.toEpochMilliseconds() <= it } == true) return@filter false
-            if (r.durationMs > 0) {
-                val fraction = r.positionMs.toFloat() / r.durationMs
-                (fraction >= 0.02f || r.positionMs >= 3000L) && fraction < 0.90f
-            } else {
-                r.positionMs >= 3000L
-            }
-        }.take(limit)
+            .filterNot { r -> dismissed[r.videoId]?.let { r.watchedAt.toEpochMilliseconds() <= it } == true }
+            .filter { ResumeRule.onShelf(it.positionMs, it.durationMs) && !hidden(it) }
+            .take(limit).toList()
     }
 }
 

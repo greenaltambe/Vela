@@ -311,6 +311,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                         list
                     }
                     var topSubscribed by remember(top?.id) { mutableStateOf(top?.let { services.subscriptions.isSubscribed(it.id) } ?: false) }
+                    val changeSubscription = rememberSubscriptionChange(services)
                     VideoCollection(
                         services, navigator, mainVideos, if (mainVideos.isEmpty() && type != SearchType.ALL && state == ListState.Ready && !searching) ListState.Empty("Nothing here for \"$query\".") else state,
                         grid = true, testTag = "search.list", scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
@@ -319,8 +320,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                         header = if (top != null) ({
                             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                                 TopChannelCard(top, topSubscribed, onSubscribe = {
-                                    if (topSubscribed) services.subscriptions.unsubscribe(top.id) else services.subscriptions.subscribe(top.id, top.name, top.avatarUrl, services.clock.now())
-                                    services.feed.reload(); topSubscribed = !topSubscribed
+                                    changeSubscription(top.id, top.name, top.avatarUrl, !topSubscribed) { topSubscribed = it }
                                 }, onOpen = { navigator.push(Route.Channel(top.id, top.name)) }, bell = { ChannelBell(services, top.id) })
                                 if (latest != null) com.greenaltambe.vela.ui.components.VideoCarousel("From ${top.name}", latest, tag = "search.latest", showChannelAvatar = false, onOpen = { v -> navigator.push(Route.Video(v)) })
                             }

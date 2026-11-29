@@ -97,7 +97,7 @@ class PlaybackRuntime private constructor(context: Context) {
             profiles = profileStore,
         )
     }
-    val actions by lazy { com.greenaltambe.vela.innertube.InnertubeAccountActions(accounts, governors, profiles = profileStore) }
+    val actions by lazy { com.greenaltambe.vela.innertube.InnertubeAccountActions(accounts, governors, profiles = profileStore, pending = com.greenaltambe.vela.auth.DbPendingWrites(database), paused = { incognito.on }) }
     private fun pausedReason(): String? = accounts.active.value.takeIf { it.isSignedIn }
         ?.let { governors.forAccount(it.id).cooldownUntil() }?.let { "account cooling down until ${it.toString().substring(11, 16)} UTC" }
 

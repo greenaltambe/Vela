@@ -432,6 +432,54 @@ class PlaybackSessionTest {
         assertEquals(0, controller.loads.single().startMs)
     }
 
+    @Test fun aLongVideoWithMinutesLeftResumesAndANearlyFinishedOneStartsOver() = runTest {
+        history.begin("local", "vid", "UC1", "t", clock.now(), 10_260_000, 10_800_000, 1)
+        val s = session()
+        s.start("vid", hint); runCurrent()
+        assertEquals(10_260_000, controller.loads.last().startMs, "9 minutes of 3 hours left")
+
+        history.begin("local", "vid", "UC1", "t", clock.now(), 570_000, 600_000, 1)
+        s.start("vid", hint); runCurrent()
+        assertEquals(0, controller.loads.last().startMs, "95 % with half a minute left")
+    }
+
+    @Test fun aSeekBeforeTheFirstLoadSetsWhereItStarts() = runTest {
+        history.begin("local", "vid", "UC1", "t", clock.now(), 90_000, 600_000, 1)
+        val s = session()
+        // What the video page does for a link with a timestamp: start, then seek while the streams are still being fetched.
+        s.start("vid", hint); s.seekTo(300_000); runCurrent()
+        assertEquals(300_000, controller.loads.single().startMs)
+
+        // Only that start: the next one resumes as usual.
+        s.start("vid", hint); runCurrent()
+        assertEquals(90_000, controller.loads.last().startMs)
+    }
+
+    @Test fun aVideoLoadedPausedAndNeverPlayedWritesNoHistory() = runTest {
+        history.begin("local", "vid", "UC1", "t", clock.now(), 90_000, 600_000, 1)
+        val s = session()
+        // As after a restart: the mini player loads it paused, then it is closed or another video is chosen.
+        s.start("vid", hint, autoPlay = false); runCurrent()
+        controller.state.value = controller.state.value.copy(status = PlaybackStatus.PAUSED, positionMs = 90_000, durationMs = 600_000); runCurrent()
+        s.start("other", VideoSummary("other", "Other", "UC1", "Chan")); runCurrent()
+        s.start("vid", hint, autoPlay = false); runCurrent()
+        controller.state.value = controller.state.value.copy(status = PlaybackStatus.PAUSED); runCurrent()
+        s.stop(); runCurrent()
+        assertEquals(1, history.rows.size)
+    }
+
+    @Test fun closingAPausedVideoDoesNotWriteItAgain() = runTest {
+        val s = session()
+        s.start("vid", hint); runCurrent()
+        controller.playing(40_000); runCurrent()
+        clock.advance(5_000)
+        controller.pause(); runCurrent()
+        val written = history.rows.single().watchedAt
+        clock.advance(60_000)
+        s.stop(); runCurrent()
+        assertEquals(written, history.rows.single().watchedAt, "so a video removed from Continue watching meanwhile stays removed")
+    }
+
     // ---- expiry ----
 
     @Test fun anExpiredStreamTriggersAReResolveAndResumesAtThePosition() = runTest {

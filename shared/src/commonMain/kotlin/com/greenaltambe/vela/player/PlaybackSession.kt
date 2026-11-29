@@ -6,6 +6,7 @@ import com.greenaltambe.vela.core.network.NetworkType
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.data.LOCAL_ACCOUNT
+import com.greenaltambe.vela.data.ResumeRule
 import com.greenaltambe.vela.data.WatchHistoryRepository
 import com.greenaltambe.vela.extractor.Extractor
 import com.greenaltambe.vela.extractor.ExtractorError
@@ -76,9 +77,9 @@ sealed interface SessionState {
  *   happens at most [maxReResolves] times in a row; the count resets once playback has moved on by a few seconds.
  *   Then the error is surfaced as [SessionState.Failed]. [play] and [selectQuality] also refresh first if the URLs
  *   have already expired.
- * - **History.** One [WatchHistoryRepository] row per session, created when something has been watched and then kept
- *   current: on pause, end, error, [stop], and every [historyInterval] while playing. A video that was left part
- *   way through resumes there.
+ * - **History.** One [WatchHistoryRepository] row per session, created once the video has really played and then kept
+ *   current: on pause, end, error, [stop], and every [historyInterval] while playing. A video loaded paused and never
+ *   played writes nothing. A video that was left part way through resumes there ([ResumeRule]).
  * - **Speed.** Resolved per video and channel from settings, unless the user has picked one this session.
  *
  * Not thread-safe: call from the thread [scope] runs on (the main thread in the apps).
@@ -280,6 +281,13 @@ class PlaybackSession(
     private var recordId: Long? = null
     private var watchedMs = 0L
     private var playingSince: kotlin.time.Instant? = null
+    /** Whether this start has played at all: loading a video (as after a restart) is not watching it. */
+    private var hasPlayed = false
+    /** Position, duration and time watched as last written, so a write that would change none of them (closing a paused video) is skipped. */
+    private var written: Triple<Long, Long, Long>? = null
+    /** False from a start until its first load; a seek asked for meanwhile (a link's timestamp) is kept in [pendingSeekMs] for that load. */
+    private var loadedOnce = false
+    private var pendingSeekMs: Long? = null
     private var lastStatus = PlaybackStatus.IDLE
 
     private var work: Job? = null
@@ -314,10 +322,7 @@ class PlaybackSession(
         if (pick != null) { speedOverride = pick.speed; maxHeightOverride = pick.maxHeight; publishOverrides() }
         lastGood = PlayerState()
         reResolves = 0; networkRecoveries = 0; slowFailovers = 0
-        recordId = null
-        watchedMs = 0
-        playingSince = null
-        settled = false
+        resetViewing()
         publishMedia()
         forAddons { it.onVideo(videoId, channelId, offline = false) } // before the observers, so an add-on knows the video before any state of it arrives
         ensureObservers()
@@ -344,20 +349,36 @@ class PlaybackSession(
         speedOverride = null
         publishOverrides()
         reResolves = 0; networkRecoveries = 0
-        recordId = null
-        watchedMs = 0
-        playingSince = null
-        settled = false
+        resetViewing()
         forAddons { it.onVideo(videoId, channelId, offline = true) }
         ensureObservers()
         work = sessionScope.launch {
-            val startMs = resumePosition(videoId)
+            val startMs = firstLoadPosition(resumePosition(videoId))
             settled = false
             loadedAtMs = startMs
             controller.load(plan, startMs, true, metadata())
             controller.setSpeed(settings.resolve(Settings.defaultPlaybackSpeed, channelId.ifEmpty { null }, videoId))
             _state.value = SessionState.Ready(videoId, plan, emptyList(), null, OFFLINE_CLIENT)
         }
+    }
+
+    private fun resetViewing() {
+        recordId = null
+        watchedMs = 0
+        playingSince = null
+        settled = false
+        hasPlayed = false
+        written = null
+        loadedOnce = false
+        pendingSeekMs = null
+    }
+
+    /** Where a load starts: a seek asked for before the first load wins over [positionMs]. */
+    private fun firstLoadPosition(positionMs: Long): Long {
+        val at = pendingSeekMs ?: positionMs
+        pendingSeekMs = null
+        loadedOnce = true
+        return at
     }
 
     /**
@@ -404,6 +425,7 @@ class PlaybackSession(
 
     override fun seekTo(positionMs: Long) {
         reResolves = 0; networkRecoveries = 0
+        if (videoId != null && !loadedOnce) pendingSeekMs = positionMs
         controller.seekTo(positionMs)
     }
 
@@ -538,9 +560,10 @@ class PlaybackSession(
             _state.value = SessionState.Failed(id, plan.reason)
             return
         }
+        val at = firstLoadPosition(positionMs)
         settled = false
-        loadedAtMs = positionMs
-        controller.load(plan, positionMs, playWhenReady, metadata())
+        loadedAtMs = at
+        controller.load(plan, at, playWhenReady, metadata())
         controller.setSpeed(speedOverride ?: settings.resolve(Settings.defaultPlaybackSpeed, channelId.ifEmpty { null }, id))
         _state.value = SessionState.Ready(id, plan, StreamSelector.availableHeights(set, device), maxHeightOverride, set.client)
     }
@@ -554,8 +577,7 @@ class PlaybackSession(
     private fun resumePosition(id: String): Long {
         if (viewingPrivate) return 0
         val last = history.lastForVideo(accountId(), id) ?: return 0
-        val nearEnd = last.durationMs > 0 && last.positionMs >= last.durationMs - RESUME_END_SLACK_MS
-        return if (last.positionMs < RESUME_MIN_MS || nearEnd) 0 else last.positionMs
+        return if (ResumeRule.resumes(last.positionMs, last.durationMs)) last.positionMs else 0
     }
 
     // ---- player feedback ----
@@ -575,6 +597,7 @@ class PlaybackSession(
         val previous = lastStatus
         lastStatus = st.status
         if (st.status != PlaybackStatus.IDLE && st.positionMs > 0) lastGood = st
+        if (st.status == PlaybackStatus.PLAYING) hasPlayed = true
         if (st.status == PlaybackStatus.BUFFERING && settled && localPlan == null) {
             if (stallJob?.isActive != true) stallJob = sessionScope.launch { delay(stallAfter); onStall() }
         } else if (st.status != PlaybackStatus.BUFFERING) { stallJob?.cancel(); stallJob = null }
@@ -648,7 +671,12 @@ class PlaybackSession(
         // A player that was stopped or reset (IDLE) reports position 0; that must never overwrite the position the viewer had reached.
         val raw = controller.state.value
         val st = if (raw.status == PlaybackStatus.IDLE && raw.positionMs == 0L && lastGood.positionMs > 0) raw.copy(positionMs = lastGood.positionMs, durationMs = lastGood.durationMs) else raw
+        if (st.status == PlaybackStatus.PLAYING) hasPlayed = true
+        if (!hasPlayed) return
         if (recordId == null && watchedMs == 0L && st.positionMs == 0L) return
+        val progress = Triple(st.positionMs, st.durationMs, watchedMs)
+        if (progress == written) return
+        written = progress
         val now = clock.now()
         val existing = recordId
         if (existing == null) {
@@ -675,12 +703,6 @@ class PlaybackSession(
     companion object {
         /** [SessionState.Ready.client] of a downloaded file. */
         const val OFFLINE_CLIENT = "offline"
-
-        /** Positions before this are treated as "not started" and not resumed. */
-        private const val RESUME_MIN_MS = 5_000L
-
-        /** A video left within this of its end is treated as finished and restarts from the beginning. */
-        private const val RESUME_END_SLACK_MS = 10_000L
 
         /** Playback this far past the (re)load position counts as the reload having worked. */
         private const val PROGRESS_MS = 3_000L
