@@ -81,11 +81,9 @@ class AppUpdater(
     /** What the last run found, if it is still newer than this build (after an update it no longer is). */
     private fun remembered(): UpdateState {
         val saved = store.get(KEY, SettingLayer.Global)?.let { runCatching { Json.decodeFromString<Remembered>(it) }.getOrNull() } ?: return UpdateState()
-        val release = saved.release?.takeIf { r -> AppVersion.parse(r.version)?.let { it > current && (includeBeta() || !it.isPrerelease) } == true }
+        val release = saved.release?.takeIf { r -> AppVersion.parse(r.version)?.let { it > current && !it.isPrerelease } == true }
         return UpdateState(release = release, checkedAt = runCatching { Instant.parse(saved.checkedAt) }.getOrNull())
     }
-
-    private fun includeBeta() = settings.resolve(Settings.updatesIncludeBeta)
 
     /** The start-of-app check: only when the setting is on; asks GitHub only if the last answer is a day old. */
     fun checkOnStart() {
@@ -109,7 +107,7 @@ class AppUpdater(
                     else -> null
                 }
                 if (problem != null) { _state.update { it.copy(problem = "Could not check for updates ($problem).") }; return@launch }
-                val release = newerRelease((result as ApiResult.Ok).body, current, includeBeta(), repo)
+                val release = newerRelease((result as ApiResult.Ok).body, current, repo)
                 val now = clock.now()
                 store.put(KEY, SettingLayer.Global, Json.encodeToString(Remembered(now.toString(), release)))
                 // A downloaded file belongs to the release it came from.

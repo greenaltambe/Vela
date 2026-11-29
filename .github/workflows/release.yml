@@ -317,6 +317,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          flag=""
-          case "$TAG" in *-beta*|*-rc*|*-alpha*) flag="--prerelease" ;; esac
-          gh release create "$TAG" release/* $flag --title "Vela $TAG" --notes-file notes.md --verify-tag
+          # Everything below 1.0.0 is a beta and is named so. It is not marked "pre-release": the app offers only releases that are not.
+          title="Vela ${TAG#v}"
+          case "$TAG" in v0.*) title="$title (beta)" ;; esac
+          gh release create "$TAG" release/* --title "$title" --notes-file notes.md --verify-tag

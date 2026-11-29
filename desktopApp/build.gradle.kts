@@ -78,7 +78,7 @@ tasks.register<JavaExec>("liveWindow") {
     )
 }
 
-// One version for everything (version.properties): the packages carry the numeric part, e.g. 0.1.0 for 0.1.0-beta.1.
+// One version for everything (version.properties), three plain numbers such as 0.7.0.
 val appVersion = VelaVersion.read(rootProject.file("version.properties"))
 
 // ./gradlew :desktopApp:smokeTest  starts the real runtime without a window, prints what it found and exits 0 (or non-zero with a message).

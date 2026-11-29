@@ -29,11 +29,13 @@ Screenshot tests write to `docs/reports/...` locally; with the environment varia
 
 ## Versions
 
-`version.properties` holds `VERSION_NAME` (for example `0.1.0-beta.1`), the single source of truth (`buildSrc/src/main/kotlin/VelaVersion.kt`):
+`version.properties` holds `VERSION_NAME`, the single source of truth (`buildSrc/src/main/kotlin/VelaVersion.kt`). It is three plain numbers:
 
-- Android `versionName` = that string; `versionCode` = `major*1,000,000 + minor*10,000 + patch*100 + stage` where stage is `alpha.n` = n, `beta.n` = 20+n, `rc.n` = 50+n, final = 99 (tested to be strictly increasing in release order; `0.1.0-beta.1` = 10021).
-- Desktop packages carry the numeric part (`0.1.0`): jpackage accepts only numbers. The .msi, .deb and .rpm accept a leading `0` (verified for .rpm; .deb and .msi are produced by CI).
-- Release builds take the version from the tag (`v0.1.0-beta.1`); the workflow fails if the tag and `version.properties` differ.
+- `0.x.y` is a beta (the app and the release title say so); `1.0.0` is the first official release.
+- A release with new things raises the middle number (`0.7.0`, `0.8.0`); one with only fixes raises the last (`0.7.1`). Endings such as `-beta.2` are refused.
+- Android `versionName` = that string; `versionCode` = `major*1,000,000 + minor*10,000 + patch*100` (`0.7.0` = 70000, above every release before the numbers were simplified).
+- Desktop packages carry the same version, so each release upgrades the one before. The .rpm accepts a leading `0` (verified); .deb and .msi are produced by CI.
+- Release builds take the version from the tag (`v0.7.0`); the workflow fails if the tag and `version.properties` differ.
 
 ## Android signing
 

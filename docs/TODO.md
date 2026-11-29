@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 207, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 208, uncommitted changes).
 
 ## How to keep it
 
@@ -29,9 +29,9 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T40 | To confirm | Desktop: no error when something skips ahead while a video opens |
 | T11 | To confirm | Your own feeds on Home |
 | T12 | To confirm | Create, rename and delete YouTube custom feeds |
+| T33 | To confirm | An installed desktop package upgrades to the next release |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
-| T33 | Fix | Desktop packages of different betas have the same package version |
 | T41 | Feature | Make a feed from a sentence |
 | T42 | Feature | Change what a YouTube custom feed shows |
 | T14 | Feature | Prank mode |
@@ -39,7 +39,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 ## To confirm (built, not reported as tested)
 
 ### T02 · In-app update: release over release
-- **What:** when the next release is out, update the installed release app from inside itself.
+- **What:** when 0.7.0 is out, update the installed release app from inside itself.
 - **Notes:** download and open worked on Android and desktop from test builds (owner, 2026-11-29).
 - **Refs:** reports 177, 189.
 
@@ -120,13 +120,10 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** the requests ran on the test account; the screens only against a fake. YouTube's limit on the number of feeds is unmeasured.
 - **Refs:** report 207.
 
-## Fixes
-
-### T33 · Desktop packages of different betas have the same package version
-- **What:** every `0.6.1-beta.N` builds `vela-0.6.1-1`, so an installed .rpm does not update to the next beta; the in-app update downloads the file and the system calls it already installed.
-- **Notes:** `rpm` refused a same-version package in a throwaway database. Expected for .deb and .msi too, not tested. Likely fix: pass the beta number as `--linux-app-release`; the .msi needs its own answer.
-  Left for later (owner, 2026-11-29): the versioning will be redone, with simpler numbers, at the move to a full release after the open issues are fixed. The new number must be higher than 0.6.1, or Android and the in-app update will not take it.
-- **Refs:** report 189.
+### T33 · An installed desktop package upgrades to the next release
+- **What:** with 0.7.0 released, an installed .rpm (and .deb, .msi) updates from 0.6.1-beta.9, without forcing it.
+- **Notes:** versions are now plain numbers, 0.x.y being beta; the local .rpm is `vela-0.7.0-1`. .deb and .msi untested.
+- **Refs:** reports 189, 208.
 
 ## Features
 

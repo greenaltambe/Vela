@@ -202,11 +202,6 @@ object Settings {
         keywords = listOf("update", "upgrade", "new version", "release", "github"), codec = SettingCodecs.boolean, section = SettingSection.ADVANCED,
         info = "Asks GitHub at most once a day when the app starts. Nothing is installed without your confirmation.",
     )
-    val updatesIncludeBeta = Setting(
-        key = "updates.beta", default = true, scope = SettingScope.GLOBAL, label = "Offer beta versions",
-        keywords = listOf("update", "beta", "prerelease", "release"), codec = SettingCodecs.boolean, section = SettingSection.ADVANCED,
-    )
-
     val ytDlpAutoUpdate = Setting(
         key = "ytdlp.autoUpdate", default = YtDlpAutoUpdate.ASK, scope = SettingScope.GLOBAL,
         label = "Update the app's own yt-dlp copy",
@@ -733,7 +728,7 @@ object Settings {
 
     val all: List<Setting<*>> = listOf(
         historyAccountSync, libraryAccountSync, libraryNewPlaylistSync, accountReportActivity, hideWatched, hideMembersOnly, watchedThresholdPercent, minLengthSeconds, blockKeywords, allowKeywords, keywordsAreRegex,
-        debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountSyncRemovesChannels, accountUseForDetails, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck, updatesIncludeBeta,
+        debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountSyncRemovesChannels, accountUseForDetails, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck,
         accountPlaybackPerHour, accountBrowsePerMinute, accountWritesPerHour, shortsMode, defaultPlaybackSpeed, autoplayNext, seekStepSeconds, holdSpeed, maxQualityUnmetered, maxQualityMetered, preferredCodec, breakReminder, miniPlayerStyle, shortsDailyLimit, volumeBoost, captionSize, captionBackground, captionCreatorStyle, audioOnly, ytDlpPath,
         sponsorBlockEnabled, returnYouTubeDislikeEnabled, deArrowEnabled,
         sponsorBlockMinSegmentSeconds, sponsorBlockNotifications, showContribute, sponsorBlockServer, sponsorBlockUserId, rydInFeed, rydServer,
