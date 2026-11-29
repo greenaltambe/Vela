@@ -22,6 +22,8 @@ class FrostedChannelUiTest {
                 initialPage = ChannelTabPage(items = (1..30).map { ChannelItem.Video(FakeData.videos[it % FakeData.videos.size].copy(id = "v$it", title = "Channel video $it")) }),
             ),
         )
+        override suspend fun channelTab(channelId: String, tab: ChannelTab, filterOption: ChannelFilterOption?, continuation: String?): ExtractorResult<ChannelTabPage> =
+            ExtractorResult.Success(ChannelTabPage(items = (1..30).map { ChannelItem.Video(FakeData.videos[it % FakeData.videos.size].copy(id = "s$it", title = "Other video $it", isShort = false)) }))
     }
 
     private fun ComposeUiTest.bounds(tag: String): Rect = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -53,6 +55,7 @@ class FrostedChannelUiTest {
         screenshot("frosted-channel-pinned")
         // Choosing a tab from the strip works, and the new tab starts under it.
         onNodeWithTag("channel.tab.shorts").performClick(); waitForIdle()
+        assertTrue(kotlin.math.abs(bounds("channel.tabs").top - bar.bottom) <= 1f, "still pinned on the other tab: ${bounds("channel.tabs").top}")
         onNodeWithTag("channel.tab.videos").performClick(); waitForIdle()
         assertTrue(kotlin.math.abs(bounds("channel.tabs").top - bar.bottom) <= 1f, "still pinned after changing tabs")
         // Back at the top the row is in the page again.
