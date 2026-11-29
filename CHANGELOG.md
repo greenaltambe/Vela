@@ -11,8 +11,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 - Settings that arrived through Sync, or from a restored backup, only took effect after a restart or another change.
+- In a narrow desktop window with translucent bars, the page's refresh button sat under the bottom bar.
 
 ### Changed
+- Translucent bars now show the page through them on Library, Search, channel pages, History, playlists, Downloads, Notifications, Settings and the other list pages, not only on Home, Explore and Subscriptions.
 - The app is smaller: it carries only the icons it uses instead of Google's whole icon library.
 
 ## [0.7.1]

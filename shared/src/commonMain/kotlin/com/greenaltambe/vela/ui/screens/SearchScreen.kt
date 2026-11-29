@@ -263,7 +263,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             if (tuneVisible) FilterTuneButton(!filters.isDefault) { sheet = true }
         }
         if (suggestions.isNotEmpty() && text.trim() != query) {
-            LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax).align(Alignment.CenterHorizontally) else Modifier).fillMaxSize().testTag("search.suggestions"), contentPadding = if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax).align(Alignment.CenterHorizontally) else Modifier).fillMaxSize().testTag("search.suggestions"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 itemsIndexed(suggestions, key = { _, it -> it }) { i, q ->
                     SearchTextRow(q, AppIcons.search, i, suggestions.size, onClick = { submit(q) }) {
                         // The arrow copies the suggestion into the field to keep typing after it, without searching.
@@ -339,7 +339,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
 /** A page of channel or playlist results with its loading state and a Load more button. */
 @Composable
 private fun <T> SearchKindList(feed: TabFeed<T>, tag: String, onMore: () -> Unit, row: @Composable (T) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().testTag(tag), contentPadding = Spacing.contentPadding, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    LazyColumn(Modifier.fillMaxSize().testTag(tag), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         when (val st = feed.state) {
             ListState.Loading -> item { SectionHeader("Searching…") }
             is ListState.Empty -> item { EmptyState(st.message) }
@@ -359,7 +359,7 @@ private val SearchColumnMax = 720.dp
 private fun SearchStart(navigator: Navigator, history: List<String>, onFill: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
     // On desktop the recent searches are a centred list of reasonable width, not a stripe across the whole window.
     val desktop = com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current
-    LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.list"), contentPadding = if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (history.isEmpty()) item { EmptyState("Search for videos, channels and topics.") }
         else {
             item(key = "recent-h") { SectionHeader("Recent searches") { TextButton(onClick = onClear, modifier = Modifier.testTag("search.clearHistory")) { Text("Clear all", maxLines = 1) } } }

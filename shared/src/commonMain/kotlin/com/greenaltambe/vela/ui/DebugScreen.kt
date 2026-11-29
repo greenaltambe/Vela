@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -77,54 +79,59 @@ fun DiagnosticsScreen(extractor: Extractor, log: DiagnosticsLog, moduleLog: Modu
         }
     }
 
-    Column(modifier.padding(horizontal = com.greenaltambe.vela.ui.theme.Spacing.gutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (rebuildCaches != null) {
-            var rebuilt by remember { mutableStateOf<String?>(null) }
+    // Kept up here: a row that scrolls off the list is thrown away, and what it said would go with it.
+    var rebuilt by remember { mutableStateOf<String?>(null) }
+    var exported by remember { mutableStateOf<String?>(null) }
+    // One list from top to bottom, so all of it scrolls, also under see-through bars.
+    LazyColumn(
+        modifier.fillMaxSize().testTag("diagnostics.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(horizontal = Spacing.gutter)),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (rebuildCaches != null) item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.material3.OutlinedButton(onClick = { rebuilt = runCatching { rebuildCaches() }.getOrElse { "Rebuild failed: ${it.message}" } }, modifier = Modifier.testTag("diagnostics.rebuildCaches")) { Text("Rebuild caches") }
                 rebuilt?.let { Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("diagnostics.rebuildResult")) }
             }
         }
-        if (exportLog != null) {
-            var exported by remember { mutableStateOf<String?>(null) }
+        if (exportLog != null) item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.material3.OutlinedButton(onClick = { exported = runCatching { "Saved to ${exportLog()}" }.getOrElse { "Export failed: ${it.message}" } }, modifier = Modifier.testTag("diagnostics.exportLog")) { Text("Export log") }
                 exported?.let { Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("diagnostics.exportResult")) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(query, { query = it }, label = { Text("Search (lists streams on click)") }, singleLine = true)
-            Button(onClick = { search() }, enabled = query.isNotBlank()) { Text("Search") }
-            if (results.continuation != null) Button(onClick = { search(more = true) }) { Text("Load more") }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(query, { query = it }, label = { Text("Search (lists streams on click)") }, singleLine = true)
+                Button(onClick = { search() }, enabled = query.isNotBlank()) { Text("Search") }
+                if (results.continuation != null) Button(onClick = { search(more = true) }) { Text("Load more") }
+            }
         }
-        if (faults != null) {
+        if (faults != null) item {
             val active by faults.fault.collectAsState()
-            Text("Simulate a failure (debug only): ${active.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("faults.active"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                com.greenaltambe.vela.extractor.chain.SimulatedFault.entries.forEach { f ->
-                    OutlinedButton(onClick = { faults.set(f) }, modifier = Modifier.testTag("faults.${f.name}")) { Text(f.label, maxLines = 1) }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Simulate a failure (debug only): ${active.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("faults.active"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    com.greenaltambe.vela.extractor.chain.SimulatedFault.entries.forEach { f ->
+                        OutlinedButton(onClick = { faults.set(f) }, modifier = Modifier.testTag("faults.${f.name}")) { Text(f.label, maxLines = 1) }
+                    }
                 }
             }
         }
-        Text(status)
-        streamSummary?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(results.items) { video -> Text("${video.title}  (${video.channelName})", Modifier.clickable { load(video) }.fillMaxWidth().heightIn(min = 48.dp), maxLines = 2, style = MaterialTheme.typography.bodyMedium) }
+        item { Text(status) }
+        streamSummary?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium) } }
+        items(results.items) { video -> Text("${video.title}  (${video.channelName})", Modifier.clickable { load(video) }.fillMaxWidth().heightIn(min = 48.dp), maxLines = 2, style = MaterialTheme.typography.bodyMedium) }
+        if (downloads != null) item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Downloads", style = MaterialTheme.typography.titleMedium)
+                Text("Merging: ${downloads.merger.description}", maxLines = 3, style = MaterialTheme.typography.bodySmall)
+                downloads.diagnostics().forEach { Text(it, maxLines = 3, style = MaterialTheme.typography.bodySmall) }
+            }
         }
-        if (downloads != null) {
-            Text("Downloads", style = MaterialTheme.typography.titleMedium)
-            Text("Merging: ${downloads.merger.description}", maxLines = 3, style = MaterialTheme.typography.bodySmall)
-            downloads.diagnostics().forEach { Text(it, maxLines = 3, style = MaterialTheme.typography.bodySmall) }
-        }
-        Text("Modules (SponsorBlock, Return YouTube Dislike, DeArrow)", style = MaterialTheme.typography.titleMedium)
-        if (moduleEvents.isEmpty()) Text("No module activity yet.")
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(moduleEvents.asReversed()) { Text("${if (it.ok) "ok" else "INACTIVE"}  ${it.moduleId}  ${it.message}", maxLines = 3, style = MaterialTheme.typography.bodySmall) }
-        }
-        Text("Tier attempts", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(attempts.asReversed()) { Text(it.describe(), maxLines = 3, style = MaterialTheme.typography.bodySmall) }
-        }
+        item { Text("Modules (SponsorBlock, Return YouTube Dislike, DeArrow)", style = MaterialTheme.typography.titleMedium) }
+        if (moduleEvents.isEmpty()) item { Text("No module activity yet.") }
+        items(moduleEvents.asReversed()) { Text("${if (it.ok) "ok" else "INACTIVE"}  ${it.moduleId}  ${it.message}", maxLines = 3, style = MaterialTheme.typography.bodySmall) }
+        item { Text("Tier attempts", style = MaterialTheme.typography.titleMedium) }
+        items(attempts.asReversed()) { Text(it.describe(), maxLines = 3, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

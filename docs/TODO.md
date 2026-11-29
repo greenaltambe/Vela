@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 215, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 216, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T46` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T47` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -31,9 +31,9 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T42 | To confirm | Change what a YouTube custom feed shows |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
-| T43 | To confirm | Icon themes and Phosphor weights |
 | T44 | To confirm | Hiding Home |
-| T45 | Ideas | Translucent bars on more pages |
+| T46 | To confirm | Translucent bars on all list pages |
+| T45 | Ideas | Translucent top bars on more pages |
 
 ## To confirm (built, not reported as tested)
 
@@ -119,19 +119,19 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** the requests ran on the test account, the screen only against a fake. YouTube may rename the feed.
 - **Refs:** report 210.
 
-### T43 · Icon themes and Phosphor weights
-- **What:** Customize > "Icons": try Material Rounded, Fluent and each Phosphor weight; check icons everywhere, on and off states and the player, desktop and phone.
-- **Notes:** seen only in desktop test screenshots. Notification and picture-in-picture icons do not follow the theme, on purpose.
-- **Refs:** reports 213, 214, 215.
-
 ### T44 · Hiding Home
 - **What:** with "Home" off in Customize > Navigation bar: Vela starts on Subscriptions, Back and shortcuts never reach Home, and the switch arrives through Sync.
 - **Notes:** tested in the desktop harness and with a local sync folder; Android compile-only. Home shelves and custom feeds are out of reach while hidden.
 - **Refs:** report 215.
 
+### T46 · Translucent bars on all list pages
+- **What:** with "Translucent bars" on, every list page shows through the bars and its last row can still be reached; scrolling stays smooth on the phone.
+- **Notes:** tested in the desktop harness only; blur cost not measured.
+- **Refs:** report 216.
+
 ## Ideas
 
-### T45 · Translucent bars on more pages
-- **What:** the blur shows only on Home, Explore and Subscriptions. Next: Library, shelf and channel playlist pages, Diagnostics; then the bottom bar elsewhere; then the channel top bar.
-- **Notes:** from reading the code; not tried, cost on the phone not measured.
-- **Refs:** report 215.
+### T45 · Translucent top bars on more pages
+- **What:** step 3, the channel's top bar and tab strip as one surface; step 4, History, playlist and Downloads headers, the search field, Settings' title; step 5, the desktop top bar.
+- **Notes:** from reading the code; not tried. The owner wants them one step at a time, testing and committing in between.
+- **Refs:** reports 215, 216.
