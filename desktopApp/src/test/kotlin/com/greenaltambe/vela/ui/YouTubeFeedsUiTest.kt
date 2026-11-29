@@ -3,6 +3,7 @@
 package com.greenaltambe.vela.ui
 
 import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,6 +44,12 @@ class YouTubeFeedsUiTest {
             change(feeds + ("2" to "Chess")); return ActionResult.Ok to "Chess"
         }
         override suspend fun renameCustomFeed(feed: HomeChip, name: String): ActionResult { asked += "rename ${feed.label} $name"; change(feeds.map { if (it.second == feed.label) it.first to name else it }); return ActionResult.Ok }
+        private var description = "chess endgames"
+        override suspend fun customFeedDescription(feed: HomeChip): Pair<ActionResult, String?> { asked += "describe ${feed.label}"; return ActionResult.Ok to description }
+        override suspend fun changeCustomFeed(feed: HomeChip, description: String): Pair<ActionResult, String?> {
+            asked += "change ${feed.label} $description"
+            this.description = description; change(feeds.map { if (it.second == feed.label) it.first to "Pasta" else it }); return ActionResult.Ok to "Pasta"
+        }
         override suspend fun deleteCustomFeed(feed: HomeChip): ActionResult { asked += "delete ${feed.label}"; change(feeds.filter { it.second != feed.label }); return ActionResult.Ok }
     }
 
@@ -79,16 +86,24 @@ class YouTubeFeedsUiTest {
         tap("ytfeed.create"); gone("ytfeed.sheet")
         waitForTag("home.chip.Chess"); waitForTag("home.chip.edit"); see("Title tok-Chess")
 
+        // What it shows: the held description is offered, and YouTube's new name takes the chip's place.
+        tap("home.chip.edit"); tap("ytfeed.change")
+        waitForTag("ytfeed.description"); see("chess endgames")
+        onNodeWithTag("ytfeed.update").assertIsNotEnabled()
+        onNodeWithTag("ytfeed.description").performTextClearance(); onNodeWithTag("ytfeed.description").performTextInput("cooking pasta")
+        tap("ytfeed.update"); gone("ytfeed.sheet")
+        waitForTag("home.chip.Pasta"); gone("home.chip.Chess"); waitForTag("home.chip.edit"); see("Title tok-Pasta")
+
         tap("home.chip.edit")
         onNodeWithTag("ytfeed.name").performTextClearance(); onNodeWithTag("ytfeed.name").performTextInput("Endgames")
         tap("ytfeed.save"); gone("ytfeed.sheet")
-        waitForTag("home.chip.Endgames"); gone("home.chip.Chess"); waitForTag("home.chip.edit")
+        waitForTag("home.chip.Endgames"); gone("home.chip.Pasta"); waitForTag("home.chip.edit")
 
         tap("home.chip.edit"); tap("ytfeed.delete")
         assertEquals(listOf("Mine", "Endgames"), youtube.names, "not before it is confirmed")
         tap("ytfeed.confirm"); gone("home.chip.Endgames"); gone("home.chip.edit"); see("Title home")
         assertEquals(listOf("Mine"), youtube.names)
-        assertEquals(listOf("create chess endgames", "create chess endgames", "rename Chess Endgames", "delete Endgames"), youtube.asked)
+        assertEquals(listOf("create chess endgames", "create chess endgames", "describe Chess", "change Chess cooking pasta", "rename Pasta Endgames", "delete Endgames"), youtube.asked)
     }
 
     @Test fun signedOutNewFeedMakesOneOnThisDevice() = runDesktopComposeUiTest(900, 1600) {

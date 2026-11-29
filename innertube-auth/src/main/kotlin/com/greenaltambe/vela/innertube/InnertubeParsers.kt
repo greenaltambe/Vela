@@ -80,12 +80,16 @@ object InnertubeParsers {
         val token = send["command"]["continuationCommand"]["token"].string ?: return null
         val steps = send["stepIds"].array.mapNotNull { it.string }
         if (steps.isEmpty()) return null
-        return com.greenaltambe.vela.auth.CustomFeedForm(token, steps)
+        return com.greenaltambe.vela.auth.CustomFeedForm(token, steps, form["textInputValue"]["content"].string, form["targetId"].string)
     }
 
     /** The name of the chip YouTube put in the bar in answer to the create form; null when it made none. */
     fun createdFeedName(json: JsonElement): String? =
         json.findAll("filterChipInsertionCommand").firstNotNullOfOrNull { it["chip"]["chipCloudChipRenderer"]["text"].text()?.takeIf { name -> name.isNotBlank() } }
+
+    /** The name the feed [uniqueId] has after its description was changed, as the answer gives it; null when the answer says nothing of that. */
+    fun updatedFeedName(json: JsonElement, uniqueId: String): String? = json.findAll("filterChipUpdateCommand")
+        .filter { it["chipUniqueId"].string == uniqueId }.firstNotNullOfOrNull { it["updatedTitle"].text()?.takeIf { name -> name.isNotBlank() } }
 
     fun customFeedRenamed(json: JsonElement): Boolean = json.findAll("renameCustomFeedFormResult").firstOrNull() != null
 

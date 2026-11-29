@@ -248,6 +248,10 @@ interface AccountActions {
     /** [feed] is the feed's Home chip as it was shown. */
     suspend fun renameCustomFeed(feed: HomeChip, name: String): ActionResult = ActionResult.Failed(NO_CUSTOM_FEEDS)
     suspend fun deleteCustomFeed(feed: HomeChip): ActionResult = ActionResult.Failed(NO_CUSTOM_FEEDS)
+    /** The description YouTube makes [feed] from; with an Ok, empty when it holds none. */
+    suspend fun customFeedDescription(feed: HomeChip): Pair<ActionResult, String?> = ActionResult.Failed(NO_CUSTOM_FEEDS) to null
+    /** Replaces that description, and with it what the feed shows. With an Ok comes the feed's name afterwards: YouTube may change it. */
+    suspend fun changeCustomFeed(feed: HomeChip, description: String): Pair<ActionResult, String?> = ActionResult.Failed(NO_CUSTOM_FEEDS) to null
 
     /** What to tell the viewer about a waiting change that was given up on; null when there is nothing. */
     val problems: StateFlow<String?> get() = NoProblems
@@ -275,8 +279,11 @@ data class HomeChip(val label: String, val token: String?, val selected: Boolean
 /** What YouTube hands out with a custom feed's chip for renaming and deleting it. The values belong to the response they came in. */
 data class CustomFeedHandle(val uniqueId: String, val renameParams: String?, val renameFormId: String?, val deleteToken: String?, val maxNameLength: Int = 20)
 
-/** YouTube's "Add a custom feed" form: where a description is sent. */
-data class CustomFeedForm(val token: String, val stepIds: List<String>)
+/**
+ * YouTube's "describe what you want to see" form: where a description is sent. On a feed's own page it holds that feed's [description] and names the feed
+ * in [target]; the one that makes a new feed holds none.
+ */
+data class CustomFeedForm(val token: String, val stepIds: List<String>, val description: String? = null, val target: String? = null)
 
 /**
  * One page of the signed-in Home. [continuation] loads the next page of the same feed (null at its end). [chips] is filled only on the first page of the

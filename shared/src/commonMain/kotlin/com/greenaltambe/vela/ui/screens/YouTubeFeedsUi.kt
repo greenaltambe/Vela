@@ -98,11 +98,53 @@ internal fun NewYouTubeFeedSheet(actions: AccountActions, onDismiss: () -> Unit,
     }
 }
 
-/** Renames or deletes one of YouTube's custom feeds. Deleting asks first: YouTube offers no way back. */
+/**
+ * Changes what a custom feed shows: its description is read, edited and sent back. [onChanged] gets the feed's name afterwards, which YouTube may have
+ * changed.
+ */
+@Composable
+internal fun ChangeYouTubeFeedSheet(actions: AccountActions, chip: HomeChip, onDismiss: () -> Unit, onChanged: suspend (String) -> Unit) {
+    // Null until read.
+    var held by remember(chip) { mutableStateOf<String?>(null) }
+    var description by remember(chip) { mutableStateOf("") }
+    val change = rememberFeedChange()
+    fun read() = change.run {
+        val (result, text) = actions.customFeedDescription(chip)
+        if (result.problem() == null) { held = text.orEmpty(); description = text.orEmpty() }
+        result.problem()
+    }
+    androidx.compose.runtime.LaunchedEffect(chip) { read() }
+    VelaSheet({ if (!change.busy || held == null) onDismiss() }, Modifier.testTag("ytfeed.sheet")) {
+        Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text("What \"${chip.label}\" shows", style = MaterialTheme.typography.headlineSmall)
+            Text("YouTube picks the videos again from this description, and may give the feed a new name.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (held != null) OutlinedTextField(
+                description, { description = it; change.problem = null }, enabled = !change.busy, label = { Text("Describe what you want to see") },
+                minLines = 2, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("ytfeed.description"),
+            )
+            if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
+            change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
+            Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
+                SecondaryButton("Cancel", onDismiss, enabled = !change.busy || held == null)
+                if (held == null) PrimaryButton("Try again", { read() }, modifier = Modifier.testTag("ytfeed.retry"), enabled = !change.busy)
+                else PrimaryButton("Update", {
+                    change.run {
+                        val (result, name) = actions.changeCustomFeed(chip, description.trim())
+                        val problem = result.problem()
+                        if (problem == null) { onDismiss(); onChanged(name ?: chip.label) }
+                        problem
+                    }
+                }, modifier = Modifier.testTag("ytfeed.update"), enabled = !change.busy && description.isNotBlank() && description.trim() != held?.trim())
+            }
+        }
+    }
+}
+
+/** Renames or deletes one of YouTube's custom feeds, or leads to changing what it shows. Deleting asks first: YouTube offers no way back. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EditYouTubeFeedSheet(
-    actions: AccountActions, chip: HomeChip, onDismiss: () -> Unit, onRenamed: suspend (String) -> Unit, onDeleted: suspend () -> Unit,
+    actions: AccountActions, chip: HomeChip, onDismiss: () -> Unit, onRenamed: suspend (String) -> Unit, onDeleted: suspend () -> Unit, onChangeVideos: () -> Unit,
 ) {
     val handle = chip.feed ?: return
     var name by remember(chip) { mutableStateOf(chip.label) }
@@ -116,6 +158,9 @@ internal fun EditYouTubeFeedSheet(
                 name, { name = it.take(handle.maxNameLength); change.problem = null }, enabled = !change.busy && handle.renameParams != null, singleLine = true, label = { Text("Name") },
                 supportingText = { Text("${name.length} of ${handle.maxNameLength}") }, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("ytfeed.name"),
             )
+            if (chip.token != null) androidx.compose.material3.OutlinedButton(onClick = onChangeVideos, enabled = !change.busy, modifier = Modifier.fillMaxWidth().testTag("ytfeed.change")) {
+                Icon(AppIcons.tune, null, Modifier.size(18.dp)); Text("  Change what it shows")
+            }
             if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
             change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
             Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

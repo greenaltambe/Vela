@@ -245,7 +245,19 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     // YouTube's custom feeds of the signed-in account. The change shows in the row at once; the chips are then read again.
     var newYouTubeFeed by remember(accountId) { mutableStateOf(false) }
     var editYouTubeFeed by remember(accountId) { mutableStateOf<com.greenaltambe.vela.auth.HomeChip?>(null) }
+    var changeYouTubeFeed by remember(accountId) { mutableStateOf<com.greenaltambe.vela.auth.HomeChip?>(null) }
     val actions = services.actions.takeIf { accountFeedOn() }
+    changeYouTubeFeed?.let { chip ->
+        if (actions != null) ChangeYouTubeFeedSheet(actions, chip, onDismiss = { changeYouTubeFeed = null }) { name ->
+            val wasOpen = chipLabel == chip.label
+            if (wasOpen) selectChip(null)
+            // What was loaded under either name is out of date.
+            store?.forgetChip(chip.label); store?.forgetChip(name)
+            chips = chips.map { if (it == chip) it.copy(label = name) else it }; store?.chips = chips
+            reloadChips { all -> all.any { it.label == name && it.feed?.uniqueId == chip.feed?.uniqueId } }
+            if (wasOpen) selectChip(name)
+        }
+    }
     if (newYouTubeFeed && actions != null) NewYouTubeFeedSheet(actions, onDismiss = { newYouTubeFeed = false }) { name ->
         openLocal(null)
         if (reloadChips { all -> all.any { it.label == name && it.kind == com.greenaltambe.vela.auth.HomeChipKind.CUSTOM_FEED } }) selectChip(name)
@@ -253,7 +265,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     }
     editYouTubeFeed?.let { chip ->
         if (actions != null) EditYouTubeFeedSheet(
-            actions, chip, onDismiss = { editYouTubeFeed = null },
+            actions, chip, onDismiss = { editYouTubeFeed = null }, onChangeVideos = { editYouTubeFeed = null; changeYouTubeFeed = chip },
             onRenamed = { name ->
                 store?.forgetChip(chip.label)
                 chips = chips.map { if (it == chip) it.copy(label = name) else it }; store?.chips = chips

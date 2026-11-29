@@ -5,6 +5,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- A custom YouTube feed's "Edit" also has "Change what it shows": change its description and YouTube picks the videos again (it may rename the feed).
+
 ## [0.7.0]
 
 ### Added

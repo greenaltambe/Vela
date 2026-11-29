@@ -27,6 +27,37 @@ class CustomFeedTest {
     private val form = """{"feedCustomizationFormViewModel":{"submitButton":{"onTap":{"innertubeCommand":{"talkToRecsNextCommand":{"stepIds":["fmf_step_id"],
         "command":{"continuationCommand":{"token":"tok-form"}}}}}}}}"""
 
+    /** The form on a feed's own page, with the description it was made from. */
+    private fun feedForm(n: Int, description: String) = """{"feedCustomizationFormViewModel":{"targetId":"fmf_form_target_id_ATTRIBUTE_FILTER_TYPE_CUSTOM_FEED_$n","textInputValue":{"content":"$description"},
+        "submitButton":{"onTap":{"innertubeCommand":{"talkToRecsNextCommand":{"stepIds":["fmf_step_id"],"command":{"continuationCommand":{"token":"tok-feed-form"}}}}}}}}"""
+    private fun renamed(n: Int, name: String) = """{"a":[{"filterChipUpdateCommand":{"chipUniqueId":"ATTRIBUTE_FILTER_TYPE_CUSTOM_FEED_$n","formId":"f"}},
+        {"filterChipUpdateCommand":{"chipUniqueId":"ATTRIBUTE_FILTER_TYPE_CUSTOM_FEED_$n","updatedTitle":{"runs":[{"text":"$name"}]}}}]}"""
+
+    @Test fun aFeedsDescriptionIsReadFromItsPageAndReplaced() = runBlocking<Unit> {
+        val shown = chips("Mine" to 1).single { it.feed != null }
+        page = feedForm(1, "chess endgames")
+        assertEquals(ActionResult.Ok to "chess endgames", actions.customFeedDescription(shown))
+        assertTrue(writes().isEmpty(), "reading changes nothing")
+        answers = answers + ("create" to renamed(1, "Pasta"))
+        assertEquals(ActionResult.Ok to "Pasta", actions.changeCustomFeed(shown, "pasta instead"))
+        writes().single().second.let { body -> for (part in listOf("\"continuation\":\"tok-feed-form\"", "\"userQuery\":\"pasta instead\"")) assertTrue(part in body, "$part in $body") }
+        // No new name, but the form comes back holding the new text: changed under the same name.
+        answers = answers + ("create" to feedForm(1, "more pasta"))
+        assertEquals(ActionResult.Ok to "Mine", actions.changeCustomFeed(shown, "more pasta"))
+        // Neither: not taken as done.
+        answers = answers + ("create" to renamed(2, "Another feed's"))
+        assertTrue(assertIs<ActionResult.Failed>(actions.changeCustomFeed(shown, "x").first).message.contains("did not change"))
+    }
+
+    @Test fun aFormThatDoesNotNameTheFeedIsNeverSentTo() = runBlocking<Unit> {
+        val shown = chips("Mine" to 1).single { it.feed != null }
+        for (wrong in listOf(form, feedForm(2, "other"), feedForm(11, "other"), "{}")) {
+            page = wrong; sent.clear()
+            assertIs<ActionResult.Failed>(actions.changeCustomFeed(shown, "x").first)
+            assertTrue(writes().isEmpty(), "nothing was written to $wrong")
+        }
+    }
+
     private fun json(s: String) = lenientJson.parseToJsonElement(s)
     private fun chips(vararg custom: Pair<String, Int>) = InnertubeParsers.homeChips(json(home(*custom)))
 
@@ -56,6 +87,8 @@ class CustomFeedTest {
     }
     private val sent = mutableListOf<Pair<String, String>>()
     private var current = home("Mine" to 1)
+    /** What the open feed's page holds. */
+    private var page = "{}"
     private var answers = mapOf("create" to """{"filterChipInsertionCommand":{"chip":{"chipCloudChipRenderer":{"text":{"runs":[{"text":"Chess"}]}}}}}""", "submit_form" to """{"submitResult":{"renameCustomFeedFormResult":{}}}""", "feedback" to """{"feedbackResponses":[{"isProcessed":true}]}""")
     private val transport = FakeTransport { _, url, _, body ->
         val endpoint = url.substringAfter("/youtubei/v1/").substringBefore('?')
@@ -64,6 +97,7 @@ class CustomFeedTest {
         val answer = when {
             "FEwhat_to_watch" in b -> current
             "tok-create" in b -> form
+            "\"continuation\":\"tok1\"" in b -> page
             "browseTalk2recsFormData" in b -> answers.getValue("create")
             else -> answers.getValue(endpoint)
         }
