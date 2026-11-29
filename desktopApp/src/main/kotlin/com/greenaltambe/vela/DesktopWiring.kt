@@ -80,6 +80,8 @@ fun buildDesktopWiring(
     managedDir: java.io.File? = null,
     /** Debug-only: wraps the anonymous tiers so Diagnostics can simulate 429 / captcha / offline / expired URLs. */
     faults: com.greenaltambe.vela.extractor.chain.FaultInjector? = null,
+    /** The app-wide incognito switch: background requests then leave the account alone. */
+    incognito: () -> Boolean = { false },
 ): DesktopWiring {
     fun note(subject: String, tier: TierId, detail: String, outcome: AttemptOutcome = AttemptOutcome.NOTE) =
         log.record(TierAttempt(subject, tier, outcome, null, detail, Duration.ZERO, clock.now()))
@@ -169,10 +171,10 @@ fun buildDesktopWiring(
     val paused = { signedIn()?.let { governors.forAccount(it.id).cooldownUntil() }?.let { "account cooling down until ${it.toString().substring(11, 16)} UTC" } }
     val order = { TierOrder.parse(settings.resolve(Settings.accountTierOrder)) }
     val chain = FallbackChain(tiers, accountMode = { settings.resolve(Settings.accountFallbackMode) }, log = log, clock = clock, allowAgeRestricted = { settings.resolve(Settings.allowAgeRestricted) }, signedInAccount = { signedIn()?.label },
-        accountMayServe = policy, tierOrder = order, accountPaused = paused, tierHint = hint)
+        accountMayServe = policy, tierOrder = order, accountPaused = paused, tierHint = hint, incognitoNow = incognito)
     // Downloads use the anonymous tiers; the account only when the user allowed it and the anonymous tiers failed.
     val downloadChain = FallbackChain(tiers, accountMode = { downloadAccountMode(settings.resolve(Settings.accountDownloadsMayUse)) }, log = log, clock = clock, allowAgeRestricted = { settings.resolve(Settings.allowAgeRestricted) },
-        signedInAccount = { signedIn()?.label }, accountMayServe = policy, tierOrder = order, accountPaused = paused, tierHint = hint)
+        signedInAccount = { signedIn()?.label }, accountMayServe = policy, tierOrder = order, accountPaused = paused, tierHint = hint, incognitoNow = incognito)
     val copies = probed.map { com.greenaltambe.vela.health.ToolCopy(it.binary.path.orEmpty(), it.version, it === chosen, ytDlpUpdateHint(it.binary.path.orEmpty())) }
     val updater = if (managedDir != null && ytDlp != null) {
         val core = com.greenaltambe.vela.extractor.ytdlp.YtDlpUpdater(managedDir, runner = runner, healthCheck = { bin ->

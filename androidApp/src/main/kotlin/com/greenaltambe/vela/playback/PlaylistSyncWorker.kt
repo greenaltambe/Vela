@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 class PlaylistSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
         val rt = PlaybackRuntime.get(applicationContext)
-        PlaylistService(rt.database, rt.accounts, rt.actions, rt.reads, settings = rt.settings).runScheduled(LibrarySyncTrigger.PERIODIC)
+        PlaylistService(rt.database, rt.accounts, rt.actions, rt.reads, settings = rt.settings, incognito = { rt.incognito.on }).runScheduled(LibrarySyncTrigger.PERIODIC)
         Result.success()
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Result.retry() }
 

@@ -38,6 +38,19 @@ class IncognitoUiTest {
         assertTrue(f.services.searchHistory.recent().isEmpty(), "leaving records nothing")
     }
 
+    @Test fun homeLeavesOutContinueWatchingAndSubscriptionsInIncognito() = runDesktopComposeUiTest(500, 2400) {
+        val f = buildFixture(withDownloads = false)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { exists("home.continueWatching") && exists("home.shelf.SUBSCRIPTIONS") }
+        f.services.incognito.set(true); waitForIdle()
+        mainClock.advanceTimeBy(2_000); waitForIdle()
+        assertFalse(exists("home.continueWatching")); assertFalse(exists("home.shelf.SUBSCRIPTIONS")); assertFalse(exists("home.shelf.SHORTS"))
+        assertTrue(exists("home.incognito"), "an almost empty Home says why")
+        screenshot("incognito-home-card")
+        f.services.incognito.set(false); waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { exists("home.continueWatching") && exists("home.shelf.SUBSCRIPTIONS") }
+    }
+
     @Test fun aSearchOutsideIncognitoIsKeptAsBefore() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false)
         setContent { AppUnderTest(f) }; waitForIdle()
@@ -57,7 +70,9 @@ class IncognitoUiTest {
         assertEquals(null, f.navigator.nowPlaying)
         assertTrue(f.services.incognito.on, "closing the player changes nothing")
         onNodeWithTag("incognito.bar").assertExists()
-        // Already incognito: the menu does not offer it again.
+        // Already incognito: the menu does not offer it again. (Incognito Home lists no videos, so a search's.)
+        f.navigator.push(Route.Search("anything")); waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("video.menu").fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithTag("video.menu")[0].performClick(); waitForIdle()
         assertFalse(exists("video.menu.incognito"))
     }

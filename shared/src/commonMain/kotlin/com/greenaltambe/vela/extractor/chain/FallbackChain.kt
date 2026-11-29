@@ -41,6 +41,8 @@ class FallbackChain(
     private val tierHint: (TierId) -> String? = { null },
     /** The "allow age-restricted videos" setting. When off, the first tier that reports an age restriction ends the request: the account and yt-dlp are never asked. */
     private val allowAgeRestricted: () -> Boolean = { true },
+    /** The app-wide incognito switch, for requests that do not say they are incognito themselves (background jobs): the account is not asked. */
+    private val incognitoNow: () -> Boolean = { false },
 ) : Extractor {
     private val memory = TierMemory(clock, memoryTtl)
     /** Anonymous tiers that answered SIGN_IN_REQUIRED recently: when one does so again the chain goes straight to the account. */
@@ -303,7 +305,7 @@ class FallbackChain(
         val mode = accountMode()
         var usable = tiers.filter { tier ->
             val why = if (tier.id != TierId.AUTHENTICATED) null else when {
-                incognito -> INCOGNITO_SKIP
+                incognito || incognitoNow() -> INCOGNITO_SKIP
                 op == AccountOp.NEVER || (!accountMayServe(op) && op != AccountOp.DETAILS) -> "The account is not used for this"
                 signedInAccount != null && account == null -> "No signed-in account"
                 mode == AccountFallbackMode.NEVER -> "Account fallback is set to never"

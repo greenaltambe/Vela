@@ -173,7 +173,7 @@ class PlaybackRuntime private constructor(context: Context) {
                 AccountOp.CHANNELS -> settings.resolve(Settings.accountUseForChannels)
                 AccountOp.FEED, AccountOp.NEVER -> false
             } },
-            tierOrder = { TierOrder.parse(settings.resolve(Settings.accountTierOrder)) }, accountPaused = ::pausedReason)
+            tierOrder = { TierOrder.parse(settings.resolve(Settings.accountTierOrder)) }, accountPaused = ::pausedReason, incognitoNow = { incognito.on })
     }
     /** Downloads use the anonymous tiers; the account only when the user allowed it and they failed. */
     val downloadChain by lazy {
@@ -185,7 +185,7 @@ class PlaybackRuntime private constructor(context: Context) {
                 AccountOp.CHANNELS -> settings.resolve(Settings.accountUseForChannels)
                 AccountOp.FEED, AccountOp.NEVER -> false
             } },
-            tierOrder = { TierOrder.parse(settings.resolve(Settings.accountTierOrder)) }, accountPaused = ::pausedReason)
+            tierOrder = { TierOrder.parse(settings.resolve(Settings.accountTierOrder)) }, accountPaused = ::pausedReason, incognitoNow = { incognito.on })
     }
 
     /** Downloads and the offline library; the queue is recovered when this is first used. */

@@ -68,16 +68,19 @@ class PlaylistService(
     /** Reads the originals of saved playlists; without it their copies are not refreshed. */
     private val extractor: Extractor? = null,
     /**
-     * Incognito: what a viewer's change may not do right now is anything that reaches the account (a change to a synced playlist could even wait in the
-     * outbox and be sent later), so it is refused. Local playlists work as always. The scheduled sync is not the viewer's doing and carries on.
+     * Incognito: nothing reaches the account. A change to a synced playlist is refused (it could even wait in the outbox and be sent later), and the
+     * scheduled run does nothing. Local playlists work as always.
      */
     private val incognito: () -> Boolean = { false },
     private val shared: Shared = Shared(),
 ) {
     /** What every view of the service has in common: one change at a time, one revision to watch. */
     class Shared {
+        private companion object { val oneAtATime = Mutex() }
+
         val revision = MutableStateFlow(0)
-        val lock = Mutex()
+        /** One for every service there is, also ones made apart (Android's background job): two sending the outbox at once send a change twice. */
+        val lock get() = oneAtATime
         var startHandled = false
         val reading = MutableStateFlow(emptySet<Long>())
         /** Lives as long as the app: a change started from a sheet that closes at once must still finish. */
@@ -651,7 +654,10 @@ class PlaylistService(
         val remote = source.playlists() ?: return SyncResult(0, 0, "Could not read the account's playlists; local data was kept.")
         pulledTotal = 0
         val ignored = ignoredRemotes()
+        // Deleted here and still waiting to be deleted there (the hourly limit): reading it back in would undo the deletion.
+        val deleting = ops.all().filter { it.kind == OpKind.DELETE && it.attempts < MAX_ATTEMPTS }.mapNotNullTo(HashSet()) { it.payload }
         for (rp in remote) {
+            if (rp.id in deleting) continue
             // Watch later joins only when the viewer ticked the box on it; a playlist the viewer stopped syncing is not brought back as a second copy.
             if (rp.id == "WL" && repo.get(repo.watchLaterId())?.remoteId == null) continue
             // Saved here already: it is somebody else's, not one to sync as the viewer's own. One kept on this device only stays so, and once it has been
@@ -783,7 +789,7 @@ class PlaylistService(
      * and the read happens when the setting says it is due. Returns the read's result when one ran.
      */
     suspend fun runScheduled(trigger: LibrarySyncTrigger): SyncResult? {
-        if (!syncAvailable) return null
+        if (!syncAvailable || incognito()) return null
         if (trigger == LibrarySyncTrigger.START && shared.startHandled) return null
         if (trigger == LibrarySyncTrigger.START) shared.startHandled = true
         if (ops.count() > 0) drain()

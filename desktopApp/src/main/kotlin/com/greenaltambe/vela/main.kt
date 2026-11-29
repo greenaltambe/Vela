@@ -111,7 +111,7 @@ fun main(args: Array<String>) {
     val faults = if (System.getenv("VELA_DEBUG") == "1") com.greenaltambe.vela.extractor.chain.FaultInjector() else null
     val remote = com.greenaltambe.vela.config.createRemoteConfig({ settings.resolve(Settings.remoteConfigUrl) }, SqlDelightSettingsStore(database))
     val secretStore = desktopSecretStore(XdgPaths.dataDir())
-    val wiring = buildDesktopWiring(database, settings, secretStore, SystemProcessRunner(), log, logSink = logFile, remote = remote, managedDir = java.io.File(XdgPaths.dataDir(), "bin"), faults = faults)
+    val wiring = buildDesktopWiring(database, settings, secretStore, SystemProcessRunner(), log, logSink = logFile, remote = remote, managedDir = java.io.File(XdgPaths.dataDir(), "bin"), faults = faults, incognito = { incognito.on })
     // Fetched in the background at start; failures only change the status line (and keep the last good config).
     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
         remote.refresh()

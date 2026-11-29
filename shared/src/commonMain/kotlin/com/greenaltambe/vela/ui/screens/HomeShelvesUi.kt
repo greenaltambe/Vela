@@ -59,6 +59,28 @@ private fun FilterButton(filter: HomeFilter, onFilter: (HomeFilter) -> Unit) {
 
 private val FILTER_CHOICES = listOf(HomeFilter.ALL, HomeFilter.UNWATCHED, HomeFilter.SHORT)
 
+/** Incognito: Home leaves out everything built from the viewer's own viewing, so it says why it is nearly empty and where to go. */
+@androidx.compose.runtime.Composable
+internal fun IncognitoHomeCard(onSearch: () -> Unit, onExplore: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Column(
+        modifier.fillMaxWidth().padding(horizontal = com.greenaltambe.vela.ui.theme.Spacing.gutter, vertical = com.greenaltambe.vela.ui.theme.Spacing.md)
+            .clip(androidx.compose.material3.MaterialTheme.shapes.large)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(com.greenaltambe.vela.ui.theme.Spacing.md).testTag("home.incognito"),
+        verticalArrangement = Arrangement.spacedBy(com.greenaltambe.vela.ui.theme.Spacing.sm),
+    ) {
+        androidx.compose.material3.Text("You are incognito", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+        androidx.compose.material3.Text(
+            "Your usual videos and channels are not shown here. Search for something, or browse Explore.",
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(com.greenaltambe.vela.ui.theme.Spacing.sm)) {
+            androidx.compose.material3.Button(onClick = onSearch, modifier = Modifier.testTag("home.incognito.search")) { androidx.compose.material3.Text("Search") }
+            androidx.compose.material3.TextButton(onClick = onExplore, modifier = Modifier.testTag("home.incognito.explore")) { androidx.compose.material3.Text("Browse Explore") }
+        }
+    }
+}
+
 /** What takes the place of the feed when nobody is signed in: Home's own shelves stay, and this says where the feed would come from. */
 @Composable
 internal fun SignInCard(onSignIn: () -> Unit, onExplore: () -> Unit, modifier: Modifier = Modifier) {

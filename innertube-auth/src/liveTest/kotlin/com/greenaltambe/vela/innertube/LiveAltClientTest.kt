@@ -30,11 +30,17 @@ class LiveAltClientTest {
         }
     }
 
-    @Test fun orderedProfilesServeANormalVideoWithAPlayableStream() {
-        val r = runBlocking { AltClientExtractor(transport).streams("dQw4w9WgXcQ") } as ExtractorResult.Success
-        val s = r.value
-        assertTrue(s.videoStreams.isNotEmpty() && s.audioStreams.isNotEmpty())
-        assertEquals(206, rangeStatus(s.audioStreams.first().url, s.headers["User-Agent"]!!))
-        println("MATRIX served by client=${s.client}")
+    /** Either streams whose end can be fetched, or a refusal that says why; never streams that stop after the start. */
+    @Test fun orderedProfilesServeAWholeFileOrSaySo() {
+        when (val r = runBlocking { AltClientExtractor(transport).streams("dQw4w9WgXcQ") }) {
+            is ExtractorResult.Success -> {
+                val url = r.value.audioStreams.first().url
+                val length = Regex("[?&]clen=(\\d+)").find(url)!!.groupValues[1].toLong()
+                val end = transport.execute("GET", url, r.value.headers + ("Range" to "bytes=${length - 1024}-${length - 1}"), null).code
+                assertEquals(206, end)
+                println("MATRIX served by client=${r.value.client}")
+            }
+            is ExtractorResult.Failure -> { println("MATRIX refused: ${r.error.message}"); assertTrue("only the start" in r.error.message) }
+        }
     }
 }

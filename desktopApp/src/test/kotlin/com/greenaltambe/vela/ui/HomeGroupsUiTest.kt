@@ -119,6 +119,23 @@ class HomeGroupsUiTest {
         assertEquals(0, count("A game row"))
     }
 
+    @Test fun blockingAChannelTakesItsShortsOutOfTheRows() = tall {
+        val row = shorts.copy(videos = listOf(video("s1", true), video("s2", true), video("s3", true), video("s4", true)))
+        val extractor = object : com.greenaltambe.vela.extractor.Extractor by FakeExtractor() {
+            override suspend fun channelShorts(channelId: String, continuation: String?) =
+                com.greenaltambe.vela.extractor.ExtractorResult.Success(com.greenaltambe.vela.extractor.Page(listOf(video("s2", true)), null))
+        }
+        val f = buildFixture(withDownloads = false, reads = Reads(mapOf("" to HomePage(feed("f1", "f2", "f3"), null, groups = listOf(row)))), extractorOverride = extractor)
+        f.services.accounts.addGoogle(GoogleIdentity("P", "p@example.com", null, "UC1"), jar)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        waitFor("Title s2")
+        f.services.blocklist.blockChannel("UCblocked", "Blocked")
+        waitUntil(timeoutMillis = 5_000) { count("Title s2") == 0 }
+        waitFor("Title s1"); waitFor("Shorts row")
+        f.services.blocklist.unblockChannel("UCblocked")
+        waitFor("Title s2")
+    }
+
     @Test fun openingAShortCarriesTheRestOfItsRow() = tall {
         val f = start(standard); waitFor("Title s2")
         onNodeWithText("Title s2").performClick(); waitForIdle()

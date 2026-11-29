@@ -46,11 +46,17 @@ class Blocklist(private val store: SettingsStore) {
 
     fun isBlocked(channelId: String) = channels().any { it.id == channelId }
 
+    /** The channels that were blocked when the app started (and have stayed so). Declared after what reading them needs. */
+    private val atStart: MutableSet<String> = channels().mapTo(HashSet()) { it.id }
+
+    /** The channels blocked since the app started, oldest first: what was already on screen may still hold their videos. */
+    fun blockedSinceStart(): List<String> = channels().map { it.id }.filterNot { it in atStart }
+
     fun blockChannel(id: String, name: String): Boolean {
         if (id.isBlank() || isBlocked(id)) return false
         writeChannels(channels() + BlockedChannel(id, clean(name))); return true
     }
-    fun unblockChannel(id: String) = writeChannels(channels().filter { it.id != id })
+    fun unblockChannel(id: String) { atStart -= id; writeChannels(channels().filter { it.id != id }) }
 
     /** False for a blank word or one already there (ignoring case). */
     fun addKeyword(word: String): Boolean {

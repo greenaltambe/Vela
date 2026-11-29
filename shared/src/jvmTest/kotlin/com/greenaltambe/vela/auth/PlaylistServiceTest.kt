@@ -9,6 +9,8 @@ import com.greenaltambe.vela.data.PlaylistSync
 import com.greenaltambe.vela.data.RowState
 import com.greenaltambe.vela.data.createDatabase
 import com.greenaltambe.vela.extractor.VideoSummary
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
@@ -58,6 +60,48 @@ class PlaylistServiceTest {
     private fun service(remote: Remote?, limit: Int = 5000) = PlaylistService(db, accounts, remote, remote, settings = SettingsResolver(InMemorySettingsStore()), limit = limit)
     private fun repo(id: String) = PlaylistRepository(db, id)
     private fun ids(repo: PlaylistRepository, list: Long) = repo.items(list).map { it.videoId }
+
+    @Test fun twoServicesNeverSendTheSameWaitingChangeTwice() = runBlocking<Unit> {
+        google("UC1"); val remote = Remote(); val app = service(remote)
+        val id = app.create("Mine", synced = true).id!!
+        remote.next = ActionResult.Queued("limit"); app.add(id, listOf(v("a")))
+        val before = remote.calls.size   // the refused try
+        // The app and the Android background job each have a service of their own; the first write is slow.
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : AccountActions by remote {
+            override suspend fun addManyToPlaylist(playlistId: String, videoIds: List<String>): ActionResult { gate.await(); return remote.addManyToPlaylist(playlistId, videoIds) }
+        }
+        val one = async { PlaylistService(db, accounts, slow, remote).drain() }
+        delay(100)
+        val two = async { PlaylistService(db, accounts, slow, remote).drain() }
+        delay(100); gate.complete(Unit); one.await(); two.await()
+        assertEquals(listOf("many PLnew1 1"), remote.calls.drop(before), "sent once")
+    }
+
+    @Test fun aPlaylistWaitingToBeDeletedIsNotReadBackIn() = runBlocking<Unit> {
+        val g = google("UC1"); val remote = Remote(); val svc = service(remote)
+        val id = svc.create("Mine", synced = true).id!!
+        svc.add(id, listOf(v("a")))
+        val limited = object : AccountActions by remote { override suspend fun deletePlaylist(playlistId: String): ActionResult = ActionResult.Queued("limit") }
+        val held = PlaylistService(db, accounts, limited, remote)
+        assertTrue(held.delete(id).pending)
+        held.syncAll()
+        assertTrue(repo(g.id).all().none { it.name == "Mine" || it.remoteId == "PLnew1" }, "the deletion stands")
+        svc.syncAll()   // the limit has lifted
+        assertTrue("PLnew1" !in remote.lists); assertEquals(0, svc.waitingChanges())
+        assertTrue(repo(g.id).all().none { it.remoteId == "PLnew1" })
+    }
+
+    @Test fun theScheduledRunDoesNothingInIncognito() = runBlocking<Unit> {
+        google("UC1"); val remote = Remote(); val svc = service(remote)
+        val id = svc.create("Mine", synced = true).id!!
+        remote.next = ActionResult.Queued("limit"); svc.add(id, listOf(v("a")))
+        val before = remote.calls.size
+        PlaylistService(db, accounts, remote, remote, incognito = { true }).runScheduled(LibrarySyncTrigger.PERIODIC)
+        assertEquals(before, remote.calls.size); assertEquals(1, svc.waitingChanges())
+        svc.runScheduled(LibrarySyncTrigger.PERIODIC)
+        assertEquals(0, svc.waitingChanges())
+    }
 
     @Test fun aLocalPlaylistNeverTouchesTheNetwork() = runBlocking<Unit> {
         val g = google("UC1"); val remote = Remote(); val svc = service(remote)

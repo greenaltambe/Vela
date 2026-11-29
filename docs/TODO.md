@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 194, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 197, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T35` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T39` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -21,6 +21,12 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T05 | To confirm | Undo toast after adding to a playlist |
 | T06 | To confirm | Overflow of a full synced playlist |
 | T07 | To confirm | Colour emoji on Linux |
+| T15 | To confirm | Incognito Home hides the usual viewing |
+| T20 | To confirm | A blocked channel's Shorts leave Home |
+| T35 | To confirm | A waiting playlist change is sent once |
+| T36 | To confirm | A deleted playlist stays deleted |
+| T37 | To confirm | Cut-off streams are passed over |
+| T38 | To confirm | Scheduled jobs leave the account alone in incognito |
 | T16 | To confirm | YouTube links in comments, posts and About open inside Vela |
 | T17 | To confirm | "Show selected only" in the group editor |
 | T18 | To confirm | Channel search in the group editor ignores accents |
@@ -45,9 +51,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T12 | Feature | Create, rename and delete YouTube custom feeds |
 | T13 | Feature | Incognito extras |
 | T14 | Feature | Prank mode |
-| T15 | Small | Hide "Continue watching" and subscriptions while incognito (undecided) |
 | T19 | Small | Explore: Home chips for Live and Music when signed in |
-| T20 | Small | Blocking a channel leaves its Shorts in a Home row |
 
 ## Next
 
@@ -151,6 +155,33 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** typing a name without its accent finds the channel.
 - **Refs:** report 194.
 
+### T15 · Incognito Home hides the usual viewing
+- **What:** incognito Home shows the card, no personal shelves; they return afterwards.
+- **Refs:** report 195.
+
+### T20 · A blocked channel's Shorts leave Home
+- **What:** block a channel of a Short in a Home row: it goes.
+- **Notes:** only the channel's newest Shorts are known.
+- **Refs:** report 195.
+
+### T35 · A waiting playlist change is sent once
+- **What:** with the hourly limit used up, add to a synced playlist: each video appears once on YouTube.
+- **Refs:** reports 196, 197.
+
+### T36 · A deleted playlist stays deleted
+- **What:** delete a synced playlist while limited, then sync: it stays gone.
+- **Refs:** reports 196, 197.
+
+### T37 · Cut-off streams are passed over
+- **What:** videos play to the end; none stops after about a minute.
+- **Notes:** the check is one request at the end of a file. Which videos are cut off varies.
+- **Refs:** reports 196, 197.
+
+### T38 · Scheduled jobs leave the account alone in incognito
+- **What:** in incognito, account activity shows nothing from scheduled jobs.
+- **Notes:** only the playlist run is tested. A desktop incognito tab does not pause the app's jobs.
+- **Refs:** reports 196, 197.
+
 ## Fixes
 
 ### T33 · Desktop packages of different betas have the same package version
@@ -163,8 +194,8 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 ### T08 · Playlist sync with YouTube
 - **What:** find out whether sync still misbehaves: reproduce and measure first, then decide what to fix. No scope is defined.
-- **Notes:** several faults were fixed since it was raised.
-- **Refs:** task 84; reports 164-168.
+- **Notes:** two faults found, reproduced and fixed (T35, T36). Not yet looked at: partly sent large additions, and a just-added video missing from the next read.
+- **Refs:** task 84; reports 164-168, 196.
 
 ### T09 · Lifetime of Home chip tokens
 - **What:** follow a chip's token after 10 and 30 minutes and record whether it still works.
@@ -172,7 +203,8 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 ### T10 · PO tokens
 - **What:** decide whether Vela needs proof-of-origin tokens, and how it would get them.
-- **Notes:** not implemented. Without them some YouTube clients give images only or 403 (reports 65, 174); the account tier now retries with other clients.
+- **Notes:** investigated (report 196): for some videos the direct clients need one beyond the start of a stream (handled, T37); the account source uses HLS and the embedded client, which the yt-dlp guide says need none for now. Suggested: do not build tokens yet.
+- **Refs:** reports 65, 174, 196.
 
 ## Features
 
@@ -207,14 +239,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 ## Small and undecided
 
-### T15 · Hide "Continue watching" and subscriptions while incognito
-- **What:** both shelves show the usual viewing on screen while incognito. Decide whether to hide them.
-- **Refs:** report 175.
-
 ### T19 · Explore: Home chips for Live and Music when signed in
 - **What:** use YouTube's own chips of the same name for better results. Signed out must keep working as now.
-- **Notes:** YouTube has no Trending page; the music and movies kiosks answered 403 (2026-11-24).
+- **Notes:** YouTube has no Trending page; the music and movies kiosks answered 403 (2026-11-24). Read 2026-11-29: Explore searches "Music" and uses the live list; signed in it could use the Home chips of those names instead, at the cost of account requests from Explore (to decide).
 
-### T20 · Blocking a channel leaves its Shorts in a Home row
-- **What:** a newly blocked channel's Shorts should leave the Shorts rows already on Home.
-- **Refs:** reports 150-159.
