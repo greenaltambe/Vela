@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 201, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 202, uncommitted changes).
 
 ## How to keep it
 
@@ -28,7 +28,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
 | T33 | Fix | Desktop packages of different betas have the same package version |
-| T08 | Investigate | Playlist sync with YouTube |
 | T11 | Feature | Local rule feeds |
 | T12 | Feature | Create, rename and delete YouTube custom feeds |
 | T13 | Feature | Incognito extras |
@@ -105,13 +104,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** `rpm` refused a same-version package in a throwaway database. Expected for .deb and .msi too, not tested. Likely fix: pass the beta number as `--linux-app-release`; the .msi needs its own answer.
   Left for later (owner, 2026-11-29): the versioning will be redone, with simpler numbers, at the move to a full release after the open issues are fixed. The new number must be higher than 0.6.1, or Android and the in-app update will not take it.
 - **Refs:** report 189.
-
-## Investigations
-
-### T08 · Playlist sync with YouTube
-- **What:** find out whether sync still misbehaves: reproduce and measure first, then decide what to fix. No scope is defined.
-- **Notes:** two faults found, reproduced and fixed (T35, T36); partly sent large additions were fixed (T39). Still open: whether YouTube's list can lag behind a just-added video, which would take it out here until a later sync (possible from the code, never seen).
-- **Refs:** task 84; reports 164-168, 196.
 
 ## Features
 
