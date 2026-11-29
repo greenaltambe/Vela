@@ -4,6 +4,7 @@ import com.greenaltambe.vela.core.settings.AccountFallbackMode
 import com.greenaltambe.vela.core.settings.InMemorySettingsStore
 import com.greenaltambe.vela.extractor.*
 import com.greenaltambe.vela.extractor.chain.*
+import com.greenaltambe.vela.ui.openSharedInIncognito
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 import kotlin.time.Duration.Companion.minutes
@@ -49,6 +50,30 @@ class IncognitoTest {
         val switch = IncognitoSwitch(store)
         switch.leftApp(0); switch.returned(60.minutes.inWholeMilliseconds) { error("not needed while off") }
         assertFalse(switch.askStay)
+    }
+
+    @Test fun aLinkSharedIntoIncognitoTurnsItOnAndAsksNothing() {
+        val switch = IncognitoSwitch(store)
+        val navigator = com.greenaltambe.vela.ui.nav.Navigator()
+        val remove = switch.listen(com.greenaltambe.vela.ui.incognitoPages(navigator, com.greenaltambe.vela.ui.screens.HomeFeedStore()))
+        val long = 60.minutes.inWholeMilliseconds
+        navigator.addToQueue(VideoSummary("playing", "Playing", "UC", "C"))
+        navigator.addToQueue(VideoSummary("queued", "Queued", "UC", "C"))
+        assertEquals(1, navigator.queue.size)
+        switch.leftApp(0)
+        assertTrue(navigator.openSharedInIncognito(switch, "look https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"))
+        switch.returned(long) { false }   // the app coming to the front, after the link was handed over
+        assertTrue(switch.on); assertFalse(switch.askStay, "they have just chosen it")
+        assertTrue(navigator.queue.isEmpty()); assertTrue(navigator.current is com.greenaltambe.vela.ui.nav.Route.Channel, "${navigator.current}")
+        navigator.touchedIncognito = true
+        switch.set(false)
+        assertEquals(com.greenaltambe.vela.ui.nav.Route.Home, navigator.current)
+
+        // Already on and asking after a long absence: a shared link answers the question. Text with no address still leaves incognito on.
+        switch.set(true); switch.leftApp(0); switch.returned(long) { false }; assertTrue(switch.askStay)
+        assertFalse(navigator.openSharedInIncognito(switch, "no address here"))
+        assertTrue(switch.on); assertFalse(switch.askStay)
+        remove()
     }
 
     // ---- requests ----

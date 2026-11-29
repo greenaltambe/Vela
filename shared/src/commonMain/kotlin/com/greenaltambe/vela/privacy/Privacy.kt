@@ -52,6 +52,16 @@ class IncognitoSwitch(private val store: SettingsStore) {
         askStay = false
     }
 
+    /**
+     * The viewer asks for incognito from outside the app (a link shared into it): on, and the question about still being in incognito is not asked,
+     * however long ago the app was left, because they have only just chosen it.
+     */
+    fun choose() {
+        set(true)
+        store.put(LEFT_KEY, SettingLayer.Global, "")
+        askStay = false
+    }
+
     /** The app went off screen. */
     fun leftApp(nowMs: Long) = store.put(LEFT_KEY, SettingLayer.Global, nowMs.toString())
 

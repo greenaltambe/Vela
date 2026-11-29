@@ -41,6 +41,7 @@ import com.greenaltambe.vela.playback.AndroidPlayerHost
 import com.greenaltambe.vela.playback.PlaybackRuntime
 import com.greenaltambe.vela.playback.VelaPlaybackService
 import com.greenaltambe.vela.ui.platform.LocalInPictureInPicture
+import com.greenaltambe.vela.ui.openSharedInIncognito
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -250,6 +251,8 @@ class MainActivity : ComponentActivity() {
         syncAuto
         services.onNewUploads = { videos -> if (runtime.settings.resolve(com.greenaltambe.vela.core.settings.Settings.notifySystem)) com.greenaltambe.vela.playback.UploadNotifier.show(applicationContext, videos) }
         setContent {
+            val incognito = runtime.incognito.on
+            androidx.compose.runtime.SideEffect { hideFromRecents(incognito) }
             CompositionLocalProvider(LocalInPictureInPicture provides inPip, LocalWindowControls provides windowControls, com.greenaltambe.vela.ui.platform.LocalPlayerLevels provides playerLevels, com.greenaltambe.vela.ui.platform.LocalShare provides { title, url ->
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -257,20 +260,20 @@ class MainActivity : ComponentActivity() {
                     putExtra(android.content.Intent.EXTRA_TEXT, if (title.isBlank()) url else "$title\n$url")
                 }
                 runCatching { startActivity(android.content.Intent.createChooser(send, null)) }
-            }) { App(services, navigator, startupAnimation = true) }
+            }) { NoLearningKeyboard(incognito) { App(services, navigator, startupAnimation = true) } }
         }
     }
 
     private val navigator = com.greenaltambe.vela.ui.nav.Navigator()
 
-    /** A YouTube address from "Open with" (VIEW) or a shared message (SEND) opens in the app. */
+    /** A YouTube address from "Open with" (VIEW) or a shared message (SEND) opens in the app, in incognito when shared to that entry. */
     private fun openLinkFrom(intent: Intent?) {
         val text = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.dataString
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         } ?: return
-        navigator.openYoutubeLink(text)
+        if (intent?.asksForIncognito() == true) navigator.openSharedInIncognito(runtime.incognito, text) else navigator.openYoutubeLink(text)
     }
 
     override fun onNewIntent(intent: Intent) {
