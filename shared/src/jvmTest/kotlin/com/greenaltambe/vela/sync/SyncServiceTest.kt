@@ -45,6 +45,23 @@ class SyncServiceTest {
         assertEquals(listOf("v"), shelf(a)); assertEquals(listOf("v"), shelf(b))
     }
 
+    @Test fun ownHomeFeedsTravelWithTheirChangesAndDeletion() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        fun feeds(d: Device) = com.greenaltambe.vela.feed.LocalFeeds(d.store, LOCAL_ACCOUNT)
+        feeds(b).save(com.greenaltambe.vela.feed.LocalFeed(name = "Mine on the PC"))
+        feeds(a).save(com.greenaltambe.vela.feed.LocalFeed(name = "Chess / endgames", words = listOf("chess", "end game"), include = setOf("UCb", "UCa"), minMinutes = 10))
+        a.service.syncNow(); b.service.syncNow(); a.service.syncNow()
+        for (d in listOf(a, b)) assertEquals(setOf("Chess / endgames", "Mine on the PC"), feeds(d).all().map { it.name }.toSet())
+        val onB = feeds(b).all().single { it.name == "Chess / endgames" }
+        assertEquals(listOf("chess", "end game"), onB.words); assertEquals(setOf("UCa", "UCb"), onB.include); assertEquals(10, onB.minMinutes)
+        assertEquals(2, feeds(b).all().map { it.id }.toSet().size, "ids stay each device's own")
+
+        feeds(b).save(onB.copy(hideWatched = true)); b.service.syncNow(); a.service.syncNow()
+        assertTrue(feeds(a).all().single { it.name == "Chess / endgames" }.hideWatched)
+        feeds(a).delete(feeds(a).all().single { it.name == "Chess / endgames" }.id); a.service.syncNow(); b.service.syncNow(); a.service.syncNow()
+        for (d in listOf(a, b)) assertEquals(listOf("Mine on the PC"), feeds(d).all().map { it.name })
+    }
+
     @Test fun twoRealDevicesConvergeThroughAnEncryptedFolder() = runTest {
         val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "aaaa bbbb cccc dddd")
         SubscriptionRepository(a.db).subscribe("UC1", "One", null, at)

@@ -90,6 +90,32 @@ class InnertubeClient(
         return json
     }
 
+    // The three below are what youtube.com sends for its custom feeds (read from its script, tried on the test account 2026-11-29).
+
+    /** Sends [description] through YouTube's "Add a custom feed" form. YouTube answers when the feed is made, which can take some seconds. */
+    fun createCustomFeed(form: com.greenaltambe.vela.auth.CustomFeedForm, description: String): JsonElement = write("browse", buildJsonObject {
+        put("continuation", form.token)
+        putJsonObject("formData") {
+            putJsonObject("browseTalk2recsFormData") {
+                putJsonArray("selectedChipTokens") {}
+                putJsonArray("userQueries") { addJsonObject { put("userQuery", description); put("userQueryToken", "") } }
+                putJsonArray("submittedStepIds") { form.stepIds.forEach { add(it) } }
+            }
+        }
+    })
+
+    fun renameCustomFeed(params: String, formId: String, name: String): JsonElement = write("submit_form", buildJsonObject {
+        putJsonObject("formData") { putJsonObject("customFeedFormData") { put("updatedFeedName", name) } }
+        putJsonObject("submitBehavior") { put("submitAction", "SUBMIT_ACTION_SUBMISSION"); put("allFields", true) }
+        put("params", params)
+        put("submitFormId", formId)
+    })
+
+    fun deleteCustomFeed(deleteToken: String): JsonElement = write("feedback", buildJsonObject {
+        putJsonArray("feedbackTokens") { add(deleteToken) }
+        put("isFeedbackTokenUnencrypted", false); put("shouldMerge", false)
+    })
+
     fun subscribe(channelId: String) { write("subscription/subscribe", buildJsonObject { putJsonArray("channelIds") { add(channelId) }; put("params", "EgIIAhgA") }) }
     fun unsubscribe(channelId: String) { write("subscription/unsubscribe", buildJsonObject { putJsonArray("channelIds") { add(channelId) }; put("params", "CgIIAhgA") }) }
 

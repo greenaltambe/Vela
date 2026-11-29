@@ -185,8 +185,37 @@ class InnertubeAccountActions(
     override suspend fun savePlaylist(playlistId: String) = deferrable { savePlaylist(playlistId) }
     override suspend fun unsavePlaylist(playlistId: String) = deferrable { unsavePlaylist(playlistId) }
 
+    // ---- YouTube's custom feeds: someone is waiting, and the tokens belong to the Home they came in, so nothing is queued and Home is read first ----
+
+    override suspend fun createCustomFeed(description: String): Pair<ActionResult, String?> = run {
+        val chips = InnertubeParsers.homeChips(browse("FEwhat_to_watch", INTERACTIVE))
+        val token = chips.firstOrNull { it.kind == HomeChipKind.CREATE_CUSTOM_FEED }?.token ?: error("YouTube offers no custom feed for this account.")
+        val form = InnertubeParsers.customFeedForm(continuation(token, INTERACTIVE)) ?: error("YouTube's custom feed form could not be read.")
+        InnertubeParsers.createdFeedName(createCustomFeed(form, description))
+            ?: error("YouTube did not make the feed. The account may have as many as YouTube allows, or the description was not accepted.")
+    }
+
+    override suspend fun renameCustomFeed(feed: HomeChip, name: String): ActionResult = run {
+        val handle = current(feed)
+        val params = handle.renameParams
+        val form = handle.renameFormId
+        if (params == null || form == null) error("YouTube does not offer renaming this feed.")
+        check(InnertubeParsers.customFeedRenamed(renameCustomFeed(params, form, name))) { "YouTube did not rename the feed." }
+    }.first
+
+    override suspend fun deleteCustomFeed(feed: HomeChip): ActionResult = run {
+        val token = current(feed).deleteToken ?: error("YouTube does not offer deleting this feed.")
+        check(InnertubeParsers.feedbackProcessed(deleteCustomFeed(token))) { "YouTube did not delete the feed." }
+    }.first
+
+    /** The feed's handle as YouTube gives it now. Both its id and its name must still be the ones shown, so no other feed is ever changed. */
+    private fun InnertubeClient.current(feed: HomeChip): CustomFeedHandle = InnertubeParsers.homeChips(browse("FEwhat_to_watch", INTERACTIVE))
+        .firstOrNull { it.label == feed.label && it.feed != null && it.feed?.uniqueId == feed.feed?.uniqueId }?.feed
+        ?: error("That feed has changed on YouTube. Refresh Home and try again.")
+
     private companion object {
         val RETRY_AFTER = 60.seconds
+        val INTERACTIVE = 20.seconds
         const val MAX_ATTEMPTS = 5
     }
 }

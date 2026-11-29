@@ -240,11 +240,21 @@ interface AccountActions {
     suspend fun savePlaylist(playlistId: String): ActionResult = ActionResult.Failed("Saving to YouTube is not available here.")
     suspend fun unsavePlaylist(playlistId: String): ActionResult = ActionResult.Failed("Saving to YouTube is not available here.")
 
+    /**
+     * Asks YouTube to make a custom feed from [description]; with an Ok comes the name YouTube gave it. Custom feed changes are answered now or not at
+     * all, never queued.
+     */
+    suspend fun createCustomFeed(description: String): Pair<ActionResult, String?> = ActionResult.Failed(NO_CUSTOM_FEEDS) to null
+    /** [feed] is the feed's Home chip as it was shown. */
+    suspend fun renameCustomFeed(feed: HomeChip, name: String): ActionResult = ActionResult.Failed(NO_CUSTOM_FEEDS)
+    suspend fun deleteCustomFeed(feed: HomeChip): ActionResult = ActionResult.Failed(NO_CUSTOM_FEEDS)
+
     /** What to tell the viewer about a waiting change that was given up on; null when there is nothing. */
     val problems: StateFlow<String?> get() = NoProblems
     fun problemShown() {}
 }
 
+private const val NO_CUSTOM_FEEDS = "Custom feeds are not available here."
 private val NoProblems = MutableStateFlow<String?>(null)
 
 /** Videos per write when many are added at once. */
@@ -260,7 +270,13 @@ enum class HomeChipKind { ALL, TOPIC, CUSTOM_FEED, CREATE_CUSTOM_FEED }
  * One chip of the signed-in Home. [token] is the chip's continuation (null for the selected "All" chip, which is the feed itself). The label can reflect
  * the watch history, so it is personal data: it never goes into logs, reports or fixtures.
  */
-data class HomeChip(val label: String, val token: String?, val selected: Boolean, val kind: HomeChipKind)
+data class HomeChip(val label: String, val token: String?, val selected: Boolean, val kind: HomeChipKind, /** What can be done to a custom feed of the account; null for every other chip. */ val feed: CustomFeedHandle? = null)
+
+/** What YouTube hands out with a custom feed's chip for renaming and deleting it. The values belong to the response they came in. */
+data class CustomFeedHandle(val uniqueId: String, val renameParams: String?, val renameFormId: String?, val deleteToken: String?, val maxNameLength: Int = 20)
+
+/** YouTube's "Add a custom feed" form: where a description is sent. */
+data class CustomFeedForm(val token: String, val stepIds: List<String>)
 
 /**
  * One page of the signed-in Home. [continuation] loads the next page of the same feed (null at its end). [chips] is filled only on the first page of the

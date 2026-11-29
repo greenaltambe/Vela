@@ -188,6 +188,18 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
         if (!fresh) load(more = false)
     }
     showAll[0] = { selectChip(null) }
+    /**
+     * Reads the chips again after a custom feed changed, a few times until they show the change: YouTube's Home can be a moment behind. Chips that do not
+     * show it are not taken, so what was just done does not seem undone. False when none did.
+     */
+    suspend fun reloadChips(shows: (List<com.greenaltambe.vela.auth.HomeChip>) -> Boolean): Boolean {
+        repeat(CHIP_READS) { attempt ->
+            if (attempt > 0) kotlinx.coroutines.delay(CHIP_WAIT_MS)
+            val fresh = services.reads?.home()?.chips?.takeIf { it.isNotEmpty() }
+            if (fresh != null && shows(fresh)) { chips = fresh; store?.chips = fresh; return true }
+        }
+        return false
+    }
     LaunchedEffect(loading) { if (!loading) pulling = false }
     // Remember what is shown for the next visit; a good answer stamps the time.
     androidx.compose.runtime.SideEffect {
@@ -219,6 +231,43 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     // Chips switched off while one was open: back to the plain feed.
     LaunchedEffect(youtubeChips) { if (!youtubeChips && chipLabel != null) selectChip(null) }
     val density = remember(settingsRevision) { services.settings.resolve(LookSettings.homeDensity) }
+    // The viewer's own feeds, in the chip row. Not in incognito: they say what the viewer usually watches.
+    val feedsRevision by com.greenaltambe.vela.feed.LocalFeeds.revision.collectAsState()
+    var localId by remember(accountId) { mutableStateOf(store?.selectedLocal) }
+    val localFeeds = remember(accountId, feedsRevision, settingsRevision, incognitoHome) { if (incognitoHome) emptyList() else services.localFeeds.all() }
+    val local = if (showChips) localFeeds.firstOrNull { it.id == localId } else null
+    fun openLocal(id: String?) { localId = id; store?.selectedLocal = id }
+    var newFeed by remember { mutableStateOf(false) }
+    var editFeed by remember { mutableStateOf<com.greenaltambe.vela.feed.LocalFeed?>(null) }
+    if (newFeed || editFeed != null) LocalFeedSheet(
+        services, editFeed, onDismiss = { newFeed = false; editFeed = null }, onSaved = { openLocal(it.id) }, onDeleted = { openLocal(null) },
+    )
+    // YouTube's custom feeds of the signed-in account. The change shows in the row at once; the chips are then read again.
+    var newYouTubeFeed by remember(accountId) { mutableStateOf(false) }
+    var editYouTubeFeed by remember(accountId) { mutableStateOf<com.greenaltambe.vela.auth.HomeChip?>(null) }
+    val actions = services.actions.takeIf { accountFeedOn() }
+    if (newYouTubeFeed && actions != null) NewYouTubeFeedSheet(actions, onDismiss = { newYouTubeFeed = false }) { name ->
+        openLocal(null)
+        if (reloadChips { all -> all.any { it.label == name && it.kind == com.greenaltambe.vela.auth.HomeChipKind.CUSTOM_FEED } }) selectChip(name)
+        else toasts.show("\"$name\" was added on YouTube. It shows after a refresh.")
+    }
+    editYouTubeFeed?.let { chip ->
+        if (actions != null) EditYouTubeFeedSheet(
+            actions, chip, onDismiss = { editYouTubeFeed = null },
+            onRenamed = { name ->
+                store?.forgetChip(chip.label)
+                chips = chips.map { if (it == chip) it.copy(label = name) else it }; store?.chips = chips
+                if (chipLabel == chip.label) { chipLabel = name; store?.selectedChip = name }
+                reloadChips { all -> all.any { it.label == name && it.feed?.uniqueId == chip.feed?.uniqueId } }
+            },
+            onDeleted = {
+                if (chipLabel == chip.label) selectChip(null)
+                store?.forgetChip(chip.label)
+                chips = chips - chip; store?.chips = chips
+                reloadChips { all -> all.none { it.label == chip.label && it.feed?.uniqueId == chip.feed?.uniqueId } }
+            },
+        )
+    }
     var dismissed by remember(accountId) { mutableStateOf(services.homePrefs.dismissed()) }
     var filter by remember { mutableStateOf(HomeFilter.ALL) }
     val watched = rememberAsync(accountId, navigator.current, keepWhileLoading = true, first = { emptySet<String>() }, compute = { services.history.watchedVideoIds() })
@@ -345,7 +394,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     // then say plainly that nothing matches, with the way back.
     val canMore = feed.videos.continuation != null
     var autoPages by remember(filter, chipLabel) { mutableStateOf(0) }
-    val nothingYet = localFilter && shown.isEmpty() && state == ListState.Ready
+    val nothingYet = local == null && localFilter && shown.isEmpty() && state == ListState.Ready
     LaunchedEffect(nothingYet, loading, feed.videos.items.size, filter) {
         if (nothingYet && !loading && canMore && autoPages < MAX_FILTER_PAGES) { autoPages++; load(more = true) }
     }
@@ -365,10 +414,17 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     val overlay = topExtras?.active == true
     val header: @Composable () -> Unit = {
         if (showChips) androidx.compose.animation.AnimatedVisibility(!scrolledAway, enter = chromeEnter, exit = chromeExit) {
-            HomeChips(chips, chipLabel, ::selectChip, accountFeedOn() && youtubeChips, filter, { filter = it }, hiddenChips, Modifier.padding(top = Spacing.sm))
+            HomeChips(
+                chips, chipLabel, { openLocal(null); selectChip(it) }, accountFeedOn() && youtubeChips, filter, { filter = it }, hiddenChips, Modifier.padding(top = Spacing.sm),
+                own = if (incognitoHome) null else OwnFeedChips(localFeeds, local?.id, { openLocal(it) }, { newFeed = true }, { editFeed = it }),
+                youtube = if (actions == null || !youtubeChips) null else YouTubeFeedChips(
+                    onNew = if (chips.any { it.kind == com.greenaltambe.vela.auth.HomeChipKind.CREATE_CUSTOM_FEED }) ({ newYouTubeFeed = true }) else null,
+                    onEdit = { editYouTubeFeed = it },
+                ),
+            )
         }
         // What the feed has to say sits here, under the chips, not as a list item: a first item that appears after the list has loaded would land above the videos, out of sight.
-        note?.let {
+        note?.takeIf { local == null }?.let {
             Box(
                 Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(top = Spacing.sm)
                     .clip(MaterialTheme.shapes.small)
@@ -378,7 +434,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
                 Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("home.note"))
             }
         }
-        if (feedFailed && feed.isEmpty) TextButton(onClick = { navigator.selectTab(Route.Explore) }, modifier = Modifier.padding(horizontal = Spacing.sm).testTag("home.explore")) { Text("Browse Explore") }
+        if (feedFailed && feed.isEmpty && local == null) TextButton(onClick = { navigator.selectTab(Route.Explore) }, modifier = Modifier.padding(horizontal = Spacing.sm).testTag("home.explore")) { Text("Browse Explore") }
     }
     val list: @Composable (Modifier) -> Unit = { box ->
         com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; announceHidden = true; shelfTick++; load(more = false) }, modifier = box) {
@@ -400,13 +456,21 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
             )
         }
     }
+    // One of the viewer's own feeds takes the whole list's place; Home's list waits behind it as it was.
+    val body: @Composable (Modifier) -> Unit = if (local == null) list else { box ->
+        LocalFeedPane(services, navigator, local, filter, watched, store, onShowAll = { filter = HomeFilter.ALL }, onEdit = { editFeed = local }, modifier = box)
+    }
     if (overlay) {
         // The strip lives in the shell's top area while this page is open; the room kept for it is not re-measured while it is slid away on scroll.
         androidx.compose.runtime.SideEffect { topExtras!!.content = header; topExtras.held = scrolledAway }
         androidx.compose.runtime.DisposableEffect(topExtras) { onDispose { topExtras!!.content = null; topExtras.held = false } }
-        Box(modifier.fillMaxSize()) { list(Modifier.fillMaxSize()) }
-    } else Column(modifier.fillMaxSize()) { header(); list(Modifier.weight(1f)) }
+        Box(modifier.fillMaxSize()) { body(Modifier.fillMaxSize()) }
+    } else Column(modifier.fillMaxSize()) { header(); body(Modifier.weight(1f)) }
 }
+
+/** After a change to a custom feed: how often the chips are read before giving up on seeing it, and the pause between. */
+private const val CHIP_READS = 4
+private const val CHIP_WAIT_MS = 2_000L
 
 /** How many more pages a filter that matches nothing loaded may fetch before it says so. */
 private const val MAX_FILTER_PAGES = 4

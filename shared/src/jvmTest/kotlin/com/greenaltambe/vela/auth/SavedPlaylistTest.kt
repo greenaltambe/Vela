@@ -74,7 +74,8 @@ class SavedPlaylistTest {
     private suspend fun saved(svc: PlaylistService): Long {
         val page = RemotePlaylist("PLtheirs", original, null); page.load()
         val id = svc.save(page).id!!
-        withTimeout(5_000) { while (lists().get(id)!!.lastSyncedAt == null) delay(10) }
+        // The background read notes its time a moment before it lets go of the playlist; until then another read is turned away.
+        withTimeout(5_000) { while (lists().get(id)!!.lastSyncedAt == null || id in svc.refreshing.value) delay(10) }
         return id
     }
 

@@ -7,12 +7,14 @@ import com.greenaltambe.vela.data.*
 import com.greenaltambe.vela.data.db.VelaDatabase
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.feed.Blocklist
+import com.greenaltambe.vela.feed.LocalFeed
+import com.greenaltambe.vela.feed.LocalFeeds
 import com.greenaltambe.vela.feed.SubscriptionGroups
 import kotlin.time.Instant
 
 /** What the viewer can switch on or off in Sync. Only data of the LOCAL account is ever synced; account data comes from YouTube itself. */
 enum class SyncKind(val title: String, val detail: String) {
-    SUBSCRIPTIONS("Subscriptions and groups", "Channels you follow, their notification level and your groups."),
+    SUBSCRIPTIONS("Subscriptions and groups", "Channels you follow, their notification level, your groups and your own Home feeds."),
     PLAYLISTS("Playlists and Watch later", "Your own playlists and their videos."),
     HISTORY("Watch and search history", "What you watched and where you stopped, and your recent searches."),
     BLOCKLIST("Blocklist", "Blocked channels and words."),
@@ -74,6 +76,29 @@ class GroupsDomain(accountId: String = LOCAL_ACCOUNT, private val groups: () -> 
                 val ch = unesc(parts[1])
                 if (group != null) g.setMembers(group.id, if (v == null) group.channelIds - ch else group.channelIds + ch)
             }
+        }
+    }
+}
+
+/** The viewer's own Home feeds, one record each, matched by name (ids are per device). Their order stays each device's own. */
+class LocalFeedsDomain(accountId: String = LOCAL_ACCOUNT, private val feeds: () -> LocalFeeds) : SyncDomain {
+    override val prefix = scopePrefix(accountId) + "lfd/"
+    private fun norm(name: String) = esc(name.trim().lowercase())
+
+    override fun read(): Map<String, String> = feeds().all().associate { f ->
+        // Sets are written in order, so the same feed reads the same on every device.
+        val same = f.copy(id = "", include = f.include.sorted().toCollection(LinkedHashSet()), exclude = f.exclude.sorted().toCollection(LinkedHashSet()))
+        "$prefix${norm(f.name)}" to LocalFeeds.json.encodeToString(LocalFeed.serializer(), same)
+    }
+
+    override fun apply(changes: Map<String, String?>) {
+        val store = feeds()
+        for ((k, v) in changes) {
+            val name = k.removePrefix(prefix)
+            val here = store.all().firstOrNull { norm(it.name) == name }
+            if (v == null) { here?.let { store.delete(it.id) }; continue }
+            val incoming = runCatching { LocalFeeds.json.decodeFromString(LocalFeed.serializer(), v) }.getOrNull() ?: continue
+            store.save(incoming.copy(id = here?.id.orEmpty()))
         }
     }
 }
@@ -252,7 +277,7 @@ class SettingsDomain(private val db: VelaDatabase) : SyncDomain {
 
     companion object {
         private val never = listOf("account.", "downloads.", "ytdlp.", "debug.", "remoteConfig.", "session.", "health.", "release.", "battery.", "captcha.", "governor.", "profile.",
-            "sync.", "device.", "sponsorblock.userId", "blocklist.", "subscriptions.groups.", "notify.", "history.accountSync", "library.accountSync", "library.newPlaylistSyncDefault", "content.region")
+            "sync.", "device.", "sponsorblock.userId", "blocklist.", "subscriptions.groups.", "feeds.local.", "notify.", "history.accountSync", "library.accountSync", "library.newPlaylistSyncDefault", "content.region")
         private val appearance = setOf("look.theme", "look.colorMode", "look.colorScheme", "look.palette", "look.amoled", "look.customColor", "look.font", "look.corners", "look.glass",
             "look.iconStyle", "look.iconWeight", "look.iconRounded", "look.titleWeight", "look.progressStyle", "look.reduceMotion")
         private val schema: Set<String> by lazy { Settings.all.map { it.key }.toSet() }

@@ -13,33 +13,80 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.home.HomeFilter
+import com.greenaltambe.vela.ui.components.ActionChip
 import com.greenaltambe.vela.ui.components.ChipRow
 
 /**
  * The row above Home. First a Filter button (what the loaded list is narrowed by: All videos, Unwatched, Under 10 min), then, with an account feed,
- * YouTube's own chips in YouTube's order (All, your custom feeds, topics, Live, ...). The "create a custom feed" chip is not drawn. A chip that
- * answered with nothing is left out for the rest of the session. Signed out there are no chips, only the Filter button.
+ * YouTube's own chips in YouTube's order (All, your custom feeds, topics, Live, ...), then the viewer's own feeds and "New feed", which also offers a
+ * feed on YouTube where the account can have one (YouTube's own "create" chip is not drawn). An open custom feed has "Edit" beside it. A chip that
+ * answered with nothing is left out for the rest of the session.
  */
 @Composable
 internal fun HomeChips(
     chips: List<com.greenaltambe.vela.auth.HomeChip>, selected: String?, onSelect: (String?) -> Unit, withChips: Boolean,
-    filter: HomeFilter, onFilter: (HomeFilter) -> Unit, hidden: Set<String>, modifier: Modifier = Modifier,
+    filter: HomeFilter, onFilter: (HomeFilter) -> Unit, hidden: Set<String>, modifier: Modifier = Modifier, own: OwnFeedChips? = null,
+    youtube: YouTubeFeedChips? = null,
 ) {
     val shown = chips.filter { it.kind != com.greenaltambe.vela.auth.HomeChipKind.CREATE_CUSTOM_FEED && it.label !in hidden }
     // Before the chips have loaded (or if YouTube sent none) the feed itself is still there as "All".
-    val row = if (shown.any { it.kind == com.greenaltambe.vela.auth.HomeChipKind.ALL }) shown
-        else listOf(com.greenaltambe.vela.auth.HomeChip("All", null, true, com.greenaltambe.vela.auth.HomeChipKind.ALL)) + shown
+    val all = com.greenaltambe.vela.auth.HomeChip("All", null, true, com.greenaltambe.vela.auth.HomeChipKind.ALL)
+    val row = when {
+        // Without YouTube's chips, "All" is only needed as the way back from a feed of one's own.
+        !withChips -> if (own?.feeds.isNullOrEmpty()) emptyList() else listOf(all)
+        shown.any { it.kind == com.greenaltambe.vela.auth.HomeChipKind.ALL } -> shown
+        else -> listOf(all) + shown
+    }
     ChipRow(modifier.fillMaxWidth().testTag("home.chips"), bleed = false) {
         item(key = "filter") { FilterButton(filter, onFilter) }
-        if (withChips) items(row, key = { "c-${it.kind}-${it.label}" }) { c ->
-            val all = c.kind == com.greenaltambe.vela.auth.HomeChipKind.ALL
-            ExpressiveChip(
-                selected = if (all) selected == null else selected == c.label, label = c.label,
-                onClick = { onSelect(if (all) null else c.label) }, modifier = Modifier.testTag("home.chip.${if (all) "ALL" else c.label}"),
-            )
+        for (c in row) {
+            val isAll = c.kind == com.greenaltambe.vela.auth.HomeChipKind.ALL
+            val open = own?.selected == null && (if (isAll) selected == null else selected == c.label)
+            item(key = "c-${c.kind}-${c.label}") {
+                ExpressiveChip(selected = open, label = c.label, onClick = { onSelect(if (isAll) null else c.label) }, modifier = Modifier.testTag("home.chip.${if (isAll) "ALL" else c.label}"))
+            }
+            if (open && youtube != null && c.feed != null) item(key = "c-edit") { ActionChip(com.greenaltambe.vela.ui.theme.AppIcons.edit, "Edit", { youtube.onEdit(c) }, Modifier.testTag("home.chip.edit")) }
+        }
+        if (own != null) {
+            for (f in own.feeds) {
+                item(key = "own-${f.id}") { ExpressiveChip(own.selected == f.id, f.name, { own.onOpen(f.id) }, Modifier.testTag("home.feed.${f.id}")) }
+                if (own.selected == f.id) item(key = "own-edit") { ActionChip(com.greenaltambe.vela.ui.theme.AppIcons.edit, "Edit", { own.onEdit(f) }, Modifier.testTag("home.feed.edit")) }
+            }
+            item(key = "own-new") { NewFeedChip(own.onNew, youtube?.onNew) }
         }
     }
 }
+
+/** "New feed": straight to a feed of one's own, or, where the account can have one, first asking which kind. */
+@Composable
+private fun NewFeedChip(onOwn: () -> Unit, onYouTube: (() -> Unit)?) {
+    var asking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        ActionChip(com.greenaltambe.vela.ui.theme.AppIcons.add, "New feed", { if (onYouTube == null) onOwn() else asking = true }, Modifier.testTag("home.feed.new"))
+        if (onYouTube != null) androidx.compose.material3.DropdownMenu(expanded = asking, onDismissRequest = { asking = false }) {
+            @Composable fun choice(title: String, detail: String, tag: String, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.Text(title)
+                        androidx.compose.material3.Text(detail, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                onClick = { asking = false; action() }, modifier = Modifier.testTag(tag),
+            )
+            choice("On YouTube", "Describe it; YouTube picks the videos", "home.feed.new.youtube", onYouTube)
+            choice("On this device", "Your own rules", "home.feed.new.own", onOwn)
+        }
+    }
+}
+
+/** What the row can ask about YouTube's custom feeds; [onNew] is null where the account cannot make one now. */
+internal class YouTubeFeedChips(val onNew: (() -> Unit)?, val onEdit: (com.greenaltambe.vela.auth.HomeChip) -> Unit)
+
+/** The viewer's own feeds in the chip row: which one is open (null = none) and what the row can ask for. */
+internal class OwnFeedChips(
+    val feeds: List<com.greenaltambe.vela.feed.LocalFeed>, val selected: String?, val onOpen: (String) -> Unit, val onNew: () -> Unit,
+    val onEdit: (com.greenaltambe.vela.feed.LocalFeed) -> Unit,
+)
 
 /** Narrows the loaded list; it applies on top of whichever chip is open. */
 @Composable

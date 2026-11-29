@@ -52,9 +52,45 @@ object InnertubeParsers {
                 token == null && (c["isSelected"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true" -> com.greenaltambe.vela.auth.HomeChipKind.ALL
                 else -> com.greenaltambe.vela.auth.HomeChipKind.TOPIC
             }
-            com.greenaltambe.vela.auth.HomeChip(label, token, (c["isSelected"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", kind)
+            com.greenaltambe.vela.auth.HomeChip(label, token, (c["isSelected"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true", kind,
+                if (kind == com.greenaltambe.vela.auth.HomeChipKind.CUSTOM_FEED) customFeedHandle(c, unique) else null)
         }
     }
+
+    /** The rename form and the delete command in a custom feed chip's menu; only commands that name this chip. Null when the chip offers neither. */
+    private fun customFeedHandle(chip: JsonElement, uniqueId: String): com.greenaltambe.vela.auth.CustomFeedHandle? {
+        val rename = chip.findAll("feedFilterChipRenameFormViewModel").firstOrNull { form -> form.findAll("filterChipUpdateCommand").any { it["chipUniqueId"].string == uniqueId } }
+        val schema = rename?.findAll("customFeedFormSchema")?.firstOrNull()
+        val submit = schema?.get("submitConfig")
+        val longest = schema?.findAll("lengthValidationRule")?.firstOrNull()?.get("maxLength")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }
+        val delete = chip.findAll("commandExecutorCommand").firstNotNullOfOrNull { executor ->
+            val commands = executor["commands"].array
+            if (commands.none { it["filterChipDeletionCommand"]["chipUniqueId"].string == uniqueId }) null
+            else commands.firstNotNullOfOrNull { it["feedbackEndpoint"]["feedbackToken"].string }
+        }
+        val params = submit["params"].string
+        val formId = submit["submitFormId"].string
+        return if ((params == null || formId == null) && delete == null) null else com.greenaltambe.vela.auth.CustomFeedHandle(uniqueId, params, formId, delete, longest ?: 20)
+    }
+
+    /** The "describe what you want to see" form in the answer to the create chip; null when the page has none. */
+    fun customFeedForm(json: JsonElement): com.greenaltambe.vela.auth.CustomFeedForm? {
+        val form = json.findAll("feedCustomizationFormViewModel").firstOrNull() ?: return null
+        val send = form.findAll("talkToRecsNextCommand").firstOrNull() ?: return null
+        val token = send["command"]["continuationCommand"]["token"].string ?: return null
+        val steps = send["stepIds"].array.mapNotNull { it.string }
+        if (steps.isEmpty()) return null
+        return com.greenaltambe.vela.auth.CustomFeedForm(token, steps)
+    }
+
+    /** The name of the chip YouTube put in the bar in answer to the create form; null when it made none. */
+    fun createdFeedName(json: JsonElement): String? =
+        json.findAll("filterChipInsertionCommand").firstNotNullOfOrNull { it["chip"]["chipCloudChipRenderer"]["text"].text()?.takeIf { name -> name.isNotBlank() } }
+
+    fun customFeedRenamed(json: JsonElement): Boolean = json.findAll("renameCustomFeedFormResult").firstOrNull() != null
+
+    /** Whether a feedback command was taken. */
+    fun feedbackProcessed(json: JsonElement): Boolean = json["feedbackResponses"].array.any { (it["isProcessed"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true" }
 
     /** True when a browse response is the "sign in" prompt instead of content. */
     fun isSignedOutPage(json: JsonElement): Boolean = json.findAll("signInEndpoint").isNotEmpty() && json.findAll("activeAccountHeaderRenderer").isEmpty()
