@@ -2,6 +2,13 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import kotlin.math.roundToInt
+import com.greenaltambe.vela.ui.nav.recordsBackdrop
+import com.greenaltambe.vela.ui.nav.frostedArea
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.rememberScrollState
 import com.greenaltambe.vela.ui.components.colorEmoji
 import kotlinx.coroutines.flow.first
 import com.greenaltambe.vela.ui.theme.AppIcons
@@ -254,9 +261,19 @@ fun ChannelScreen(
     }
     val tabsAutoHide = remember(services.settings.revision.value) { services.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.hideChannelTabsOnScroll) }
     val scrollChrome = com.greenaltambe.vela.ui.nav.LocalScrollChrome.current
+    // With translucent bars the page runs under the top bar, and a pinned tab row joins it there, both blurring the page as one surface (as Home's chips do).
+    val settingsNow by services.settings.revision.collectAsState()
+    val frosted = remember(settingsNow) { services.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.translucentNavBar) }
+    val blurOk = remember { com.greenaltambe.vela.ui.platform.backdropBlurSupported() }
+    val backdrop = com.greenaltambe.vela.ui.nav.rememberBarBackdrop()
+    var barHeight by remember { mutableStateOf(64.dp) }
+    var tabsHeight by remember { mutableStateOf(48.dp) }
+    val density = LocalDensity.current
+    // The tab row has reached the top of the room under the bar (or has scrolled past it).
+    val tabsPinned by remember(listState) { derivedStateOf { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "tabs" }?.let { it.offset <= 0 } ?: (listState.firstVisibleItemIndex >= 1) } }
     // Only while the tab row is pinned (the header has scrolled away): then it slides up under the top bar and comes back on a scroll up.
     val tabsAway by androidx.compose.animation.core.animateFloatAsState(
-        if (tabsAutoHide && scrollChrome?.hidden == true && listState.firstVisibleItemIndex >= 1) 1f else 0f,
+        if (tabsAutoHide && scrollChrome?.hidden == true && (if (frosted) tabsPinned else listState.firstVisibleItemIndex >= 1)) 1f else 0f,
         androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "channelTabsAway",
     )
 
@@ -278,9 +295,31 @@ fun ChannelScreen(
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        ChannelTopBar(name, showTitle = titleVisible, onBack = { navigator.back() }, menu = menu)
-        RefreshBox(isRefreshing = refreshing, onRefresh = ::refresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
+    val tabScroll = rememberScrollState()
+    // [clear]: on the frosted strip, which paints its own background and edge line.
+    val tabRow: @Composable (Boolean, Modifier) -> Unit = { clear, place ->
+        PrimaryScrollableTabRow(
+            selectedTabIndex = tabIndex,
+            scrollState = tabScroll,
+            edgePadding = Spacing.gutter,
+            containerColor = if (clear) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
+            divider = { if (!clear) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+            modifier = place.fillMaxWidth().onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }.testTag("channel.tabs"),
+        ) {
+            tabs.forEachIndexed { index, t ->
+                Tab(
+                    selected = index == tabIndex,
+                    onClick = { st.selectedTabIndex = index },
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.testTag("channel.tab.${t.kind.name.lowercase()}"),
+                )
+            }
+        }
+    }
+    val pageList: @Composable (Modifier) -> Unit = { place ->
+        RefreshBox(isRefreshing = refreshing, onRefresh = ::refresh, modifier = place) {
         Box(Modifier.fillMaxSize().testTag("channel.pager"), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 state = listState,
@@ -317,25 +356,12 @@ fun ChannelScreen(
                     )
                 }
                 if (tabs.isNotEmpty()) {
-                    stickyHeader(key = "tabs", contentType = "tabs") {
-                        PrimaryScrollableTabRow(
-                            selectedTabIndex = tabIndex,
-                            edgePadding = Spacing.gutter,
-                            containerColor = MaterialTheme.colorScheme.background,
-                            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
-                            modifier = Modifier.fillMaxWidth().graphicsLayer { translationY = -tabsAway * size.height }.testTag("channel.tabs"),
-                        ) {
-                            tabs.forEachIndexed { index, t ->
-                                Tab(
-                                    selected = index == tabIndex,
-                                    onClick = { st.selectedTabIndex = index },
-                                    selectedContentColor = MaterialTheme.colorScheme.primary,
-                                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    text = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    modifier = Modifier.testTag("channel.tab.${t.kind.name.lowercase()}"),
-                                )
-                            }
-                        }
+                    if (!frosted) stickyHeader(key = "tabs", contentType = "tabs") {
+                        tabRow(false, Modifier.graphicsLayer { translationY = -tabsAway * size.height })
+                    }
+                    // A pinned row of its own would stick to the very top, behind the bar: here the row scrolls up to the bar and is then shown with it.
+                    else item(key = "tabs", contentType = "tabs") {
+                        if (tabsPinned) Spacer(Modifier.height(tabsHeight)) else tabRow(false, Modifier)
                     }
                     if (landing == null) {
                         // Until the landing arrives the tab list is only a placeholder (loading those tabs could hit ones this channel does not have).
@@ -353,6 +379,28 @@ fun ChannelScreen(
                 }
             }
         }
+        }
+    }
+
+    if (!frosted) Column(modifier.fillMaxSize()) {
+        ChannelTopBar(name, showTitle = titleVisible, onBack = { navigator.back() }, menu = menu)
+        pageList(Modifier.weight(1f).fillMaxWidth())
+    } else Box(modifier.fillMaxSize()) {
+        // The list, and the pull-to-refresh sign, leave the bar its room.
+        CompositionLocalProvider(com.greenaltambe.vela.ui.nav.LocalTopBarInset provides barHeight) {
+            pageList(Modifier.fillMaxSize().then(if (blurOk) Modifier.recordsBackdrop(backdrop) else Modifier))
+        }
+        val cs = MaterialTheme.colorScheme
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("channel.top")) {
+            Box(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
+                ChannelTopBar(name, showTitle = titleVisible || tabsPinned, onBack = { navigator.back() }, menu = menu, translucent = true)
+            }
+            // Hiding on scroll takes its height away too, so the blurred strip shrinks to the bar.
+            if (tabsPinned && tabs.isNotEmpty()) Box(Modifier.clipToBounds().layout { measurable, constraints ->
+                val row = measurable.measure(constraints)
+                val height = (row.height * (1f - tabsAway)).roundToInt().coerceAtLeast(0)
+                layout(row.width, height) { row.place(0, height - row.height) }
+            }) { tabRow(true, Modifier) }
         }
     }
 
@@ -385,7 +433,8 @@ fun ChannelScreen(
 
 /** The small bar over the page: back, the name (only once the header with the big name has scrolled away), and the page menu. */
 @Composable
-private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, menu: List<PageAction>) {
+private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, menu: List<PageAction>, translucent: Boolean = false) {
+    val fill = if (translucent) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background
     TopAppBar(
         title = { AnimatedVisibility(showTitle, enter = fadeIn(), exit = fadeOut()) { Text(name.colorEmoji(), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
@@ -400,7 +449,7 @@ private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, 
                 }
             }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = fill, scrolledContainerColor = fill),
         modifier = Modifier.testTag("topbar"),
     )
 }
