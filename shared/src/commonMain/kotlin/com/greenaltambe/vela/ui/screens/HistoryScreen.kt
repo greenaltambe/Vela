@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.listHeading
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +93,14 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     }
     val days = remember(records) { groupHistoryByDay(records, services.clock.now(), services.utcOffsetMinutes()) }
     fun summary(r: WatchRecord) = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000)
+    val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
+    // Which heading each row sits under, by the row's key.
+    val headings: Map<Any, String> = remember(days, accountItems) {
+        buildMap {
+            days.forEach { day -> day.records.forEach { put("h-${it.id}", day.label) } }
+            accountItems.forEach { put("a-${it.videoId}", ACCOUNT_HEADING) }
+        }
+    }
     fun toggle(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
     fun delete(ids: List<String>) {
         selected.clear()
@@ -100,6 +109,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
 
     LibraryScaffold(
         "History", modifier, subtitle = loaded?.let { "${it.map { r -> r.videoId }.distinct().size} videos" }, onBack = { navigator.back() }, listTag = "history.list",
+        headingOf = { headings[it] },
         barActions = { IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.testTag("history.search")) { Icon(AppIcons.search, "Search history") } },
         menu = buildList {
             if (services.reads != null && signedIn && services.accountHistory.mode() != AccountHistorySync.OFF)
@@ -127,7 +137,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         if (loaded == null) items(5, key = { "sk-$it" }, contentType = { "skeleton" }) { MediaRowSkeleton() }
         else if (records.isEmpty()) item(key = "empty") { EmptyState(if (query.isBlank()) "Nothing watched yet." else "Nothing in your history matches \"$query\".") }
         days.forEach { day ->
-            stickyHeader(key = "day-${day.label}", contentType = "day") { DayLabel(day.label) }
+            listHeading("day-${day.label}", underBar) { DayLabel(day.label) }
             items(day.records, key = { "h-${it.id}" }, contentType = { "history" }) { r ->
                 HistoryRow(services, navigator, r, progress[r.videoId], r.videoId in selected, selected.isNotEmpty(), { toggle(r.videoId) },
                     onRemove = { delete(listOf(r.videoId)) }, onSave = { saveFor = listOf(summary(r)) }, onDownload = { downloadFor = listOf(summary(r)) })
@@ -137,7 +147,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             TextButton(onClick = { limit += 500 }, modifier = Modifier.testTag("history.older")) { Text("Load older history (showing the latest $limit)", maxLines = 1) }
         }
         accountItems.takeIf { it.isNotEmpty() && query.isBlank() }?.let { list ->
-            stickyHeader(key = "account-header", contentType = "day") { DayLabel("From your YouTube account", Modifier.testTag("history.accountHeader")) }
+            listHeading("account-header", underBar) { DayLabel(ACCOUNT_HEADING, Modifier.testTag("history.accountHeader")) }
             val shown = list.take(accountShown)
             items(shown, key = { "a-${it.videoId}" }) { e ->
                 MediaRow(
@@ -168,10 +178,12 @@ private fun AccountNote(text: String, tag: String) {
     }
 }
 
-/** A day label that stays at the top while its rows scroll: a small tonal pill. */
+private const val ACCOUNT_HEADING = "From your YouTube account"
+
+/** A day label that stays at the top while its rows scroll: a small tonal pill. [floating] over the rows, it is the pill alone, without the strip behind it. */
 @Composable
-internal fun DayLabel(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = Spacing.xs)) {
+internal fun DayLabel(text: String, modifier: Modifier = Modifier, floating: Boolean = false) {
+    Box(modifier.fillMaxWidth().then(if (floating) Modifier else Modifier.background(MaterialTheme.colorScheme.background)).padding(vertical = Spacing.xs)) {
         Text(
             text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
             modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = Spacing.md, vertical = Spacing.xs),
