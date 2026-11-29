@@ -24,6 +24,9 @@ data class WebClient(val clientName: String, val clientVersion: String, val hl: 
     }
 }
 
+/** The account's subscriptions; [complete] when the list was read to its end. */
+class SubscriptionList(val channels: List<SubscribedChannelInfo>, val complete: Boolean)
+
 /**
  * Account data and actions over youtubei, signed by an [AuthSession]. Returns parsed values; the JSON is navigated with
  * lenient path helpers, so a changed field loses that value rather than the call.
@@ -54,23 +57,29 @@ class InnertubeClient(
      * pages stop adding channels. NOT `FEsubscriptions`: for an account with no subscriptions that page shows ~120 SUGGESTED channels
      * (measured 2026-10-28), which would have been imported as if they were subscriptions.
      */
-    fun subscriptions(maxPages: Int = 40): List<SubscribedChannelInfo> {
+    fun subscriptions(maxPages: Int = 40): List<SubscribedChannelInfo> = subscriptionList(maxPages).channels
+
+    /** [subscriptions], with whether the list was read to its end: only then may a channel that is missing be taken as unfollowed. */
+    fun subscriptionList(maxPages: Int = 40): SubscriptionList {
         val out = LinkedHashMap<String, SubscribedChannelInfo>()
+        fun list(complete: Boolean) = SubscriptionList(out.values.toList(), complete)
         var page = browse("FEchannels", LISTING_PATIENCE)
         var stale = 0
         repeat(maxPages) {
             val before = out.size
-            InnertubeParsers.channels(page).forEach { out.putIfAbsent(it.channelId, it) }
+            val found = InnertubeParsers.channels(page)
+            found.forEach { out.putIfAbsent(it.channelId, it) }
             // An account with no subscriptions still gets a continuation token here, and following it answers HTTP 500 (measured).
-            if (out.isEmpty()) return emptyList()
+            if (out.isEmpty()) return list(true)
             // The page keeps offering a continuation after the real list has ended (it repeated the same channel 12 times): stop after two pages with nothing new.
             stale = if (out.size == before) stale + 1 else 0
-            if (stale >= 2) return out.values.toList()
-            val token = InnertubeParsers.continuationToken(page) ?: return out.values.toList()
-            // A server error on a later page keeps what was read: the callers only ever add, so a partial list is safe.
-            page = try { continuation(token, LISTING_PATIENCE) } catch (e: AuthFailure.Http) { if (e.code >= 500) return out.values.toList() else throw e }
+            // A page with no channels at all may be one in a shape that is not understood, so it does not prove the end.
+            if (stale >= 2) return list(found.isNotEmpty())
+            val token = InnertubeParsers.continuationToken(page) ?: return list(found.isNotEmpty())
+            // A server error on a later page keeps what was read: enough for adding, and marked as not the whole list.
+            page = try { continuation(token, LISTING_PATIENCE) } catch (e: AuthFailure.Http) { if (e.code >= 500) return list(false) else throw e }
         }
-        return out.values.toList()
+        return list(false)
     }
 
     // ---- writes (always CallKind.WRITE: the governor's write budget, spacing, breaker and audit apply) ----

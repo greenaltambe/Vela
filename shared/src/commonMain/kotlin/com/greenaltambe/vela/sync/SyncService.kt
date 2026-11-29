@@ -288,7 +288,7 @@ class SyncService(
         for (id in ids) {
             if (SyncKind.SUBSCRIPTIONS in cfg.kinds) { add(SubscriptionsDomain(db, now, id)); add(GroupsDomain(id) { SubscriptionGroups(store, id) }) }
             if (SyncKind.PLAYLISTS in cfg.kinds) { add(PlaylistsDomain(db, now, id)); add(SavedPlaylistsDomain(db, now, id)) }
-            if (SyncKind.HISTORY in cfg.kinds) { add(HistoryDomain(db, now, id)); add(SearchHistoryDomain(db, now, id)) }
+            if (SyncKind.HISTORY in cfg.kinds) { add(HistoryDomain(db, now, id)); add(ContinueRemovalsDomain(db, id)); add(SearchHistoryDomain(db, now, id)) }
         }
         if (SyncKind.BLOCKLIST in cfg.kinds) add(BlocklistDomain(blocklist))
         if (SyncKind.SETTINGS in cfg.kinds) add(SettingsDomain(db))

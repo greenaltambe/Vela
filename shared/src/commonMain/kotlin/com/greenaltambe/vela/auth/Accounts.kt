@@ -187,16 +187,19 @@ interface AccountLogin {
 }
 
 /** What a pull from the account changed. [failure] is set when nothing was changed because the pull failed. */
-data class SyncResult(val added: Int, val alreadyHad: Int, val failure: String? = null)
+data class SyncResult(val added: Int, val alreadyHad: Int, val failure: String? = null, val removed: Int = 0, /** Why channels asked to be removed were kept. */ val note: String? = null)
 
 /** Pulls the signed-in account's data into its local rows. Implemented in `:innertube-auth`. */
 interface AccountSync {
     /**
      * Subscriptions of the active Google account into its subscription table. Idempotent: running it twice adds nothing
-     * the second time. Local rows are never deleted (union), because deleting needs the write path to be authoritative.
-     * A failed pull leaves the existing rows untouched; a signed-out answer marks the account NEEDS_RELOGIN.
+     * the second time. A failed pull leaves the existing rows untouched; a signed-out answer marks the account NEEDS_RELOGIN.
+     *
+     * Rows are only deleted with [removeMissing], and then only those YouTube no longer lists, after a complete read; never one just subscribed or
+     * waiting to be sent, and not at all when that would take away more than half of many (a read that went wrong). [beforeRemoving] runs first
+     * when something is about to be removed; if it throws, nothing is removed.
      */
-    suspend fun pullSubscriptions(): SyncResult
+    suspend fun pullSubscriptions(removeMissing: Boolean = false, beforeRemoving: suspend () -> Unit = {}): SyncResult
 }
 
 /** The viewer's rating of a video. */

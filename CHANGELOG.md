@@ -5,6 +5,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Videos removed from Continue watching stay removed on your other devices too, with Sync's "Watch and search history".
+- "Sync from your account" can also remove channels you no longer follow on YouTube ("Also remove unfollowed channels", off unless you switch it on). A backup is made first, and nothing is removed if the list from YouTube looks incomplete.
+
 ### Changed
 - The start-up animation is about half as long: about a second when the app is ready, about two at most.
 - Desktop uses less memory: video is decoded with at most six threads, and on Linux memory that has been freed is handed back to the system after a video is closed and every few minutes.
@@ -15,6 +19,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Blocking a channel also takes its newest Shorts out of the Shorts rows already on Home.
 - Incognito: Home no longer shows "Continue watching", "New from your subscriptions" or their Shorts; a card says so, with Search and Explore.
 - A video could stop after about a minute: one of Vela's sources gave addresses YouTube cuts off, and they were used all the same. Vela now checks them first and goes on to the next source.
+- Adding many videos to a synced playlist: when YouTube refused part of them, the ones it had already taken were removed here too until the next sync, and could be sent twice.
 - Android: a waiting playlist change could be sent twice, adding a video twice on YouTube.
 - A synced playlist deleted while the hourly limit was reached came back at the next sync and stayed.
 - Incognito: scheduled playlist sync, the history read, waiting playlist changes, background downloads and the background feed check no longer use your account while it is on.

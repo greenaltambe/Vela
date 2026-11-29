@@ -30,6 +30,21 @@ class SyncServiceTest {
         }
     }
 
+    @Test fun aRemovalFromContinueWatchingReachesTheOtherDeviceAndSoDoesItsUndo() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        SqlDelightWatchHistoryRepository(a.db).begin(LOCAL_ACCOUNT, "v", "UC", "T", at, 60_000, 600_000, 1)
+        a.service.syncNow(); b.service.syncNow()
+        fun shelf(d: Device) = HistoryLibrary(d.db).continueWatching().map { it.videoId }
+        assertEquals(listOf("v"), shelf(b))
+
+        HistoryLibrary(a.db).dismissContinue("v"); a.service.syncNow(); b.service.syncNow()
+        assertEquals(emptyList(), shelf(b))
+        assertEquals(1, HistoryLibrary(b.db).recent().size, "the history itself stays")
+
+        HistoryLibrary(b.db).restoreContinue("v"); b.service.syncNow(); a.service.syncNow()
+        assertEquals(listOf("v"), shelf(a)); assertEquals(listOf("v"), shelf(b))
+    }
+
     @Test fun twoRealDevicesConvergeThroughAnEncryptedFolder() = runTest {
         val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "aaaa bbbb cccc dddd")
         SubscriptionRepository(a.db).subscribe("UC1", "One", null, at)

@@ -192,6 +192,25 @@ class HistoryDomain(private val db: VelaDatabase, private val now: () -> Instant
     }
 }
 
+/**
+ * Videos removed from Continue watching: one record per video, holding the time of the watch it was removed at, so a newer watch brings it back on every
+ * device alike. Taking the removal back (Undo, or deleting the video from the history) removes the record everywhere.
+ */
+class ContinueRemovalsDomain(private val db: VelaDatabase, private val accountId: String = LOCAL_ACCOUNT) : SyncDomain {
+    override val prefix = scopePrefix(accountId) + "cwd/"
+    private val q get() = db.continueDismissedQueries
+
+    override fun read(): Map<String, String> = q.selectForAccount(accountId).executeAsList().associate { "$prefix${esc(it.videoId)}" to it.dismissedAt.toString() }
+
+    override fun apply(changes: Map<String, String?>) {
+        for ((k, v) in changes) {
+            val id = unesc(k.removePrefix(prefix))
+            val at = v?.toLongOrNull()
+            if (v == null) q.deleteForVideo(accountId, id) else if (at != null) q.upsert(accountId, id, at)
+        }
+    }
+}
+
 /** Recent searches: one record per query, timestamped by when it was searched, so a later search wins over an older delete and a delete wins over an older search. */
 class SearchHistoryDomain(private val db: VelaDatabase, private val now: () -> Instant, private val accountId: String = LOCAL_ACCOUNT) : SyncDomain {
     override val prefix = scopePrefix(accountId) + "srch/"

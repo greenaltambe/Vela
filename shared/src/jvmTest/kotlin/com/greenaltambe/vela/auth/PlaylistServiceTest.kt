@@ -61,6 +61,42 @@ class PlaylistServiceTest {
     private fun repo(id: String) = PlaylistRepository(db, id)
     private fun ids(repo: PlaylistRepository, list: Long) = repo.items(list).map { it.videoId }
 
+    @Test fun aRefusedLaterBatchTakesBackOnlyWhatYouTubeDidNotGet() = runBlocking<Unit> {
+        val g = google("UC1"); val remote = Remote()
+        val id = service(remote).create("Mine", synced = true).id!!
+        var batches = 0
+        val flaky = object : AccountActions by remote {
+            override suspend fun addManyToPlaylist(playlistId: String, videoIds: List<String>): ActionResult =
+                if (++batches == 2) ActionResult.Failed("refused") else remote.addManyToPlaylist(playlistId, videoIds)
+            override suspend fun addToPlaylist(playlistId: String, videoId: String): ActionResult = ActionResult.Failed("refused")
+        }
+        val svc = PlaylistService(db, accounts, flaky, remote)
+        val r = svc.add(id, (1..60).map { v("v$it") })
+        assertFalse(r.ok); assertEquals("50 added; 10 could not be: refused", r.message)
+        assertEquals((1..50).map { "v$it" }, ids(repo(g.id), id)); assertEquals(ids(repo(g.id), id), remote.lists["PLnew1"]!!.toList())
+        assertEquals(0, svc.waitingChanges())
+    }
+
+    @Test fun sentOneByOneWhatWasTakenStaysAndIsNotSentAgain() = runBlocking<Unit> {
+        val g = google("UC1"); val remote = Remote().also { it.batchRefused = true }
+        val id = service(remote).create("Mine", synced = true).id!!
+        var answer: ActionResult = ActionResult.Failed("refused")
+        val flaky = object : AccountActions by remote {
+            override suspend fun addToPlaylist(playlistId: String, videoId: String): ActionResult = if (videoId == "b") answer else remote.addToPlaylist(playlistId, videoId)
+        }
+        val svc = PlaylistService(db, accounts, flaky, remote)
+        val r = svc.add(id, listOf(v("a"), v("b"), v("c")))
+        assertFalse(r.ok); assertEquals("1 added; 2 could not be: refused", r.message)
+        assertEquals(listOf("a"), ids(repo(g.id), id)); assertEquals(0, svc.waitingChanges())
+        // The hourly limit in the middle: the one taken is not sent a second time later.
+        answer = ActionResult.Queued("limit")
+        assertTrue(svc.add(id, listOf(v("d"), v("b"), v("c"))).pending)
+        answer = ActionResult.Ok
+        remote.calls.clear(); service(remote).drain()
+        assertTrue(remote.calls.none { it.endsWith(" d") }, remote.calls.toString())
+        assertEquals(0, svc.waitingChanges())
+    }
+
     @Test fun twoServicesNeverSendTheSameWaitingChangeTwice() = runBlocking<Unit> {
         google("UC1"); val remote = Remote(); val app = service(remote)
         val id = app.create("Mine", synced = true).id!!

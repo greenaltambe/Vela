@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 198, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 201, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T39` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T40` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -14,7 +14,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 | ID | Section | Item |
 |---|---|---|
-| T01 | Next | Release 0.6.1-beta.8 |
 | T02 | To confirm | In-app update: release over release |
 | T03 | To confirm | Player error screen on the phone |
 | T04 | To confirm | `/` on the search results page |
@@ -23,26 +22,17 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T21 | To confirm | The "Most hyped" group on Home |
 | T24 | To confirm | Unfinished videos stay on Continue watching |
 | T26 | To confirm | One "finished" rule for the shelf and resume |
+| T28 | To confirm | Removals from Continue watching sync |
+| T30 | To confirm | "Sync from your account" can remove channels |
+| T39 | To confirm | A refused large addition keeps what YouTube took |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
 | T33 | Fix | Desktop packages of different betas have the same package version |
-| T28 | Feature | Sync removals from Continue watching |
-| T30 | Feature | "Sync from your account" can also remove channels |
 | T08 | Investigate | Playlist sync with YouTube |
-| T09 | Investigate | Lifetime of Home chip tokens |
-| T10 | Investigate | PO tokens |
 | T11 | Feature | Local rule feeds |
 | T12 | Feature | Create, rename and delete YouTube custom feeds |
 | T13 | Feature | Incognito extras |
 | T14 | Feature | Prank mode |
-
-## Next
-
-### T01 · Release 0.6.1-beta.8
-- **What:** the version and `CHANGELOG.md` are prepared (not yet committed or tagged): incognito, in-app updates, channel search in groups, description links and icons, Continue watching, progress colour, subscriptions reaching YouTube, and the playback and error-screen fixes.
-- **Notes:** the owner commits, tags and pushes (`docs/RELEASING.md`). Copies up to 0.6.1-beta.7 have no update check, so the first update offered in-app will be the release after this one.
-  The APK must be signed with the same key as before.
-- **Refs:** reports 171, 174-180, 184, 186, 188.
 
 ## To confirm (built, not reported as tested)
 
@@ -93,6 +83,21 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** only the playlist run is tested. A desktop incognito tab does not pause the app's jobs.
 - **Refs:** reports 196, 197.
 
+### T28 · Removals from Continue watching sync
+- **What:** remove a video on one device, sync both: gone on the other; Undo travels too.
+- **Notes:** tested with a local folder. Backups do not carry removals.
+- **Refs:** report 199.
+
+### T30 · "Sync from your account" can remove channels
+- **What:** with "Also remove unfollowed channels" on, a channel unfollowed on YouTube goes at the next sync, after a backup. Off, nothing goes.
+- **Notes:** tested with a fake account only; try it with a test channel first.
+- **Refs:** report 199.
+
+### T39 · A refused large addition keeps what YouTube took
+- **What:** adding videos to a synced playlist still works, with none missing or doubled on youtube.com.
+- **Notes:** the fault and the fix were run against a fake account only.
+- **Refs:** report 200.
+
 ## Fixes
 
 ### T33 · Desktop packages of different betas have the same package version
@@ -105,29 +110,10 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 
 ### T08 · Playlist sync with YouTube
 - **What:** find out whether sync still misbehaves: reproduce and measure first, then decide what to fix. No scope is defined.
-- **Notes:** two faults found, reproduced and fixed (T35, T36). Not yet looked at: partly sent large additions, and a just-added video missing from the next read.
+- **Notes:** two faults found, reproduced and fixed (T35, T36); partly sent large additions were fixed (T39). Still open: whether YouTube's list can lag behind a just-added video, which would take it out here until a later sync (possible from the code, never seen).
 - **Refs:** task 84; reports 164-168, 196.
 
-### T09 · Lifetime of Home chip tokens
-- **What:** follow a chip's token after 10 and 30 minutes and record whether it still works.
-- **Notes:** unmeasured. Today a refused token makes Home fetch fresh chips and retry once.
-
-### T10 · PO tokens
-- **What:** decide whether Vela needs proof-of-origin tokens, and how it would get them.
-- **Notes:** investigated (report 196): for some videos the direct clients need one beyond the start of a stream (handled, T37); the account source uses HLS and the embedded client, which the yt-dlp guide says need none for now. Suggested: do not build tokens yet.
-- **Refs:** reports 65, 174, 196.
-
 ## Features
-
-### T30 · "Sync from your account" can also remove channels
-- **What:** a channel unsubscribed on YouTube stays in Vela. Add a setting, off by default, to remove such channels when syncing.
-- **Notes:** removing also loses the channel's notification level and group membership; an empty or partial answer from YouTube must never remove anything.
-- **Refs:** reports 185, 186.
-
-### T28 · Sync removals from Continue watching
-- **What:** watch history syncs between devices, removals do not, so a video removed on one device stays on the others.
-- **Notes:** left out on purpose in report 121. Needs a sync record for removals; backups do not carry them either.
-- **Refs:** reports 121, 183.
 
 ### T11 · Local rule feeds
 - **What:** a named feed made of rules, shown as a chip on Home: search words, channels to include or exclude, duration range, live only, age range, hide watched. Create, edit, reorder and delete in a sheet, with "+" at the end of the chip row.

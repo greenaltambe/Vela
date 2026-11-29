@@ -174,6 +174,41 @@ class SyncTest {
         assertEquals(first.added + 1, repo.all().size)
     }
 
+    @Test fun withRemovalAskedForOnlyChannelsNoLongerFollowedGo() = runBlocking {
+        val repo = com.greenaltambe.vela.data.SubscriptionRepository(db, g.id)
+        val long = Instant.fromEpochSeconds(1)
+        repo.subscribe("UCgone", "Unfollowed on YouTube", null, long)
+        repo.subscribe("UCjust", "Just subscribed", null, FixedClock().at)
+        repo.subscribe("UCwaiting", "Waiting to be sent", null, long)
+        repo.subscribe("@handle", "No real id", null, long)
+        val waiting = com.greenaltambe.vela.auth.DbPendingWrites(db)
+        waiting.put(com.greenaltambe.vela.auth.PendingWrite(g.id, "sub:UCwaiting", "1", 1))
+        var asked = 0
+        val r = sync(feed).pullSubscriptions(removeMissing = true) { asked++ }
+        assertEquals(1, r.removed, r.note); assertEquals(1, asked, "a safety copy first")
+        assertTrue(!repo.isSubscribed("UCgone"))
+        for (kept in listOf("UCjust", "UCwaiting", "@handle")) assertTrue(repo.isSubscribed(kept), kept)
+        assertEquals(0, sync(feed).pullSubscriptions(removeMissing = true) { asked++ }.removed); assertEquals(1, asked)
+    }
+
+    @Test fun nothingIsRemovedWhenItLooksWrongOrTheBackupFails() = runBlocking {
+        val repo = com.greenaltambe.vela.data.SubscriptionRepository(db, g.id)
+        repo.subscribe("UCgone", "Gone", null, Instant.fromEpochSeconds(1))
+        val refused = sync(feed).pullSubscriptions(removeMissing = true) { error("disk full") }
+        assertEquals(0, refused.removed); assertTrue("backup" in refused.note!!); assertTrue(repo.isSubscribed("UCgone"))
+        // The first page, then the server fails: a part of the list proves nothing.
+        var pages = 0
+        val first = """{"items":[{"channelRenderer":{"channelId":"UCfirst","title":{"simpleText":"First"}}},{"continuationCommand":{"token":"next"}}]}"""
+        val cut = FakeTransport { _, _, _, _ -> if (pages++ == 0) ok(first) else RawResponse(500, "", emptyMap(), "") }
+        val part = sync(cut).pullSubscriptions(removeMissing = true)
+        assertEquals(0, part.removed); assertTrue("not read to its end" in part.note!!, part.note)
+        // Far more here than YouTube lists.
+        repeat(200) { repo.subscribe("UCmany$it", "Many $it", null, Instant.fromEpochSeconds(1)) }
+        val many = sync(feed).pullSubscriptions(removeMissing = true)
+        assertEquals(0, many.removed); assertTrue("did not load" in many.note!!, many.note)
+        assertTrue(repo.isSubscribed("UCmany5"))
+    }
+
     @Test fun otherAccountsRowsAreUntouched() = runBlocking {
         val local = com.greenaltambe.vela.data.SubscriptionRepository(db)
         sync(feed).pullSubscriptions()
