@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.listHeading
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -175,8 +176,11 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
         removal.remove(ids, if (ids.size == 1) "Download deleted" else "${ids.size} downloads deleted") { ids.forEach { manager.remove(it) } }
     }
 
+    val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
+    val groups = listOf("Downloading" to running, "Waiting" to queued, "Saved" to done)
     com.greenaltambe.vela.ui.components.LibraryScaffold(
         "Downloads", modifier, subtitle = subtitle, onBack = { navigator.back() }, listTag = "downloads.list",
+        headingOf = { key -> groups.firstOrNull { (_, rows) -> rows.any { "d-${it.id}" == key } }?.first },
         menu = buildList {
             add(com.greenaltambe.vela.ui.components.PageAction("Download settings", "downloads.openSettings") { navigator.push(Route.SettingsPage("downloads")) })
             add(com.greenaltambe.vela.ui.components.PageAction("Automatic downloads", "downloads.rules") { navigator.push(Route.DownloadRules) })
@@ -213,9 +217,9 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
             }
         }
         if (visible.isEmpty()) item(key = "empty") { EmptyState("Nothing downloaded yet. Use Download on a video page or in its ⋮ menu.") }
-        listOf("Downloading" to running, "Waiting" to queued, "Saved" to done).forEach { (label, rows) ->
+        groups.forEach { (label, rows) ->
             if (rows.isNotEmpty()) {
-                stickyHeader(key = "group-$label", contentType = "day") { DayLabel(label) }
+                listHeading("group-$label", underBar) { DayLabel(label) }
                 items(rows, key = { "d-${it.id}" }, contentType = { "download" }) { item ->
                     DownloadRow(services, navigator, item, item.id in selected, selected.isNotEmpty(), { toggle(item.id) }, onDelete = { delete(listOf(item.id)) })
                 }

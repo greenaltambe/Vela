@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 217, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 218, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T48` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T49` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -34,7 +34,8 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T44 | To confirm | Hiding Home |
 | T46 | To confirm | Translucent bars on all list pages |
 | T47 | To confirm | Translucent channel top bar and tabs |
-| T45 | Ideas | Translucent top bars on more pages |
+| T48 | To confirm | Translucent page headers |
+| T45 | Ideas | Translucent desktop top bar |
 
 ## To confirm (built, not reported as tested)
 
@@ -135,9 +136,14 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** tested in the desktop harness only. A drag starting on the pinned tabs does not scroll the page.
 - **Refs:** report 217.
 
+### T48 · Translucent page headers
+- **What:** with "Translucent bars" on, History, playlists, Downloads, Search and Settings pages blur under their headers; headings and collapsing titles behave; scrolling stays smooth.
+- **Notes:** tested in the desktop harness only.
+- **Refs:** report 218.
+
 ## Ideas
 
-### T45 · Translucent top bars on more pages
-- **What:** step 4, History, playlist and Downloads headers, the search field, Settings' title; step 5, the desktop top bar.
-- **Notes:** from reading the code; not tried. The owner wants them one step at a time, testing and committing in between.
-- **Refs:** reports 215, 216, 217.
+### T45 · Translucent desktop top bar
+- **What:** step 5, the last: the page scrolls under the desktop window's top bar.
+- **Notes:** the window layout has to put the page under the bar; the side bar stays solid. The owner takes the steps one at a time.
+- **Refs:** reports 215, 218.

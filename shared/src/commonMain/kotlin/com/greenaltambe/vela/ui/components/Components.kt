@@ -369,6 +369,7 @@ fun VelaTopBar(
             modifier = modifier.testTag("topbar"),
             navigationIcon = { if (back != null) IconButton(onClick = back, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
             actions = { actions() },
+            colors = colors,
             scrollBehavior = scrollBehavior,
         )
         return

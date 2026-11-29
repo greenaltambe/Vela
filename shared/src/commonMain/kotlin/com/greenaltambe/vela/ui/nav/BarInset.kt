@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
  */
 val LocalBarInset = compositionLocalOf<Dp> { 0.dp }
 
+/** Whether the viewer asked for translucent bars (provided by the shell): what a page with a header of its own goes by. */
+val LocalTranslucentBars = compositionLocalOf { false }
+
 /**
  * The same at the top: the room a see-through top bar (and, on Home, the chip row under it) covers at the top of a page. Zero when the top bar is solid.
  */

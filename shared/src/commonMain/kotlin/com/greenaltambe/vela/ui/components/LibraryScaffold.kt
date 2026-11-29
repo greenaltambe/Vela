@@ -2,6 +2,10 @@
 
 package com.greenaltambe.vela.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
@@ -68,15 +72,19 @@ fun LibraryScaffold(
     state: LazyListState = rememberLazyListState(),
     /** A column of its own to the left of the list (a playlist's header on a wide window). */
     side: (@Composable () -> Unit)? = null,
+    /** For a list with [listHeading]s: which heading the row with this key belongs under. Shown below a translucent bar once that heading has scrolled away. */
+    headingOf: ((Any) -> String?)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     PlatformBackHandler(enabled = selectionCount > 0, onBack = onClearSelection)
-    Column(modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection)) {
+    val bar: @Composable (Boolean) -> Unit = { translucent ->
         // One bar for both states, so choosing a row does not change the bar's height and nothing under it jumps: the title, the back button and the
         // actions cross-fade between "History" and "2 selected".
         val selecting = selectionCount > 0
+        val clear = androidx.compose.ui.graphics.Color.Transparent
         MediumFlexibleTopAppBar(
+            colors = if (translucent) TopAppBarDefaults.topAppBarColors(containerColor = clear, scrolledContainerColor = clear) else TopAppBarDefaults.topAppBarColors(),
             title = {
                 androidx.compose.animation.AnimatedContent(selecting, transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "barTitle") { sel ->
                     Text(if (sel) "$selectionCount selected" else title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(if (sel) "library.selectionTitle" else "library.title"))
@@ -111,6 +119,8 @@ fun LibraryScaffold(
             },
             scrollBehavior = behavior,
         )
+    }
+    OwnBarPage(modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection), bar = { bar(it) }) { place ->
         val list: @Composable (Modifier) -> Unit = { listModifier ->
             LazyColumn(
                 listModifier.testTag(listTag), state = state,
@@ -118,16 +128,37 @@ fun LibraryScaffold(
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs), content = content,
             )
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(place, contentAlignment = Alignment.TopCenter) {
             if (side == null) list(Modifier.widthIn(max = 1040.dp).fillMaxSize())
             else Row(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.width(PLAYLIST_HEADER_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = Spacing.gutter, top = Spacing.sm, bottom = 96.dp + com.greenaltambe.vela.ui.nav.LocalBarInset.current).testTag("playlist.side"),
+                    Modifier.width(PLAYLIST_HEADER_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = Spacing.gutter, top = Spacing.sm + com.greenaltambe.vela.ui.nav.LocalTopBarInset.current, bottom = 96.dp + com.greenaltambe.vela.ui.nav.LocalBarInset.current).testTag("playlist.side"),
                 ) { side() }
                 list(Modifier.weight(1f).fillMaxHeight())
             }
+            if (headingOf != null && com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current) FloatingHeading(state, headingOf)
         }
     }
+}
+
+/** The heading of the rows now passing under the bar, floating just below it; hidden while a heading of the list itself is there. */
+@Composable
+private fun BoxScope.FloatingHeading(state: LazyListState, headingOf: (Any) -> String?) {
+    val top = com.greenaltambe.vela.ui.nav.LocalTopBarInset.current
+    val density = LocalDensity.current
+    val topPx = with(density) { top.roundToPx() }
+    val heightPx = with(density) { 40.dp.roundToPx() }
+    val of by rememberUpdatedState(headingOf)
+    val heading by remember(state, topPx, heightPx) {
+        derivedStateOf {
+            val info = state.layoutInfo
+            // Where a row is on the screen: its offset counts from below the list's top padding.
+            val rows = info.visibleItemsInfo.map { it to it.offset + info.beforeContentPadding }
+            if (rows.any { (row, y) -> row.contentType == HEADING && y + row.size / 2 >= topPx && y < topPx + heightPx }) null
+            else rows.firstOrNull { (row, y) -> y + row.size > topPx + heightPx / 2 }?.let { (row, _) -> of(row.key) }
+        }
+    }
+    heading?.let { com.greenaltambe.vela.ui.screens.DayLabel(it, Modifier.align(Alignment.TopCenter).widthIn(max = 1040.dp).padding(top = top).padding(horizontal = Spacing.gutter).testTag("list.heading"), floating = true) }
 }
 
 /**

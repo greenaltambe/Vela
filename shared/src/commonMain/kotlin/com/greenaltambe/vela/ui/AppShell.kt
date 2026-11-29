@@ -537,6 +537,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             com.greenaltambe.vela.ui.nav.LocalBarInset provides (if (selfPadded) bottomInset else 0.dp),
                             com.greenaltambe.vela.ui.nav.LocalTopBarInset provides (if (selfPadded) topInset else 0.dp),
                             com.greenaltambe.vela.ui.nav.LocalTopExtras provides topExtras,
+                            com.greenaltambe.vela.ui.nav.LocalTranslucentBars provides nav.translucentBar,
                         ) {
                             androidx.compose.runtime.key(activeAccount.id, navigator.pageRefresh) {
                                 AnimatedDestination(services, navigator, uiRoute, Modifier.fillMaxSize().padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))

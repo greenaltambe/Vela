@@ -45,9 +45,11 @@ fun SettingsScaffold(
     content: LazyListScope.() -> Unit,
 ) {
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Column(modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection)) {
-        VelaTopBar(title, onBack = onBack, actions = actions, large = true, scrollBehavior = behavior)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    com.greenaltambe.vela.ui.components.OwnBarPage(
+        modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
+        bar = { translucent -> VelaTopBar(title, onBack = onBack, actions = actions, large = true, scrollBehavior = behavior, translucent = translucent) },
+    ) { place ->
+        Box(place, contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = 1000.dp).fillMaxSize().testTag(listTag), state = state, contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), content = content,

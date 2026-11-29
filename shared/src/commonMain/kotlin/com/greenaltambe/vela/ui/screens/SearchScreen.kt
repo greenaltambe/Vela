@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.OwnBarPage
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.extractor.map
 import com.greenaltambe.vela.ui.theme.AppIcons
@@ -237,7 +238,10 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
         confirmButton = { androidx.compose.material3.TextButton({ services.syncService.markIntentionalDelete(); services.searchHistory.clear(); historyRevision++; confirmClearSearches = false }, Modifier.testTag("search.clearHistory.confirm")) { Text("Clear") } },
         dismissButton = { androidx.compose.material3.TextButton({ confirmClearSearches = false }) { Text("Cancel") } },
     )
-    Column(modifier.fillMaxSize()) {
+    // What is showing under the field: the suggestions while typing, the recent searches while nothing is searched, or the results.
+    val typing = suggestions.isNotEmpty() && text.trim() != query
+    // The header: back, the field and the filters; over results also the kinds and what was hidden.
+    OwnBarPage(modifier.fillMaxSize(), bar = {
         val tuneVisible = query.isNotBlank() && type != SearchType.CHANNELS && type != SearchType.PLAYLISTS
         if (desktop && query.isNotBlank()) {
             // A results page: the top bar's pill shows what was searched (and opens the typing view); here only back and the filters.
@@ -262,74 +266,81 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             }
             if (tuneVisible) FilterTuneButton(!filters.isDefault) { sheet = true }
         }
-        if (suggestions.isNotEmpty() && text.trim() != query) {
-            LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax).align(Alignment.CenterHorizontally) else Modifier).fillMaxSize().testTag("search.suggestions"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                itemsIndexed(suggestions, key = { _, it -> it }) { i, q ->
-                    SearchTextRow(q, AppIcons.search, i, suggestions.size, onClick = { submit(q) }) {
-                        // The arrow copies the suggestion into the field to keep typing after it, without searching.
-                        IconButton(onClick = { text = "$q " }, modifier = Modifier.testTag("search.suggestion.fill")) { Icon(AppIcons.arrowUp, "Use \"$q\" in the search field", Modifier.graphicsLayer { rotationZ = -45f }) }
-                    }
-                }
-            }
-        } else if (query.isBlank()) {
-            // The start page: only while nothing is typed. Typing hides it, leaving the field and its suggestions.
-            if (text.isBlank()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { SearchStart(navigator, history, onFill = { text = "$it " }, onRemove = { services.searchHistory.remove(it); historyRevision++ }, onClear = { if (services.syncService.config.value.isSetUp && com.greenaltambe.vela.sync.SyncKind.HISTORY in services.syncService.config.value.kinds) confirmClearSearches = true else { services.searchHistory.clear(); historyRevision++ } }) }
-        } else {
+        if (!typing && query.isNotBlank()) {
             SearchTypeChips(type, types, { type = it }, Modifier.padding(bottom = Spacing.sm))
-            when (type) {
-                SearchType.CHANNELS -> SearchKindList(channelFeed, "search.channels.list", { moreChannels(true) }) { c ->
-                    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { navigator.push(Route.Channel(c.id, c.name)) }.padding(Spacing.md).testTag("search.channel"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        com.greenaltambe.vela.ui.components.Avatar(c.name, size = 64.dp, url = c.avatarUrl)
-                        Column(Modifier.weight(1f)) {
-                            Text(c.name.colorEmoji(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            com.greenaltambe.vela.ui.components.formatCount(c.subscriberCount)?.let { Text("$it subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            if (c.description.isNotBlank()) Text(c.description.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (type != SearchType.CHANNELS && type != SearchType.PLAYLISTS && type != SearchType.SHORTS) {
+                // Never an unexplained empty list: say when Settings > Feed rules (minimum length, hide watched, keywords) hid results.
+                (results.items.size - shownAll.size).takeIf { it > 0 }?.let { Text("$it result${if (it == 1) "" else "s"} hidden by your filters or blocklist.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.gutter).testTag("search.hiddenByFeed")) }
+                if (!filters.isDefault && shown.isEmpty() && shownAll.isNotEmpty()) Text("Nothing in the ${shownAll.size} loaded results matches. Filters apply to loaded results; load more or relax them.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.gutter).testTag("search.filterEmpty"))
+            }
+        }
+    }) { place ->
+        Box(place, contentAlignment = Alignment.TopCenter) {
+            if (typing) {
+                LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.suggestions"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    itemsIndexed(suggestions, key = { _, it -> it }) { i, q ->
+                        SearchTextRow(q, AppIcons.search, i, suggestions.size, onClick = { submit(q) }) {
+                            // The arrow copies the suggestion into the field to keep typing after it, without searching.
+                            IconButton(onClick = { text = "$q " }, modifier = Modifier.testTag("search.suggestion.fill")) { Icon(AppIcons.arrowUp, "Use \"$q\" in the search field", Modifier.graphicsLayer { rotationZ = -45f }) }
                         }
                     }
                 }
-                SearchType.PLAYLISTS -> SearchKindList(playlistFeed, "search.playlists.list", { morePlaylists(true) }) { p -> PlaylistRow(p) { navigator.push(Route.ChannelPlaylist(p.id, p.title)) } }
-                SearchType.SHORTS -> if (view.isEmpty()) SearchKindList(shortsFeed, "search.shorts.list", { moreShorts(true) }) { }
-                    else ShortsGrid(view, onOpen = { v -> navigator.push(Route.Video(v)) }, onEndReached = { if (shortsFeed.next != null) moreShorts(true) })
-                else -> {
-                    // Never an unexplained empty list: say when Settings > Feed rules (minimum length, hide watched, keywords) hid results.
-                    (results.items.size - shownAll.size).takeIf { it > 0 }?.let { Text("$it result${if (it == 1) "" else "s"} hidden by your filters or blocklist.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.gutter).testTag("search.hiddenByFeed")) }
-                    if (!filters.isDefault && shown.isEmpty() && shownAll.isNotEmpty()) Text("Nothing in the ${shownAll.size} loaded results matches. Filters apply to loaded results; load more or relax them.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.gutter).testTag("search.filterEmpty"))
-                    val isAll = type == SearchType.ALL
-                    val mainVideos = remember(view, isAll) { if (isAll) view.filter { !it.isShort } else view }
-                    val top = remember(query, channelFeed.items, isAll) { if (isAll) com.greenaltambe.vela.search.topChannel(query, channelFeed.items) else null }
-                    val latest = remember(top, mainVideos) { top?.let { com.greenaltambe.vela.search.latestFrom(it, mainVideos) } }
-                    val shortsPool = shortsFeed.items
-                    val slots = remember(mainVideos.size, shortsPool.size, isAll) { if (isAll) com.greenaltambe.vela.search.planShortsSlots(mainVideos.size, shortsPool.size) else emptyList() }
-                    val otherChannels = remember(channelFeed.items, top, isAll) { if (isAll) channelFeed.items.filter { it.id != top?.id }.take(12) else emptyList() }
-                    val injections = remember(slots, otherChannels, shortsPool, mainVideos.size) {
-                        val list = ArrayList<Injection>()
-                        slots.forEach { sl -> list += Injection(sl.afterVideos, "shorts-${sl.from}", "shorts") {
-                            com.greenaltambe.vela.ui.components.ShortsCarousel("Shorts", shortsPool.subList(sl.from, sl.to), tag = "search.shorts", onSeeAll = { type = SearchType.SHORTS }, onOpen = { v -> navigator.push(Route.Video(v)) })
-                        } }
-                        if (otherChannels.size >= 2 && mainVideos.size > 6) list += Injection(6, "channels", "channels") {
-                            com.greenaltambe.vela.ui.components.ChannelCarousel("Channels", otherChannels.map { com.greenaltambe.vela.data.SubscribedChannel(it.id, it.name, it.avatarUrl, kotlin.time.Instant.fromEpochMilliseconds(0)) }, tag = "search.channelShelf", seeAllLabel = "See all", onSeeAll = { type = SearchType.CHANNELS }, onOpen = { c -> navigator.push(Route.Channel(c.channelId, c.name)) })
-                        }
-                        list
-                    }
-                    var topSubscribed by remember(top?.id) { mutableStateOf(top?.let { services.subscriptions.isSubscribed(it.id) } ?: false) }
-                    val changeSubscription = rememberSubscriptionChange(services)
-                    VideoCollection(
-                        services, navigator, mainVideos, if (mainVideos.isEmpty() && type != SearchType.ALL && state == ListState.Ready && !searching) ListState.Empty("Nothing here for \"$query\".") else state,
-                        grid = true, testTag = "search.list", scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
-                        // The channel card arrives after the first videos; the list jumps back up so it is not left above the view.
-                        scrollToTopKey = top?.id,
-                        header = if (top != null) ({
-                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                                TopChannelCard(top, topSubscribed, onSubscribe = {
-                                    changeSubscription(top.id, top.name, top.avatarUrl, !topSubscribed) { topSubscribed = it }
-                                }, onOpen = { navigator.push(Route.Channel(top.id, top.name)) }, bell = { ChannelBell(services, top.id) })
-                                if (latest != null) com.greenaltambe.vela.ui.components.VideoCarousel("From ${top.name}", latest, tag = "search.latest", showChannelAvatar = false, onOpen = { v -> navigator.push(Route.Video(v)) })
+            } else if (query.isBlank()) {
+                // The start page: only while nothing is typed. Typing hides it, leaving the field and its suggestions.
+                if (text.isBlank()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { SearchStart(navigator, history, onFill = { text = "$it " }, onRemove = { services.searchHistory.remove(it); historyRevision++ }, onClear = { if (services.syncService.config.value.isSetUp && com.greenaltambe.vela.sync.SyncKind.HISTORY in services.syncService.config.value.kinds) confirmClearSearches = true else { services.searchHistory.clear(); historyRevision++ } }) }
+            } else {
+                when (type) {
+                    SearchType.CHANNELS -> SearchKindList(channelFeed, "search.channels.list", { moreChannels(true) }) { c ->
+                        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { navigator.push(Route.Channel(c.id, c.name)) }.padding(Spacing.md).testTag("search.channel"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                            com.greenaltambe.vela.ui.components.Avatar(c.name, size = 64.dp, url = c.avatarUrl)
+                            Column(Modifier.weight(1f)) {
+                                Text(c.name.colorEmoji(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                com.greenaltambe.vela.ui.components.formatCount(c.subscriberCount)?.let { Text("$it subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                if (c.description.isNotBlank()) Text(c.description.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }) else null,
-                        // More arrives by itself a few cards before the end; while it does, a placeholder card closes the list.
-                        onEndReached = { if (results.continuation != null && !loading && state == ListState.Ready) load(more = true) },
-                        footer = if (results.continuation != null) ({ SkeletonCard(vertical = true, fullBleed = true, modifier = Modifier.testTag("search.more")) }) else null,
-                    )
+                        }
+                    }
+                    SearchType.PLAYLISTS -> SearchKindList(playlistFeed, "search.playlists.list", { morePlaylists(true) }) { p -> PlaylistRow(p) { navigator.push(Route.ChannelPlaylist(p.id, p.title)) } }
+                    SearchType.SHORTS -> if (view.isEmpty()) SearchKindList(shortsFeed, "search.shorts.list", { moreShorts(true) }) { }
+                        else ShortsGrid(view, onOpen = { v -> navigator.push(Route.Video(v)) }, onEndReached = { if (shortsFeed.next != null) moreShorts(true) })
+                    else -> {
+                        val isAll = type == SearchType.ALL
+                        val mainVideos = remember(view, isAll) { if (isAll) view.filter { !it.isShort } else view }
+                        val top = remember(query, channelFeed.items, isAll) { if (isAll) com.greenaltambe.vela.search.topChannel(query, channelFeed.items) else null }
+                        val latest = remember(top, mainVideos) { top?.let { com.greenaltambe.vela.search.latestFrom(it, mainVideos) } }
+                        val shortsPool = shortsFeed.items
+                        val slots = remember(mainVideos.size, shortsPool.size, isAll) { if (isAll) com.greenaltambe.vela.search.planShortsSlots(mainVideos.size, shortsPool.size) else emptyList() }
+                        val otherChannels = remember(channelFeed.items, top, isAll) { if (isAll) channelFeed.items.filter { it.id != top?.id }.take(12) else emptyList() }
+                        val injections = remember(slots, otherChannels, shortsPool, mainVideos.size) {
+                            val list = ArrayList<Injection>()
+                            slots.forEach { sl -> list += Injection(sl.afterVideos, "shorts-${sl.from}", "shorts") {
+                                com.greenaltambe.vela.ui.components.ShortsCarousel("Shorts", shortsPool.subList(sl.from, sl.to), tag = "search.shorts", onSeeAll = { type = SearchType.SHORTS }, onOpen = { v -> navigator.push(Route.Video(v)) })
+                            } }
+                            if (otherChannels.size >= 2 && mainVideos.size > 6) list += Injection(6, "channels", "channels") {
+                                com.greenaltambe.vela.ui.components.ChannelCarousel("Channels", otherChannels.map { com.greenaltambe.vela.data.SubscribedChannel(it.id, it.name, it.avatarUrl, kotlin.time.Instant.fromEpochMilliseconds(0)) }, tag = "search.channelShelf", seeAllLabel = "See all", onSeeAll = { type = SearchType.CHANNELS }, onOpen = { c -> navigator.push(Route.Channel(c.channelId, c.name)) })
+                            }
+                            list
+                        }
+                        var topSubscribed by remember(top?.id) { mutableStateOf(top?.let { services.subscriptions.isSubscribed(it.id) } ?: false) }
+                        val changeSubscription = rememberSubscriptionChange(services)
+                        VideoCollection(
+                            services, navigator, mainVideos, if (mainVideos.isEmpty() && type != SearchType.ALL && state == ListState.Ready && !searching) ListState.Empty("Nothing here for \"$query\".") else state,
+                            grid = true, testTag = "search.list", scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
+                            // The channel card arrives after the first videos; the list jumps back up so it is not left above the view.
+                            scrollToTopKey = top?.id,
+                            header = if (top != null) ({
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                    TopChannelCard(top, topSubscribed, onSubscribe = {
+                                        changeSubscription(top.id, top.name, top.avatarUrl, !topSubscribed) { topSubscribed = it }
+                                    }, onOpen = { navigator.push(Route.Channel(top.id, top.name)) }, bell = { ChannelBell(services, top.id) })
+                                    if (latest != null) com.greenaltambe.vela.ui.components.VideoCarousel("From ${top.name}", latest, tag = "search.latest", showChannelAvatar = false, onOpen = { v -> navigator.push(Route.Video(v)) })
+                                }
+                            }) else null,
+                            // More arrives by itself a few cards before the end; while it does, a placeholder card closes the list.
+                            onEndReached = { if (results.continuation != null && !loading && state == ListState.Ready) load(more = true) },
+                            footer = if (results.continuation != null) ({ SkeletonCard(vertical = true, fullBleed = true, modifier = Modifier.testTag("search.more")) }) else null,
+                        )
+                    }
                 }
             }
         }
