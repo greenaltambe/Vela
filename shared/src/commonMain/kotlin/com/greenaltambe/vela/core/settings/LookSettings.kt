@@ -7,13 +7,15 @@ enum class ColorPalette { VELA_RED, CLASSIC, SAKURA, OCEAN, FOREST, TWILIGHT, SU
 enum class ProgressStyle { EXPRESSIVE, HAIRLINE, HAIRLINE_DOT, BOLD, BOLD_DOT, RIBBON, WAVE, LIGHTNING }
 enum class NavTab { HOME, SHORTS, SUBSCRIPTIONS, LIBRARY, SEARCH, DOWNLOADS, EXPLORE }
 
-/** The tabs of the navigation, in order. Shorts only while Shorts are on and Explore only while its switch is on, see [com.greenaltambe.vela.ui.nav.NavConfig]. Home, Subs and Library are always there. */
+/** The tabs of the navigation, in order. Shorts only while Shorts are on, see [com.greenaltambe.vela.ui.nav.NavConfig]. Home and Explore while their switches are on; Subs and Library are always there. */
 object NavTabs {
     val default = listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SUBSCRIPTIONS, NavTab.EXPLORE, NavTab.LIBRARY)
 }
 
 /** The sets of icon shapes the app can wear. */
-enum class IconTheme { MATERIAL, PHOSPHOR }
+enum class IconTheme { MATERIAL, MATERIAL_ROUNDED, FLUENT, PHOSPHOR }
+/** How heavy Phosphor's lines are. */
+enum class PhosphorWeight { THIN, LIGHT, REGULAR, BOLD }
 
 /**
  * The appearance settings (task 23). Every key starts with `look.`: that prefix is what makes a setting part of a Look
@@ -42,9 +44,16 @@ object LookSettings {
 
     val iconTheme = pick(
         "look.iconTheme", IconTheme.MATERIAL, IconTheme.entries, "Icons",
-        mapOf(IconTheme.MATERIAL to "Material", IconTheme.PHOSPHOR to "Phosphor"),
-        listOf("icon", "icons", "theme", "material", "phosphor", "style", "shape"),
+        mapOf(IconTheme.MATERIAL to "Material", IconTheme.MATERIAL_ROUNDED to "Material Rounded", IconTheme.FLUENT to "Fluent", IconTheme.PHOSPHOR to "Phosphor"),
+        listOf("icon", "icons", "theme", "material", "rounded", "fluent", "phosphor", "style", "shape"),
         "The shapes of the app's icons.",
+    )
+
+    val phosphorWeight = pick(
+        "look.phosphorWeight", PhosphorWeight.REGULAR, PhosphorWeight.entries, "Phosphor line weight",
+        mapOf(PhosphorWeight.THIN to "Thin", PhosphorWeight.LIGHT to "Light", PhosphorWeight.REGULAR to "Regular", PhosphorWeight.BOLD to "Bold"),
+        listOf("icon", "icons", "phosphor", "weight", "thin", "light", "regular", "bold", "line"),
+        "How heavy the lines of the Phosphor icons are.",
     )
 
     val progressStyle = pick(
@@ -62,13 +71,14 @@ object LookSettings {
     val hideChipsOnScroll = flag("look.home.hideChipsOnScroll", true, "Hide the filter chips while scrolling", listOf("home", "chips", "filter", "hide", "scroll", "auto", "immersive"), "Scrolling down slides Home's filter chips away so the videos get the room; scrolling up brings them back.")
     val hideBarOnScroll = flag("look.nav.hideBarOnScroll", false, "Hide the bottom bar while scrolling", listOf("bottom", "bar", "navigation", "nav", "hide", "scroll", "auto", "immersive"), "Scrolling down slides the bottom navigation bar away; scrolling up brings it back. Phones and narrow windows.")
     val hideChannelTabsOnScroll = flag("look.nav.hideChannelTabsOnScroll", false, "Hide channel tabs while scrolling", listOf("channel", "tabs", "videos", "shorts", "playlists", "hide", "scroll", "auto", "immersive"), "On a channel page, scrolling down slides the tab row (Home, Videos, Shorts...) away; scrolling up brings it back.")
+    val showHome = flag("look.nav.showHome", true, "Home in the navigation", listOf("home", "feed", "tab", "navigation", "nav", "bar", "rail", "hide", "show", "recommendations", "start"), "Shows Home as a tab in the bottom bar and the side bar. Off: Vela opens on Subscriptions and Home's feed is not loaded.")
     val showExplore = flag("look.nav.showExplore", true, "Explore in the navigation", listOf("explore", "tab", "navigation", "nav", "bar", "rail", "hide", "show", "topics", "discover"), "Shows Explore (topics and live streams) as a tab in the bottom bar and the side bar. Off: it is still reachable from the buttons that say Browse Explore.")
     val showNavLabels = flag("look.nav.showLabels", true, "Names under the icons", listOf("labels", "names", "text", "navigation", "nav", "bar", "icons", "hide", "minimal"), "Shows each tab's name under its icon in the bottom bar and the folded side bar. Off: icons only (screen readers still announce the names). The unfolded desktop side bar always shows names.")
     val translucentNavBar = flag("look.nav.translucent", false, "Translucent bars", listOf("translucent", "transparent", "blur", "blurred", "frosted", "glass", "see-through", "bottom", "top", "bar", "navigation", "nav", "chips", "mini player"), "The page scrolls under the top bar, Home's chip row, the bottom bar and the mini player and shows through them, blurred, like YouTube's. Phones and narrow windows. On Android 11 and older they are only tinted (no blur).")
     val animateNavIcons = flag("look.nav.animateIcons", true, "Animate the tab icons", listOf("animation", "animate", "icons", "bounce", "pop", "navigation", "nav", "bar", "motion"), "The tab you tap pops and settles, and the one you leave shrinks back. Off: the icons just change.")
     val railCollapsed = flag("look.nav.railCollapsed", false, "Collapse the side rail to icons", listOf("rail", "sidebar", "collapse", "icons"), "Wide windows and Linux: the left rail shows icons only.")
 
-    val all: List<Setting<*>> = listOf(theme, colorScheme, amoled, iconTheme, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
+    val all: List<Setting<*>> = listOf(theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
 }
 
 /**

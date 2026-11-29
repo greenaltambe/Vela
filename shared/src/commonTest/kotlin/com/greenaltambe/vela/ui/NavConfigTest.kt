@@ -34,6 +34,28 @@ class NavConfigTest {
         assertNull(n.selected(Route.Explore), "Explore reached by a button while its tab is off highlights no tab")
     }
 
+    @Test fun homeCanBeHiddenAndTheAppThenBeginsAndReturnsAtSubscriptions() {
+        val s = SettingsResolver(InMemorySettingsStore())
+        assertEquals(NavTab.HOME, NavConfig.of(s).tabs.first())
+        s.set(LookSettings.showHome, false)
+        assertEquals(listOf(NavTab.SHORTS, NavTab.SUBSCRIPTIONS, NavTab.EXPLORE, NavTab.LIBRARY), NavConfig.of(s).tabs)
+
+        // A fresh start: the page underneath is replaced, and what was opened before the screen stays on top of it.
+        val fresh = com.greenaltambe.vela.ui.nav.Navigator(); fresh.push(Route.History); fresh.homeHidden = true
+        assertEquals(Route.History, fresh.current); assertTrue(fresh.back()); assertEquals(Route.Subscriptions, fresh.current); assertFalse(fresh.back())
+        // Whatever asks for Home afterwards gets Subscriptions.
+        fresh.selectTab(Route.Library); fresh.selectTab(Route.Home); assertEquals(Route.Subscriptions, fresh.current)
+        fresh.selectTab(Route.Library); fresh.push(Route.Home); assertEquals(Route.Subscriptions, fresh.current)
+        fresh.replace(Route.Home); assertEquals(Route.Subscriptions, fresh.current)
+        fresh.touchedIncognito = true; fresh.selectTab(Route.Library); fresh.leaveIncognito(); assertEquals(Route.Subscriptions, fresh.current)
+        // Opened from Home with Subscriptions on top: no page twice in a row.
+        val twice = com.greenaltambe.vela.ui.nav.Navigator(); twice.push(Route.Subscriptions); twice.homeHidden = true
+        assertEquals(Route.Subscriptions, twice.current); assertFalse(twice.canGoBack)
+        // Shown again: the viewer stays where they are, and Home works as before.
+        fresh.homeHidden = false; assertEquals(Route.Subscriptions, fresh.current)
+        fresh.selectTab(Route.Home); assertEquals(Route.Home, fresh.current)
+    }
+
     @Test fun theBarIsSolidAndTheIconsAnimateUntilTheViewerChangesIt() {
         val s = SettingsResolver(InMemorySettingsStore())
         assertFalse(NavConfig.of(s).translucentBar); assertTrue(NavConfig.of(s).animateIcons)

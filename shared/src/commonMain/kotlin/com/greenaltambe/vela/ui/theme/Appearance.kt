@@ -54,7 +54,7 @@ object DefaultAppearanceSource : AppearanceSource {
         lightColors = Palettes.light(settings.resolve(LookSettings.colorScheme)),
         darkColors = Palettes.dark(settings.resolve(LookSettings.colorScheme)),
         progress = settings.resolve(LookSettings.progressStyle),
-        icons = IconSets.of(settings.resolve(LookSettings.iconTheme)),
+        icons = IconSets.of(settings.resolve(LookSettings.iconTheme), settings.resolve(LookSettings.phosphorWeight)),
     )
 }
 

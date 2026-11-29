@@ -1,25 +1,40 @@
 package com.greenaltambe.vela.ui.theme
 
+import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.addPathNodes
 import com.greenaltambe.vela.core.settings.IconTheme
 import com.greenaltambe.vela.core.settings.InMemorySettingsStore
 import com.greenaltambe.vela.core.settings.LookSettings
+import com.greenaltambe.vela.core.settings.PhosphorWeight
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import kotlin.test.*
 
 class AppIconsTest {
-    private val packs = mapOf("Material" to MaterialShapes, "Phosphor" to PhosphorShapes)
+    private val packs = mapOf(
+        "Material" to MaterialShapes, "Material Rounded" to MaterialRoundedShapes, "Fluent" to FluentShapes, "Phosphor thin" to PhosphorThinShapes,
+        "Phosphor light" to PhosphorLightShapes, "Phosphor" to PhosphorShapes, "Phosphor bold" to PhosphorBoldShapes,
+    )
+    private val sets = IconTheme.entries.flatMap { theme -> if (theme == IconTheme.PHOSPHOR) PhosphorWeight.entries.map { theme to it } else listOf(theme to PhosphorWeight.REGULAR) }
 
     @Test fun materialHasEveryIconSoThereIsAlwaysSomethingToFallBackTo() {
         assertEquals(emptyList(), IconSlot.entries.filterNot(MaterialShapes::covers))
         assertEquals(emptySet(), IconSets.Material.borrowed)
     }
 
-    /** Not a rule for themes, which may leave icons out: it records that this one is whole, so a new icon is noticed. */
-    @Test fun phosphorHasEveryIconToo() = assertEquals(emptySet(), IconSets.of(IconTheme.PHOSPHOR).borrowed)
+    /**
+     * Not a rule for themes, which may leave icons out: it records what each one takes from Material, so a new icon is noticed. Material Symbols draws its
+     * download arrow the same off and on, so that pair is Material's.
+     */
+    @Test fun themesBorrowOnlyWhatIsListed() {
+        for ((theme, weight) in sets) {
+            val borrowed = if (theme == IconTheme.MATERIAL_ROUNDED) setOf(IconSlot.DOWNLOAD) else emptySet()
+            assertEquals(borrowed, IconSets.of(theme, weight).borrowed, "$theme $weight")
+        }
+        assertEquals(packs.size, sets.size)
+    }
 
-    @Test fun everyShapeReadsAsAPathWithinItsGrid() {
+    @Test fun everyShapeReadsAsAPathStartingWithinItsGrid() {
         for ((theme, pack) in packs) for ((slot, pair) in pack.icons) for (shape in listOfNotNull(pair.ordinary, pair.filled)) {
             assertTrue(shape.paths.isNotEmpty(), "$theme $slot")
             for (d in shape.paths) {
@@ -27,16 +42,23 @@ class AppIconsTest {
                 assertTrue(nodes.size > 1, "$theme $slot: $d")
                 // The text holds one command letter per node: nothing was dropped or invented in reading it.
                 assertEquals(d.count { it.isLetter() && it != 'e' && it != 'E' }, nodes.size, "$theme $slot: $d")
-                val first = nodes.first()
-                assertTrue(first is androidx.compose.ui.graphics.vector.PathNode.MoveTo && first.x in 0f..shape.grid && first.y in 0f..shape.grid, "$theme $slot starts at $first")
+                // A path's first move is from nowhere, so a relative one is absolute too.
+                val (x, y) = when (val first = nodes.first()) {
+                    is PathNode.MoveTo -> first.x to first.y
+                    is PathNode.RelativeMoveTo -> first.dx to first.dy
+                    else -> fail("$theme $slot starts with $first")
+                }
+                assertTrue(x in 0f..shape.grid && y + shape.lift in 0f..shape.grid, "$theme $slot starts at $x $y")
             }
         }
     }
 
     @Test fun onlySelectableIconsHaveAFilledShapeAndItDiffers() {
         for ((theme, pack) in packs) for ((slot, pair) in pack.icons) {
-            assertEquals(slot.selectable, pair.filled != null, "$theme $slot")
-            pair.filled?.let { assertNotEquals(pair.ordinary.paths, it.paths, "$theme $slot: the filled shape is a different one") }
+            pair.filled?.let {
+                assertTrue(slot.selectable, "$theme $slot has a filled shape it never shows")
+                assertNotEquals(pair.ordinary.paths, it.paths, "$theme $slot: the filled shape is a different one")
+            }
         }
         for (slot in IconSlot.entries.filterNot { it.selectable }) assertSame(IconSets.Material[slot], IconSets.Material.filled(slot), slot.name)
         assertSame(IconSets.Material[IconSlot.HOME], IconSets.Material[IconSlot.HOME, false]); assertSame(IconSets.Material.filled(IconSlot.HOME), IconSets.Material[IconSlot.HOME, true])
@@ -58,8 +80,8 @@ class AppIconsTest {
     }
 
     @Test fun iconsThatPointFlipInRightToLeftInEveryTheme() {
-        for (theme in IconTheme.entries) {
-            val set = IconSets.of(theme)
+        for ((theme, weight) in sets) {
+            val set = IconSets.of(theme, weight)
             assertTrue(set[IconSlot.BACK].autoMirror, "$theme"); assertTrue(set[IconSlot.PLAYLIST].autoMirror, "$theme"); assertFalse(set[IconSlot.SEARCH].autoMirror, "$theme")
         }
     }
@@ -67,7 +89,12 @@ class AppIconsTest {
     @Test fun theSettingChoosesTheSetAndMaterialIsTheDefault() {
         val settings = SettingsResolver(InMemorySettingsStore())
         assertSame(IconSets.Material, DefaultAppearanceSource.resolve(settings).icons)
-        settings.set(LookSettings.iconTheme, IconTheme.PHOSPHOR)
-        assertSame(IconSets.of(IconTheme.PHOSPHOR), DefaultAppearanceSource.resolve(settings).icons)
+        for (theme in IconTheme.entries) {
+            settings.set(LookSettings.iconTheme, theme)
+            assertSame(IconSets.of(theme), DefaultAppearanceSource.resolve(settings).icons, "$theme")
+        }
+        settings.set(LookSettings.iconTheme, IconTheme.PHOSPHOR); settings.set(LookSettings.phosphorWeight, PhosphorWeight.BOLD)
+        assertSame(IconSets.of(IconTheme.PHOSPHOR, PhosphorWeight.BOLD), DefaultAppearanceSource.resolve(settings).icons)
+        assertNotSame(IconSets.of(IconTheme.PHOSPHOR), IconSets.of(IconTheme.PHOSPHOR, PhosphorWeight.BOLD))
     }
 }

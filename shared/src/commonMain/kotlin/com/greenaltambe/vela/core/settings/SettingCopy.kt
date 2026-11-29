@@ -91,6 +91,8 @@ object SettingCopy {
         "dearrow.playerTitle" to Copy("In the player and notification", "Use the DeArrow title here."),
         "look.colorScheme" to Copy("Color scheme", "Choose the accent colour and the tint of the surfaces."),
         "look.theme" to Copy("Theme", "Follow the system, or choose light or dark."),
+        "look.phosphorWeight" to Copy("Phosphor line weight", "How heavy the lines of the Phosphor icons are."),
+        "look.nav.showHome" to Copy("Home in the navigation", "Shows Home as a tab. Off: Vela opens on Subscriptions and Home's feed is not loaded."),
         "look.iconTheme" to Copy("Icons", "The shapes of the app's icons."),
         "look.progressStyle" to Copy("Progress bar", "How the player's seek bar looks."),
         "look.home.density" to Copy("Shelves between videos", "How often a shelf appears among Home's videos."),

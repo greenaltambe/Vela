@@ -177,7 +177,7 @@ class AppServices(
     /** Automatic backups: daily, before the first sync and before a large sync change. */
     val autoBackups: com.greenaltambe.vela.backup.AutoBackups by lazy { origin?.autoBackups ?: com.greenaltambe.vela.backup.AutoBackups(database, homeStore, backupStorage, backupFolders, accounts, clock) }
     /** Keeps this device's local data in step with the viewer's other devices through a shared folder. */
-    val syncService: com.greenaltambe.vela.sync.SyncService by lazy { origin?.syncService ?: com.greenaltambe.vela.sync.SyncService(database, homeStore, accounts.credentials, syncFolders, lanTransport, webDavFactory, blocklist, accounts, deviceName, clock, work = syncWork, network = networkType, safetyBackup = { reason -> autoBackups.beforeSync(reason) }) }
+    val syncService: com.greenaltambe.vela.sync.SyncService by lazy { origin?.syncService ?: com.greenaltambe.vela.sync.SyncService(database, homeStore, accounts.credentials, syncFolders, lanTransport, webDavFactory, blocklist, accounts, deviceName, clock, work = syncWork, network = networkType, safetyBackup = { reason -> autoBackups.beforeSync(reason) }, onSettingsChanged = { settings.reload() }) }
     /** Time spent in Shorts today (for the daily limit); shared by all accounts. */
     val shortsUsage = com.greenaltambe.vela.viewing.DailyUsage(homeStore, "viewing.shortsToday", { clock.now().toEpochMilliseconds() }, { utcOffsetMinutes() })
     /** The active account's subscription groups. */

@@ -31,7 +31,9 @@ data class NavConfig(
 
     companion object {
         fun of(s: SettingsResolver) = NavConfig(
-            tabs = NavTabs.default.filter { (it != NavTab.SHORTS || s.shortsEnabled()) && (it != NavTab.EXPLORE || s.resolve(LookSettings.showExplore)) },
+            tabs = NavTabs.default.filter {
+                (it != NavTab.HOME || s.resolve(LookSettings.showHome)) && (it != NavTab.SHORTS || s.shortsEnabled()) && (it != NavTab.EXPLORE || s.resolve(LookSettings.showExplore))
+            },
             railCollapsed = s.resolve(LookSettings.railCollapsed),
             hideBarOnScroll = s.resolve(LookSettings.hideBarOnScroll),
             showLabels = s.resolve(LookSettings.showNavLabels),

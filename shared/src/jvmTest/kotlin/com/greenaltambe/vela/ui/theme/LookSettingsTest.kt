@@ -11,7 +11,7 @@ class LookSettingsTest {
     }
 
     @Test fun onlyTheThemeTheProgressBarAndHomeAreLeftToCustomize() {
-        assertEquals(setOf("look.theme", "look.colorScheme", "look.amoled", "look.iconTheme", "look.progressStyle", "look.home.shelves", "look.home.density", "look.home.chips", "look.home.hideChipsOnScroll", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.showExplore", "look.nav.showLabels", "look.nav.translucent", "look.nav.animateIcons", "look.nav.railCollapsed"), LookSettings.all.map { it.key }.toSet())
+        assertEquals(setOf("look.theme", "look.colorScheme", "look.amoled", "look.iconTheme", "look.phosphorWeight", "look.progressStyle", "look.home.shelves", "look.home.density", "look.home.chips", "look.home.hideChipsOnScroll", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.showHome", "look.nav.showExplore", "look.nav.showLabels", "look.nav.translucent", "look.nav.animateIcons", "look.nav.railCollapsed"), LookSettings.all.map { it.key }.toSet())
     }
 
     @Test fun theRemovedSettingsAreKnownAsLegacySoOldBackupsRestoreQuietly() {

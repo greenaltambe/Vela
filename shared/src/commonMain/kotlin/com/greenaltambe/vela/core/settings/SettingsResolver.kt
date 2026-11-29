@@ -29,6 +29,9 @@ class SettingsResolver(private val store: SettingsStore) {
     private var batchDirty = false
     private fun changed() { if (batchDepth > 0) batchDirty = true else _revision.update { it + 1 } }
 
+    /** Something wrote settings past this resolver (Sync, a restore): whatever shows them reads again. */
+    fun reload() = changed()
+
     /** Runs [block]; every write inside it counts as ONE change for observers (one revision bump, so the UI recomposes once). */
     fun batch(block: () -> Unit) {
         batchDepth++

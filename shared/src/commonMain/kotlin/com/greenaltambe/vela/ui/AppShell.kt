@@ -129,6 +129,10 @@ import com.greenaltambe.vela.ui.screens.VideoScreen
 @Composable
 fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator() }, startupAnimation: Boolean = false, homeFeed: com.greenaltambe.vela.ui.screens.HomeFeedStore = remember { com.greenaltambe.vela.ui.screens.HomeFeedStore() }, onSplashDone: () -> Unit = {}) {
     var splashDone by remember { androidx.compose.runtime.mutableStateOf(!startupAnimation) }
+    // Before anything below reads the page stack, so a hidden Home is never built (and never asks for its feed), also when a sync switches it off.
+    val settingsNow by services.settings.revision.collectAsState()
+    val homeHidden = remember(settingsNow) { !services.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.showHome) }
+    remember(navigator, homeHidden) { navigator.homeHidden = homeHidden }
     // Every settings change raises an undo toast from here, over whatever page is open.
     val toasts = remember { com.greenaltambe.vela.ui.look.UndoToasts() }
     com.greenaltambe.vela.ui.look.UndoHost(toasts, Modifier.fillMaxSize(), showHost = false) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
