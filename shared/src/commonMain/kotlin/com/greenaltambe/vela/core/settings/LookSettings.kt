@@ -12,6 +12,9 @@ object NavTabs {
     val default = listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SUBSCRIPTIONS, NavTab.EXPLORE, NavTab.LIBRARY)
 }
 
+/** The sets of icon shapes the app can wear. */
+enum class IconTheme { MATERIAL, PHOSPHOR }
+
 /**
  * The appearance settings (task 23). Every key starts with `look.`: that prefix is what makes a setting part of a Look
  * ([LookKeys]); behaviour (account safety, tier order, downloads, SponsorBlock...) never starts with it, so a Look cannot change it.
@@ -37,6 +40,13 @@ object LookSettings {
 
     val amoled = flag("look.amoled", false, "Pure black in dark theme", listOf("amoled", "black", "oled", "dark", "battery"), "Backgrounds become true black (cards stay a hair lighter so they still show). Saves battery on OLED screens; only applies while the dark theme is on.")
 
+    val iconTheme = pick(
+        "look.iconTheme", IconTheme.MATERIAL, IconTheme.entries, "Icons",
+        mapOf(IconTheme.MATERIAL to "Material", IconTheme.PHOSPHOR to "Phosphor"),
+        listOf("icon", "icons", "theme", "material", "phosphor", "style", "shape"),
+        "The shapes of the app's icons.",
+    )
+
     val progressStyle = pick(
         "look.progressStyle", ProgressStyle.EXPRESSIVE, ProgressStyle.entries, "Progress bar",
         mapOf(ProgressStyle.EXPRESSIVE to "Wavy (Material)", ProgressStyle.HAIRLINE to "Hairline", ProgressStyle.HAIRLINE_DOT to "Hairline + dot", ProgressStyle.BOLD to "Bold", ProgressStyle.BOLD_DOT to "Bold + dot", ProgressStyle.RIBBON to "Ribbon", ProgressStyle.WAVE to "Wave (classic)", ProgressStyle.LIGHTNING to "Lightning"),
@@ -58,7 +68,7 @@ object LookSettings {
     val animateNavIcons = flag("look.nav.animateIcons", true, "Animate the tab icons", listOf("animation", "animate", "icons", "bounce", "pop", "navigation", "nav", "bar", "motion"), "The tab you tap pops and settles, and the one you leave shrinks back. Off: the icons just change.")
     val railCollapsed = flag("look.nav.railCollapsed", false, "Collapse the side rail to icons", listOf("rail", "sidebar", "collapse", "icons"), "Wide windows and Linux: the left rail shows icons only.")
 
-    val all: List<Setting<*>> = listOf(theme, colorScheme, amoled, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
+    val all: List<Setting<*>> = listOf(theme, colorScheme, amoled, iconTheme, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
 }
 
 /**

@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.theme.IconSlot
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.extractor.chain.AttemptOutcome
 import com.greenaltambe.vela.extractor.chain.TierAttempt
@@ -455,9 +456,9 @@ private fun ShortsPages(
                     // Down the right edge: like and dislike with their counts, comments, mute, share, open as a normal video.
                     val onMedia = ExtraColors.onMedia
                     Column(Modifier.align(Alignment.BottomEnd).padding(end = Spacing.xs, bottom = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        ShortsAction(if (liked[v.id] == true) AppIcons.likeFilled else AppIcons.like, "Like", votes?.let { compact(it.likes) }, liked[v.id] == true, onMedia, Modifier.testTag("shorts.like")) { rate(if (liked[v.id] == true) VideoRating.NONE else VideoRating.LIKE) }
-                        ShortsAction(if (disliked[v.id] == true) AppIcons.dislikeFilled else AppIcons.dislike, "Dislike", votes?.let { compact(it.dislikes) }, disliked[v.id] == true, onMedia, Modifier.testTag("shorts.dislike")) { rate(if (disliked[v.id] == true) VideoRating.NONE else VideoRating.DISLIKE) }
-                        ShortsAction(if (commentsOpen) AppIcons.commentFilled else AppIcons.comment, "Comments", null, commentsOpen, onMedia, Modifier.testTag("shorts.comments")) { descriptionOpen = false; commentsOpen = !commentsOpen }
+                        ShortsAction(AppIcons.of(IconSlot.LIKE, liked[v.id] == true), "Like", votes?.let { compact(it.likes) }, liked[v.id] == true, onMedia, Modifier.testTag("shorts.like")) { rate(if (liked[v.id] == true) VideoRating.NONE else VideoRating.LIKE) }
+                        ShortsAction(AppIcons.of(IconSlot.DISLIKE, disliked[v.id] == true), "Dislike", votes?.let { compact(it.dislikes) }, disliked[v.id] == true, onMedia, Modifier.testTag("shorts.dislike")) { rate(if (disliked[v.id] == true) VideoRating.NONE else VideoRating.DISLIKE) }
+                        ShortsAction(AppIcons.of(IconSlot.COMMENT, commentsOpen), "Comments", null, commentsOpen, onMedia, Modifier.testTag("shorts.comments")) { descriptionOpen = false; commentsOpen = !commentsOpen }
                         ShortsAction(if (muted) AppIcons.mute else AppIcons.volume, if (muted) "Unmute" else "Mute", null, false, onMedia, Modifier.testTag("shorts.mute")) { host?.session?.toggleMute() }
                         ShortsAction(AppIcons.share, "Share", null, false, onMedia, Modifier.testTag("shorts.share")) { val link = "https://youtu.be/${v.id}"; if (share != null) share(v.title, link) else clipboard.setText(AnnotatedString(link)) }
                         ShortsAction(AppIcons.fullscreen, "Open as a video", null, false, onMedia, Modifier.testTag("shorts.open")) { host?.session?.stop(); navigator.push(Route.Video(v, null, asVideoPage = true)) }

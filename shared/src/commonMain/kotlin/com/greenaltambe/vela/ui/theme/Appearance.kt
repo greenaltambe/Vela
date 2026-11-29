@@ -29,7 +29,7 @@ data class Appearance(
     val extras: ExtraColorTokens = ExtraColorTokens.Default,
     val progress: ProgressStyle = ProgressStyle.EXPRESSIVE,
     val motion: MotionTokens = MotionTokens(),
-    val icons: AppIconSet = MaterialIconSet.Default,
+    val icons: AppIconSet = IconSets.Material,
 ) {
     fun colors(dark: Boolean): ColorScheme = if (dark) (if (amoled) darkColors.asAmoled() else darkColors) else lightColors
 
@@ -54,6 +54,7 @@ object DefaultAppearanceSource : AppearanceSource {
         lightColors = Palettes.light(settings.resolve(LookSettings.colorScheme)),
         darkColors = Palettes.dark(settings.resolve(LookSettings.colorScheme)),
         progress = settings.resolve(LookSettings.progressStyle),
+        icons = IconSets.of(settings.resolve(LookSettings.iconTheme)),
     )
 }
 

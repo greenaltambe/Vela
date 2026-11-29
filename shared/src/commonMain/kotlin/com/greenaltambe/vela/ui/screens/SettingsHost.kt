@@ -69,7 +69,7 @@ import com.greenaltambe.vela.ui.theme.Spacing
 @Composable
 internal fun SettingsPage.tileIcon(): ImageVector = when (id) {
     "customize" -> AppIcons.palette; "playback" -> AppIcons.play; "extras" -> AppIcons.timer; "home" -> AppIcons.home; "feed" -> AppIcons.subscriptions
-    "shorts" -> AppIcons.bolt; "accounts" -> AppIcons.account; "safety" -> AppIcons.shield; "privacy" -> AppIcons.lock; "downloads" -> AppIcons.download
+    "shorts" -> AppIcons.shorts; "accounts" -> AppIcons.account; "safety" -> AppIcons.shield; "privacy" -> AppIcons.lock; "downloads" -> AppIcons.download
     "auto" -> AppIcons.refresh; "blocklist" -> AppIcons.close; "storage" -> AppIcons.folder; "backup" -> AppIcons.save; "sync" -> AppIcons.cloud; "updates" -> AppIcons.speed; "health" -> AppIcons.info
     else -> AppIcons.settings
 }

@@ -70,8 +70,9 @@ class SettingsUiTest {
         val f = buildFixture(withDownloads = false)
         f.navigator.selectTab(Route.Settings); f.navigator.push(Route.Customize)
         setContent { AppUnderTest(f) }; waitForIdle()
-        for (r in listOf("progress", "home")) onNodeWithTag("customize.row.$r").performScrollTo().assertExists()
-        onNodeWithTag("setting.look.theme.pills.2").performScrollTo().performClick(); waitForIdle()
+        // The rows below the fold are built only once the list is scrolled to them.
+        for (r in listOf("progress", "home")) { onNodeWithTag("customize.list").performScrollToNode(hasTestTag("customize.row.$r")); onNodeWithTag("customize.row.$r").assertExists() }
+        onNodeWithTag("customize.list").performScrollToNode(hasTestTag("setting.look.theme.pills.2")); onNodeWithTag("setting.look.theme.pills.2").performClick(); waitForIdle()
         assertEquals(ThemeMode.DARK, f.settings.resolve(LookSettings.theme))
     }
 

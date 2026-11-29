@@ -106,7 +106,7 @@ object SettingsSummaries {
     private fun num(f: Float) = if (f == f.toLong().toFloat()) f.toLong().toString() else f.toString()
 
     fun of(page: SettingsPage, s: SettingsResolver): String = when (page.id) {
-        "customize" -> "${s.label(LookSettings.theme)} · ${s.label(LookSettings.progressStyle)} progress bar"
+        "customize" -> "${s.label(LookSettings.theme)} · ${s.label(LookSettings.iconTheme)} icons · ${s.label(LookSettings.progressStyle)} progress bar"
         "playback" -> "${s.label(Settings.maxQualityUnmetered)} on Wi-Fi · ${num(s.v(Settings.defaultPlaybackSpeed))}x${if (s.v(Settings.audioOnly)) " · audio only" else ""}"
         "extras" -> "SponsorBlock ${onOff(s.v(Settings.sponsorBlockEnabled))} · RYD ${onOff(s.v(Settings.returnYouTubeDislikeEnabled))} · DeArrow ${onOff(s.v(Settings.deArrowEnabled))}"
         "home" -> "YouTube chips ${onOff(s.v(Settings.homeYoutubeChips))} · groups ${onOff(s.v(Settings.homeYoutubeGroups))} · ${s.label(Settings.contentRegion)}"

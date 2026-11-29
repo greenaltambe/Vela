@@ -79,7 +79,6 @@ kotlin {
             implementation(libs.kotlinx.serializationJson)
             implementation(libs.sqldelight.runtime)
             implementation(libs.coil.compose)
-            implementation(libs.compose.materialIconsExtended)
             implementation(libs.haze)
             implementation(libs.haze.blur)
         }

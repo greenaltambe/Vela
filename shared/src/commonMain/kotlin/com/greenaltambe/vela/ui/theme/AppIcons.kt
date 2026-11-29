@@ -3,120 +3,149 @@ package com.greenaltambe.vela.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.core.settings.IconTheme
 
 /**
- * The icons of one look, by name: [icons] are the ordinary (outlined) forms, [filledIcons] the solid forms of what can be selected or switched
- * on (tabs, like, save, ...), which fall back to the ordinary form. [MaterialIconSet.Default] is the Material set; a later look brings its own.
+ * Everything the app has an icon for, named by what it means. A [selectable] one is shown off or on (a tab, like, save), so a theme must have both an
+ * ordinary and a filled shape of it; any other icon has one shape. A new icon is added here and to [MaterialShapes] (`tools/icon-path.py` turns an SVG file into the path text); other themes may follow.
  */
-class AppIconSet(private val icons: Map<String, ImageVector>, private val filledIcons: Map<String, ImageVector> = emptyMap()) {
-    operator fun get(name: String): ImageVector = icons.getValue(name)
-    fun filled(name: String): ImageVector = filledIcons[name] ?: icons.getValue(name)
-    /** The filled form when [active] (selected / on), the ordinary one otherwise. */
-    operator fun get(name: String, active: Boolean): ImageVector = if (active) filled(name) else this[name]
-    val names: Set<String> get() = icons.keys
-    val filledNames: Set<String> get() = filledIcons.keys
+enum class IconSlot(val selectable: Boolean = false) {
+    HOME(selectable = true), SUBSCRIPTIONS(selectable = true), LIBRARY(selectable = true), SETTINGS, SEARCH, BACK, CLOSE, MORE, PLAY, PAUSE, REWIND,
+    FORWARD, FULLSCREEN, FULLSCREEN_EXIT, VOLUME, MUTE, DOWNLOAD(selectable = true), DOWNLOADED, SAVE(selectable = true), SHARE, SPEED, TIMER,
+    QUALITY, CAPTIONS, LIKE(selectable = true), REFRESH, INFO, CHEVRON_RIGHT, CHEVRON_LEFT, CHEVRON_DOWN, CHEVRON_UP, CHECK, ADD, DELETE, EDIT,
+    HISTORY, PLAYLIST, SHUFFLE, NOTIFICATIONS(selectable = true), ACCOUNT, PALETTE, LOCK, SHIELD, FOLDER, TUNE, ARROW_UP, ARROW_DOWN,
+    DISLIKE(selectable = true), LINK, CLOUD, INCOGNITO, SHORTS(selectable = true), EXPLORE(selectable = true), SKIP_NEXT, SKIP_PREVIOUS,
+    WATCH_LATER(selectable = true), COMMENT(selectable = true), AUDIO_TRACK, MENU, NOTIFICATIONS_ACTIVE, NOTIFICATIONS_OFF, CAST, TOPIC_GAMING,
+    TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE,
 }
 
-object MaterialIconSet {
-    val Default: AppIconSet by lazy { AppIconSet(MaterialOutlined.icons, MaterialFilled.icons.filterKeys { it in IconNames.withFilledForm }) }
-}
+/** One icon's shape: SVG path data on a square grid [grid] units wide. A [mirrored] one is flipped in right-to-left layouts. Icons take the text's colour. */
+class IconShape(val grid: Float, val paths: List<String>, val mirrored: Boolean = false)
 
-val LocalIconSet = staticCompositionLocalOf { MaterialIconSet.Default }
+/** A slot's shapes. */
+class IconPair(val ordinary: IconShape, val filled: IconShape? = null)
 
-/** Every icon slot the app uses. Each icon set must cover all of them (a test checks it). */
-object IconNames {
-    val all: List<String> = listOf("home", "subscriptions", "library", "settings", "search", "back", "close", "more", "play", "pause", "rewind", "forward", "fullscreen", "fullscreenExit", "volume", "mute", "download", "downloaded", "save", "share", "speed", "timer", "quality", "captions", "like", "refresh", "info", "chevronRight", "chevronLeft", "chevronDown", "chevronUp", "check", "add", "delete", "edit", "history", "playlist", "shuffle", "notifications", "account", "palette", "lock", "shield", "folder", "tune", "arrowUp", "arrowDown", "dislike", "link", "cloud", "visibility", "incognito", "bolt", "explore", "skipNext", "skipPrevious", "watchLater", "comment", "audioTrack", "menu", "notificationsActive", "notificationsOff", "cast", "topicGaming", "topicPodcasts", "topicMusic", "topicNews", "topicSports", "topicMovies", "topicLearning", "topicCooking", "topicTech", "topicLive")
-    /** The slots that have a filled form: what can be selected or switched on. */
-    val withFilledForm: List<String> = listOf("home", "subscriptions", "library", "explore", "bolt", "download", "save", "like", "dislike", "notifications", "watchLater", "comment")
+/** The shapes one theme has. It may leave icons out: those come from the fallback. */
+class IconPack(val icons: Map<IconSlot, IconPair>) {
+    /** Whether this pack can show [slot] by itself: it has it, with both shapes when it is selectable. */
+    fun covers(slot: IconSlot): Boolean = icons[slot]?.let { !slot.selectable || it.filled != null } == true
 }
 
 /**
- * `AppIcons.home`, `AppIcons.homeFilled`: the icons of the active theme. Outlined for everything; Filled for the selected state of tabs and
- * for like / dislike / save / download / notifications / watch later / comment when they are on. One-weight icons (search, close, ...) have no filled form.
+ * The icons as the app draws them: [pack]'s, and [fallback]'s for every slot the pack does not cover. A selectable icon is borrowed as a whole, so its two
+ * shapes always come from the same theme. Vectors are built when first asked for.
  */
+class AppIconSet(private val pack: IconPack, private val fallback: IconPack = pack) {
+    /** The slots taken from the fallback. */
+    val borrowed: Set<IconSlot> = IconSlot.entries.filterNot(pack::covers).toSet()
+    private val ordinary = arrayOfNulls<ImageVector>(IconSlot.entries.size)
+    private val solid = arrayOfNulls<ImageVector>(IconSlot.entries.size)
+
+    private fun pair(slot: IconSlot): IconPair = if (pack.covers(slot)) pack.icons.getValue(slot) else fallback.icons.getValue(slot)
+
+    operator fun get(slot: IconSlot): ImageVector = ordinary[slot.ordinal] ?: pair(slot).ordinary.vector(slot.name).also { ordinary[slot.ordinal] = it }
+
+    /** The filled shape of a selectable icon; any other icon has only the one. */
+    fun filled(slot: IconSlot): ImageVector {
+        if (!slot.selectable) return this[slot]
+        return solid[slot.ordinal] ?: checkNotNull(pair(slot).filled) { "no filled shape for $slot" }.vector(slot.name + " filled").also { solid[slot.ordinal] = it }
+    }
+
+    /** The filled shape when [active] (selected or switched on), the ordinary one otherwise. */
+    operator fun get(slot: IconSlot, active: Boolean): ImageVector = if (active) filled(slot) else this[slot]
+}
+
+private fun IconShape.vector(name: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, grid, grid, autoMirror = mirrored).apply { for (d in paths) addPath(addPathNodes(d), fill = SolidColor(Color.Black)) }.build()
+
+/** The set of each icon theme. Material is the default and what the others fall back to. */
+object IconSets {
+    val Material: AppIconSet by lazy { AppIconSet(MaterialShapes) }
+    private val phosphor: AppIconSet by lazy { AppIconSet(PhosphorShapes, MaterialShapes) }
+    fun of(theme: IconTheme): AppIconSet = when (theme) { IconTheme.MATERIAL -> Material; IconTheme.PHOSPHOR -> phosphor }
+}
+
+val LocalIconSet = staticCompositionLocalOf { IconSets.Material }
+
+/** The icons of the chosen theme: `AppIcons.search`, or `AppIcons.of(IconSlot.LIKE, selected = liked)` for one that is shown off or on. */
 object AppIcons {
-    /** A named icon slot of the active set (Explore's topic pills use "topicGaming" and the like). */
-    @Composable @ReadOnlyComposable fun named(name: String): ImageVector = LocalIconSet.current[name]
+    @Composable @ReadOnlyComposable fun of(slot: IconSlot, selected: Boolean = false): ImageVector = LocalIconSet.current[slot, selected]
 
-    val home: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["home"]
-    val subscriptions: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["subscriptions"]
-    val library: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["library"]
-    val settings: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["settings"]
-    val search: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["search"]
-    val back: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["back"]
-    val close: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["close"]
-    val more: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["more"]
-    val play: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["play"]
-    val pause: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["pause"]
-    val rewind: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["rewind"]
-    val forward: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["forward"]
-    val fullscreen: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["fullscreen"]
-    val fullscreenExit: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["fullscreenExit"]
-    val volume: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["volume"]
-    val mute: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["mute"]
-    val download: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["download"]
-    val downloaded: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["downloaded"]
-    val save: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["save"]
-    val share: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["share"]
-    val shuffle: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["shuffle"]
-    val speed: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["speed"]
-    val timer: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["timer"]
-    val quality: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["quality"]
-    val captions: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["captions"]
-    val like: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["like"]
-    val refresh: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["refresh"]
-    val info: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["info"]
-    val chevronRight: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["chevronRight"]
-    val chevronLeft: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["chevronLeft"]
-    val chevronDown: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["chevronDown"]
-    val chevronUp: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["chevronUp"]
-    val check: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["check"]
-    val add: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["add"]
-    val delete: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["delete"]
-    val edit: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["edit"]
-    val history: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["history"]
-    val playlist: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["playlist"]
-    val notifications: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["notifications"]
-    val notificationsActive: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["notificationsActive"]
-    val notificationsOff: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["notificationsOff"]
-    val account: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["account"]
-    val palette: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["palette"]
-    val lock: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["lock"]
-    val shield: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["shield"]
-    val folder: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["folder"]
-    val tune: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["tune"]
-    val arrowUp: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["arrowUp"]
-    val arrowDown: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["arrowDown"]
-    val dislike: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["dislike"]
-    val link: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["link"]
-    val cloud: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["cloud"]
-    val visibility: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["visibility"]
-    val incognito: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["incognito"]
-    val bolt: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["bolt"]
-    val explore: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["explore"]
-    val skipNext: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["skipNext"]
-    val skipPrevious: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["skipPrevious"]
-    val watchLater: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["watchLater"]
-    val comment: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["comment"]
-    val cast: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["cast"]
-    val audioTrack: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["audioTrack"]
-    val menu: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current["menu"]
-
-    // Filled forms
-    val homeFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("home")
-    val subscriptionsFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("subscriptions")
-    val libraryFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("library")
-    val exploreFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("explore")
-    val boltFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("bolt")
-    val downloadFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("download")
-    val saveFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("save")
-    val likeFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("like")
-    val dislikeFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("dislike")
-    val notificationsFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("notifications")
-    val watchLaterFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("watchLater")
-    val commentFilled: ImageVector @Composable @ReadOnlyComposable get() = LocalIconSet.current.filled("comment")
-
-    /** The icon [name] in the form for [active]. */
-    @Composable @ReadOnlyComposable fun named(name: String, active: Boolean = false): ImageVector = LocalIconSet.current.get(name, active)
+    val home: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.HOME)
+    val subscriptions: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SUBSCRIPTIONS)
+    val library: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.LIBRARY)
+    val settings: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SETTINGS)
+    val search: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SEARCH)
+    val back: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.BACK)
+    val close: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CLOSE)
+    val more: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.MORE)
+    val play: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.PLAY)
+    val pause: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.PAUSE)
+    val rewind: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.REWIND)
+    val forward: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.FORWARD)
+    val fullscreen: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.FULLSCREEN)
+    val fullscreenExit: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.FULLSCREEN_EXIT)
+    val volume: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.VOLUME)
+    val mute: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.MUTE)
+    val download: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DOWNLOAD)
+    val downloaded: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DOWNLOADED)
+    val save: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SAVE)
+    val share: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SHARE)
+    val speed: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SPEED)
+    val timer: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TIMER)
+    val quality: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.QUALITY)
+    val captions: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CAPTIONS)
+    val like: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.LIKE)
+    val refresh: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.REFRESH)
+    val info: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.INFO)
+    val chevronRight: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CHEVRON_RIGHT)
+    val chevronLeft: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CHEVRON_LEFT)
+    val chevronDown: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CHEVRON_DOWN)
+    val chevronUp: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CHEVRON_UP)
+    val check: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CHECK)
+    val add: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.ADD)
+    val delete: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DELETE)
+    val edit: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.EDIT)
+    val history: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.HISTORY)
+    val playlist: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.PLAYLIST)
+    val shuffle: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SHUFFLE)
+    val notifications: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.NOTIFICATIONS)
+    val account: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.ACCOUNT)
+    val palette: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.PALETTE)
+    val lock: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.LOCK)
+    val shield: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SHIELD)
+    val folder: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.FOLDER)
+    val tune: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TUNE)
+    val arrowUp: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.ARROW_UP)
+    val arrowDown: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.ARROW_DOWN)
+    val dislike: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DISLIKE)
+    val link: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.LINK)
+    val cloud: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CLOUD)
+    val incognito: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.INCOGNITO)
+    val shorts: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SHORTS)
+    val explore: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.EXPLORE)
+    val skipNext: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SKIP_NEXT)
+    val skipPrevious: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SKIP_PREVIOUS)
+    val watchLater: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.WATCH_LATER)
+    val comment: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.COMMENT)
+    val audioTrack: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.AUDIO_TRACK)
+    val menu: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.MENU)
+    val notificationsActive: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.NOTIFICATIONS_ACTIVE)
+    val notificationsOff: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.NOTIFICATIONS_OFF)
+    val cast: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CAST)
+    val topicGaming: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_GAMING)
+    val topicPodcasts: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_PODCASTS)
+    val topicMusic: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_MUSIC)
+    val topicNews: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_NEWS)
+    val topicSports: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_SPORTS)
+    val topicMovies: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_MOVIES)
+    val topicLearning: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_LEARNING)
+    val topicCooking: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_COOKING)
+    val topicTech: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_TECH)
+    val topicLive: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.TOPIC_LIVE)
 }

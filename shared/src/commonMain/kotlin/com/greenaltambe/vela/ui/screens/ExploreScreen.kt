@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.theme.IconSlot
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
@@ -30,20 +31,20 @@ import kotlin.time.Instant
  * extractor (real lists: live streams, trending gaming, trending podcasts); the others are a search for the topic. Each has a fixed icon, so the row
  * reads differently from Home's chips even where a word is the same.
  */
-data class ExploreTopic(val label: String, val icon: String, val kiosk: String? = null)
+data class ExploreTopic(val label: String, val icon: IconSlot, val kiosk: String? = null)
 
 /** In this order; Live is last on purpose (it is not what most people come to Explore for), and the first one is where Explore opens. */
 val ExploreTopics = listOf(
-    ExploreTopic("Gaming", "topicGaming", kiosk = "trending_gaming"),
-    ExploreTopic("Podcasts", "topicPodcasts", kiosk = "trending_podcasts_episodes"),
-    ExploreTopic("Music", "topicMusic"),
-    ExploreTopic("News", "topicNews"),
-    ExploreTopic("Sports", "topicSports"),
-    ExploreTopic("Movies", "topicMovies"),
-    ExploreTopic("Learning", "topicLearning"),
-    ExploreTopic("Cooking", "topicCooking"),
-    ExploreTopic("Tech", "topicTech"),
-    ExploreTopic("Live", "topicLive", kiosk = "live"),
+    ExploreTopic("Gaming", IconSlot.TOPIC_GAMING, kiosk = "trending_gaming"),
+    ExploreTopic("Podcasts", IconSlot.TOPIC_PODCASTS, kiosk = "trending_podcasts_episodes"),
+    ExploreTopic("Music", IconSlot.TOPIC_MUSIC),
+    ExploreTopic("News", IconSlot.TOPIC_NEWS),
+    ExploreTopic("Sports", IconSlot.TOPIC_SPORTS),
+    ExploreTopic("Movies", IconSlot.TOPIC_MOVIES),
+    ExploreTopic("Learning", IconSlot.TOPIC_LEARNING),
+    ExploreTopic("Cooking", IconSlot.TOPIC_COOKING),
+    ExploreTopic("Tech", IconSlot.TOPIC_TECH),
+    ExploreTopic("Live", IconSlot.TOPIC_LIVE, kiosk = "live"),
 )
 private val DEFAULT_TOPIC = ExploreTopics.first().label
 
@@ -100,7 +101,7 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             services, navigator, shown, state, Modifier, testTag = "explore.list", scroll = entry.scroll,
             header = {
                 com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("explore.topics")) {
-                    items(ExploreTopics) { t -> com.greenaltambe.vela.ui.components.ExpressiveChip(topic == t.label, t.label, { topic = t.label }, Modifier.testTag("explore.topic.${t.label}"), icon = com.greenaltambe.vela.ui.theme.AppIcons.named(t.icon)) }
+                    items(ExploreTopics) { t -> com.greenaltambe.vela.ui.components.ExpressiveChip(topic == t.label, t.label, { topic = t.label }, Modifier.testTag("explore.topic.${t.label}"), icon = com.greenaltambe.vela.ui.theme.AppIcons.of(t.icon)) }
                 }
             },
             onEndReached = { if (videos.continuation != null && !loading && state == ListState.Ready) load(more = true) },

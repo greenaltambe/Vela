@@ -21,7 +21,8 @@ the artifacts declare in their POM; the licence texts are in each project's repo
 | Coil | Image loading | Apache-2.0 |
 | JNA | Native calls (secure storage, mpv) | Apache-2.0 or LGPL-2.1-or-later |
 | dbus-java (hypfvieh) | MPRIS media controls on Linux | MIT |
-| Material Icons Extended | The app's icons (filled and outlined) | Apache-2.0 |
+| Material Icons (Google) | The default icons: the shapes Vela uses are copied into its source | Apache-2.0 |
+| Phosphor Icons | The "Phosphor" icon theme: the shapes Vela uses are copied into its source | MIT |
 
 ## Fonts
 
@@ -29,7 +30,37 @@ Vela bundles no font files. It uses the platform's own fonts (the Font setting c
 
 ## Icons and artwork
 
-The Vela icon and the app's own line/filled icon set (`VelaIcons`) are original work of this project and are released under the same licence as the project.
+The Vela icon and mark are original work of this project and are released under the same licence as the project. The social network marks are from Simple Icons
+(CC0 1.0; the marks stay their owners' trademarks).
+
+`MaterialShapes.kt` holds shapes copied from Google's Material Icons (`material-icons-extended` 1.7.3), licensed under the Apache License 2.0
+(<https://www.apache.org/licenses/LICENSE-2.0>), Copyright Google.
+
+`PhosphorShapes.kt` holds shapes from Phosphor Icons (`@phosphor-icons/core` 2.1.1), under this licence:
+
+```
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Generated dependency table
 
@@ -60,10 +91,6 @@ The Vela icon and the app's own line/filled icon set (`VelaIcons`) are original 
 | androidx.compose.foundation:foundation-layout-android | 1.12.1 | The Apache Software License, Version 2.0 |
 | androidx.compose.material3:material3 | 1.5.0-alpha22 | The Apache Software License, Version 2.0 |
 | androidx.compose.material3:material3-android | 1.5.0-alpha22 | The Apache Software License, Version 2.0 |
-| androidx.compose.material:material-icons-core | 1.7.6 | The Apache Software License, Version 2.0 |
-| androidx.compose.material:material-icons-core-android | 1.7.6 | The Apache Software License, Version 2.0 |
-| androidx.compose.material:material-icons-extended | 1.7.6 | The Apache Software License, Version 2.0 |
-| androidx.compose.material:material-icons-extended-android | 1.7.6 | The Apache Software License, Version 2.0 |
 | androidx.compose.material:material-ripple | 1.12.0-beta01 | The Apache Software License, Version 2.0 |
 | androidx.compose.material:material-ripple-android | 1.12.0-beta01 | The Apache Software License, Version 2.0 |
 | androidx.compose.runtime:runtime | 1.12.1 | The Apache Software License, Version 2.0 |
@@ -289,10 +316,6 @@ The Vela icon and the app's own line/filled icon set (`VelaIcons`) are original 
 | org.jetbrains.compose.material3:material3-desktop | 1.12.0-alpha03 | The Apache Software License, Version 2.0 |
 | org.jetbrains.compose.material:material | 1.12.2 | The Apache Software License, Version 2.0 |
 | org.jetbrains.compose.material:material-desktop | 1.12.2 | The Apache Software License, Version 2.0 |
-| org.jetbrains.compose.material:material-icons-core | 1.7.3 | The Apache Software License, Version 2.0 |
-| org.jetbrains.compose.material:material-icons-core-desktop | 1.7.3 | The Apache Software License, Version 2.0 |
-| org.jetbrains.compose.material:material-icons-extended | 1.7.3 | The Apache Software License, Version 2.0 |
-| org.jetbrains.compose.material:material-icons-extended-desktop | 1.7.3 | The Apache Software License, Version 2.0 |
 | org.jetbrains.compose.material:material-ripple | 1.12.0-beta01 | The Apache Software License, Version 2.0 |
 | org.jetbrains.compose.material:material-ripple-android | 1.12.0-beta01 | The Apache Software License, Version 2.0 |
 | org.jetbrains.compose.material:material-ripple-desktop | 1.12.2 | The Apache Software License, Version 2.0 |
@@ -330,7 +353,6 @@ The Vela icon and the app's own line/filled icon set (`VelaIcons`) are original 
 | org.jetbrains.compose.ui:ui-util-android | 1.12.2 | The Apache Software License, Version 2.0 |
 | org.jetbrains.compose.ui:ui-util-desktop | 1.12.2 | The Apache Software License, Version 2.0 |
 | org.jetbrains.kotlin:kotlin-stdlib | 2.4.21 | Apache-2.0 |
-| org.jetbrains.kotlin:kotlin-stdlib-common | 2.4.21 | Apache-2.0 |
 | org.jetbrains.kotlin:kotlin-stdlib-jdk7 | 1.8.22 | The Apache License, Version 2.0 |
 | org.jetbrains.kotlin:kotlin-stdlib-jdk8 | 1.8.22 | The Apache License, Version 2.0 |
 | org.jetbrains.kotlinx:atomicfu | 0.28.0 | Apache-2.0 |

@@ -5,6 +5,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Icon themes: Customize has "Icons", with Material (as before, and the default) and Phosphor.
+
+### Changed
+- The app is smaller: it carries only the icons it uses instead of Google's whole icon library.
+
 ## [0.7.1]
 
 ### Added

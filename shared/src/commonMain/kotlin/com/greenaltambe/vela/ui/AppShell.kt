@@ -236,7 +236,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         androidx.compose.material3.AlertDialog(
             // Back or a tap outside means "I am done": leave Shorts, the same as the button, so the dialog is never a trap.
             onDismissRequest = { shortsAsk = false; navigator.selectTab(Route.Home) },
-            icon = { androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.bolt, null) },
+            icon = { androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.shorts, null) },
             title = { androidx.compose.material3.Text("Daily Shorts limit reached") },
             text = { androidx.compose.material3.Text("You have watched $limitMinutes minutes of Shorts today, the limit you set. Take a break, or have 5 more minutes.") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { shortsAsk = false; navigator.selectTab(Route.Home) }, modifier = Modifier.testTag("shorts.leave")) { androidx.compose.material3.Text("Leave Shorts") } },

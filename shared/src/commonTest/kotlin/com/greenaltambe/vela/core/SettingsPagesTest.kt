@@ -34,9 +34,9 @@ class SettingsPagesTest {
         assertEquals("SponsorBlock on · RYD on · DeArrow off", SettingsSummaries.of(extras, s))
         s.set(Settings.deArrowEnabled, true); assertEquals("SponsorBlock on · RYD on · DeArrow on", SettingsSummaries.of(extras, s))
         val customize = SettingsPages.byId("customize")!!
-        assertEquals("System · Wavy (Material) progress bar", SettingsSummaries.of(customize, s))
+        assertEquals("System · Material icons · Wavy (Material) progress bar", SettingsSummaries.of(customize, s))
         s.set(LookSettings.theme, ThemeMode.DARK); s.set(LookSettings.progressStyle, ProgressStyle.WAVE)
-        assertEquals("Dark · Wave (classic) progress bar", SettingsSummaries.of(customize, s))
+        assertEquals("Dark · Material icons · Wave (classic) progress bar", SettingsSummaries.of(customize, s))
         assertTrue(SettingsSummaries.of(SettingsPages.byId("playback")!!, s).contains("x"))
         for (p in SettingsPages.all) assertTrue(SettingsSummaries.of(p, s).isNotBlank(), "${p.id} has a summary")
     }
