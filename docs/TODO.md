@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 208, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 209, uncommitted changes).
 
 ## How to keep it
 
@@ -27,8 +27,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T39 | To confirm | A refused large addition keeps what YouTube took |
 | T13 | To confirm | Android incognito extras |
 | T40 | To confirm | Desktop: no error when something skips ahead while a video opens |
-| T11 | To confirm | Your own feeds on Home |
-| T12 | To confirm | Create, rename and delete YouTube custom feeds |
 | T33 | To confirm | An installed desktop package upgrades to the next release |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
@@ -109,16 +107,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** "command seek failed (-12)" no longer appears, e.g. on a video with a SponsorBlock segment at the start.
 - **Notes:** reproduced and fixed with the real libmpv 0.41 on a local file; present in 0.6.1-beta.8. Flatpak's older mpv not tested.
 - **Refs:** report 204.
-
-### T11 · Your own feeds on Home
-- **What:** "New feed" in Home's chip row; make, open, edit, move and delete one, on desktop and phone.
-- **Notes:** an age rule on a quiet search topic can leave little: search cannot be asked for by date. No "load more".
-- **Refs:** report 206.
-
-### T12 · Create, rename and delete YouTube custom feeds
-- **What:** signed in: "New feed" > "On YouTube" makes one; "Edit" on an open one renames or deletes it. Check on youtube.com too.
-- **Notes:** the requests ran on the test account; the screens only against a fake. YouTube's limit on the number of feeds is unmeasured.
-- **Refs:** report 207.
 
 ### T33 · An installed desktop package upgrades to the next release
 - **What:** with 0.7.0 released, an installed .rpm (and .deb, .msi) updates from 0.6.1-beta.9, without forcing it.
