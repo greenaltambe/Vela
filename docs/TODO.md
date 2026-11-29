@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 216, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 217, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T47` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T48` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -33,6 +33,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T32 | To confirm | Android background sync makes a safety backup |
 | T44 | To confirm | Hiding Home |
 | T46 | To confirm | Translucent bars on all list pages |
+| T47 | To confirm | Translucent channel top bar and tabs |
 | T45 | Ideas | Translucent top bars on more pages |
 
 ## To confirm (built, not reported as tested)
@@ -129,9 +130,14 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** tested in the desktop harness only; blur cost not measured.
 - **Refs:** report 216.
 
+### T47 · Translucent channel top bar and tabs
+- **What:** on a channel with "Translucent bars" on, the tabs join the bar in one blurred strip without a jump; pull to refresh and coming back to a scrolled channel still work.
+- **Notes:** tested in the desktop harness only. A drag starting on the pinned tabs does not scroll the page.
+- **Refs:** report 217.
+
 ## Ideas
 
 ### T45 · Translucent top bars on more pages
-- **What:** step 3, the channel's top bar and tab strip as one surface; step 4, History, playlist and Downloads headers, the search field, Settings' title; step 5, the desktop top bar.
+- **What:** step 4, History, playlist and Downloads headers, the search field, Settings' title; step 5, the desktop top bar.
 - **Notes:** from reading the code; not tried. The owner wants them one step at a time, testing and committing in between.
-- **Refs:** reports 215, 216.
+- **Refs:** reports 215, 216, 217.
