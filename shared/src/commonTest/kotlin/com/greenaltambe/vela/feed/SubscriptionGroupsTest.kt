@@ -17,6 +17,12 @@ class SubscriptionGroupsTest {
         assertEquals(names, matchingChannels(names, "  ") { it })
         assertEquals(listOf("Be Smart", "Smarter Every Day"), matchingChannels(names, " sMaRt ") { it })
         assertEquals(emptyList(), matchingChannels(names, "zzz") { it })
+        val accented = listOf("Pok\u00E9mon", "Cafe\u0301 Talk", "J\u00F8rgen", "\u304C\u3063\u3053\u3046")
+        assertEquals(listOf("Pok\u00E9mon"), matchingChannels(accented, "pokemon") { it })
+        assertEquals(listOf("Pok\u00E9mon"), matchingChannels(accented, "POK\u00C9") { it })
+        assertEquals(listOf("Cafe\u0301 Talk"), matchingChannels(accented, "caf\u00E9") { it })
+        assertEquals(listOf("J\u00F8rgen"), matchingChannels(accented, "jorg") { it })
+        assertEquals(emptyList(), matchingChannels(accented, "\u304B\u3063") { it }, "a Japanese mark makes another letter")
 
         val shown = listOf("b", "c")
         assertEquals(setOf("a", "b", "c"), selectShown(setOf("a", "b"), shown), "some ticked: the rest of the shown are ticked")

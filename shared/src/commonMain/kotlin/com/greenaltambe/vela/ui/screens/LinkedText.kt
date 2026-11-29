@@ -18,6 +18,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import com.greenaltambe.vela.library.DescriptionPart
+import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.library.parseDescription
 
 /**
@@ -33,7 +34,7 @@ fun linkedText(raw: String, linkColor: Color, onSeek: (Long) -> Unit): Annotated
             is DescriptionPart.Time -> withLink(LinkAnnotation.Clickable("t=${part.seconds}", style) { onSeek(part.seconds) }) { append(part.text) }
         }
     }
-}
+}.colorEmoji()
 
 /** A description's text and the inline badges (one per social network it links to) that go with it. */
 class DescriptionText(val text: AnnotatedString, val inline: Map<String, InlineTextContent>)
@@ -63,7 +64,7 @@ fun descriptionText(raw: String, linkColor: Color, chipColor: Color, chipTextCol
             }
         }
     }
-    return DescriptionText(text, inline)
+    return DescriptionText(text.colorEmoji(), inline)
 }
 
 private fun socialBadge(social: Social) = InlineTextContent(Placeholder(1.25.em, 1.25.em, PlaceholderVerticalAlign.Center)) { SocialBadge(social) }

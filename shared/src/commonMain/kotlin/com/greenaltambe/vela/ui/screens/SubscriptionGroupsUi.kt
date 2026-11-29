@@ -96,11 +96,13 @@ internal fun GroupEditorSheet(
         services.subscriptions.all().sortedWith(compareBy({ it.channelId !in first }, { it.name.lowercase() }))
     }
     var query by remember(group) { mutableStateOf("") }
-    val shown = remember(channels, query) { matchingChannels(channels, query) { it.name } }
+    // "Selected only" lists the members as they were when it was switched on: a row unticked there stays until it is switched off, so it can be ticked again.
+    var reviewing by remember(group) { mutableStateOf<Set<String>?>(null) }
+    val shown = remember(channels, query, reviewing) { matchingChannels(reviewing?.let { only -> channels.filter { it.channelId in only } } ?: channels, query) { it.name } }
     val shownIds = shown.map { it.channelId }
     val searching = query.isNotBlank()
     val listState = rememberLazyListState()
-    LaunchedEffect(query) { listState.scrollToItem(0) }
+    LaunchedEffect(query, reviewing) { listState.scrollToItem(0) }
     val focus = LocalFocusManager.current
     var name by remember(group) { mutableStateOf(group?.name.orEmpty()) }
     var members by remember(group) { mutableStateOf(group?.channelIds ?: initialMembers) }
@@ -123,13 +125,17 @@ internal fun GroupEditorSheet(
                 )
                 if (shown.isNotEmpty()) TextButton(onClick = { members = selectShown(members, shownIds) }, modifier = Modifier.testTag("group.all")) {
                     val every = members.containsAll(shownIds)
-                    Text(if (searching) (if (every) "Unselect shown" else "Select shown") else if (every) "Select none" else "Select all")
+                    Text(if (searching || reviewing != null) (if (every) "Unselect shown" else "Select shown") else if (every) "Select none" else "Select all")
                 }
             }
+            if (members.isNotEmpty() || reviewing != null) androidx.compose.material3.FilterChip(
+                selected = reviewing != null, onClick = { reviewing = if (reviewing == null) members else null }, label = { Text("Show selected only") },
+                leadingIcon = if (reviewing != null) ({ Icon(AppIcons.check, null, Modifier.size(18.dp)) }) else null, modifier = Modifier.testTag("group.selectedOnly"),
+            )
             if (channels.isEmpty()) Text("You are not subscribed to any channel yet.", style = MaterialTheme.typography.bodyMedium)
             // A long list keeps its height while it is searched, so the sheet does not move under the typing. It gives up room (to the keyboard) before the buttons do.
             else Box(Modifier.weight(1f, fill = false).then(if (channels.size > 5) Modifier.height(320.dp) else Modifier.heightIn(max = 320.dp)).fillMaxWidth()) {
-                if (shown.isEmpty()) Text("No channel matches \"${query.trim()}\".", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("group.noMatch"))
+                if (shown.isEmpty()) Text(if (searching) "No ${if (reviewing != null) "selected " else ""}channel matches \"${query.trim()}\"." else "No channel is selected.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("group.noMatch"))
                 else LazyColumn(Modifier.testTag("group.channels"), state = listState, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     items(shown, key = { it.channelId }) { c ->
                         ChannelCheckRow(c.name, c.avatarUrl, c.channelId in members, { members = if (c.channelId in members) members - c.channelId else members + c.channelId }, Modifier.testTag("group.channel.${c.channelId}"))

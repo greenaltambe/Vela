@@ -66,7 +66,7 @@ fun ChannelStrip(
                     Box(Modifier.size(68.dp).then(if (hasNew) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier).padding(if (hasNew) 5.dp else 2.dp)) {
                         Avatar(c.name, size = 60.dp, url = c.avatarUrl, shape = shape)
                     }
-                    Text(c.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = if (hasNew) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(c.name.colorEmoji(), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = if (hasNew) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item(key = "all") {

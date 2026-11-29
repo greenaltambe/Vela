@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -278,8 +279,9 @@ fun VideoScreen(
         }
     }
 
-    // Start (or keep) playback. Coming back from the mini player must not restart a video that is already playing.
-    LaunchedEffect(video.id) {
+    // Start (or keep) playback. Coming back from the mini player must not restart a video that is already playing. A link with a time to the video
+    // already open (in a comment) comes here again and only seeks.
+    LaunchedEffect(video.id, startSeconds) {
         host ?: return@LaunchedEffect
         val current = host.session.state.value
         // Already on the right video and, when a download exists, already playing that file rather than a stream of it.
@@ -449,7 +451,7 @@ fun VideoScreen(
                     .padding(horizontal = Spacing.md, vertical = Spacing.md).testTag("video.titleBlock"),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                Text(shownTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("video.title"))
+                Text(shownTitle.colorEmoji(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("video.title"))
                 if (titleReplaced) LinkButton(if (showOriginalTitle) "Original title · use DeArrow" else "DeArrow title · show original", { showOriginalTitle = !showOriginalTitle }, Modifier.testTag("video.toggleOriginal"))
                 val meta = listOfNotNull(formatViews(info?.viewCount ?: video.viewCount), formatAge(info?.uploadDate ?: video.uploadedAt, services.clock.now()) ?: video.publishedText?.takeIf { it.isNotBlank() }).joinToString(" · ")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -970,8 +972,8 @@ private fun ReorderableQueue(videos: List<VideoSummary>, onPlay: (Int) -> Unit, 
                     )
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                         if (i == 0) Text("Plays next", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                        Text(v.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (v.channelName.isNotBlank()) Text(v.channelName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(v.title.colorEmoji(), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (v.channelName.isNotBlank()) Text(v.channelName.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     androidx.compose.material3.IconButton(onClick = { onRemove(v) }, modifier = Modifier.testTag("queue.remove")) { Icon(AppIcons.close, "Remove from queue") }
                     // The handle: only it starts a drag, so scrolling the page with a finger on a row still works.

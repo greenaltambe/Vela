@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.player
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.shape.CircleShape
@@ -196,7 +197,7 @@ fun PlayerMenuSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = M
     com.greenaltambe.vela.ui.components.VelaSheet(onDismiss, modifier.testTag("player.menu.sheet")) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Column(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title.colorEmoji(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             content()

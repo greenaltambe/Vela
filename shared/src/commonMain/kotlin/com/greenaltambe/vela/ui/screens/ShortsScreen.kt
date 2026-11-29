@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.extractor.chain.AttemptOutcome
 import com.greenaltambe.vela.extractor.chain.TierAttempt
 import com.greenaltambe.vela.extractor.chain.TierId
@@ -446,9 +447,9 @@ private fun ShortsPages(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                         ) {
                             Avatar(v.channelName, size = 32.dp, url = v.channelAvatarUrl)
-                            Text(v.channelName, color = ExtraColors.onMedia, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(v.channelName.colorEmoji(), color = ExtraColors.onMedia, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(v.title, color = ExtraColors.onMedia, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(v.title.colorEmoji(), color = ExtraColors.onMedia, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         formatViews(v.viewCount)?.let { Text(it, color = ExtraColors.onMedia.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall) }
                     }
                     // Down the right edge: like and dislike with their counts, comments, mute, share, open as a normal video.

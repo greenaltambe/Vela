@@ -313,10 +313,12 @@ internal fun CommentRow(c: Comment, avatar: Dp, onSeek: (Long) -> Unit, onReplie
             // Long comments are cut after a few lines, with "Read more" (as in YouTube).
             var open by remember(c.id) { mutableStateOf(expanded) }
             var cut by remember(c.id) { mutableStateOf(false) }
-            Text(
-                remember(c.text, linkColor) { linkedText(c.text, linkColor, onSeek) }, style = MaterialTheme.typography.bodyMedium,
-                maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow) cut = true },
-            )
+            InAppLinks {
+                Text(
+                    remember(c.text, linkColor) { linkedText(c.text, linkColor, onSeek) }, style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow) cut = true },
+                )
+            }
             if (cut && !open) Text("Read more", Modifier.clickable { open = true }.testTag("comment.readMore"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // A flow, so a narrow screen puts the replies button on a second line instead of squeezing it.
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

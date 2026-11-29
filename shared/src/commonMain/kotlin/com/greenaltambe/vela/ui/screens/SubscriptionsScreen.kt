@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.feed.SubscriptionGroup
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -239,7 +240,7 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
                     }
                 },
                 modifier = Modifier.testTag("subs.channelTile"),
-            ) { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) { Text(c.name.colorEmoji(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

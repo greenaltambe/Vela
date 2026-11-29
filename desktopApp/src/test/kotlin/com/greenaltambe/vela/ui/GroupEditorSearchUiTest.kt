@@ -60,5 +60,16 @@ class GroupEditorSearchUiTest {
         onNodeWithTag("subs.group.edit").performClick(); waitForIdle()
         onNodeWithTag("group.channel.id-Gamma Science").assertIsDisplayed()
         onNodeWithTag("group.channel.id-Alpha Science").assertIsDisplayed()
+
+        // Only the selected ones; one unticked there stays until the view is switched off.
+        onNodeWithTag("group.selectedOnly").performClick(); waitForIdle()
+        assertEquals(false, exists("group.channel.id-Beta Cooking"))
+        onNodeWithTag("group.channel.id-Alpha Science").performClick(); waitForIdle()
+        onNodeWithTag("group.channel.id-Alpha Science").assertIsOff()
+        onNodeWithTag("group.save").assertIsDisplayed()
+        sheetScreenshot("group-editor-selected")
+        onNodeWithTag("group.selectedOnly").performClick(); waitForIdle()
+        onNodeWithTag("group.channel.id-Beta Cooking").assertExists()
+        onNodeWithText("1 channel in this group").assertExists()
     }
 }
