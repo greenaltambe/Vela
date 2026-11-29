@@ -34,6 +34,9 @@ fun interface PoTokenProvider {
     companion object { val None = PoTokenProvider { _, _ -> null } }
 }
 
+/** The file's size, which googlevideo addresses carry. */
+private val LENGTH = Regex("[?&]clen=(\\d+)")
+
 /**
  * Tier 3: the player endpoint called as the other Google clients (iOS, Android...), which hand out directly playable
  * URLs without a signature cipher. Profiles are tried in order; the first with a playable status and streams wins.
@@ -134,11 +137,27 @@ class AltClientExtractor(
 
     override suspend fun streams(videoId: String): ExtractorResult<StreamSet> = attempt(videoId) { profile, json ->
         val set = parseStreams(json, profile, clock.now())
-        if (set.videoStreams.isEmpty() && set.audioStreams.isEmpty() && set.hlsUrl == null) ExtractorResult.Failure(ExtractorError.Unplayable("${profile.name}: no playable streams"))
-        else ExtractorResult.Success(set)
+        when {
+            set.videoStreams.isEmpty() && set.audioStreams.isEmpty() && set.hlsUrl == null -> ExtractorResult.Failure(ExtractorError.Unplayable("${profile.name}: no playable streams"))
+            // "Unplayable" and not "blocked": the source stays in use for everything else it does (details, channel pages).
+            onlyTheStart(set) -> ExtractorResult.Failure(ExtractorError.Unplayable("${profile.name}: only the start of the video can be fetched (a proof-of-origin token is needed)"))
+            else -> ExtractorResult.Success(set)
+        }
     }
 
-    private suspend fun <T> attempt(videoId: String, handle: (ClientProfile, JsonElement) -> ExtractorResult<T>): ExtractorResult<T> {
+    /**
+     * YouTube hands these clients addresses that answer for about the first minute and refuse (403) the rest when no proof-of-origin token comes with
+     * them (measured, report 196). Taken as a success they would play a minute and stop, and the sources after this one would never be asked, so the
+     * end of one file is requested first. Anything but a refusal, also no answer, lets the streams through.
+     */
+    private suspend fun onlyTheStart(set: StreamSet): Boolean {
+        val urls = set.audioStreams.map { it.url } + set.videoStreams.map { it.url }
+        val (url, length) = urls.firstNotNullOfOrNull { u -> LENGTH.find(u)?.groupValues?.get(1)?.toLongOrNull()?.let { u to it } } ?: return false
+        val range = mapOf("Range" to "bytes=${(length - 1024).coerceAtLeast(0)}-${length - 1}")
+        return try { withContext(Dispatchers.IO) { transport.execute("GET", url, set.headers + range, null) }.code == 403 } catch (e: java.io.IOException) { false }
+    }
+
+    private suspend fun <T> attempt(videoId: String, handle: suspend (ClientProfile, JsonElement) -> ExtractorResult<T>): ExtractorResult<T> {
         var last: ExtractorError = ExtractorError.TierUnavailable("No alternate client profile is enabled")
         for (p in profiles().filter { it.enabled }) {
             // The transport is blocking: it always runs on the IO dispatcher, whatever thread the caller is on (Android main throws otherwise).

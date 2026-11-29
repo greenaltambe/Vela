@@ -49,6 +49,26 @@ class AltClientTest {
         assertIs<ExtractorError.RateLimited>(err(player("LIVE_STREAM_OFFLINE", "rate limited, try later", streams = false)))
     }
 
+    /** A player answer whose one audio file states its size, as YouTube's addresses do. */
+    private fun sized() = RawResponse(200, """{"playabilityStatus":{"status":"OK"},"streamingData":{"expiresInSeconds":"3600","adaptiveFormats":[
+        {"itag":140,"url":"https://media.example/a?x=1&clen=5000000","mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","bitrate":128000}]}}""", emptyMap(), "")
+
+    @Test fun addressesThatRefuseTheEndOfTheFileAreNotASuccess() = runTest {
+        val ranges = mutableListOf<String?>()
+        var end = 403
+        val t = FakeTransport { method, _, headers, _ -> if (method == "GET") { ranges += headers["Range"]; RawResponse(end, "", emptyMap(), "") } else sized() }
+        val refused = x(t, profiles("P")).streams("abc")
+        assertTrue("only the start" in assertIs<ExtractorError.Unplayable>((refused as ExtractorResult.Failure).error).message)
+        assertEquals(listOf<String?>("bytes=4998976-4999999"), ranges)
+        end = 206
+        assertIs<ExtractorResult.Success<*>>(x(t, profiles("P")).streams("abc"))
+    }
+
+    @Test fun aCheckThatGetsNoAnswerLetsTheStreamsThrough() = runTest {
+        val t = FakeTransport { method, _, _, _ -> if (method == "GET") throw java.io.IOException("offline") else sized() }
+        assertIs<ExtractorResult.Success<*>>(x(t, profiles("P")).streams("abc"))
+    }
+
     @Test fun okWithoutStreamsIsNotASuccess() = runTest {
         assertIs<ExtractorResult.Failure>(x(fake("P" to player("OK", streams = false)), profiles("P")).streams("abc"))
     }

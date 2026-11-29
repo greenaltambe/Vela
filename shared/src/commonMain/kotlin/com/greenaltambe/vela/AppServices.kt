@@ -149,7 +149,7 @@ class AppServices(
     /** The account's own watch history as last read (empty for the local account). */
     val accountWatched get() = com.greenaltambe.vela.data.AccountWatchedRepository(db, activeId)
     /** Reads that history by the `history.accountSync` setting; one per app so its status is shared by the screens. */
-    val accountHistory: com.greenaltambe.vela.auth.AccountHistoryService = origin?.accountHistory ?: com.greenaltambe.vela.auth.AccountHistoryService(accountReads, database, accounts, settings, clock)
+    val accountHistory: com.greenaltambe.vela.auth.AccountHistoryService = origin?.accountHistory ?: com.greenaltambe.vela.auth.AccountHistoryService(accountReads, database, accounts, settings, clock, paused = { incognito.on })
     /** What counts as watched right now: this device's history by progress and the synced account history. Reads the database; call off the main thread. */
     fun watchedLookup(): com.greenaltambe.vela.feed.WatchedLookup =
         com.greenaltambe.vela.feed.WatchedLookup.progress(history.watchedPercents(), if (accounts.active.value.isSignedIn) accountWatched.percents() else emptyMap())
@@ -163,6 +163,8 @@ class AppServices(
     val homePrefs get() = com.greenaltambe.vela.home.HomePrefs(homeStore, activeId)
     /** Channels and title words the viewer blocked everywhere (shared by all accounts). */
     val blocklist: com.greenaltambe.vela.feed.Blocklist = origin?.blocklist ?: com.greenaltambe.vela.feed.Blocklist(homeStore)
+    /** Which Shorts on Home are by a channel blocked since the app started. */
+    val blockedShorts by lazy { com.greenaltambe.vela.feed.BlockedShorts(blocklist, this.extractor) }
     /** Automatic backups: daily, before the first sync and before a large sync change. */
     val autoBackups: com.greenaltambe.vela.backup.AutoBackups by lazy { origin?.autoBackups ?: com.greenaltambe.vela.backup.AutoBackups(database, homeStore, backupStorage, backupFolders, accounts, clock) }
     /** Keeps this device's local data in step with the viewer's other devices through a shared folder. */

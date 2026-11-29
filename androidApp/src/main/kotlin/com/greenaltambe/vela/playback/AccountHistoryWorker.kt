@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 class AccountHistoryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
         val rt = PlaybackRuntime.get(applicationContext)
-        AccountHistoryService(rt.reads, rt.database, rt.accounts, rt.settings).syncIfDue(HistorySyncTrigger.PERIODIC)
+        AccountHistoryService(rt.reads, rt.database, rt.accounts, rt.settings, paused = { rt.incognito.on }).syncIfDue(HistorySyncTrigger.PERIODIC)
         Result.success()
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Result.retry() }
 

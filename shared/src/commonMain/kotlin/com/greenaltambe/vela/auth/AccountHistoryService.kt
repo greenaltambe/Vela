@@ -40,6 +40,8 @@ class AccountHistoryService(
     private val clock: Clock = Clock.System,
     private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
     private val maxPages: Int = 20,
+    /** True while no run may start by itself (incognito: no request uses the account). */
+    private val paused: () -> Boolean = { false },
 ) {
     val status = MutableStateFlow<HistorySyncStatus>(HistorySyncStatus.Idle)
     /** Raised whenever stored rows may have changed, so a screen showing them re-reads. */
@@ -60,6 +62,7 @@ class AccountHistoryService(
 
     /** Runs a sync when [isDue]; returns the new status, or null when nothing was due. */
     suspend fun syncIfDue(trigger: HistorySyncTrigger): HistorySyncStatus? {
+        if (paused()) return null
         val id = accounts.active.value.id
         // "When the app starts" means once per process: a rotated or recreated screen does not read again.
         if (trigger == HistorySyncTrigger.START && startHandled) return null

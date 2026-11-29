@@ -206,7 +206,12 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     val settingsRevision by services.settings.revision.collectAsState()
     val signedOutHome = !accountFeedOn()
     // Signed in, the feed carries YouTube's own Shorts rows, so the app's Shorts shelf is left for signed out.
-    val shelfOrder = remember(settingsRevision, signedOutHome) { HomeShelves.parse(services.settings.resolve(LookSettings.homeShelves)).filter { signedOutHome || it != HomeShelf.SHORTS } }
+    // In incognito the shelves that show the usual viewing are left out: what was being watched, and the channels followed (the Shorts shelf is theirs too).
+    val incognitoHome = services.isPrivate
+    val shelfOrder = remember(settingsRevision, signedOutHome, incognitoHome) {
+        HomeShelves.parse(services.settings.resolve(LookSettings.homeShelves)).filter { signedOutHome || it != HomeShelf.SHORTS }
+            .filterNot { incognitoHome && (it == HomeShelf.CONTINUE || it == HomeShelf.SUBSCRIPTIONS || it == HomeShelf.SHORTS) }
+    }
     val groupsOn = remember(settingsRevision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.homeYoutubeGroups) }
     val shortsOn = remember(settingsRevision) { services.settings.shortsEnabled() }
     val showChips = remember(settingsRevision) { services.settings.resolve(LookSettings.homeChips) }
@@ -293,8 +298,13 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     // YouTube's groups go through the same filters as every list, and what was sent away from Home stays away.
     val groupVideos = remember(feed.groups) { feed.groups.flatMap { it.videos } }
     val groupBase = rememberFiltered(services, groupVideos, DeArrowSurface.FEED)
-    val shownGroups = remember(feed.groups, groupBase, dismissed, groupsOn, shortsOn, localFilter) {
-        visibleGroups(feed.groups, groupBase.withoutDismissed(dismissed).associateBy { it.id }, groupsOn, shortsOn, localFilter)
+    // A row of Shorts names no channel: those of a channel blocked meanwhile are found through the channel itself.
+    val namelessShorts = remember(groupVideos) { groupVideos.any { it.isShort && it.channelId.isBlank() } }
+    var blockedShortIds by remember(accountId) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(accountId, blockedRevision, namelessShorts) { blockedShortIds = if (namelessShorts) services.blockedShorts.ids() else emptySet() }
+    val shownGroups = remember(feed.groups, groupBase, dismissed, blockedShortIds, groupsOn, shortsOn, localFilter) {
+        val passed = groupBase.withoutDismissed(dismissed).filterNot { it.id in blockedShortIds }
+        visibleGroups(feed.groups, passed.associateBy { it.id }, groupsOn, shortsOn, localFilter)
     }
     val readyShelves = shelfOrder.mapNotNull { (shelves[it] as? ShelfUi.Ready)?.data?.videos }
     val allVideos = remember(shown, readyShelves, shownGroups) { shown + readyShelves.flatten() + shownGroups.flatMap { it.group.videos } }
@@ -326,7 +336,10 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     val injections = if (signedOutHome && !services.isPrivate) {
         val card = Injection(0, "signin", "home-signin") { SignInCard(onSignIn = { navigator.push(Route.Accounts) }, onExplore = { navigator.selectTab(Route.Explore) }) }
         shelfInjections.takeWhile { it.key == HomeShelf.CONTINUE.name } + card + shelfInjections.dropWhile { it.key == HomeShelf.CONTINUE.name }
-    } else shelfInjections
+    } else if (services.isPrivate) listOf(Injection(0, "incognito", "home-incognito") {
+        IncognitoHomeCard(onSearch = { navigator.push(Route.Search("")) }, onExplore = { navigator.selectTab(Route.Explore) })
+    }) + shelfInjections
+    else shelfInjections
 
     // A chip whose matches are not among what is loaded: an empty list has no last card to ask for more, so ask here, a few pages at most, behind placeholders;
     // then say plainly that nothing matches, with the way back.
