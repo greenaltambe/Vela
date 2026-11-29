@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.1-beta.9]
+
 ### Added
 - Android incognito: a second share entry, "Vela (incognito)", opens a shared link in incognito; the screen is left out of the recent-apps view; the keyboard is asked not to learn from what you type.
 - Videos removed from Continue watching stay removed on your other devices too, with Sync's "Watch and search history".
@@ -320,7 +322,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.8...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.9...HEAD
+[0.6.1-beta.9]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.8...v0.6.1-beta.9
 [0.6.1-beta.8]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.7...v0.6.1-beta.8
 [0.6.1-beta.7]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.6...v0.6.1-beta.7
 [0.6.1-beta.6]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.5...v0.6.1-beta.6
