@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 197, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 198, uncommitted changes).
 
 ## How to keep it
 
@@ -18,29 +18,13 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T02 | To confirm | In-app update: release over release |
 | T03 | To confirm | Player error screen on the phone |
 | T04 | To confirm | `/` on the search results page |
-| T05 | To confirm | Undo toast after adding to a playlist |
 | T06 | To confirm | Overflow of a full synced playlist |
-| T07 | To confirm | Colour emoji on Linux |
-| T15 | To confirm | Incognito Home hides the usual viewing |
-| T20 | To confirm | A blocked channel's Shorts leave Home |
-| T35 | To confirm | A waiting playlist change is sent once |
-| T36 | To confirm | A deleted playlist stays deleted |
-| T37 | To confirm | Cut-off streams are passed over |
 | T38 | To confirm | Scheduled jobs leave the account alone in incognito |
-| T16 | To confirm | YouTube links in comments, posts and About open inside Vela |
-| T17 | To confirm | "Show selected only" in the group editor |
-| T18 | To confirm | Channel search in the group editor ignores accents |
 | T21 | To confirm | The "Most hyped" group on Home |
-| T22 | To confirm | A link's timestamp on a newly opened video |
-| T23 | To confirm | Shorts and short videos off Continue watching |
 | T24 | To confirm | Unfinished videos stay on Continue watching |
-| T25 | To confirm | Blocked channels off Continue watching |
 | T26 | To confirm | One "finished" rule for the shelf and resume |
-| T27 | To confirm | A removed video stays removed after a restart |
-| T29 | To confirm | Subscribing and unsubscribing reach YouTube |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
-| T34 | To confirm | Lower memory use of the desktop app |
 | T33 | Fix | Desktop packages of different betas have the same package version |
 | T28 | Feature | Sync removals from Continue watching |
 | T30 | Feature | "Sync from your account" can also remove channels |
@@ -51,7 +35,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T12 | Feature | Create, rename and delete YouTube custom feeds |
 | T13 | Feature | Incognito extras |
 | T14 | Feature | Prank mode |
-| T19 | Small | Explore: Home chips for Live and Music when signed in |
 
 ## Next
 
@@ -74,13 +57,9 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Refs:** report 174.
 
 ### T04 · `/` on the search results page
-- **What:** pressing `/` on search results should focus the search field, as on other screens.
-- **Notes:** known limit: after clicking a result card it may need a click on blank space first.
-- **Refs:** report 128.
-
-### T05 · Undo toast after adding to a playlist
-- **What:** adding a video to a local playlist, or removing it, shows a message with Undo, on desktop and Android.
-- **Refs:** report 128.
+- **What:** pressing `/` on search results focuses the search field with the cursor after the query.
+- **Notes:** the owner confirmed the focus (2026-11-29) and found the cursor at the start; fixed, to confirm. After clicking a result card it may need a click on blank space first.
+- **Refs:** reports 128, 198.
 
 ### T06 · Overflow of a full synced playlist
 - **What:** when YouTube's size limit is hit, the leftovers stay local and can be moved to another synced playlist or a new one.
@@ -91,36 +70,13 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** this group has never been seen in a measurement.
 - **Refs:** report 156.
 
-### T22 · A link's timestamp on a newly opened video
-- **What:** `...&t=300` on a video not already playing should start at 5:00, on the phone and on desktop.
-- **Notes:** tested with a fake player only.
-- **Refs:** reports 183, 184.
-
-### T23 · Shorts and short videos off Continue watching
-- **What:** after watching Shorts, none is on the shelf. Videos of 3 minutes or less are left off.
-- **Refs:** reports 183, 184.
-
 ### T24 · Unfinished videos stay on Continue watching
 - **What:** a half-watched video is still there after many later ones.
-- **Refs:** reports 183, 184.
-
-### T25 · Blocked channels off Continue watching
-- **What:** blocking a channel removes its cards; "Not interested" and "Hide channel from Home" apply too.
 - **Refs:** reports 183, 184.
 
 ### T26 · One "finished" rule for the shelf and resume
 - **What:** finished is the last 10 seconds, or 90 % or more with 3 minutes or less left. A card on the shelf always resumes.
 - **Refs:** reports 183, 184.
-
-### T27 · A removed video stays removed after a restart
-- **What:** remove the restored mini player's video from Continue watching, then close the player: it stays removed.
-- **Notes:** tested with a fake player only.
-- **Refs:** reports 183, 184.
-
-### T29 · Subscribing and unsubscribing reach YouTube
-- **What:** signed in, check all four places against YouTube, and that a change waiting for the hourly limit is sent after a restart.
-- **Notes:** tested with a fake account only.
-- **Refs:** reports 185, 186.
 
 ### T31 · A sync cut off while writing is finished on the next run
 - **What:** nothing to see in normal use: check that Sync still behaves between two real devices, also after closing the app during a sync.
@@ -131,51 +87,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** on the phone, a large change arriving while the app is closed leaves a "Before a large sync change" backup.
 - **Notes:** compile-only.
 - **Refs:** reports 187, 190.
-
-### T34 · Lower memory use of the desktop app
-- **What:** play videos in the changed app (report 192, checklist): no stutter, and memory lower than the 700-800 MB measured in 0.6.1-beta.8.
-- **Notes:** six decoder threads and memory release are in; hardware decoding used more memory. In real use the playing app was not visibly lower (about 800 MB after seven minutes). After closing a video it fell to 609 MB, then settled at about 740 (0.6.1-beta.8 stayed at about 800). Unexplained: native memory (about 500 MB) and what the graphics driver reports; image cache and Java heap limit not measured.
-- **Refs:** reports 191, 192.
-
-### T07 · Colour emoji on Linux
-- **What:** in the running app, emoji in titles, comments, community posts and live chat are in colour.
-- **Notes:** checked by rendering inside the Flatpak, not in the app window. Windows not looked at.
-- **Refs:** report 193.
-
-### T16 · YouTube links in comments, posts and About open inside Vela
-- **What:** tap such links in a comment, a post and About; a link with a time to the open video seeks it.
-- **Notes:** only comment links are covered by a test.
-- **Refs:** reports 180, 194.
-
-### T17 · "Show selected only" in the group editor
-- **What:** try it on the phone and on desktop.
-- **Refs:** report 194.
-
-### T18 · Channel search in the group editor ignores accents
-- **What:** typing a name without its accent finds the channel.
-- **Refs:** report 194.
-
-### T15 · Incognito Home hides the usual viewing
-- **What:** incognito Home shows the card, no personal shelves; they return afterwards.
-- **Refs:** report 195.
-
-### T20 · A blocked channel's Shorts leave Home
-- **What:** block a channel of a Short in a Home row: it goes.
-- **Notes:** only the channel's newest Shorts are known.
-- **Refs:** report 195.
-
-### T35 · A waiting playlist change is sent once
-- **What:** with the hourly limit used up, add to a synced playlist: each video appears once on YouTube.
-- **Refs:** reports 196, 197.
-
-### T36 · A deleted playlist stays deleted
-- **What:** delete a synced playlist while limited, then sync: it stays gone.
-- **Refs:** reports 196, 197.
-
-### T37 · Cut-off streams are passed over
-- **What:** videos play to the end; none stops after about a minute.
-- **Notes:** the check is one request at the end of a file. Which videos are cut off varies.
-- **Refs:** reports 196, 197.
 
 ### T38 · Scheduled jobs leave the account alone in incognito
 - **What:** in incognito, account activity shows nothing from scheduled jobs.
@@ -236,10 +147,4 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** harmless, obviously-a-joke tricks on one's own Vela install: a video swapped for the famous song (per video, channel or "1 in N"), joke titles and thumbnails, flipped controls, a delayed trigger, a shareable "prank Look".
 - **Notes:** rules: local only, off by default, behind a hidden settings section, always undone in one tap; never touches accounts or the network; no fake system dialogs or errors, no data loss, never blocks leaving.
   Open: which ideas are fun without being annoying.
-
-## Small and undecided
-
-### T19 · Explore: Home chips for Live and Music when signed in
-- **What:** use YouTube's own chips of the same name for better results. Signed out must keep working as now.
-- **Notes:** YouTube has no Trending page; the music and movies kiosks answered 403 (2026-11-24). Read 2026-11-29: Explore searches "Music" and uses the live list; signed in it could use the Home chips of those names instead, at the cost of account requests from Explore (to decide).
 
