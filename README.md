@@ -3,7 +3,7 @@
 A YouTube client for Android and Linux that keeps working. Your subscriptions, history, playlists and downloads live on your device, and if one way of getting a
 video fails, Vela quietly tries the next one. It looks like Material 3 Expressive, in light, dark or whatever your system uses.
 
-> **Beta (0.2.0-beta.1).** Android is the main platform, Linux works well, Windows is experimental.
+> **Beta** (every version below 1.0). Android is the main platform, Linux works well, Windows is experimental.
 
 ## What you get
 

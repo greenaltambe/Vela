@@ -13,7 +13,10 @@ const val UPDATE_REPO = "greenaltambe/Vela"
 /** The release file that lists the SHA-256 of every other file (made by `.github/workflows/release.yml`). */
 const val CHECKSUMS_FILE = "SHA256SUMS"
 
-/** A version as `version.properties` and the release tags write it: `1.2.3` or `1.2.3-beta.4`, with or without a leading `v`. */
+/**
+ * A version as `version.properties` and the release tags write it: `0.7.0`, with or without a leading `v`. The `-beta.4` kind of ending is how releases
+ * up to 0.6.1 were numbered; it is still read, to order them.
+ */
 data class AppVersion(val major: Int, val minor: Int, val patch: Int, val stage: String? = null, val ordinal: Int = 0) : Comparable<AppVersion> {
     val isPrerelease: Boolean get() = stage != null
 
@@ -34,15 +37,19 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int, val stage:
     }
 }
 
+/** How a version reads in the app: everything below 1.0.0 is a beta, and says so. */
+fun versionLabel(version: String): String = if (AppVersion.parse(version)?.let { it.major == 0 && !it.isPrerelease } == true) "$version (beta)" else version
+
 /** A published release: its version without the `v`, its page, and its files (name to download address). */
 @Serializable
 data class AppRelease(val version: String, val pageUrl: String, val files: Map<String, String> = emptyMap())
 
 /**
- * The newest release in GitHub's answer to `/repos/{repo}/releases` that is newer than [current]; drafts never count, pre-releases only with
- * [includeBeta]. Only addresses inside [repo] on github.com are kept. Throws [IllegalArgumentException] when [body] is not that list.
+ * The newest release in GitHub's answer to `/repos/{repo}/releases` that is newer than [current]; drafts and releases marked as pre-release never count
+ * (marking one so takes it back, or keeps a trial build to whoever fetches it by hand). Only addresses inside [repo] on github.com are kept. Throws
+ * [IllegalArgumentException] when [body] is not that list.
  */
-fun newerRelease(body: String, current: AppVersion, includeBeta: Boolean, repo: String = UPDATE_REPO): AppRelease? {
+fun newerRelease(body: String, current: AppVersion, repo: String = UPDATE_REPO): AppRelease? {
     val list = Json.parseToJsonElement(body) as? JsonArray ?: throw IllegalArgumentException("not a list of releases")
     fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.contentOrNull
     val site = "https://github.com/$repo/"
@@ -50,7 +57,7 @@ fun newerRelease(body: String, current: AppVersion, includeBeta: Boolean, repo: 
         if (r.text("draft") == "true") return@mapNotNull null
         val tag = r.text("tag_name") ?: return@mapNotNull null
         val version = AppVersion.parse(tag) ?: return@mapNotNull null
-        if (version <= current || (!includeBeta && (version.isPrerelease || r.text("prerelease") == "true"))) return@mapNotNull null
+        if (version <= current || version.isPrerelease || r.text("prerelease") == "true") return@mapNotNull null
         val files = (r["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { a ->
             val name = a.text("name") ?: return@mapNotNull null
             val url = a.text("browser_download_url")?.takeIf { it.startsWith("${site}releases/download/", ignoreCase = true) } ?: return@mapNotNull null

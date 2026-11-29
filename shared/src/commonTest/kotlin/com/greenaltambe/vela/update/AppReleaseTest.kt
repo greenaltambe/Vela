@@ -16,35 +16,46 @@ class AppReleaseTest {
         listOf("", "nightly", "1.2", "1.2.3-preview", "1.2.3-beta", "1.2.3.4").forEach { assertNull(AppVersion.parse(it), it) }
     }
 
+    @Test fun everythingBelowOneIsCalledBeta() {
+        assertEquals("0.7.0 (beta)", versionLabel("0.7.0"))
+        assertEquals("1.0.0", versionLabel("1.0.0"))
+        assertEquals("0.6.1-beta.9", versionLabel("0.6.1-beta.9"), "it says so already")
+        assertEquals("nightly", versionLabel("nightly"))
+    }
+
     private val site = "https://github.com/o/r"
-    private fun release(tag: String, prerelease: Boolean = true, draft: Boolean = false, host: String = site) =
+    private fun release(tag: String, prerelease: Boolean = false, draft: Boolean = false, host: String = site) =
         """{"tag_name":"$tag","draft":$draft,"prerelease":$prerelease,"html_url":"$host/releases/tag/$tag","assets":[{"name":"a.apk","browser_download_url":"$host/releases/download/$tag/a.apk"}]}"""
-    private fun newer(vararg releases: String, current: String = "0.6.1-beta.7", beta: Boolean = true) = newerRelease("[${releases.joinToString()}]", v(current), beta, "o/r")
+    private fun newer(vararg releases: String, current: String = "0.7.0") = newerRelease("[${releases.joinToString()}]", v(current), "o/r")
 
     @Test fun theHighestNewerReleaseIsTakenWhateverTheOrder() {
-        val found = newer(release("v0.6.1-beta.8"), release("v0.6.1-beta.10"), release("v0.6.1-beta.9"))!!
-        assertEquals("0.6.1-beta.10", found.version)
-        assertEquals("$site/releases/tag/v0.6.1-beta.10", found.pageUrl)
-        assertEquals("$site/releases/download/v0.6.1-beta.10/a.apk", found.files["a.apk"])
+        val found = newer(release("v0.8.0"), release("v0.10.0"), release("v0.9.0"))!!
+        assertEquals("0.10.0", found.version)
+        assertEquals("$site/releases/tag/v0.10.0", found.pageUrl)
+        assertEquals("$site/releases/download/v0.10.0/a.apk", found.files["a.apk"])
+    }
+
+    @Test fun theLastOldNumberIsOfferedTheNewOnes() {
+        assertEquals("0.7.0", newer(release("v0.7.0"), release("v0.6.1-beta.9", prerelease = true), current = "0.6.1-beta.9")?.version)
     }
 
     @Test fun sameOlderDraftAndUnreadableTagsAreNotOffered() {
-        assertNull(newer(release("v0.6.1-beta.7"), release("v0.6.0"), release("v0.9.0", draft = true), release("nightly")))
+        assertNull(newer(release("v0.7.0"), release("v0.6.0"), release("v0.9.0", draft = true), release("nightly")))
     }
 
-    @Test fun betasAreLeftOutWhenNotWanted() {
-        assertNull(newer(release("v0.6.2-beta.1"), release("v0.6.3", prerelease = true), beta = false))
-        assertEquals("0.6.1", newer(release("v0.6.2-beta.1"), release("v0.6.1", prerelease = false), beta = false)?.version)
+    @Test fun releasesMarkedOrNumberedAsPreReleasesAreNotOffered() {
+        assertNull(newer(release("v0.8.0", prerelease = true), release("v0.8.1-rc.1")))
+        assertEquals("0.7.1", newer(release("v0.8.0", prerelease = true), release("v0.7.1"))?.version)
     }
 
     @Test fun addressesOutsideTheRepositoryAreDropped() {
-        val found = newer(release("v0.7.0", host = "https://evil.example/o/r"))!!
+        val found = newer(release("v0.8.0", host = "https://evil.example/o/r"))!!
         assertEquals(emptyMap(), found.files)
         assertEquals("$site/releases", found.pageUrl)
     }
 
     @Test fun anAnswerThatIsNotAListFails() {
-        assertFailsWith<IllegalArgumentException> { newerRelease("""{"message":"Not Found"}""", v("1.0.0"), true, "o/r") }
+        assertFailsWith<IllegalArgumentException> { newerRelease("""{"message":"Not Found"}""", v("1.0.0"), "o/r") }
     }
 
     @Test fun theChecksumListingIsReadByExactName() {

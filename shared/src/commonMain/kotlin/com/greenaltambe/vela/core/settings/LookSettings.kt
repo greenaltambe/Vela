@@ -75,7 +75,7 @@ object LookKeys {
  * databases may still carry them; they are left alone, unused, and a restore does not warn about them.
  */
 object LegacySettingKeys {
-    private val exact = setOf("appearance.look", "appearance.performanceMode", "home.source", "look.nav.barOpacity")
+    private val exact = setOf("appearance.look", "appearance.performanceMode", "home.source", "look.nav.barOpacity", "updates.beta")
     private val prefixes = listOf(
         "look.palette", "look.colorMode", "look.customColor", "look.corners", "look.density", "look.textScale", "look.font", "look.titleWeight",
         "look.iconStyle", "look.iconWeight", "look.iconRounded", "look.glass", "look.reduceMotion", "look.nav.tabs", "look.nav.openOn", "look.nav.labels",

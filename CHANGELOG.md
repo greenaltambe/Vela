@@ -1,9 +1,15 @@
 # Changelog
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/)
-(pre-releases are `-alpha.N`, `-beta.N`, `-rc.N`).
+(everything below 1.0.0 is a beta; up to 0.6.1 betas were numbered `-beta.N`).
 
 ## [Unreleased]
+
+### Changed
+- Simpler version numbers: this is 0.7.0, shown as "beta"; 1.0.0 will be the first official release. The "Offer beta versions" switch is gone: every release is offered.
+
+### Fixed
+- Linux packages: an installed .rpm or .deb did not update from one beta to the next, because they all had the same package version.
 
 ### Added
 - Signed in, Home can make a custom feed on YouTube from your description ("New feed" > "On YouTube"), and rename or delete your custom feeds ("Edit" beside the open one).

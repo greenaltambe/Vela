@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.update.AppUpdater
+import com.greenaltambe.vela.update.versionLabel
 
 /** This build's version, what is known about newer ones, and what can be done about it. [offerCheck] adds the "Check for updates" button. */
 @Composable
@@ -28,10 +29,10 @@ fun UpdateSection(updater: AppUpdater, offerCheck: Boolean = true) {
     val uri = LocalUriHandler.current
     val release = state.release
     Column(Modifier.fillMaxWidth().testTag("update.section"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text("Vela ${updater.currentVersion}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("update.current"))
+        Text("Vela ${versionLabel(updater.currentVersion)}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("update.current"))
         val status = when {
             state.checking -> "Checking for updates…"
-            release != null -> "Version ${release.version} is available."
+            release != null -> "Version ${versionLabel(release.version)} is available."
             state.checkedAt != null && state.problem == null -> "No newer version was found."
             else -> null
         }
