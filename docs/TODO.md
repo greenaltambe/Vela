@@ -1,10 +1,10 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 202, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 204, uncommitted changes).
 
 ## How to keep it
 
-- One entry per item, under the section that fits, with the next free number (`T40` is next). Numbers are never reused.
+- One entry per item, under the section that fits, with the next free number (`T41` is next). Numbers are never reused.
 - Each entry has **What** (the problem or the idea, enough to start without asking), **Notes** (what is known, measured or decided) where there is something,
   and **Refs** (reports, tasks).
 - A finished item is removed from here: the report and `CHANGELOG.md` record it. An item that is built but untested moves to "To confirm".
@@ -25,12 +25,13 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T28 | To confirm | Removals from Continue watching sync |
 | T30 | To confirm | "Sync from your account" can remove channels |
 | T39 | To confirm | A refused large addition keeps what YouTube took |
+| T13 | To confirm | Android incognito extras |
+| T40 | To confirm | Desktop: no error when something skips ahead while a video opens |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
 | T33 | Fix | Desktop packages of different betas have the same package version |
 | T11 | Feature | Local rule feeds |
 | T12 | Feature | Create, rename and delete YouTube custom feeds |
-| T13 | Feature | Incognito extras |
 | T14 | Feature | Prank mode |
 
 ## To confirm (built, not reported as tested)
@@ -97,6 +98,16 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** the fault and the fix were run against a fake account only.
 - **Refs:** report 200.
 
+### T13 · Android incognito extras
+- **What:** the "Vela (incognito)" share entry, no picture in recent apps, and the keyboard asked not to learn.
+- **Notes:** tested only in a simulated Android.
+- **Refs:** report 203.
+
+### T40 · Desktop: no error when something skips ahead while a video opens
+- **What:** "command seek failed (-12)" no longer appears, e.g. on a video with a SponsorBlock segment at the start.
+- **Notes:** reproduced and fixed with the real libmpv 0.41 on a local file; present in 0.6.1-beta.8. Flatpak's older mpv not tested.
+- **Refs:** report 204.
+
 ## Fixes
 
 ### T33 · Desktop packages of different betas have the same package version
@@ -116,10 +127,6 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** manage YouTube's custom feeds inside Vela. Existing ones already show as Home chips.
 - **Notes:** measured 2026-11-24: Rename is a form submit with `params`, Delete a `/youtubei/v1/feedback` call with a token; neither was tested (they change the account).
   The request that creates a feed is not in the Home response; finding it means reading the web client's script or capturing the mobile app. Parked by the owner.
-
-### T13 · Incognito extras
-- **What:** hide incognito screens from Android's recent-apps view; ask the keyboard not to learn; open a shared YouTube link in incognito.
-- **Refs:** reports 170, 171.
 
 ### T14 · Prank mode
 - **What:** harmless, obviously-a-joke tricks on one's own Vela install: a video swapped for the famous song (per video, channel or "1 in N"), joke titles and thumbnails, flipped controls, a delayed trigger, a shareable "prank Look".

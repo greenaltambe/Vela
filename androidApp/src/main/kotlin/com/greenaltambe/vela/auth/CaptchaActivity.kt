@@ -11,6 +11,7 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import com.greenaltambe.vela.hideFromRecents
 import com.greenaltambe.vela.playback.PlaybackRuntime
 
 /**
@@ -23,6 +24,7 @@ class CaptchaActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideFromRecents(runtime.incognito.on)
         val url = intent.getStringExtra(EXTRA_URL)?.takeIf { it.startsWith("https://") } ?: run { runtime.captcha.dismiss(); finish(); return }
         val web = WebView(this).apply { settings.javaScriptEnabled = true; webViewClient = WebViewClient(); loadUrl(url) }
         val done = Button(this).apply { text = "Done"; setOnClickListener { finishWithCookie(url) } }

@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Android incognito: a second share entry, "Vela (incognito)", opens a shared link in incognito; the screen is left out of the recent-apps view; the keyboard is asked not to learn from what you type.
 - Videos removed from Continue watching stay removed on your other devices too, with Sync's "Watch and search history".
 - "Sync from your account" can also remove channels you no longer follow on YouTube ("Also remove unfollowed channels", off unless you switch it on). A backup is made first, and nothing is removed if the list from YouTube looks incomplete.
 
@@ -19,6 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Blocking a channel also takes its newest Shorts out of the Shorts rows already on Home.
 - Incognito: Home no longer shows "Continue watching", "New from your subscriptions" or their Shorts; a card says so, with Search and Explore.
 - A video could stop after about a minute: one of Vela's sources gave addresses YouTube cuts off, and they were used all the same. Vela now checks them first and goes on to the next source.
+- Desktop: a video could stop with "command seek failed" when something skipped ahead while it was still opening, such as SponsorBlock at a segment right at the start.
 - Adding many videos to a synced playlist: when YouTube refused part of them, the ones it had already taken were removed here too until the next sync, and could be sent twice.
 - Android: a waiting playlist change could be sent twice, adding a video twice on YouTube.
 - A synced playlist deleted while the hourly limit was reached came back at the next sync and stayed.

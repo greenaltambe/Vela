@@ -65,6 +65,9 @@ class MpvPlayerController(
     private var errorEmitted = false
     private var recentLog = ArrayDeque<String>()
     private var upstreamStatus: Int? = null
+    /** Whether mpv has the current load's file open: before that it refuses a seek, which is held in [heldSeekMs] until then. */
+    private var fileOpen = false
+    private var heldSeekMs: Long? = null
 
     private var eventThread: Thread? = null
     private var statsTimer: ScheduledExecutorService? = null
@@ -120,6 +123,7 @@ class MpvPlayerController(
             errorEmitted = false
             recentLog.clear()
             upstreamStatus = null
+            fileOpen = false; heldSeekMs = null
             snapshot = snapshot.copy(
                 loadRequested = true, failed = false, eofReached = false, pause = !playWhenReady, pausedForCache = false,
                 coreIdle = true, timePosSeconds = null, durationSeconds = null,
@@ -165,7 +169,7 @@ class MpvPlayerController(
     override fun play() = submit {
         synchronized(lock) { snapshot = snapshot.copy(pause = false) }
         // At the end of a keep-open file, un-pausing does nothing: start over, as the Android player does.
-        if (synchronized(lock) { snapshot.eofReached }) client.command("seek", "0", "absolute")
+        if (synchronized(lock) { snapshot.eofReached }) try { client.command("seek", "0", "absolute") } catch (_: MpvException) { /* un-pause all the same */ }
         client.setProperty("pause", "no")
     }
 
@@ -174,12 +178,36 @@ class MpvPlayerController(
     }
 
     override fun seekTo(positionMs: Long) {
-        synchronized(lock) {
+        val generation = synchronized(lock) {
             snapshot = snapshot.copy(positionOverrideMs = positionMs, eofReached = false)
             overrideSetAtMs = System.currentTimeMillis()
             publishLocked(force = true)
+            loadGeneration
         }
-        submit { client.command("seek", "%.3f".format(java.util.Locale.ROOT, positionMs / 1000.0), "absolute") }
+        submit { sendSeek(generation, positionMs) }
+    }
+
+    /**
+     * Sends a seek, or holds it while mpv is still opening the file, which it answers with "error running command" (SponsorBlock skipping a segment at
+     * the very start does exactly that). A refused seek never ends the viewing: playback goes on from where it is.
+     */
+    private fun sendSeek(generation: Int, positionMs: Long) {
+        synchronized(lock) {
+            if (generation != loadGeneration) return
+            if (!fileOpen) { heldSeekMs = positionMs; return }
+        }
+        try { client.command("seek", "%.3f".format(java.util.Locale.ROOT, positionMs / 1000.0), "absolute") } catch (_: MpvException) {
+            synchronized(lock) { if (generation == loadGeneration) { snapshot = snapshot.copy(positionOverrideMs = null); publishLocked(force = true) } }
+        }
+    }
+
+    private fun onFileOpen() {
+        val (generation, held) = synchronized(lock) {
+            fileOpen = true
+            if (heldSeekMs != null) overrideSetAtMs = System.currentTimeMillis()
+            loadGeneration to heldSeekMs.also { heldSeekMs = null }
+        }
+        if (held != null) submit { sendSeek(generation, held) }
     }
 
     /**
@@ -209,6 +237,7 @@ class MpvPlayerController(
     override fun stop() {
         synchronized(lock) {
             loadGeneration += 1
+            fileOpen = false; heldSeekMs = null
             val speed = snapshot.speed
             snapshot = MpvSnapshot(speed = speed)
             _state.value = MpvStateMapper.map(snapshot)
@@ -257,9 +286,12 @@ class MpvPlayerController(
                 }
                 publishLocked()
             }
-            MpvEvent.PlaybackRestart -> synchronized(lock) {
-                snapshot = snapshot.copy(positionOverrideMs = null)
-                publishLocked(force = true)
+            MpvEvent.StartFile -> synchronized(lock) { fileOpen = false }
+            MpvEvent.FileLoaded -> onFileOpen()
+            MpvEvent.PlaybackRestart -> {
+                // While a seek is still held, its target stays on show.
+                synchronized(lock) { if (heldSeekMs == null) { snapshot = snapshot.copy(positionOverrideMs = null); publishLocked(force = true) } }
+                onFileOpen()
             }
             is MpvEvent.Log -> synchronized(lock) {
                 if (event.level in setOf("error", "fatal", "warn")) {

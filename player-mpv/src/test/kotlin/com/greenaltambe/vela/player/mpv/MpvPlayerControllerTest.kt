@@ -201,6 +201,44 @@ class MpvPlayerControllerTest {
         job.cancel()
     }
 
+    private fun seeks() = client.commands.filter { it.first() == "seek" }
+
+    @Test
+    fun aSeekWhileTheFileIsOpeningIsHeldAndSentOnceItIsOpen() {
+        controller.load(plan, 0, true, PlaybackMetadata())
+        controller.seekTo(10_000); controller.seekTo(30_000)
+        assertTrue(seeks().isEmpty(), "mpv would refuse it")
+        assertEquals(30_000L, controller.state.value.positionMs)
+        controller.dispatch(MpvEvent.StartFile)
+        controller.dispatch(MpvEvent.FileLoaded)
+        assertEquals(listOf(listOf("seek", "30.000", "absolute")), seeks(), "the last one, once")
+        controller.dispatch(MpvEvent.PlaybackRestart)
+        assertEquals(1, seeks().size)
+    }
+
+    @Test
+    fun aHeldSeekDoesNotReachTheNextVideo() {
+        controller.load(plan, 0, true, PlaybackMetadata())
+        controller.seekTo(30_000)
+        controller.load(plan, 0, true, PlaybackMetadata())
+        controller.dispatch(MpvEvent.FileLoaded)
+        assertTrue(seeks().isEmpty())
+    }
+
+    @Test
+    fun aRefusedSeekIsNotAnError() = runTest {
+        val events = mutableListOf<PlayerEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) { controller.events.collect { events += it } }
+        controller.load(plan, 0, true, PlaybackMetadata())
+        controller.dispatch(MpvEvent.FileLoaded)
+        prop("core-idle", false); prop("time-pos", 3.0); controller.dispatch(MpvEvent.PlaybackRestart)
+        client.failNextCommand = MpvException(-12, "command seek failed")
+        controller.seekTo(90_000)
+        assertTrue(events.isEmpty()); assertEquals(PlaybackStatus.PLAYING, controller.state.value.status)
+        assertEquals(3_000L, controller.state.value.positionMs, "where it really is")
+        job.cancel()
+    }
+
     @Test
     fun closedClientRejectsCallsWithoutTouchingNative() {
         client.close()

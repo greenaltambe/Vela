@@ -61,6 +61,13 @@ fun incognitoPages(navigator: Navigator, homeFeed: HomeFeedStore): IncognitoSwit
     }
 }
 
+/** A link shared into the app to be opened in incognito: as "Open in incognito" does from a video's menu. False when [text] holds no YouTube address. */
+fun Navigator.openSharedInIncognito(switch: IncognitoSwitch, text: String): Boolean {
+    switch.choose()
+    clearQueue()
+    return openYoutubeLink(text)
+}
+
 /** The strip over every screen while incognito: what is on, and the way out. */
 @Composable
 fun IncognitoBar(onExit: () -> Unit, modifier: Modifier = Modifier) {

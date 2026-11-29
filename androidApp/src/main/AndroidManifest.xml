@@ -61,6 +61,19 @@
             </intent-filter>
         </activity>
 
+        <!-- A second entry in the share sheet: the same link, opened in incognito. -->
+        <activity-alias
+            android:name=".IncognitoShare"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="@string/share_incognito">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".auth.WebLoginActivity"
             android:exported="false"
