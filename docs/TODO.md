@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 209, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 210, uncommitted changes).
 
 ## How to keep it
 
@@ -28,11 +28,9 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T13 | To confirm | Android incognito extras |
 | T40 | To confirm | Desktop: no error when something skips ahead while a video opens |
 | T33 | To confirm | An installed desktop package upgrades to the next release |
+| T42 | To confirm | Change what a YouTube custom feed shows |
 | T31 | To confirm | A sync cut off while writing is finished on the next run |
 | T32 | To confirm | Android background sync makes a safety backup |
-| T41 | Feature | Make a feed from a sentence |
-| T42 | Feature | Change what a YouTube custom feed shows |
-| T14 | Feature | Prank mode |
 
 ## To confirm (built, not reported as tested)
 
@@ -113,20 +111,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** versions are now plain numbers, 0.x.y being beta; the local .rpm is `vela-0.7.0-1`. .deb and .msi untested.
 - **Refs:** reports 189, 208.
 
-## Features
-
-### T41 · Make a feed from a sentence
-- **What:** type what you want to watch and get a feed's rules filled in.
-- **Notes:** first by picking out key words; a language model only as an opt-in, off by default, saying that the text leaves the device.
-- **Refs:** report 206.
-
 ### T42 · Change what a YouTube custom feed shows
-- **What:** describe more or differently what an existing custom feed should show, as YouTube's own apps offer.
-- **Notes:** an open feed's answer carries the same form as creating (`feedCustomizationFormViewModel`); not tried.
-- **Refs:** report 207.
-
-### T14 · Prank mode
-- **What:** harmless, obviously-a-joke tricks on one's own Vela install: a video swapped for the famous song (per video, channel or "1 in N"), joke titles and thumbnails, flipped controls, a delayed trigger, a shareable "prank Look".
-- **Notes:** rules: local only, off by default, behind a hidden settings section, always undone in one tap; never touches accounts or the network; no fake system dialogs or errors, no data loss, never blocks leaving.
-  Open: which ideas are fun without being annoying.
-
+- **What:** an open custom feed > "Edit" > "Change what it shows": edit the description, Update; check the videos and youtube.com.
+- **Notes:** the requests ran on the test account, the screen only against a fake. YouTube may rename the feed.
+- **Refs:** report 210.

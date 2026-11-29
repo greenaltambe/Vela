@@ -92,7 +92,10 @@ class InnertubeClient(
 
     // The three below are what youtube.com sends for its custom feeds (read from its script, tried on the test account 2026-11-29).
 
-    /** Sends [description] through YouTube's "Add a custom feed" form. YouTube answers when the feed is made, which can take some seconds. */
+    /**
+     * Sends [description] through one of YouTube's custom feed forms: the one behind "Add a custom feed" makes a feed, the one on a feed's own page
+     * changes that feed. YouTube answers when it is done, which can take some seconds.
+     */
     fun createCustomFeed(form: com.greenaltambe.vela.auth.CustomFeedForm, description: String): JsonElement = write("browse", buildJsonObject {
         put("continuation", form.token)
         putJsonObject("formData") {

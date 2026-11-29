@@ -208,10 +208,31 @@ class InnertubeAccountActions(
         check(InnertubeParsers.feedbackProcessed(deleteCustomFeed(token))) { "YouTube did not delete the feed." }
     }.first
 
-    /** The feed's handle as YouTube gives it now. Both its id and its name must still be the ones shown, so no other feed is ever changed. */
-    private fun InnertubeClient.current(feed: HomeChip): CustomFeedHandle = InnertubeParsers.homeChips(browse("FEwhat_to_watch", INTERACTIVE))
-        .firstOrNull { it.label == feed.label && it.feed != null && it.feed?.uniqueId == feed.feed?.uniqueId }?.feed
+    override suspend fun customFeedDescription(feed: HomeChip): Pair<ActionResult, String?> = run { formOf(feed).description.orEmpty() }
+
+    override suspend fun changeCustomFeed(feed: HomeChip, description: String): Pair<ActionResult, String?> = run {
+        val form = formOf(feed)
+        val answer = createCustomFeed(form, description)
+        // The answer renames the chip, or at least shows the form again with the new description.
+        InnertubeParsers.updatedFeedName(answer, feed.feed?.uniqueId.orEmpty())
+            ?: feed.label.takeIf { InnertubeParsers.customFeedForm(answer)?.description == description }
+            ?: error("YouTube did not change the feed. It may not have accepted the description.")
+    }
+
+    /** The feed's chip as YouTube gives it now. Both its id and its name must still be the ones shown, so no other feed is ever changed. */
+    private fun InnertubeClient.currentChip(feed: HomeChip): HomeChip = InnertubeParsers.homeChips(browse("FEwhat_to_watch", INTERACTIVE))
+        .firstOrNull { it.label == feed.label && it.feed != null && it.feed?.uniqueId == feed.feed?.uniqueId }
         ?: error("That feed has changed on YouTube. Refresh Home and try again.")
+
+    private fun InnertubeClient.current(feed: HomeChip): CustomFeedHandle = currentChip(feed).feed!!
+
+    /** The form on the feed's own page. It must name that feed: sent to any other form, a description would change another feed or make a new one. */
+    private fun InnertubeClient.formOf(feed: HomeChip): CustomFeedForm {
+        val chip = currentChip(feed)
+        val page = continuation(chip.token ?: error("YouTube does not offer changing this feed."), INTERACTIVE)
+        return InnertubeParsers.customFeedForm(page)?.takeIf { it.target == "fmf_form_target_id_" + chip.feed?.uniqueId }
+            ?: error("YouTube does not offer changing this feed.")
+    }
 
     private companion object {
         val RETRY_AFTER = 60.seconds
