@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.0]
+
 ### Added
 - Icon themes: Customize has "Icons", with Material (as before, and the default), Material Rounded, Fluent and Phosphor, the last in four line weights.
 - Home can be hidden (Customize > Navigation bar): Vela then opens on Subscriptions, and Home's feed is not loaded.
@@ -14,7 +16,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - In a narrow desktop window with translucent bars, the page's refresh button sat under the bottom bar.
 
 ### Changed
-- Translucent bars now show the page through them on Library, Search, channel pages, History, playlists, Downloads, Notifications, Settings and the other list pages, not only on Home, Explore and Subscriptions. On a channel page the top bar and the tabs blur as one strip. History, playlists, Downloads, Search and Settings pages blur under their own headers too.
+- Translucent bars now show the page through them almost everywhere, not only on Home, Explore and Subscriptions: under the bottom bar on every list page, under the headers of channels, History, playlists, Downloads, Search and Settings, and under the desktop's top bar.
 - The app is smaller: it carries only the icons it uses instead of Google's whole icon library.
 
 ## [0.7.1]
@@ -351,7 +353,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/greenaltambe/Vela/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/greenaltambe/Vela/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.9...v0.7.0
 [0.6.1-beta.9]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.8...v0.6.1-beta.9

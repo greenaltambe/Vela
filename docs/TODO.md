@@ -1,6 +1,6 @@
 # Vela: to do
 
-The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 218, uncommitted changes).
+The one list of open work: things to confirm, fixes, features and ideas. Last reviewed 2026-11-29 (after report 219, uncommitted changes).
 
 ## How to keep it
 
@@ -35,7 +35,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T46 | To confirm | Translucent bars on all list pages |
 | T47 | To confirm | Translucent channel top bar and tabs |
 | T48 | To confirm | Translucent page headers |
-| T45 | Ideas | Translucent desktop top bar |
+| T45 | To confirm | Translucent desktop top bar |
 
 ## To confirm (built, not reported as tested)
 
@@ -141,9 +141,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **Notes:** tested in the desktop harness only.
 - **Refs:** report 218.
 
-## Ideas
-
 ### T45 · Translucent desktop top bar
-- **What:** step 5, the last: the page scrolls under the desktop window's top bar.
-- **Notes:** the window layout has to put the page under the bar; the side bar stays solid. The owner takes the steps one at a time.
-- **Refs:** reports 215, 218.
+- **What:** on desktop with "Translucent bars" on, Home, Explore, Subscriptions and Library scroll under the window's top bar; clicks on the bar never open a video behind it.
+- **Notes:** tested in the desktop harness only, not in the real window. A click on the Search header's empty parts opened the video behind it before this fix.
+- **Refs:** report 219.

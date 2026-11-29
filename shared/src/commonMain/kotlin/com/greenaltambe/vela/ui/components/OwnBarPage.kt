@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.ui.nav.LocalTopBarInset
 import com.greenaltambe.vela.ui.nav.LocalTranslucentBars
 import com.greenaltambe.vela.ui.nav.frostedArea
+import com.greenaltambe.vela.ui.nav.holdsClicks
 import com.greenaltambe.vela.ui.nav.recordsBackdrop
 import com.greenaltambe.vela.ui.nav.rememberBarBackdrop
 
@@ -42,7 +43,7 @@ fun OwnBarPage(modifier: Modifier, bar: @Composable ColumnScope.(translucent: Bo
     Scaffold(
         modifier,
         topBar = {
-            Column(Modifier.fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("page.top")) { bar(true) }
+            Column(Modifier.fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("page.top").holdsClicks()) { bar(true) }
         },
         containerColor = Color.Transparent,
         // The window's own edges are already taken care of by the headers and the shell.
