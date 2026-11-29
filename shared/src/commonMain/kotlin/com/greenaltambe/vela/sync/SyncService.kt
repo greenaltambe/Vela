@@ -77,6 +77,8 @@ class SyncService(
     private val network: (() -> com.greenaltambe.vela.core.network.NetworkType)? = null,
     /** Makes a safety backup before sync changes local data; [reason] is `first` (the first sync on this device) or `large` (a sync about to change many items). Null skips backups. */
     private val safetyBackup: (suspend (reason: String) -> Unit)? = null,
+    /** Settings that arrived were written to the database: the app reads them again. */
+    private val onSettingsChanged: () -> Unit = {},
 ) {
     /** One lock for the whole process: the app and a background job must never merge at the same time. */
     private val mutex get() = globalMutex
@@ -291,7 +293,7 @@ class SyncService(
             if (SyncKind.HISTORY in cfg.kinds) { add(HistoryDomain(db, now, id)); add(ContinueRemovalsDomain(db, id)); add(SearchHistoryDomain(db, now, id)) }
         }
         if (SyncKind.BLOCKLIST in cfg.kinds) add(BlocklistDomain(blocklist))
-        if (SyncKind.SETTINGS in cfg.kinds) add(SettingsDomain(db))
+        if (SyncKind.SETTINGS in cfg.kinds) add(SettingsDomain(db, onSettingsChanged))
         if (SyncKind.ACCOUNTS in cfg.kinds && accounts != null) add(AccountsDomain(accounts, secrets))
     }
 

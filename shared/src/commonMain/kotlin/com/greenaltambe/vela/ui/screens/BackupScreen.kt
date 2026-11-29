@@ -112,7 +112,7 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
         }
         if (pending != null) item(key = "confirm") {
             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs)) {
-                PrimaryButton("Restore (merge)", { message = runCatching { (serviceFor(pending!!) ?: service).restore(pending!!).describe() }.getOrElse { "Restore failed: ${it.message}" }.let { "Done. $it" }; pending = null; preview = null }, modifier = Modifier.weight(1f).testTag("backup.confirm"))
+                PrimaryButton("Restore (merge)", { message = runCatching { (serviceFor(pending!!) ?: service).restore(pending!!).describe().also { services.settings.reload() } }.getOrElse { "Restore failed: ${it.message}" }.let { "Done. $it" }; pending = null; preview = null }, modifier = Modifier.weight(1f).testTag("backup.confirm"))
                 SecondaryButton("Cancel", { pending = null; preview = null }, modifier = Modifier.weight(1f))
             }
         }

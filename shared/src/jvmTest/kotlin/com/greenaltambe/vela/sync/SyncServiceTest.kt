@@ -22,12 +22,28 @@ class SyncServiceTest {
     private val folder: File = Files.createTempDirectory("vsync").toFile()
 
     private class Device(val name: String, folder: File, val clock: Clock, code: String) {
+        /** How often arriving settings asked the app to read them again. */
+        var settingsChanged = 0
         val db = createDatabase(JvmDatabaseDriverFactory())
         val store = SqlDelightSettingsStore(db)
         val blocklist = Blocklist(store)
-        val service = SyncService(db, store, CredentialStore(InMemorySecretStore()), null, null, null, blocklist, null, name, clock, backendOverride = { FolderSyncBackend(File(it)) }).also {
+        val service = SyncService(db, store, CredentialStore(InMemorySecretStore()), null, null, null, blocklist, null, name, clock, backendOverride = { FolderSyncBackend(File(it)) }, onSettingsChanged = { settingsChanged++ }).also {
             it.setFolder(folder.path); it.setCode(code)
         }
+    }
+
+    @Test fun hidingHomeAndTheIconChoiceReachTheOtherDeviceAndAreReadAgainAtOnce() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        val onA = com.greenaltambe.vela.core.settings.SettingsResolver(a.store); val onB = com.greenaltambe.vela.core.settings.SettingsResolver(b.store)
+        val look = com.greenaltambe.vela.core.settings.LookSettings
+        onA.set(look.showHome, false); onA.set(look.iconTheme, com.greenaltambe.vela.core.settings.IconTheme.PHOSPHOR); onA.set(look.phosphorWeight, com.greenaltambe.vela.core.settings.PhosphorWeight.THIN)
+        a.service.syncNow(); b.service.syncNow()
+        assertEquals(false, onB.resolve(look.showHome))
+        assertEquals(com.greenaltambe.vela.core.settings.IconTheme.PHOSPHOR, onB.resolve(look.iconTheme)); assertEquals(com.greenaltambe.vela.core.settings.PhosphorWeight.THIN, onB.resolve(look.phosphorWeight))
+        assertTrue(b.settingsChanged > 0, "the app is told to read its settings again")
+        val told = b.settingsChanged
+        b.service.syncNow()
+        assertEquals(told, b.settingsChanged, "and not when nothing arrived")
     }
 
     @Test fun aRemovalFromContinueWatchingReachesTheOtherDeviceAndSoDoesItsUndo() = runTest {

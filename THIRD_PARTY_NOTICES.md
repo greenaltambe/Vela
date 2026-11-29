@@ -22,7 +22,9 @@ the artifacts declare in their POM; the licence texts are in each project's repo
 | JNA | Native calls (secure storage, mpv) | Apache-2.0 or LGPL-2.1-or-later |
 | dbus-java (hypfvieh) | MPRIS media controls on Linux | MIT |
 | Material Icons (Google) | The default icons: the shapes Vela uses are copied into its source | Apache-2.0 |
-| Phosphor Icons | The "Phosphor" icon theme: the shapes Vela uses are copied into its source | MIT |
+| Phosphor Icons | The "Phosphor" icon theme, in four weights: the shapes Vela uses are copied into its source | MIT |
+| Material Symbols (Google) | The "Material Rounded" icon theme: shapes copied into its source | Apache-2.0 |
+| Fluent UI System Icons (Microsoft) | The "Fluent" icon theme: shapes copied into its source | MIT |
 
 ## Fonts
 
@@ -42,6 +44,35 @@ The Vela icon and mark are original work of this project and are released under 
 MIT License
 
 Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+`MaterialRoundedShapes.kt` holds shapes from Google's Material Symbols (`@material-symbols/svg-400` 0.49.0, rounded), licensed under the Apache License 2.0
+(<https://www.apache.org/licenses/LICENSE-2.0>), Copyright Google.
+
+`FluentShapes.kt` holds shapes from Microsoft's Fluent UI System Icons (`@fluentui/svg-icons` 1.1.347), under this licence:
+
+```
+MIT License
+
+Copyright (c) 2020 Microsoft Corporation
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

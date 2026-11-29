@@ -9,10 +9,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.core.settings.IconTheme
+import com.greenaltambe.vela.core.settings.PhosphorWeight
 
 /**
  * Everything the app has an icon for, named by what it means. A [selectable] one is shown off or on (a tab, like, save), so a theme must have both an
- * ordinary and a filled shape of it; any other icon has one shape. A new icon is added here and to [MaterialShapes] (`tools/icon-path.py` turns an SVG file into the path text); other themes may follow.
+ * ordinary and a filled shape of it; any other icon has one shape. A new icon is added here and to [MaterialShapes] (`tools/icons.py path` turns an SVG file into the path text, and `tools/icons.py generate` rewrites the other themes); other themes may follow.
  */
 enum class IconSlot(val selectable: Boolean = false) {
     HOME(selectable = true), SUBSCRIPTIONS(selectable = true), LIBRARY(selectable = true), SETTINGS, SEARCH, BACK, CLOSE, MORE, PLAY, PAUSE, REWIND,
@@ -24,8 +25,11 @@ enum class IconSlot(val selectable: Boolean = false) {
     TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE,
 }
 
-/** One icon's shape: SVG path data on a square grid [grid] units wide. A [mirrored] one is flipped in right-to-left layouts. Icons take the text's colour. */
-class IconShape(val grid: Float, val paths: List<String>, val mirrored: Boolean = false)
+/**
+ * One icon's shape: SVG path data on a square grid [grid] units wide, whose top is [lift] units above zero (a set that draws above the baseline). A
+ * [mirrored] one is flipped in right-to-left layouts. Icons take the text's colour.
+ */
+class IconShape(val grid: Float, val paths: List<String>, val mirrored: Boolean = false, val lift: Float = 0f)
 
 /** A slot's shapes. */
 class IconPair(val ordinary: IconShape, val filled: IconShape? = null)
@@ -60,14 +64,32 @@ class AppIconSet(private val pack: IconPack, private val fallback: IconPack = pa
     operator fun get(slot: IconSlot, active: Boolean): ImageVector = if (active) filled(slot) else this[slot]
 }
 
-private fun IconShape.vector(name: String): ImageVector =
-    ImageVector.Builder(name, 24.dp, 24.dp, grid, grid, autoMirror = mirrored).apply { for (d in paths) addPath(addPathNodes(d), fill = SolidColor(Color.Black)) }.build()
+private fun IconShape.vector(name: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, grid, grid, autoMirror = mirrored).apply {
+    if (lift != 0f) addGroup(translationY = lift)
+    for (d in paths) addPath(addPathNodes(d), fill = SolidColor(Color.Black))
+    if (lift != 0f) clearGroup()
+}.build()
 
-/** The set of each icon theme. Material is the default and what the others fall back to. */
+/** The set of each icon theme (and, for Phosphor, of each of its weights). Material is the default and what the others fall back to. */
 object IconSets {
     val Material: AppIconSet by lazy { AppIconSet(MaterialShapes) }
-    private val phosphor: AppIconSet by lazy { AppIconSet(PhosphorShapes, MaterialShapes) }
-    fun of(theme: IconTheme): AppIconSet = when (theme) { IconTheme.MATERIAL -> Material; IconTheme.PHOSPHOR -> phosphor }
+    private val rounded: AppIconSet by lazy { AppIconSet(MaterialRoundedShapes, MaterialShapes) }
+    private val fluent: AppIconSet by lazy { AppIconSet(FluentShapes, MaterialShapes) }
+    private val phosphor = PhosphorWeight.entries.associateWith { weight ->
+        lazy {
+            AppIconSet(when (weight) { PhosphorWeight.THIN -> PhosphorThinShapes; PhosphorWeight.LIGHT -> PhosphorLightShapes; PhosphorWeight.REGULAR -> PhosphorShapes; PhosphorWeight.BOLD -> PhosphorBoldShapes }, MaterialShapes)
+        }
+    }
+
+    /** Every theme's own shapes as they are, for checking them. */
+    val packs: List<IconPack> get() = listOf(MaterialShapes, MaterialRoundedShapes, FluentShapes, PhosphorThinShapes, PhosphorLightShapes, PhosphorShapes, PhosphorBoldShapes)
+
+    fun of(theme: IconTheme, weight: PhosphorWeight = PhosphorWeight.REGULAR): AppIconSet = when (theme) {
+        IconTheme.MATERIAL -> Material
+        IconTheme.MATERIAL_ROUNDED -> rounded
+        IconTheme.FLUENT -> fluent
+        IconTheme.PHOSPHOR -> phosphor.getValue(weight).value
+    }
 }
 
 val LocalIconSet = staticCompositionLocalOf { IconSets.Material }

@@ -6,7 +6,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
-- Icon themes: Customize has "Icons", with Material (as before, and the default) and Phosphor.
+- Icon themes: Customize has "Icons", with Material (as before, and the default), Material Rounded, Fluent and Phosphor, the last in four line weights.
+- Home can be hidden (Customize > Navigation bar): Vela then opens on Subscriptions, and Home's feed is not loaded.
+
+### Fixed
+- Settings that arrived through Sync, or from a restored backup, only took effect after a restart or another change.
 
 ### Changed
 - The app is smaller: it carries only the icons it uses instead of Google's whole icon library.

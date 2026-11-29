@@ -114,7 +114,7 @@ class Navigator(start: Route = Route.Home) {
         clearNowPlaying()
         sheetWasExpanded = false; repeatOne = false; expandDrive = -1f; growFromMini = false; shrinkToMini = false
         lastAction = NavAction.TAB
-        stack.clear(); stack.add(Route.Home)
+        stack.clear(); stack.add(home)
         forgetPages()
         touchedIncognito = false
     }
@@ -172,7 +172,7 @@ class Navigator(start: Route = Route.Home) {
     /** Whether the screen under the video page has somewhere to go Back to (its own top bar shows Back or the app mark). */
     val baseCanGoBack: Boolean get() = if (current is Route.Video) stack.dropLast(1).size > 1 else canGoBack
 
-    val baseRoute: Route get() = if (current is Route.Video) stack.dropLast(1).lastOrNull { it !is Route.Video } ?: Route.Home else current
+    val baseRoute: Route get() = if (current is Route.Video) stack.dropLast(1).lastOrNull { it !is Route.Video } ?: home else current
 
     /** The video the player is on (the mini player shows it when [current] is not its page). */
     var nowPlaying: VideoSummary? by mutableStateOf(null)
@@ -201,6 +201,7 @@ class Navigator(start: Route = Route.Home) {
 
     /** Swaps the current screen for [route] (a search view re-searching), so Back does not step through every query. */
     fun replace(route: Route) {
+        if (route == Route.Home && homeHidden) return replace(home)
         if (route is Route.Video) {
             remember(route.video)
             nowPlaying = route.video
@@ -215,6 +216,7 @@ class Navigator(start: Route = Route.Home) {
     var shortsInPlayer: Boolean = false
 
     fun push(route: Route) {
+        if (route == Route.Home && homeHidden) return push(home)
         if (route is Route.Video && route.video.isShort && shortsInPlayer && !route.asVideoPage) return push(Route.ShortsPlayer(route.video))
         if (route is Route.Video) {
             remember(route.video)
@@ -238,8 +240,29 @@ class Navigator(start: Route = Route.Home) {
     var tabReselected by mutableIntStateOf(0)
         private set
 
+    /**
+     * Set by the shell from the settings. While Home is hidden nothing leads to it: it is replaced where it already is in this stack (the page the app
+     * opened on), and whatever asks for it later gets [home].
+     */
+    var homeHidden: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!value || Route.Home !in stack) return
+            val next = stack.map { it.allowed() }
+            lastAction = NavAction.TAB
+            stack.clear()
+            for (r in next) if (stack.lastOrNull() != r) stack.add(r)
+        }
+
+    /** The page the app opens on and returns to: Home, or Subscriptions while Home is hidden. */
+    val home: Route get() = if (homeHidden) Route.Subscriptions else Route.Home
+
+    private fun Route.allowed(): Route = if (this == Route.Home) home else this
+
     /** Switches tab: the stack becomes just that destination. Choosing the tab you are on is a request to go back to its top. */
-    fun selectTab(route: Route) {
+    fun selectTab(requested: Route) {
+        val route = requested.allowed()
         // The video page covers the page: choosing the page that is already open underneath only minimises the video (no scroll to top then).
         var minimised = false
         playerSheetState?.let { sheet ->

@@ -76,21 +76,22 @@ import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Accent
 import com.greenaltambe.vela.ui.theme.Spacing
 
-/** Which Customize page shows which setting. The hub shows the theme and the rail; the progress bar and Home have their own pages. */
+/** Which Customize page shows which setting. The hub shows the theme and the rail; icons, navigation, Home and the progress bar have their own pages. */
 object CustomizePages {
-    val titles = mapOf("navigation" to "Navigation bar", "home" to "Home", "progress" to "Progress bar")
+    val titles = mapOf("icons" to "Icons", "navigation" to "Navigation bar", "home" to "Home", "progress" to "Progress bar")
 
     fun pageFor(s: Setting<*>): String = when {
         s.key == "look.progressStyle" -> "progress"
+        s.key == "look.iconTheme" || s.key == "look.phosphorWeight" -> "icons"
         s.key.startsWith("look.home.") -> "home"
-        s.key == "look.nav.showExplore" || s.key == "look.nav.showLabels" || s.key == "look.nav.translucent" || s.key == "look.nav.animateIcons" -> "navigation"
+        s.key == "look.nav.showHome" || s.key == "look.nav.showExplore" || s.key == "look.nav.showLabels" || s.key == "look.nav.translucent" || s.key == "look.nav.animateIcons" -> "navigation"
         else -> "hub"
     }
 
     fun settingsOn(page: String): List<Setting<*>> = LookSettings.all.filter { pageFor(it) == page }
 
     /** Every look setting has a visible row on the hub or on one of the pages: used by a test. */
-    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.iconTheme", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.railCollapsed")
+    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.railCollapsed")
 }
 
 /** The top bar's menu of a Customize screen: "Reset this page" for the settings [settings] on it, with one Undo. */
@@ -117,7 +118,6 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
     ) {
         settingsSection("look", "Look", listOf(LookSettings.theme, LookSettings.amoled), { it.key }) { st, shape -> SettingItem(s, st, revision, shape) }
         item(key = "colorScheme") { ColorSchemePicker(s, revision, toasts) }
-        iconThemeItems(s, revision, toasts)
         val pages = CustomizePages.titles.keys.toList()
         settingsSection("pages", "Make it yours", pages, { it }) { id, _ ->
             val index = pages.indexOf(id)
@@ -134,6 +134,8 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
 
 private fun customizeSummary(id: String, s: SettingsResolver): String = when (id) {
     "progress" -> LookSettings.progressStyle.choices.first { it.raw == s.rawValue(LookSettings.progressStyle) }.label
+    "icons" -> LookSettings.iconTheme.choices.first { it.raw == s.rawValue(LookSettings.iconTheme) }.label +
+        if (s.resolve(LookSettings.iconTheme) == IconTheme.PHOSPHOR) " \u00B7 " + LookSettings.phosphorWeight.choices.first { it.raw == s.rawValue(LookSettings.phosphorWeight) }.label else ""
     "navigation" -> NavConfig.of(s).let { n -> "${n.tabs.size} tabs · names ${if (n.showLabels) "shown" else "hidden"}${if (n.translucentBar) " · translucent" else ""}" }
     else -> "${HomeShelves.parse(s.resolve(LookSettings.homeShelves)).size} shelves · ${LookSettings.homeDensity.choices.first { it.raw == s.rawValue(LookSettings.homeDensity) }.label.substringBefore(" (")}"
 }
@@ -148,6 +150,10 @@ fun CustomizePageScreen(services: AppServices, navigator: Navigator, page: Strin
         actions = { CustomizeMenu(s, CustomizePages.settingsOn(page), toasts, "customize.resetPage") },
     ) {
         when (page) {
+            "icons" -> {
+                iconThemeItems(s, revision, toasts)
+                if (s.resolve(LookSettings.iconTheme) == IconTheme.PHOSPHOR) settingsSection("weight", "", listOf(LookSettings.phosphorWeight), { it.key }) { st, shape -> SettingItem(s, st, revision, shape) }
+            }
             "progress" -> progressItems(s, toasts)
             "home" -> homeItems(services, revision, toasts)
             "navigation" -> navigationItems(services, navigator, revision, toasts)
@@ -156,8 +162,8 @@ fun CustomizePageScreen(services: AppServices, navigator: Navigator, page: Strin
 }
 
 /**
- * Navigation bar: the tabs in their order (the three that are always there say so; Shorts has its own
- * setting and opens it; Explore has a switch here), and the names under the icons. Everything changes the real bar at once, with an Undo.
+ * Navigation bar: the tabs in their order (Subs and Library are always there and say so; Shorts has its own setting and opens it; Home and Explore
+ * have a switch here), and the names under the icons. Everything changes the real bar at once, with an Undo.
  */
 private fun LazyListScope.navigationItems(services: AppServices, navigator: Navigator, revision: Int, toasts: UndoToasts) {
     val s = services.settings
@@ -169,6 +175,16 @@ private fun LazyListScope.navigationItems(services: AppServices, navigator: Navi
         val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
         Box(Modifier.fillMaxWidth().clip(shape).background(container).testTag("customize.nav.row.${tab.name}")) {
             when (tab) {
+                NavTab.HOME -> {
+                    val on = remember(revision) { s.resolve(LookSettings.showHome) }
+                    ListItem(
+                        headlineContent = { Text(entry.label) },
+                        supportingContent = { Text("Off: Vela opens on Subscriptions and Home's feed is not loaded.", maxLines = 3, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = { Icon(entry.icon(on), null) },
+                        trailingContent = { Switch(on, null) }, colors = transparent,
+                        modifier = Modifier.toggleable(value = on, role = Role.Switch, onValueChange = { v -> s.setWithUndo(LookSettings.showHome, v.toString(), toasts) { r -> if (r == "true") "shown" else "hidden" } }).testTag("customize.nav.home"),
+                    )
+                }
                 NavTab.EXPLORE -> {
                     val on = remember(revision) { s.resolve(LookSettings.showExplore) }
                     ListItem(
@@ -211,7 +227,7 @@ private fun LazyListScope.iconThemeItems(s: SettingsResolver, revision: Int, toa
             selected = theme == current, onClick = { s.setWithUndo(LookSettings.iconTheme, theme.name, toasts, ::label) },
             shapes = ListItemDefaults.segmentedShapes(themes.indexOf(theme), themes.size), colors = segmentedItemColors(),
             leadingContent = { RadioButton(selected = theme == current, onClick = null) },
-            supportingContent = { IconThemePreview(IconSets.of(theme)) },
+            supportingContent = { IconThemePreview(IconSets.of(theme, remember(revision) { s.resolve(LookSettings.phosphorWeight) })) },
             modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton }.testTag("icons.${theme.name}"),
         ) { Text(label(theme.name), maxLines = 1) }
     }
@@ -261,6 +277,9 @@ private fun ProgressPreview(style: ProgressStyle, animate: Boolean) {
 /** Home: the shelves (switch each and move it up or down), then density and chips, then the way back for hidden videos and channels. */
 private fun LazyListScope.homeItems(services: AppServices, revision: Int, toasts: UndoToasts) {
     val s = services.settings
+    if (!s.resolve(LookSettings.showHome)) item(key = "home-hidden") {
+        Text("Home is hidden (Customize > Navigation bar), so nothing here shows until it is switched on.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("customize.home.hidden"))
+    }
     val on = HomeShelves.parse(s.resolve(LookSettings.homeShelves))
     val ordered = HomeShelves.ordered(on)
     fun save(shelves: List<HomeShelf>) = s.setWithUndo(LookSettings.homeShelves, HomeShelves.encode(shelves), toasts) { r -> "${HomeShelves.parse(r).size} shelves" }

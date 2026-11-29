@@ -31,7 +31,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         SyncService(
             rt.database, store, rt.accounts.credentials, AndroidSyncFolders(applicationContext) { null }, null,
             { u, n, p -> WebDavSyncBackend(u, n, p) }, Blocklist(store), rt.accounts, Build.MODEL ?: "Android", network = { rt.network.type.value },
-            safetyBackup = { reason -> backups.beforeSync(reason) },
+            safetyBackup = { reason -> backups.beforeSync(reason) }, onSettingsChanged = { rt.settings.reload() },
         ).syncInBackground()
         Result.success()
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Result.retry() }

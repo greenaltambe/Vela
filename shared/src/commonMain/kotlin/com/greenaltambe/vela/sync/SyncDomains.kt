@@ -259,7 +259,7 @@ class SearchHistoryDomain(private val db: VelaDatabase, private val now: () -> I
 }
 
 /** Settings rows that mean the same on any device. Layout (density, text size, bars), paths, downloads, sign-in and state rows are left alone. */
-class SettingsDomain(private val db: VelaDatabase) : SyncDomain {
+class SettingsDomain(private val db: VelaDatabase, private val onApplied: () -> Unit = {}) : SyncDomain {
     override val prefix = "set/"
     private val store get() = SqlDelightSettingsStore(db)
 
@@ -267,12 +267,16 @@ class SettingsDomain(private val db: VelaDatabase) : SyncDomain {
 
     override fun apply(changes: Map<String, String?>) {
         val s = store
+        var applied = false
         for ((k, v) in changes) {
             val p = k.removePrefix(prefix).split('/', limit = 3)
             if (p.size < 3 || !syncable(p[2])) continue
             val layer = runCatching { if (p[0] == SettingScope.GLOBAL.name) SettingLayer.Global else SettingLayer(SettingScope.valueOf(p[0]), unesc(p[1])) }.getOrNull() ?: continue
             if (v == null) s.remove(p[2], layer) else s.put(p[2], layer, v)
+            applied = true
         }
+        // These rows were written past the app's settings object: what shows them has to read again.
+        if (applied) onApplied()
     }
 
     companion object {
