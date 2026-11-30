@@ -79,6 +79,7 @@ import com.greenaltambe.vela.player.PlaybackStats
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.player.PlayerHost
 import com.greenaltambe.vela.player.SessionState
+import com.greenaltambe.vela.player.videoIdOrNull
 import com.greenaltambe.vela.ui.components.ScrubMarker
 import com.greenaltambe.vela.ui.components.Scrubber
 import com.greenaltambe.vela.ui.describe
@@ -93,13 +94,6 @@ data class SeekMarker(val startMs: Long, val endMs: Long, val color: Color)
 private class SeekFlash(val forward: Boolean, val seconds: Int, val token: Int)
 
 private const val HIDE_AFTER_MS = 3_000L
-
-private fun SessionState.videoIdOrNull(): String? = when (this) {
-    SessionState.Idle -> null
-    is SessionState.Resolving -> videoId
-    is SessionState.Ready -> videoId
-    is SessionState.Failed -> videoId
-}
 
 /**
  * The picture with its controls over it. Tap toggles the controls; they hide on their own three seconds after the
