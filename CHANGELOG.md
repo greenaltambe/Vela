@@ -5,6 +5,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.1]
+
+### Added
+- Android: the picture-in-picture window has a music button that closes it and keeps playing in the background. It follows the chosen icon theme.
+- Android: the notification, lock screen and quick settings players have a Next button: the queue's next video, else the first related one.
+
+### Fixed
+- Android: the system's media players showed no thumbnail and no channel name.
+- Android: play, pause and next did nothing from other apps' media players, such as a launcher's.
+
 ## [0.8.0]
 
 ### Added
@@ -353,7 +363,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/greenaltambe/Vela/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/greenaltambe/Vela/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/greenaltambe/Vela/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/greenaltambe/Vela/compare/v0.6.1-beta.9...v0.7.0

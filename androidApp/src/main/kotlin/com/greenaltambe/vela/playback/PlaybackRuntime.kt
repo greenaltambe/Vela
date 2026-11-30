@@ -5,6 +5,8 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.ytdlp.installedVersion
 import com.greenaltambe.vela.core.settings.SettingsResolver
@@ -49,6 +51,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Everything that has to outlive the activity because playback does: the player (which the playback service also
@@ -219,6 +222,19 @@ class PlaybackRuntime private constructor(context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** Moves to the next video; set by the activity, which holds the queue. Returns once that video is loaded, or when there is none. */
+    var onSystemNext: (suspend () -> Unit)? = null
+
+    /** Next from the system's media controls. The future completes when the change is over; until then the controls keep showing the video that was on. */
+    fun systemNext(): ListenableFuture<*> {
+        val done = SettableFuture.create<Unit>()
+        scope.launch {
+            try { withTimeoutOrNull(SYSTEM_NEXT_TIMEOUT_MS) { onSystemNext?.invoke() } }
+            finally { done.set(Unit) }
+        }
+        return done
+    }
+
     /** Vela's own updates; kept here so a download outlives the activity that started it. */
     val updates by lazy {
         com.greenaltambe.vela.update.AppUpdater(
@@ -267,6 +283,7 @@ class PlaybackRuntime private constructor(context: Context) {
 
     companion object {
         private const val UPDATE_KEY = "health.ytdlp.lastUpdate"
+        private const val SYSTEM_NEXT_TIMEOUT_MS = 60_000L
         @Volatile private var instance: PlaybackRuntime? = null
 
         fun get(context: Context): PlaybackRuntime =

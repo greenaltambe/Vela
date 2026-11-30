@@ -168,6 +168,16 @@ class PlaybackSessionTest {
         assertEquals(0, extractor.infoCalls, "the hint makes a second request unnecessary")
     }
 
+    @Test fun theSystemsMediaControlsAreGivenTheTitleChannelAndPicture() = runTest {
+        val s = session()
+        s.start("vid", VideoSummary("vid", "A title", "UC1", "Chan", "https://i/thumb.jpg"))
+        runCurrent()
+        assertEquals(PlaybackMetadata("A title", "Chan", "https://i/thumb.jpg"), controller.loads.single().metadata)
+        s.startLocal("other", PlaybackPlan.Local("/v.mp4", true), "Saved", "UC1", channelName = "Chan", artworkUrl = "file:///v.jpg")
+        runCurrent()
+        assertEquals(PlaybackMetadata("Saved", "Chan", "file:///v.jpg"), controller.loads.last().metadata)
+    }
+
     // A video opened from a link carries only its id: its hint has a blank title. That used to count as "a hint", so the title was never looked up and the
     // history row (and the Continue watching card and the mini player) stayed blank.
     @Test fun aHintWithABlankTitleIsNotAHintTheInfoIsLookedUp() = runTest {
@@ -1042,7 +1052,7 @@ class PlaybackSessionTest {
         switch.set(true)
         val s = incognitoSession()
         s.start("vid", hint); runCurrent()
-        assertEquals("Incognito", controller.loads.single().metadata.title)
+        assertEquals(PlaybackMetadata("Incognito"), controller.loads.single().metadata, "no channel and no picture either")
         watch(40_000); advanceTimeBy(60.seconds); controller.pause(); runCurrent(); s.stop(); runCurrent()
         assertTrue(history.rows.isEmpty()); assertTrue(history.healed.isEmpty()); assertTrue(reports.log.isEmpty(), "${reports.log}")
     }

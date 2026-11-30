@@ -19,6 +19,14 @@
     <!-- Updating Vela from its GitHub releases: opening the downloaded APK in the system installer, which always asks. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Media controls on other apps' screens (a launcher's player). The media session lets an app control playback only if it can check that the app is an
+         enabled notification listener, and Android 11+ hides other apps unless they are named here. -->
+    <queries>
+        <intent>
+            <action android:name="android.service.notification.NotificationListenerService" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

@@ -68,6 +68,14 @@ sealed interface SessionState {
     ) : SessionState
 }
 
+/** The video the session is on, or null when it is idle. */
+internal fun SessionState.videoIdOrNull(): String? = when (this) {
+    SessionState.Idle -> null
+    is SessionState.Resolving -> videoId
+    is SessionState.Ready -> videoId
+    is SessionState.Failed -> videoId
+}
+
 /**
  * Plays one video at a time: resolves its streams through [extractor] (the fallback chain), chooses a plan with
  * [StreamSelector], hands it to [controller], and keeps it playing.
@@ -130,7 +138,9 @@ class PlaybackSession(
         viewingPrivate = true
     }
 
-    private fun metadata() = PlaybackMetadata(title = if (viewingPrivate || privacy.isPrivate) INCOGNITO_TITLE else title.ifEmpty { null })
+    /** What the system's media controls are told: the title, channel and picture, and in incognito only a placeholder title. */
+    private fun metadata() = if (viewingPrivate || privacy.isPrivate) PlaybackMetadata(title = INCOGNITO_TITLE)
+        else PlaybackMetadata(title.ifEmpty { null }, channelNameShown.ifEmpty { null }, artworkUrl?.ifBlank { null })
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     val state: StateFlow<SessionState> = _state
@@ -336,12 +346,15 @@ class PlaybackSession(
      * Plays a downloaded file. No stream is resolved and no network is touched: the file is the whole source, so there
      * is no URL expiry and no quality menu. The title and channel come from the stored download.
      */
-    fun startLocal(videoId: String, plan: PlaybackPlan.Local, title: String, channelId: String, captions: List<com.greenaltambe.vela.extractor.CaptionTrack> = emptyList()) {
+    fun startLocal(
+        videoId: String, plan: PlaybackPlan.Local, title: String, channelId: String, captions: List<com.greenaltambe.vela.extractor.CaptionTrack> = emptyList(),
+        channelName: String = "", artworkUrl: String? = null,
+    ) {
         finishCurrent()
         clearPreviousVideo()
         viewingPrivate = privacy.isPrivate
         this.videoId = videoId
-        this.title = title; channelNameShown = ""; artworkUrl = null; channelAvatarUrl = null
+        this.title = title; channelNameShown = channelName; this.artworkUrl = artworkUrl; channelAvatarUrl = null
         this.channelId = channelId
         streams = null; _captions.value = captions; _caption.value = null; _audioTracks.value = emptyList(); audioKeyOverride = null; _audioKey.value = null
         localPlan = plan

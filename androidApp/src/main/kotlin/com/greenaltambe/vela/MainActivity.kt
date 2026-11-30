@@ -16,6 +16,7 @@ import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import androidx.annotation.RequiresApi
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,7 +41,10 @@ import com.greenaltambe.vela.player.videoHeight
 import com.greenaltambe.vela.playback.AndroidPlayerHost
 import com.greenaltambe.vela.playback.PlaybackRuntime
 import com.greenaltambe.vela.playback.VelaPlaybackService
+import com.greenaltambe.vela.ui.nav.skipToNext
 import com.greenaltambe.vela.ui.platform.LocalInPictureInPicture
+import com.greenaltambe.vela.ui.theme.DefaultAppearanceSource
+import com.greenaltambe.vela.ui.theme.IconSlot
 import com.greenaltambe.vela.ui.openSharedInIncognito
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -179,11 +183,25 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* playback works either way */ }
 
-    private val pipToggle = object : BroadcastReceiver() {
+    /** The buttons in the picture-in-picture window. */
+    private val pipButtons = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != ACTION_PIP_TOGGLE) return
-            if (runtime.switching.state.value.status == PlaybackStatus.PLAYING) runtime.session.pause() else runtime.session.play()
+            when (intent.action) {
+                ACTION_PIP_TOGGLE -> if (runtime.switching.state.value.status == PlaybackStatus.PLAYING) runtime.session.pause() else runtime.session.play()
+                ACTION_PIP_BACKGROUND -> listenInBackground()
+            }
         }
+    }
+
+    /** Set from the music button until the app is on screen again: nothing may bring the picture-in-picture window back meanwhile. */
+    private var listeningInBackground = false
+
+    /** Closes the picture-in-picture window and keeps playing: moving a pinned task to the back removes the window and stops the activity, not the playback service. */
+    private fun listenInBackground() {
+        if (runtime.switching.state.value.status == PlaybackStatus.PAUSED) runtime.session.play()
+        listeningInBackground = true
+        updatePipParams()
+        moveTaskToBack(true)
     }
 
     /**
@@ -228,17 +246,19 @@ class MainActivity : ComponentActivity() {
             runCatching { runtime.database; runtime.accounts; runtime.modules; runtime.chain }
         }.apply { name = "vela-warmup"; start() }
         explainBatteryOptimisationOnce()
-        ContextCompat.registerReceiver(this, pipToggle, IntentFilter(ACTION_PIP_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val buttons = IntentFilter(ACTION_PIP_TOGGLE).apply { addAction(ACTION_PIP_BACKGROUND) }
+        ContextCompat.registerReceiver(this, pipButtons, buttons, ContextCompat.RECEIVER_NOT_EXPORTED)
 
+        runtime.onSystemNext = systemNext
         if (savedInstanceState == null) openLinkFrom(intent)
 
-        // Keeps the PiP window's play/pause action in step, and (API 31+) lets the system enter PiP on its own when the user leaves.
+        // Keeps the PiP window's actions in step, and (API 31+) lets the system enter PiP on its own when the user leaves.
         // After the first frame (idle main thread): this builds ExoPlayer and the playback session, which the first screen does not need.
         android.os.Looper.myQueue().addIdleHandler {
             scope.launch {
                 combine(runtime.switching.state, runtime.session.state) { player, session -> player.status to session }.collect { (status, session) ->
                     val hasVideo = (session as? SessionState.Ready)?.plan?.videoHeight != null
-                    setPictureInPictureParams(pipParams(status == PlaybackStatus.PLAYING, hasVideo))
+                    updatePipParams()
                     // The screen stays on while a video plays (not for audio-only, not paused); the flag is cleared again so it can sleep.
                     if (status == PlaybackStatus.PLAYING && hasVideo) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -266,6 +286,9 @@ class MainActivity : ComponentActivity() {
 
     private val navigator = com.greenaltambe.vela.ui.nav.Navigator()
 
+    /** "Next" in the notification, on the lock screen and in other apps' media controls. */
+    private val systemNext: suspend () -> Unit = { services.skipToNext(navigator) }
+
     /** A YouTube address from "Open with" (VIEW) or a shared message (SEND) opens in the app, in incognito when shared to that entry. */
     private fun openLinkFrom(intent: Intent?) {
         val text = when (intent?.action) {
@@ -284,13 +307,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         stopOrientationLock()
-        unregisterReceiver(pipToggle)
+        unregisterReceiver(pipButtons)
+        if (runtime.onSystemNext === systemNext) runtime.onSystemNext = null
         scope.cancel()
         super.onDestroy()
     }
 
     override fun onStart() {
         super.onStart()
+        if (listeningInBackground) { listeningInBackground = false; updatePipParams() }
         // Back after a long while with incognito still on and nothing playing: the app asks whether to stay in it (it never switches by itself).
         runtime.incognito.returned(System.currentTimeMillis()) { runtime.switching.state.value.status == PlaybackStatus.PLAYING }
         val token = SessionToken(this, ComponentName(this, VelaPlaybackService::class.java))
@@ -309,7 +334,7 @@ class MainActivity : ComponentActivity() {
     /** Before API 31 there is no auto-enter: leaving with a video playing enters PiP here. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && videoIsPlaying()) {
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S && videoIsPlaying()) {
             runCatching { enterPictureInPictureMode(pipParams(playing = true, hasVideo = true)) }
         }
     }
@@ -361,24 +386,40 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
+        // The icon theme may have changed since the actions were last made.
+        if (isInPictureInPictureMode) updatePipParams()
     }
 
     private fun videoIsPlaying(): Boolean =
         runtime.controller.state.value.status == PlaybackStatus.PLAYING &&
             (runtime.session.state.value as? SessionState.Ready)?.plan?.videoHeight != null
 
+    private fun updatePipParams() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val hasVideo = (runtime.session.state.value as? SessionState.Ready)?.plan?.videoHeight != null
+        setPictureInPictureParams(pipParams(runtime.switching.state.value.status == PlaybackStatus.PLAYING, hasVideo))
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
     private fun pipParams(playing: Boolean, hasVideo: Boolean): PictureInPictureParams {
-        val action = RemoteAction(
-            Icon.createWithResource(this, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play),
-            if (playing) "Pause" else "Play", if (playing) "Pause" else "Play",
-            PendingIntent.getBroadcast(this, 0, Intent(ACTION_PIP_TOGGLE).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+        val toggle = pipAction(
+            ACTION_PIP_TOGGLE, Icon.createWithResource(this, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play),
+            if (playing) "Pause" else "Play",
         )
+        val icons = DefaultAppearanceSource.resolve(runtime.settings).icons
+        val background = pipAction(ACTION_PIP_BACKGROUND, Icon.createWithBitmap(iconBitmap(icons.shape(IconSlot.AUDIO_TRACK), resources.displayMetrics.density)), "Play in background")
         return PictureInPictureParams.Builder()
             .setAspectRatio(Rational(16, 9))
-            .setActions(listOf(action))
-            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(hasVideo && playing) }
+            .setActions(listOf(toggle, background))
+            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(hasVideo && playing && !listeningInBackground) }
             .build()
     }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun pipAction(broadcast: String, icon: Icon, title: String) = RemoteAction(
+        icon, title, title,
+        PendingIntent.getBroadcast(this, 0, Intent(broadcast).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+    )
 
     /** Asked once, when the first video starts rather than at launch; denial only hides the notification. */
     private fun ensureNotificationPermission() {
@@ -391,5 +432,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val ACTION_PIP_TOGGLE = "com.greenaltambe.vela.PIP_TOGGLE"
+        const val ACTION_PIP_BACKGROUND = "com.greenaltambe.vela.PIP_BACKGROUND"
     }
 }

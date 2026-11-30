@@ -52,6 +52,9 @@ class AppIconSet(private val pack: IconPack, private val fallback: IconPack = pa
 
     private fun pair(slot: IconSlot): IconPair = if (pack.covers(slot)) pack.icons.getValue(slot) else fallback.icons.getValue(slot)
 
+    /** The ordinary shape as path data, for what draws outside Compose (the picture-in-picture buttons). */
+    fun shape(slot: IconSlot): IconShape = pair(slot).ordinary
+
     operator fun get(slot: IconSlot): ImageVector = ordinary[slot.ordinal] ?: pair(slot).ordinary.vector(slot.name).also { ordinary[slot.ordinal] = it }
 
     /** The filled shape of a selectable icon; any other icon has only the one. */
