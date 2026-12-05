@@ -55,7 +55,10 @@ sealed interface ListState {
 @Composable
 fun rememberCardExtras(services: AppServices, videos: List<VideoSummary>): (VideoSummary) -> CardExtras {
     val downloaded = rememberAsync(videos.size, keepWhileLoading = true, first = { emptySet<String>() }, compute = { services.downloads?.completedIds().orEmpty() })
-    val progress = rememberAsync(videos.size, keepWhileLoading = true, first = { emptyMap<String, Float>() }, compute = { services.history.progress() })
+    // Read again whenever the player writes the history (every few seconds while playing, and when a video stops or changes): a list kept in
+    // the back stack (search results, a channel, related videos) shows how far the video just watched got when it is returned to.
+    val writes by (services.player?.session?.historyWrites ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsState()
+    val progress = rememberAsync(videos.size, writes, keepWhileLoading = true, first = { emptyMap<String, Float>() }, compute = { services.history.progress() })
     val rydRevision by services.modules.ryd.revision.collectAsState()
     val rydOn = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.rydInFeed) && services.modules.ryd.isEnabled(services.settings)
     // One lookup per list change, not one composable (and one revision collector) per card.

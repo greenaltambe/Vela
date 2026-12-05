@@ -118,7 +118,7 @@ class WellbeingLimitsUiTest {
         assertEquals(false, f.services.wellbeing.hold.value?.shown, "the lock stays, quietly")
     }
 
-    @Test fun aLoosenedDelayIsExplainedOnTheSettingsPage() = runDesktopComposeUiTest(800, 1200) {
+    @Test fun aLoosenedDelayIsExplainedOnTheSettingsPage() = runDesktopComposeUiTest(800, 700) {
         val f = fixture()
         f.services.settings.set(Settings.breakReminder, BreakReminder.M30)
         f.services.settings.set(Settings.breakStrictness, Strictness.DELAY)
@@ -127,6 +127,8 @@ class WellbeingLimitsUiTest {
         setContent { AppUnderTest(f) }; waitForIdle()
         f.navigator.push(Route.SettingsPage("wellbeing")); waitForIdle()
         onNodeWithTag("wellbeing.kept", useUnmergedTree = true).assertTextContains("until tomorrow", substring = true)
+        // The Focus mode block may be below the fold (CI's fonts make rows taller): scroll to its switch first.
+        onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Focus mode") and hasClickAction()); waitForIdle()
         assertEquals(2, onAllNodesWithText("Focus mode", useUnmergedTree = true).fetchSemanticsNodes().size, "the block and its switch")
     }
 }

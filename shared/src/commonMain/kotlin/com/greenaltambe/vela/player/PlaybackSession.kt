@@ -703,6 +703,10 @@ class PlaybackSession(
         playingSince = now
     }
 
+    private val _historyWrites = MutableStateFlow(0L)
+    /** Counts this session's writes to the watch history: lists that show watched progress on thumbnails read it again when it moves. */
+    val historyWrites: StateFlow<Long> = _historyWrites
+
     private fun persist() {
         val id = videoId ?: return
         if (viewingPrivate || privacy.isPrivate) { viewingPrivate = true; return }
@@ -724,6 +728,7 @@ class PlaybackSession(
         } else {
             history.update(existing, now, st.positionMs, st.durationMs, watchedMs)
         }
+        _historyWrites.value++
     }
 
     private fun finishCurrent() {

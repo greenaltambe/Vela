@@ -144,6 +144,10 @@ object InnertubeParsers {
     fun videos(json: JsonElement): List<com.greenaltambe.vela.extractor.VideoSummary> =
         (json.findAll("videoRenderer").mapNotNull(::videoRenderer) + json.findAll("lockupViewModel").mapNotNull(::videoLockup)).distinctBy { it.id }
 
+    /** The videos in a watch page's suggestion column (`next` → `secondaryResults`), in order; its playlists and mixes are left out. */
+    fun related(json: JsonElement): List<com.greenaltambe.vela.extractor.VideoSummary> =
+        json.at("contents", "twoColumnWatchNextResults", "secondaryResults")?.let(::videos).orEmpty()
+
     /** One classic `videoRenderer` (or `gridVideoRenderer`); null without an id or a title. */
     internal fun videoRenderer(v: JsonElement): com.greenaltambe.vela.extractor.VideoSummary? {
         val id = v["videoId"].string ?: return null
@@ -192,7 +196,8 @@ object InnertubeParsers {
                 if (p === channelPart) continue
                 val text = p.at("text", "content").string ?: p.at("text").text() ?: continue
                 val lower = text.lowercase()
-                if (lower.contains("view")) {
+                // The watch page's suggestions write the count bare ("119K"); only its label says "119 thousand views".
+                if (lower.contains("view") || p["accessibilityLabel"].string?.lowercase()?.contains("view") == true) {
                     viewCount = views(text)
                 } else if (lower.contains("ago") || lower.contains("stream") || lower.contains("premier") ||
                     lower.contains("hour") || lower.contains("day") || lower.contains("month") ||

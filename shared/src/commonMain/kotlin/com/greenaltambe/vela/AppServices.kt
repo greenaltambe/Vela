@@ -8,6 +8,7 @@ import com.greenaltambe.vela.auth.GovernorRegistry
 import com.greenaltambe.vela.auth.governorLimits
 import com.greenaltambe.vela.auth.CredentialStore
 import com.greenaltambe.vela.auth.InMemorySecretStore
+import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.data.FeedRepository
 import com.greenaltambe.vela.data.HistoryLibrary
@@ -125,6 +126,15 @@ class AppServices(
     val profiles: com.greenaltambe.vela.auth.AccountProfiles? get() = accountProfiles.takeUnless { isPrivate }
     val reads: com.greenaltambe.vela.auth.AccountReads? get() = accountReads.takeUnless { isPrivate }
     val sync: com.greenaltambe.vela.auth.AccountSync? get() = accountSync.takeUnless { isPrivate }
+
+    /**
+     * The videos to suggest beside [videoId]: the signed-in account's own list when "Personalized related videos" is on (never in incognito, where
+     * [reads] is absent), else, or when that read fails or is empty, the anonymous list.
+     */
+    suspend fun related(videoId: String): com.greenaltambe.vela.extractor.ExtractorResult<List<com.greenaltambe.vela.extractor.VideoSummary>> {
+        if (settings.resolve(Settings.accountPersonalizedRelated)) reads?.related(videoId)?.takeIf { it.isNotEmpty() }?.let { return com.greenaltambe.vela.extractor.ExtractorResult.Success(it) }
+        return extractor.related(videoId)
+    }
 
     private val source = extractor
 

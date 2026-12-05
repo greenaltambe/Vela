@@ -178,6 +178,8 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
 
     val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
     val groups = listOf("Downloading" to running, "Waiting" to queued, "Saved" to done)
+    val savedVideos = remember(done) { done.map { VideoSummary(it.videoId, it.title, it.channelId, "") } }
+    val watched = rememberCardExtras(services, savedVideos)
     com.greenaltambe.vela.ui.components.LibraryScaffold(
         "Downloads", modifier, subtitle = subtitle, onBack = { navigator.back() }, listTag = "downloads.list",
         headingOf = { key -> groups.firstOrNull { (_, rows) -> rows.any { "d-${it.id}" == key } }?.first },
@@ -221,7 +223,7 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
             if (rows.isNotEmpty()) {
                 listHeading("group-$label", underBar) { DayLabel(label) }
                 items(rows, key = { "d-${it.id}" }, contentType = { "download" }) { item ->
-                    DownloadRow(services, navigator, item, item.id in selected, selected.isNotEmpty(), { toggle(item.id) }, onDelete = { delete(listOf(item.id)) })
+                    DownloadRow(services, navigator, item, item.id in selected, selected.isNotEmpty(), { toggle(item.id) }, onDelete = { delete(listOf(item.id)) }, watched = watched)
                 }
             }
         }
@@ -229,7 +231,7 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
 }
 
 @Composable
-private fun DownloadRow(services: AppServices, navigator: Navigator, item: DownloadItem, selected: Boolean, selecting: Boolean, toggle: () -> Unit, onDelete: () -> Unit) {
+private fun DownloadRow(services: AppServices, navigator: Navigator, item: DownloadItem, selected: Boolean, selecting: Boolean, toggle: () -> Unit, onDelete: () -> Unit, watched: (VideoSummary) -> com.greenaltambe.vela.ui.components.CardExtras) {
     val manager = services.downloads!!.manager
     var menu by remember { mutableStateOf(false) }
     val stored = remember(item.id, item.state) { if (item.state == DownloadState.COMPLETED) services.downloads.repo.offlineData(item.id)?.thumbnailPath else null }
@@ -241,8 +243,9 @@ private fun DownloadRow(services: AppServices, navigator: Navigator, item: Downl
         item.title, picture,
         onClick = { if (selecting) toggle() else if (playable) navigator.push(Route.Video(VideoSummary(item.videoId, item.title, item.channelId, ""))) },
         onLongClick = toggle,
-        progress = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) item.progress else null,
-        progressColor = MaterialTheme.colorScheme.primary, // how much is downloaded, not how much was watched
+        // While downloading: how much is downloaded (primary colour); once there: how much was watched (the usual red), as on every other list.
+        progress = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) item.progress else if (playable) watched(VideoSummary(item.videoId, item.title, item.channelId, "")).watched else null,
+        progressColor = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) MaterialTheme.colorScheme.primary else null,
         selected = selected, dimmed = !playable,
         supporting = listOf(statusLine(item)), supportingColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag("downloads.row"),

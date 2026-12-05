@@ -28,6 +28,8 @@ object Palettes {
         val dTertiary: Color, val dOnTertiary: Color, val dTertiaryContainer: Color, val dOnTertiaryContainer: Color,
         /** The tint of the dark theme's surfaces, where the light one would turn them muddy. */
         val darkTint: Color = tint,
+        /** How much more than usual the light theme's surfaces take of [tint] (1: the usual faint wash). */
+        val lightSurfaceTint: Float = 1f,
     )
 
     /**
@@ -39,15 +41,16 @@ object Palettes {
     private fun c(v: Long) = Color(v)
 
     private fun spec(p: ColorPalette): Spec = when (p) {
-        // Soft, cute pinks (blossom, not hot pink): the primary is a muted rose, the containers are pale petals, the dark theme's containers a dusty mauve.
+        // Candy pastels: a raspberry-rose accent, bubblegum containers, orchid (the selected tab) and mint beside it, and a blush page whose cards are clearly pink (the
+        // surfaces take 2.6 times the usual tint). The dark theme is plum rather than grey. The rose is as light as the 4.5:1 checks allow on the pinkest card.
         ColorPalette.SAKURA -> Spec(
-            tint = c(0xFFFFA3C6),
-            lPrimary = c(0xFFB9467A), lPrimaryContainer = c(0xFFFFE0EC), lOnPrimaryContainer = c(0xFF4A1230),
-            lSecondary = c(0xFF93596F), lSecondaryContainer = c(0xFFFFE8F0), lOnSecondaryContainer = c(0xFF35182A),
-            lTertiary = c(0xFF7F65B0), lTertiaryContainer = c(0xFFF0E4FF), lOnTertiaryContainer = c(0xFF2A1260),
-            dPrimary = c(0xFFFFB4D2), dOnPrimary = c(0xFF5A1B3A), dPrimaryContainer = c(0xFF8C4B6B), dOnPrimaryContainer = c(0xFFFFE0EC),
-            dSecondary = c(0xFFF3C4D8), dOnSecondary = c(0xFF4A2A3C), dSecondaryContainer = c(0xFF6E4A5C), dOnSecondaryContainer = c(0xFFFFE0EC),
-            dTertiary = c(0xFFD6C4FF), dOnTertiary = c(0xFF35206F), dTertiaryContainer = c(0xFF574682), dOnTertiaryContainer = c(0xFFF0E4FF),
+            tint = c(0xFFFF9CC2), lightSurfaceTint = 2.6f, darkTint = c(0xFFB04A78),
+            lPrimary = c(0xFFAD2C66), lPrimaryContainer = c(0xFFFFD1E3), lOnPrimaryContainer = c(0xFF5C1236),
+            lSecondary = c(0xFF8A4A8E), lSecondaryContainer = c(0xFFF6DDF8), lOnSecondaryContainer = c(0xFF3A1340),
+            lTertiary = c(0xFF1F7A66), lTertiaryContainer = c(0xFFC8F5E6), lOnTertiaryContainer = c(0xFF00382C),
+            dPrimary = c(0xFFFFA8CB), dOnPrimary = c(0xFF5E1137), dPrimaryContainer = c(0xFF8E2D5B), dOnPrimaryContainer = c(0xFFFFD9E7),
+            dSecondary = c(0xFFF0C2F2), dOnSecondary = c(0xFF4A1F50), dSecondaryContainer = c(0xFF6B3A6E), dOnSecondaryContainer = c(0xFFF6DDF8),
+            dTertiary = c(0xFF8FE0C8), dOnTertiary = c(0xFF00382C), dTertiaryContainer = c(0xFF1F5A4C), dOnTertiaryContainer = c(0xFFC8F5E6),
         )
         ColorPalette.OCEAN -> Spec(
             tint = c(0xFF3D8FE8),
@@ -105,19 +108,21 @@ object Palettes {
     private fun lightScheme(s: Spec): ColorScheme {
         val t = s.tint
         fun tinted(base: Color, amount: Float) = lerp(base, t, amount)
-        val page = tinted(white, 0.05f)
+        val k = s.lightSurfaceTint
+        fun surface(amount: Float) = lerp(white, t, amount * k)
+        val page = surface(0.05f)
         return lightColorScheme(
             primary = s.lPrimary, onPrimary = white, primaryContainer = s.lPrimaryContainer, onPrimaryContainer = s.lOnPrimaryContainer,
             secondary = s.lSecondary, onSecondary = white, secondaryContainer = s.lSecondaryContainer, onSecondaryContainer = s.lOnSecondaryContainer,
             tertiary = s.lTertiary, onTertiary = white, tertiaryContainer = s.lTertiaryContainer, onTertiaryContainer = s.lOnTertiaryContainer,
             error = errLight, onError = white, errorContainer = c(0xFFFFDAD6), onErrorContainer = c(0xFF410002),
             background = page, onBackground = tinted(c(0xFF1C1B1F), 0.12f), surface = page, onSurface = tinted(c(0xFF1C1B1F), 0.12f),
-            surfaceVariant = tinted(white, 0.16f), onSurfaceVariant = tinted(c(0xFF49454F), 0.2f),
+            surfaceVariant = surface(0.16f), onSurfaceVariant = tinted(c(0xFF49454F), 0.2f),
             outline = tinted(c(0xFF79747E), 0.25f), outlineVariant = tinted(c(0xFFCAC4D0), 0.3f), scrim = Color.Black,
             inverseSurface = tinted(c(0xFF313033), 0.15f), inverseOnSurface = tinted(c(0xFFF4EFF4), 0.1f), inversePrimary = s.dPrimary,
-            surfaceDim = tinted(white, 0.14f), surfaceBright = page,
-            surfaceContainerLowest = white, surfaceContainerLow = tinted(white, 0.07f), surfaceContainer = tinted(white, 0.10f),
-            surfaceContainerHigh = tinted(white, 0.13f), surfaceContainerHighest = tinted(white, 0.16f),
+            surfaceDim = surface(0.14f), surfaceBright = page,
+            surfaceContainerLowest = surface((k - 1f) * 0.02f), surfaceContainerLow = surface(0.07f), surfaceContainer = surface(0.10f),
+            surfaceContainerHigh = surface(0.13f), surfaceContainerHighest = surface(0.16f),
         )
     }
 

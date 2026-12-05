@@ -203,6 +203,11 @@ fun ChannelScreen(
     val tabIndex = st.selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val tab = tabs.getOrNull(tabIndex)
     val feed = tab?.let { st.feedFor(it.kind.name) }
+    // Watched progress (and downloads, RYD) on the tab's thumbnails, shelves included, as on every other list.
+    val tabVideos = remember(feed?.items, feed?.shelves) {
+        feed?.let { (it.items + it.shelves.flatMap { s -> s.items }).filterIsInstance<ChannelItem.Video>().map { v -> v.summary } }.orEmpty()
+    }
+    val tabExtras = rememberCardExtras(services, tabVideos)
 
     val pageHeader = landing?.header
     val name = pageHeader?.name?.ifBlank { null } ?: channelName
@@ -368,7 +373,7 @@ fun ChannelScreen(
                         items(3) { SkeletonCard(vertical = true, fullBleed = com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT, modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) }
                     } else if (tab != null && feed != null) {
                         channelTabItems(
-                            services = services, navigator = navigator, tab = tab, feed = feed,
+                            services = services, navigator = navigator, tab = tab, feed = feed, extras = tabExtras,
                             searchQuery = st.searchQuery, onSearchQueryChange = { st.searchQuery = it },
                             onLoad = { more, filter -> loadTab(scope, services, channelId, tab, feed, st.searchQuery, more, filter) },
                             onOpenPostDetail = { activePostDetail = it }, gutter = gutter,
@@ -666,6 +671,7 @@ private fun LazyListScope.channelTabItems(
     navigator: Navigator,
     tab: com.greenaltambe.vela.extractor.ChannelTab,
     feed: ChannelTabFeed,
+    extras: (VideoSummary) -> com.greenaltambe.vela.ui.components.CardExtras,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onLoad: (more: Boolean, filter: ChannelFilterOption?) -> Unit,
@@ -761,7 +767,7 @@ private fun LazyListScope.channelTabItems(
                     if (isShortsShelf && item is ChannelItem.Video) {
                         Box(Modifier.width(150.dp).padding(end = Spacing.sm)) { ShortCard(video = item.summary, onClick = { openShort(navigator, shelf.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId) }) }
                     } else {
-                        Box(Modifier.width(280.dp).padding(end = Spacing.sm)) { ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, inHorizontalShelf = item is ChannelItem.Post, inShelf = true) }
+                        Box(Modifier.width(280.dp).padding(end = Spacing.sm)) { ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, inHorizontalShelf = item is ChannelItem.Post, inShelf = true, extras = extras) }
                     }
                 }
             }
@@ -781,7 +787,7 @@ private fun LazyListScope.channelTabItems(
         items(feed.items.size) { i ->
             val item = feed.items[i]
             Box(side.padding(top = Spacing.sm)) {
-                ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId)
+                ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, extras = extras)
             }
         }
     }
@@ -819,6 +825,7 @@ private fun ChannelItemCard(
     ownerId: String,
     inHorizontalShelf: Boolean = false,
     inShelf: Boolean = false,
+    extras: (VideoSummary) -> com.greenaltambe.vela.ui.components.CardExtras = { com.greenaltambe.vela.ui.components.CardExtras() },
 ) {
     when (item) {
         is ChannelItem.Video -> {
@@ -826,6 +833,7 @@ private fun ChannelItemCard(
             VideoCard(
                 video = item.summary,
                 onClick = { navigator.push(Route.Video(item.summary)) },
+                extras = extras(item.summary),
                 showChannelAvatar = false,
                 // On the channel's own page the name under every title is noise; a video by another channel (a collab shelf) keeps it.
                 showChannelName = item.summary.channelId.isNotBlank() && item.summary.channelId != ownerId,
@@ -1015,7 +1023,7 @@ private fun PostCard(
                     Text(att.video.title.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { navigator.push(Route.Video(att.video)) }.padding(Spacing.sm))
                 } else {
-                    VideoCard(att.video, { navigator.push(Route.Video(att.video)) }, showChannelAvatar = false, style = VideoCardStyle.HORIZONTAL, containerShape = com.greenaltambe.vela.ui.settings.segmentedShape(0, 1))
+                    VideoCard(att.video, { navigator.push(Route.Video(att.video)) }, extras = rememberCardExtras(services, listOf(att.video))(att.video), showChannelAvatar = false, style = VideoCardStyle.HORIZONTAL, containerShape = com.greenaltambe.vela.ui.settings.segmentedShape(0, 1))
                 }
             }
             is PostAttachment.Playlist -> CourseOrPlaylistCard(att.playlist) { navigator.push(Route.ChannelPlaylist(att.playlist.id, att.playlist.title)) }

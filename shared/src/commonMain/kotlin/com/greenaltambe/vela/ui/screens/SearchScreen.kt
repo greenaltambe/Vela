@@ -333,7 +333,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                                     TopChannelCard(top, topSubscribed, onSubscribe = {
                                         changeSubscription(top.id, top.name, top.avatarUrl, !topSubscribed) { topSubscribed = it }
                                     }, onOpen = { navigator.push(Route.Channel(top.id, top.name)) }, bell = { ChannelBell(services, top.id) })
-                                    if (latest != null) com.greenaltambe.vela.ui.components.VideoCarousel("From ${top.name}", latest, tag = "search.latest", showChannelAvatar = false, onOpen = { v -> navigator.push(Route.Video(v)) })
+                                    if (latest != null) com.greenaltambe.vela.ui.components.VideoCarousel("From ${top.name}", latest, tag = "search.latest", showChannelAvatar = false, extras = rememberCardExtras(services, latest), onOpen = { v -> navigator.push(Route.Video(v)) })
                                 }
                             }) else null,
                             // More arrives by itself a few cards before the end; while it does, a placeholder card closes the list.
