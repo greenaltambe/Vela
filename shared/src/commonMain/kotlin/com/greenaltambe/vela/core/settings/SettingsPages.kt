@@ -78,7 +78,7 @@ object SettingsPages {
             else -> "Modules"
         }
         "playback" -> when (s.key) {
-            "playback.speed", "playback.autoplayNext", "playback.seekSeconds", "playback.holdSpeed", "device.miniPlayerStyle" -> "Playing"
+            "playback.speed", "playback.autoplayNext", "playback.seekSeconds", "playback.holdSpeed", "playback.swipeBrightness", "playback.swipeVolume", "device.miniPlayerStyle" -> "Playing"
             "playback.maxQualityWifi", "playback.maxQualityCellular", "playback.preferredCodec", "playback.audioOnly" -> "Quality and data"
             else -> "Reliability"
         }

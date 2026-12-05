@@ -134,6 +134,18 @@ object Settings {
         codec = SettingCodecs.float, section = SettingSection.PLAYBACK, range = SettingRange(min = 1.25, max = 4.0, step = 0.25),
         info = "The speed while you hold your finger on the video, or the space bar. It goes back when you let go.",
     )
+    val swipeBrightness = Setting(
+        key = "playback.swipeBrightness", default = true, scope = SettingScope.GLOBAL, label = "Swipe for brightness",
+        keywords = listOf("swipe", "gesture", "brightness", "screen", "dim", "fullscreen", "left"),
+        codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+        info = "In fullscreen, swiping up or down on the left side of the video changes the screen's brightness. Off, a swipe there acts like one in the middle. Android only.",
+    )
+    val swipeVolume = Setting(
+        key = "playback.swipeVolume", default = true, scope = SettingScope.GLOBAL, label = "Swipe for volume",
+        keywords = listOf("swipe", "gesture", "volume", "sound", "loud", "fullscreen", "right"),
+        codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+        info = "In fullscreen, swiping up or down on the right side of the video changes the volume. Off, a swipe there acts like one in the middle. Android only.",
+    )
 
     val maxQualityUnmetered = maxQualitySetting(
         key = "playback.maxQualityWifi", default = MaxQuality.P1080, label = "Maximum quality on Wi-Fi",
@@ -877,7 +889,7 @@ object Settings {
     val all: List<Setting<*>> = listOf(
         historyAccountSync, libraryAccountSync, libraryNewPlaylistSync, libraryPlaylistOrder, accountReportActivity, hideWatched, hideMembersOnly, watchedThresholdPercent, minLengthSeconds, blockKeywords, allowKeywords, keywordsAreRegex,
         debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountSyncRemovesChannels, accountUseForDetails, accountPersonalizedRelated, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck,
-        accountPlaybackPerHour, accountBrowsePerMinute, accountWritesPerHour, shortsMode, defaultPlaybackSpeed, autoplayNext, seekStepSeconds, holdSpeed, maxQualityUnmetered, maxQualityMetered, preferredCodec, breakReminder, miniPlayerStyle, shortsDailyLimit, hideRelated, hideComments, stopAfter, breakStrictness, shortsStrictness, calmHome, focusMode, focusFrom, focusUntil,
+        accountPlaybackPerHour, accountBrowsePerMinute, accountWritesPerHour, shortsMode, defaultPlaybackSpeed, autoplayNext, seekStepSeconds, holdSpeed, swipeBrightness, swipeVolume, maxQualityUnmetered, maxQualityMetered, preferredCodec, breakReminder, miniPlayerStyle, shortsDailyLimit, hideRelated, hideComments, stopAfter, breakStrictness, shortsStrictness, calmHome, focusMode, focusFrom, focusUntil,
         focusHidesRelated, focusHidesComments, focusCalmHome, bedtime, bedtimeFrom, bedtimeUntil, bedtimeStrictness, bedtimeFocus, bedtimeSleepTimer, volumeBoost, captionSize, captionBackground, captionCreatorStyle, audioOnly, ytDlpPath,
         sponsorBlockEnabled, returnYouTubeDislikeEnabled, deArrowEnabled,
         sponsorBlockMinSegmentSeconds, sponsorBlockNotifications, showContribute, sponsorBlockServer, sponsorBlockUserId, rydInFeed, rydServer,

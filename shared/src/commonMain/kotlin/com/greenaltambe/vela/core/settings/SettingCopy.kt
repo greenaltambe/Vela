@@ -14,6 +14,8 @@ object SettingCopy {
         "playback.autoplayNext" to Copy("Autoplay next video", "When a video ends, play the next one in the queue or the first related video."),
         "playback.seekSeconds" to Copy("Double-tap seek", "How far double-tapping the left or right of the video jumps.", " s"),
         "playback.holdSpeed" to Copy("Hold for fast playback", "The speed while you hold the video or the space bar.", "x"),
+        "playback.swipeBrightness" to Copy("Swipe for brightness", "In fullscreen, swipe up or down on the left side to change the brightness. Android only."),
+        "playback.swipeVolume" to Copy("Swipe for volume", "In fullscreen, swipe up or down on the right side to change the volume. Android only."),
         "playback.maxQualityWifi" to Copy("Maximum quality on Wi-Fi", "The highest resolution on an unmetered connection."),
         "playback.maxQualityCellular" to Copy("Maximum quality on mobile data", "The highest resolution on a metered connection."),
         "playback.preferredCodec" to Copy("Preferred video codec", "VP9 and AV1 save data; AVC (H.264) plays everywhere."),

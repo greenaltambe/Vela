@@ -26,6 +26,18 @@ class SettingsPagesTest {
         assertEquals("playlists", SettingsPages.pageOf(Settings.libraryPlaylistOrder)?.id, "the Library's playlist order lives with the playlist settings")
     }
 
+    @Test fun theSwipeSwitchesSitWithThePlayerGesturesAndStartOn() {
+        val playback = SettingsPages.byId("playback")!!
+        for (setting in listOf(Settings.swipeBrightness, Settings.swipeVolume)) {
+            assertEquals("playback", SettingsPages.pageOf(setting)?.id, setting.key)
+            assertEquals("Playing", SettingsPages.sectionOf(playback, setting), setting.key)
+            assertTrue(s.resolve(setting), "${setting.key} is on by default, as before the setting existed")
+        }
+        val playing = SettingsPages.sectionsOf(playback).first { it.title == "Playing" }.settings.map { it.key }
+        assertEquals(playing.indexOf("playback.holdSpeed") + 1, playing.indexOf("playback.swipeBrightness"), "right after the other gestures: $playing")
+        assertEquals(playing.indexOf("playback.swipeBrightness") + 1, playing.indexOf("playback.swipeVolume"))
+    }
+
     @Test fun summariesAreGeneratedFromTheCurrentValues() {
         val feed = SettingsPages.byId("feed")!!
         assertEquals("show watched", SettingsSummaries.of(feed, s))

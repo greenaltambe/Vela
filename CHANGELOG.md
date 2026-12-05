@@ -5,6 +5,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.4]
+
+### Added
+- Settings > Playback & quality: "Swipe for brightness" and "Swipe for volume" turn the fullscreen edge swipes on or off, each on its own (both on by default; Android). A side that is off behaves like the middle of the picture, so a swipe down there leaves fullscreen.
+
 ## [0.8.3]
 
 ### Added
@@ -414,7 +419,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/greenaltambe/Vela/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/greenaltambe/Vela/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/greenaltambe/Vela/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/greenaltambe/Vela/compare/v0.8.0...v0.8.1
