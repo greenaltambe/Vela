@@ -71,8 +71,14 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
     var overflowOpen by remember { mutableStateOf(false) }
     var syncOpen by remember { mutableStateOf(false) }
     val notOnYouTube = remember(items) { items.filter { it.rowState == com.greenaltambe.vela.data.RowState.OVERFLOW }.map { it.videoId }.toSet() }
+    // In playlist order, for moving videos; the page shows them as this playlist is sorted (and Play all, Shuffle, Download follow the page).
     val all = remember(items) { items.map { it.toSummary() } }
-    val videos = all.filter { it.id !in removal.hidden }
+    val sort = summary?.sort ?: com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST
+    val sorted = remember(items, sort) {
+        val watched = if (sort == com.greenaltambe.vela.data.PlaylistVideoSort.UNWATCHED) services.history.watchedPercents() else emptyMap()
+        com.greenaltambe.vela.data.sortVideos(items, sort, com.greenaltambe.vela.data.ResumeRule.FINISHED_PERCENT) { watched[it] }.map { it.toSummary() }
+    }
+    val videos = sorted.filter { it.id !in removal.hidden }
     var downloadFor by remember { mutableStateOf<List<VideoSummary>?>(null) }
     downloadFor?.let { DownloadDialog(services, it, onDismiss = { downloadFor = null; selected.clear() }) }
     val extras = rememberCardExtras(services, all)
@@ -176,6 +182,11 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
             if (saved?.unavailableSince != null) item(key = "unavailable") {
             Text("This playlist is no longer available on YouTube. This is the copy kept here.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.sm).testTag("playlist.unavailable"))
         }
+        if (all.size > 1) item(key = "sort") {
+            SortChip(sort, com.greenaltambe.vela.data.PlaylistVideoSort.entries, { it.label }, "playlist.sort", Modifier.padding(bottom = Spacing.sm)) {
+                services.playlists.setSort(playlistId, it); localRevision++
+            }
+        }
         if (videos.isEmpty()) item(key = "empty") {
             EmptyState(if (saved == null) "This playlist is empty. Add videos from the ⋮ menu on any video." else if (reading) "Reading the playlist…" else "No videos here yet. Choose Refresh to read it from YouTube.")
         }
@@ -194,9 +205,15 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
                             DropdownMenu(menu, { menu = false }) {
                                 ShareMenuItem(v, onDone = { menu = false })
                                 com.greenaltambe.vela.ui.IncognitoMenuItem(services, v) { menu = false }
-                                if (summary?.isLocal == true && position > 1) DropdownMenuItem(text = { Text("Move to top") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, 0); localRevision++ })
-                                if (summary?.isLocal == true && position > 0) DropdownMenuItem(text = { Text("Move up") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position - 1); localRevision++ })
-                                if (summary?.isLocal == true && position < all.lastIndex) DropdownMenuItem(text = { Text("Move down") }, leadingIcon = { Icon(AppIcons.arrowDown, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position + 1); localRevision++ })
+                                val ordered = sort == com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST
+                                if (summary?.isLocal == true && !ordered && all.size > 1) DropdownMenuItem(
+                                    text = { Text("Sorted by ${sort.label.lowercase()}: show playlist order to move videos") }, leadingIcon = { Icon(AppIcons.arrowUp, null) },
+                                    onClick = { menu = false; services.playlists.setSort(playlistId, com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST); localRevision++ },
+                                    modifier = Modifier.testTag("playlist.showOrder"),
+                                )
+                                if (ordered && summary?.isLocal == true && position > 1) DropdownMenuItem(text = { Text("Move to top") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, 0); localRevision++ })
+                                if (ordered && summary?.isLocal == true && position > 0) DropdownMenuItem(text = { Text("Move up") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position - 1); localRevision++ })
+                                if (ordered && summary?.isLocal == true && position < all.lastIndex) DropdownMenuItem(text = { Text("Move down") }, leadingIcon = { Icon(AppIcons.arrowDown, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position + 1); localRevision++ })
                                 if (!readOnly) DropdownMenuItem(text = { Text("Remove from playlist") }, leadingIcon = { Icon(AppIcons.delete, null) }, onClick = { menu = false; remove(listOf(v.id)) }, modifier = Modifier.testTag("playlist.remove"))
                             }
                         }

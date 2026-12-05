@@ -207,46 +207,41 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
     val host = tabPlayer?.host ?: services.player
     val playerState = host?.controllerState?.collectAsState()?.value
 
-    // Take a break / daily Shorts limit: counted once a second while something is playing. The break reminder only asks (it never stops music playing in
-    // the background); the Shorts limit pauses the Short that is on screen and asks whether to leave.
-    val breakTimer = remember { com.greenaltambe.vela.viewing.BreakTimer() }
-    var breakAsk by remember { mutableStateOf<Int?>(null) }
-    var shortsAsk by remember { mutableStateOf(false) }
-    val nowPlayingStatus = playerState?.status
+    // Digital wellbeing: this tab's player reports to the shared guard, which counts time where video plays (also in the background on Android, and
+    // in incognito) and applies the break reminder, the daily Shorts limit and bedtime, each as strict as the viewer chose.
+    val guard = services.wellbeing
     val inShorts = navigator.baseRoute.let { it == Route.Shorts || it is Route.ShortsPlayer }
-    LaunchedEffect(nowPlayingStatus, inShorts) {
-        val playing = nowPlayingStatus == PlaybackStatus.PLAYING
-        while (true) {
-            kotlinx.coroutines.delay(1000)
-            val breakMinutes = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.breakReminder).minutes
-            if (breakTimer.tick(services.clock.now().toEpochMilliseconds(), playing, breakMinutes * 60_000L)) breakAsk = breakMinutes
-            val limitMs = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.shortsDailyLimit).minutes * 60_000L
-            if (inShorts && playing) services.shortsUsage.add(1000)
-            if (limitMs > 0 && inShorts && !shortsAsk && services.shortsUsage.usedMs() >= limitMs) { shortsAsk = true; host?.session?.pause() }
+    val currentHost by androidx.compose.runtime.rememberUpdatedState(host)
+    val currentInShorts by androidx.compose.runtime.rememberUpdatedState(inShorts)
+    androidx.compose.runtime.DisposableEffect(guard) {
+        val off = guard.register {
+            val h = currentHost
+            com.greenaltambe.vela.wellbeing.PlayState(
+                playing = h?.controllerState?.value?.status == PlaybackStatus.PLAYING, inShorts = currentInShorts, private = services.isPrivate,
+                pause = { h?.session?.pause() },
+                startSleepTimer = { m -> h?.session?.let { s -> if (s.sleepTimer.value == null) s.setSleepTimer(com.greenaltambe.vela.library.SleepTimerMode.After(kotlin.time.Duration.parse("${m}m"))) } },
+            )
         }
+        onDispose { off() }
     }
+    LaunchedEffect(guard) { while (true) { kotlinx.coroutines.delay(1000); guard.tick() } }
+    val hold by guard.hold.collectAsState()
     val dialogHaptics = com.greenaltambe.vela.ui.player.rememberPlayerHaptics()
-    LaunchedEffect(breakAsk, shortsAsk) { if (breakAsk != null || shortsAsk) dialogHaptics.perform(com.greenaltambe.vela.ui.player.HapticKind.HEAVY) }
-    breakAsk?.let { minutes ->
+    LaunchedEffect(hold?.kind, hold?.shown) { if (hold?.shown == true) dialogHaptics.perform(com.greenaltambe.vela.ui.player.HapticKind.HEAVY) }
+    hold?.takeIf { it.shown }?.let { h -> WellbeingDialog(h, services, navigator, resume = { host?.session?.play() }) }
+
+    // "Stop after videos in a row" held the next video back: ask. Back or a tap outside means "stop here", so the question is never a trap.
+    navigator.heldBack?.let { held ->
+        val bedtimeHeld = remember(held) { services.wellbeing.bedtimeNow() }
+        LaunchedEffect(held) { dialogHaptics.perform(com.greenaltambe.vela.ui.player.HapticKind.HEAVY) }
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { breakTimer.snooze(15 * 60_000L); breakAsk = null },
-            icon = { androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.timer, null) },
-            title = { androidx.compose.material3.Text("Time for a break?") },
-            text = { androidx.compose.material3.Text("You have been watching for about $minutes minutes. Look away from the screen for a few minutes, stretch, drink some water.") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { host?.session?.pause(); breakTimer.startOver(); breakAsk = null }, modifier = Modifier.testTag("break.pause")) { androidx.compose.material3.Text("Pause and rest") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { breakTimer.snooze(15 * 60_000L); breakAsk = null }, modifier = Modifier.testTag("break.keep")) { androidx.compose.material3.Text("Keep watching") } },
-        )
-    }
-    if (shortsAsk) {
-        val limitMinutes = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.shortsDailyLimit).minutes
-        androidx.compose.material3.AlertDialog(
-            // Back or a tap outside means "I am done": leave Shorts, the same as the button, so the dialog is never a trap.
-            onDismissRequest = { shortsAsk = false; navigator.selectTab(Route.Home) },
-            icon = { androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.shorts, null) },
-            title = { androidx.compose.material3.Text("Daily Shorts limit reached") },
-            text = { androidx.compose.material3.Text("You have watched $limitMinutes minutes of Shorts today, the limit you set. Take a break, or have 5 more minutes.") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { shortsAsk = false; navigator.selectTab(Route.Home) }, modifier = Modifier.testTag("shorts.leave")) { androidx.compose.material3.Text("Leave Shorts") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { services.shortsUsage.forgive(5 * 60_000L); shortsAsk = false; host?.session?.play() }, modifier = Modifier.testTag("shorts.more")) { androidx.compose.material3.Text("5 more minutes") } },
+            onDismissRequest = { navigator.dropHeldBack() },
+            icon = { androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.history, null) },
+            title = { androidx.compose.material3.Text(if (bedtimeHeld) "It's bedtime" else if (held.inARow == 1) "That was the video you chose" else "${held.inARow} videos in a row") },
+            text = { androidx.compose.material3.Text(if (bedtimeHeld) "At bedtime nothing plays by itself. Play the next one, or stop for now?" else "You asked Vela to stop here. Play the next one, or stop for now?") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { navigator.dropHeldBack() }, modifier = Modifier.testTag("stopAfter.stop")) { androidx.compose.material3.Text("Stop here") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { navigator.playHeldBack() }, modifier = Modifier.testTag("stopAfter.next")) { androidx.compose.material3.Text("Play next") } },
+            modifier = Modifier.testTag("stopAfter.dialog"),
         )
     }
 
@@ -297,8 +292,9 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             if (finished != null && downloads != null && !services.isPrivate && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.downloadsDeleteAfterWatch)) {
                 downloads.repo.completedFor(finished.id)?.let { downloads.manager.remove(it.id) }
             }
-            // "Repeat" on: the same video again (no history entry, no queue step).
-            if (navigator.repeatOne && host != null) { host.session.seekTo(0); host.session.play() } else navigator.playNext()
+            // "Repeat" on: the same video again (no history entry, no queue step). Otherwise the queue's next, unless "Stop after videos in a row" holds it back.
+            if (navigator.repeatOne && host != null) { host.session.seekTo(0); host.session.play() }
+            else if (navigator.queue.isNotEmpty()) navigator.advanceByItself(services.wellbeing.inARowLimit()) { navigator.playNext() != null }
         }
     }
     // The search page's typing view keeps focus in its own field; the results page leaves it to the shell so "/" works there.
@@ -429,7 +425,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             .focusable()
             // On the video page the keys are taken before a focused button can use them (Space would press the button the mouse last clicked). Elsewhere onKeyEvent
             // (not preview): a focused text field takes its own keys first, so typing never triggers a shortcut.
-            .onPreviewKeyEvent { if (route is Route.Video || sheetState.isExpanded) (slashSearch(it) || onKey(it)) else false }
+            // A page with keys of its own (the Shorts player) takes them first, also before a focused button (Space would press it).
+            .onPreviewKeyEvent { if (route is Route.Video || sheetState.isExpanded) (slashSearch(it) || onKey(it)) else navigator.pageKeys?.invoke(it) == true }
             .onKeyEvent { (pageFocused && slashSearch(it)) || onKey(it) },
     ) {
         val revision by services.settings.revision.collectAsState()
@@ -470,7 +467,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             val notifUnread = com.greenaltambe.vela.ui.screens.rememberAsync(notifRevision, services.activeId, keepWhileLoading = true, first = { false }, compute = { services.notifications.unreadCount() > 0 })
             // Desktop: one top bar over everything (mark, search, bell, profile) and the side bar under it, like a website; the pages' own bars sit below.
             val desktopBar = rail && com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current
-            val shellBarRoute = uiRoute != Route.Shorts && uiRoute !is Route.ShortsPlayer && uiRoute !is Route.Video && uiRoute !is Route.Search && uiRoute != Route.Settings && uiRoute !is Route.Channel && uiRoute != Route.Accounts && uiRoute != Route.AccountActivity && uiRoute != Route.Health && uiRoute != Route.Backup && uiRoute != Route.Sync && uiRoute != Route.DownloadRules && uiRoute != Route.Blocklist && uiRoute != Route.Customize && uiRoute != Route.Notifications && uiRoute != Route.History && uiRoute != Route.Downloads && uiRoute != Route.ManageSubscriptions && uiRoute !is Route.Playlist && uiRoute !is Route.CustomizePage && uiRoute !is Route.SettingsPage
+            val shellBarRoute = uiRoute != Route.Shorts && uiRoute !is Route.ShortsPlayer && uiRoute !is Route.Video && uiRoute !is Route.Search && uiRoute != Route.Settings && uiRoute !is Route.Channel && uiRoute != Route.Accounts && uiRoute != Route.AccountActivity && uiRoute != Route.Health && uiRoute != Route.Backup && uiRoute != Route.Sync && uiRoute != Route.DownloadRules && uiRoute != Route.Blocklist && uiRoute != Route.WatchStats && uiRoute != Route.Customize && uiRoute != Route.Notifications && uiRoute != Route.History && uiRoute != Route.Downloads && uiRoute != Route.ManageSubscriptions && uiRoute !is Route.Playlist && uiRoute !is Route.CustomizePage && uiRoute !is Route.SettingsPage
             val toggleSideBar = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) }
             // The page behind see-through bars is shown blurred where the platform can (Android 12+, desktop); elsewhere the bars are just more opaque.
             val blurOk = remember { com.greenaltambe.vela.ui.platform.backdropBlurSupported() }
@@ -648,6 +645,7 @@ fun routeTitle(route: Route): String = when (route) {
     Route.Downloads -> "Downloads"
     Route.DownloadRules -> "Automatic downloads"
     Route.Blocklist -> "Blocked"
+    Route.WatchStats -> "Watch statistics"
     is Route.Search -> "Search"
     is Route.Video -> ""
 }
@@ -715,6 +713,7 @@ private fun Destination(services: AppServices, navigator: Navigator, route: Rout
         Route.Downloads -> DownloadsScreen(services, navigator, modifier)
         Route.DownloadRules -> com.greenaltambe.vela.ui.screens.DownloadRulesScreen(services, navigator, modifier)
         Route.Blocklist -> com.greenaltambe.vela.ui.screens.BlocklistScreen(services, navigator, modifier)
+        Route.WatchStats -> com.greenaltambe.vela.ui.screens.WatchStatsScreen(services, navigator, modifier)
         Route.AccountActivity -> AccountActivityScreen(services, navigator, modifier)
     }
 }

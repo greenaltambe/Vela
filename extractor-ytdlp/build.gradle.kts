@@ -7,13 +7,13 @@ plugins {
 
 // Pure JVM: the extractor and mapping are shared with :androidApp, which supplies its own ProcessRunner (embedded Python). SystemProcessRunner and HttpsDownloader are desktop-only and never loaded on Android.
 java {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_11
+        jvmTarget = JvmTarget.JVM_17
     }
 }
 

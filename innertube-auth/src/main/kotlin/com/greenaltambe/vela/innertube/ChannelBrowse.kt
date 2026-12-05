@@ -535,16 +535,35 @@ class ChannelBrowse(
     internal fun parseFilters(json: JsonElement): List<ChannelFilterGroup> {
         val out = ArrayList<ChannelFilterGroup>()
 
-        // 1. chipBarViewModel
+        // Sheets already read as a chip's menu, not to be read again as a sort menu of their own (step 3).
+        val menus = ArrayList<JsonElement>()
+        fun label(t: JsonElement?) = t.string ?: t["content"].string ?: t.text()
+
+        // 1. chipBarViewModel. A channel with members-only videos has a dropdown chip ("Latest", its menu Latest / Popular / Oldest) beside
+        //    the toggles "Members only" and "Public" (measured, report 242). The menu's entries carry the current filter, so they become a
+        //    sort group of their own; reading the dropdown as one plain chip lost Popular and Oldest and reloaded the same list.
         for (cb in json.findAll("chipBarViewModel")) {
+            val sortGroups = ArrayList<ChannelFilterGroup>()
             val chips = cb["chips"].array.mapNotNull { c ->
                 val cvm = c["chipViewModel"] ?: return@mapNotNull null
+                val sheet = cvm.findAll("sheetViewModel").firstOrNull()
+                if (sheet != null || cvm["displayType"].string == "CHIP_VIEW_MODEL_DISPLAY_TYPE_DROP_DOWN") {
+                    sheet?.let { menus += it }
+                    val options = sheet.findAll("listItemViewModel").mapNotNull { li ->
+                        val l = label(li["title"]) ?: return@mapNotNull null
+                        val token = li.findAll("continuationCommand").firstNotNullOfOrNull { it["token"].string } ?: return@mapNotNull null
+                        ChannelFilterOption(l, (li["isSelected"] as? JsonPrimitive)?.booleanOrNull == true, token = token)
+                    }
+                    if (options.isNotEmpty()) sortGroups += ChannelFilterGroup(isDropdown = true, title = "Sort by", options = options)
+                    return@mapNotNull null
+                }
                 val text = cvm["text"].string ?: cvm["text"].text() ?: return@mapNotNull null
                 val selected = (cvm["selected"] as? JsonPrimitive)?.booleanOrNull
                     ?: (cvm["isSelected"] as? JsonPrimitive)?.booleanOrNull == true
                 val token = cvm.findAll("continuationCommand").firstNotNullOfOrNull { it["token"].string }
                 ChannelFilterOption(text, selected, token = token)
             }
+            out += sortGroups
             if (chips.isNotEmpty()) out += ChannelFilterGroup(isDropdown = false, options = chips)
         }
 
@@ -562,6 +581,7 @@ class ChannelBrowse(
 
         // 3. showSheetCommand sort menus
         for (sheet in json.findAll("sheetViewModel")) {
+            if (menus.any { it === sheet }) continue
             val list = sheet.findAll("listItemViewModel")
             val options = list.mapNotNull { li ->
                 val label = li["title"].string ?: li["title"].text() ?: return@mapNotNull null

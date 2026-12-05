@@ -47,6 +47,8 @@ sealed interface Route {
     data object Sync : Route
     data object DownloadRules : Route
     data object Blocklist : Route
+    /** Watch statistics (Digital wellbeing): time per day and week, late nights, top channels, from this device's history. */
+    data object WatchStats : Route
     data object Downloads : Route
     data object Customize : Route
     data class SettingsPage(val pageId: String, val highlight: String? = null) : Route
@@ -63,7 +65,7 @@ fun Route.topLevel(): Route = when (this) {
     Route.Explore -> Route.Explore
     Route.Subscriptions, Route.ManageSubscriptions -> Route.Subscriptions
     Route.Library, is Route.Playlist, Route.History, Route.Downloads, Route.DownloadRules -> Route.Library
-    Route.Settings, Route.Blocklist, Route.Diagnostics, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.Customize, is Route.CustomizePage, is Route.SettingsPage -> Route.Settings
+    Route.Settings, Route.Blocklist, Route.WatchStats, Route.Diagnostics, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.Customize, is Route.CustomizePage, is Route.SettingsPage -> Route.Settings
 }
 
 /** What the last navigation did, so the shell can animate it: tabs crossfade and slide a little, pushes slide in, pops slide out. */
@@ -91,6 +93,9 @@ class Navigator(start: Route = Route.Home) {
 
     /** The shell's keyboard shortcuts. The desktop window hands it the keys nothing in the page took (focus can be nowhere: the player's controls fade away with the control that had it). */
     var keyHandler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
+
+    /** A page's own keys (the Shorts player's), tried before the shell's while that page shows. The page sets it and clears it when it leaves. */
+    var pageKeys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
 
     /** Bumped by Ctrl+R on a page that has no refresh of its own: the page is built again and refetches (see [refreshPage]). */
     var pageRefresh by mutableIntStateOf(0)
@@ -174,9 +179,43 @@ class Navigator(start: Route = Route.Home) {
 
     val baseRoute: Route get() = if (current is Route.Video) stack.dropLast(1).lastOrNull { it !is Route.Video } ?: home else current
 
-    /** The video the player is on (the mini player shows it when [current] is not its page). */
-    var nowPlaying: VideoSummary? by mutableStateOf(null)
-        internal set
+    private var nowPlayingState: VideoSummary? by mutableStateOf(null)
+
+    /** The video the player is on (the mini player shows it when [current] is not its page). Another video that did not start by itself starts the count of [inARow] again. */
+    var nowPlaying: VideoSummary?
+        get() = nowPlayingState
+        internal set(v) {
+            if (v?.id != nowPlayingState?.id) { if (!advancingByItself) inARow = 1; heldBack = null }
+            nowPlayingState = v
+        }
+
+    /** What "Stop after videos in a row" held back: how many had played, and what would have played next. */
+    class HeldBack(val inARow: Int, internal val play: () -> Unit)
+
+    /** Videos that played back to back by themselves (the queue, autoplay), counting the one the viewer chose as 1 (W7 in docs/WELLBEING.md). */
+    var inARow: Int = 1
+        private set
+    private var advancingByItself = false
+
+    /** Set when the limit held the next video back; the shell asks whether to go on. */
+    var heldBack: HeldBack? by mutableStateOf(null)
+        private set
+
+    /**
+     * A video ended and [step] would start the next one by itself. With [limit] videos in a row already played (0 = no limit) nothing starts:
+     * [heldBack] keeps [step] for the question instead. Returns whether [step] ran and started a video.
+     */
+    fun advanceByItself(limit: Int, step: () -> Boolean): Boolean {
+        if (limit > 0 && inARow >= limit) { heldBack = HeldBack(inARow, { step() }); return false }
+        advancingByItself = true
+        return try { step().also { if (it) inARow++ } } finally { advancingByItself = false }
+    }
+
+    /** The viewer chose to go on: the held-back video plays, and as their own choice it starts a new count. */
+    fun playHeldBack() { val h = heldBack ?: return; heldBack = null; h.play() }
+
+    /** The viewer chose to stop here. */
+    fun dropHeldBack() { heldBack = null }
 
     fun setNowPlayingDirect(v: VideoSummary) {
         remember(v)
@@ -403,6 +442,8 @@ class Navigator(start: Route = Route.Home) {
             is com.greenaltambe.vela.library.YoutubeLink.Playlist -> push(Route.ChannelPlaylist(link.id, "Playlist"))
             is com.greenaltambe.vela.library.YoutubeLink.Channel -> push(Route.Channel(link.id, ""))
             is com.greenaltambe.vela.library.YoutubeLink.NamedChannel -> push(Route.ChannelLink(link.path, link.url))
+            // YouTube's hashtag page lists videos with the tag; Vela's search for "#tag" finds the same (owner's choice, report 239).
+            is com.greenaltambe.vela.library.YoutubeLink.Hashtag -> push(Route.Search("#${link.tag}"))
         }
         return true
     }

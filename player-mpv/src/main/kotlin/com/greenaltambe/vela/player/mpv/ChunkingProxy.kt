@@ -38,6 +38,12 @@ internal fun parseContentRange(header: String?): Triple<Long, Long, Long?>? {
  */
 class ChunkingProxy(
     private val chunkSize: Long = 10L * 1024 * 1024,
+    /**
+     * Waits before trying a request again after a network error (a failed name lookup, a refused or dropped connection; never an HTTP status).
+     * A home router's DNS misses about 1 lookup in 110 (measured in report 235), and one miss used to end playback. Together they outlast the
+     * JVM's 10 s cache of failed lookups, so the last try asks the resolver again.
+     */
+    private val retryDelaysMs: List<Long> = listOf(1_000, 3_000, 8_000),
     private val onFailure: (UpstreamFailure) -> Unit = {},
 ) : AutoCloseable {
     private class Registered(val url: String, val headers: Map<String, String>, val role: StreamRole, val epoch: Int)
@@ -106,17 +112,37 @@ class ChunkingProxy(
             upstreamRequests.incrementAndGet()
         }
 
+    /**
+     * Opens [from]..[toInclusive] and reads the status, trying again after [retryDelaysMs] when the network fails. Throws the last
+     * [IOException] when every try failed, or at once when the stream belongs to a load that has been replaced.
+     */
+    private fun connect(stream: Registered, from: Long, toInclusive: Long): Pair<HttpURLConnection, Int> {
+        var attempt = 0
+        while (true) {
+            val c = open(stream, from, toInclusive)
+            try {
+                return c to c.responseCode
+            } catch (e: IOException) {
+                c.disconnect()
+                if (attempt >= retryDelaysMs.size || stream.epoch != epoch.get()) throw e
+                Thread.sleep(retryDelaysMs[attempt++])
+                if (stream.epoch != epoch.get()) throw e
+            }
+        }
+    }
+
     private fun serve(ex: HttpExchange, stream: Registered) {
         val requested = parseRange(ex.requestHeaders.getFirst("Range"))
         val start = requested?.first ?: 0L
         val head = ex.requestMethod.equals("HEAD", ignoreCase = true)
 
-        var conn = open(stream, start, start + chunkSize - 1)
+        var conn: HttpURLConnection
         var chunkEnd: Long
         val total: Long
         val contentType: String?
         try {
-            val code = conn.responseCode
+            val (opened, code) = connect(stream, start, start + chunkSize - 1)
+            conn = opened
             if (code !in 200..299) {
                 // Relay the status; mpv logs "HTTP error 403 Forbidden" and we tell the controller.
                 report(stream, code, "HTTP error $code ${conn.responseMessage.orEmpty()}")
@@ -135,7 +161,7 @@ class ChunkingProxy(
                 if (start > 0) conn.inputStream.skipNBytes(start)
             }
         } catch (e: IOException) {
-            report(stream, null, "connect failed: ${e.message}")
+            report(stream, null, "connect failed: ${describe(e)}")
             ex.sendResponseHeaders(502, -1)
             return
         }
@@ -185,8 +211,7 @@ class ChunkingProxy(
             if (position > last) return
             // Next chunk.
             chunkEnd = minOf(position + chunkSize - 1, total - 1)
-            conn = open(stream, position, chunkEnd)
-            val code = try { conn.responseCode } catch (e: IOException) { report(stream, null, "chunk request failed: ${e.message}"); ex.close(); return }
+            val code = try { connect(stream, position, chunkEnd).also { conn = it.first }.second } catch (e: IOException) { report(stream, null, "chunk request failed: ${describe(e)}"); ex.close(); return }
             if (code != 206 && code != 200) {
                 report(stream, code, "HTTP error $code ${conn.responseMessage.orEmpty()} on chunk at $position")
                 ex.close(); return
@@ -195,11 +220,14 @@ class ChunkingProxy(
     }
 
     private fun reopen(stream: Registered, position: Long, ex: HttpExchange): HttpURLConnection? {
-        val c = open(stream, position, position + chunkSize - 1)
-        val code = try { c.responseCode } catch (e: IOException) { report(stream, null, "reconnect failed: ${e.message}"); ex.close(); return null }
+        val (c, code) = try { connect(stream, position, position + chunkSize - 1) } catch (e: IOException) { report(stream, null, "reconnect failed: ${describe(e)}"); ex.close(); return null }
         if (code != 206 && code != 200) { report(stream, code, "HTTP error $code on reconnect at $position"); ex.close(); return null }
         return c
     }
+
+    /** An [java.net.UnknownHostException]'s message is only the host name; say what went wrong. */
+    private fun describe(e: IOException): String =
+        if (e is java.net.UnknownHostException) "could not look up ${e.message} (DNS)" else e.message ?: e.toString()
 
     /** The write to mpv failed (it seeked or stopped), as opposed to the upstream read failing. */
     private class ClientGone : IOException()

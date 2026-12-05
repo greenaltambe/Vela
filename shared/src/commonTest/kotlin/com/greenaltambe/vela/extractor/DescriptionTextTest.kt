@@ -26,12 +26,12 @@ class DescriptionTextTest {
     /** The shape NewPipe gives YouTube's descriptions (a carriage return before each break): handles are links to the real profiles. */
     @Test fun socialHandlesKeepTheirProfiles() {
         val raw = "Donate on Patreon:\r<br><a href=\"https://patreon.com/somebody\">Patreon: somebody</a>\r<br>\r<br>Subreddit:\r<br><a href=\"https://reddit.com/r/somebody\">Reddit: somebody</a>"
-        val links = parseDescription(raw).filterIsInstance<DescriptionPart.Link>()
+        val links = parseDescription(raw).filterIsInstance<DescriptionPart.SocialProfile>()
         assertEquals(listOf("https://patreon.com/somebody", "https://reddit.com/r/somebody"), links.map { it.url })
-        assertEquals(listOf("somebody", "somebody"), links.map { socialHandle(it.text, it.url) })
-        assertEquals(listOf(Social.PATREON, Social.REDDIT), links.map { socialOf(it.url) })
+        assertEquals(listOf("somebody", "somebody"), links.map { it.handle })
+        assertEquals(listOf(Social.PATREON, Social.REDDIT), links.map { it.network })
         assertEquals("Donate on Patreon:\nPatreon: somebody\n\nSubreddit:\nReddit: somebody", plainDescription(raw))
-        assertEquals(plainDescription(raw), parseDescription(raw).joinToString("") { if (it is DescriptionPart.Text) it.text else (it as DescriptionPart.Link).text })
+        assertEquals("Donate on Patreon:\nsomebody\n\nSubreddit:\nsomebody", parseDescription(raw).joinToString("") { it.shown })
     }
 
     @Test fun carriageReturnsGoFromPlainTextToo() = assertEquals("a\nb", plainDescription("a\r\nb"))

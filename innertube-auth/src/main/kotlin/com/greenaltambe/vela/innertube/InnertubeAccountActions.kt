@@ -183,6 +183,23 @@ class InnertubeAccountActions(
     override suspend fun renamePlaylist(playlistId: String, title: String) = deferrable { renamePlaylist(playlistId, title) }
     override suspend fun deletePlaylist(playlistId: String) = deferrable { deletePlaylist(playlistId) }
     override suspend fun savePlaylist(playlistId: String) = deferrable { savePlaylist(playlistId) }
+
+    /**
+     * The pings YouTube's own player sends for one viewing watched to the end: the playback address, then one watch-time report covering the whole video
+     * with `final=1`, the same requests [InnertubeAccountActivity] sends while a video plays. The length comes from the player answer when [durationMs] is 0.
+     */
+    override suspend fun markWatched(videoId: String, durationMs: Long): ActionResult = when (val a = attempt {
+        val response = call("player", kotlinx.serialization.json.buildJsonObject {
+            put("videoId", kotlinx.serialization.json.JsonPrimitive(videoId)); put("contentCheckOk", kotlinx.serialization.json.JsonPrimitive(true)); put("racyCheckOk", kotlinx.serialization.json.JsonPrimitive(true))
+        }, kind = CallKind.REPORT)
+        val tracking = InnertubeAccountActivity.parseTracking(response) ?: error("YouTube returned no tracking address for this video.")
+        val watchtime = tracking.watchtimeUrl ?: error("YouTube returned no watch-time address for this video.")
+        markWatchedPings(tracking.playbackUrl, watchtime, durationMs.takeIf { it > 0 } ?: response.at("videoDetails", "lengthSeconds").string?.toLongOrNull()?.times(1000) ?: 0L)
+            .forEach { ping(it) }
+    }) {
+        is Attempt.Done -> a.result
+        is Attempt.Denied -> ActionResult.Failed(friendly(a.denial))
+    }
     override suspend fun unsavePlaylist(playlistId: String) = deferrable { unsavePlaylist(playlistId) }
 
     // ---- YouTube's custom feeds: someone is waiting, and the tokens belong to the Home they came in, so nothing is queued and Home is read first ----
@@ -239,4 +256,19 @@ class InnertubeAccountActions(
         val INTERACTIVE = 20.seconds
         const val MAX_ATTEMPTS = 5
     }
+}
+
+/**
+ * The two addresses "Mark as watched" requests, in order: the playback ping, then the final watch-time ping that says all of [lengthMs] was played
+ * (`st=0`, `et` and `cmt` at the end). One fresh [cpn] ties them into one viewing, as the web player does.
+ */
+internal fun markWatchedPings(playbackUrl: String, watchtimeUrl: String, lengthMs: Long, cpn: String = InnertubeAccountActivity.newCpn()): List<String> {
+    val len = InnertubeAccountActivity.seconds(lengthMs)
+    return listOf(
+        InnertubeAccountActivity.withQuery(playbackUrl, mapOf("ver" to "2", "cpn" to cpn, "cmt" to "0", "el" to "detailpage", "len" to len)),
+        InnertubeAccountActivity.withQuery(watchtimeUrl, linkedMapOf(
+            "ver" to "2", "cpn" to cpn, "cmt" to len, "el" to "detailpage", "st" to "0.000", "et" to len,
+            "state" to "paused", "rt" to len, "len" to len, "final" to "1",
+        )),
+    )
 }

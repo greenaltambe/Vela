@@ -255,7 +255,7 @@ SOFTWARE.
 | com.fasterxml.jackson.core:jackson-annotations | 2.11.1 | The Apache Software License, Version 2.0 |
 | com.fasterxml.jackson.core:jackson-core | 2.11.1 | The Apache Software License, Version 2.0 |
 | com.fasterxml.jackson.core:jackson-databind | 2.11.1 | The Apache Software License, Version 2.0 |
-| com.github.TeamNewPipe:NewPipeExtractor | v0.26.5 | GNU General Public License v3.0 or later |
+| com.github.TeamNewPipe:NewPipeExtractor | v0.27.1 | GNU General Public License v3.0 or later |
 | com.github.TeamNewPipe:nanojson | e9d656ddb49a412a5a0a5d5ef20ca7ef09549996 | Apache-2.0 (not in the POM; upstream grack/nanojson states Apache-2.0, to be confirmed) |
 | com.github.hypfvieh:dbus-java-core | 5.1.1 | MIT License |
 | com.github.hypfvieh:dbus-java-transport-native-unixsocket | 5.1.1 | MIT License |
@@ -264,7 +264,7 @@ SOFTWARE.
 | com.google.guava:failureaccess | 1.0.2 | The Apache Software License, Version 2.0 |
 | com.google.guava:guava | 33.3.1-android | Apache-2.0 (not in the POM; stated by the project) |
 | com.google.guava:listenablefuture | 9999.0-empty-to-avoid-conflict-with-guava | The Apache Software License, Version 2.0 |
-| com.google.protobuf:protobuf-javalite | 4.35.1 | BSD-3-Clause |
+| com.google.protobuf:protobuf-javalite | 4.36.2 | BSD-3-Clause |
 | com.squareup.okhttp3:okhttp | 5.5.1 | The Apache Software License, Version 2.0 |
 | com.squareup.okhttp3:okhttp-android | 5.5.1 | The Apache Software License, Version 2.0 |
 | com.squareup.okhttp3:okhttp-jvm | 5.5.1 | The Apache Software License, Version 2.0 |
@@ -405,7 +405,7 @@ SOFTWARE.
 | org.jetbrains.skiko:skiko-awt | 0.150.2 | The Apache License, Version 2.0 |
 | org.jetbrains.skiko:skiko-awt-runtime-linux-x64 | 0.150.2 | The Apache License, Version 2.0 |
 | org.jetbrains:annotations | 23.0.0 | The Apache Software License, Version 2.0 |
-| org.jsoup:jsoup | 1.22.2 | The MIT License |
+| org.jsoup:jsoup | 1.24.1 | The MIT License |
 | org.jspecify:jspecify | 1.0.0 | The Apache License, Version 2.0 |
 | org.mozilla:rhino | 1.8.1 | Mozilla Public License, Version 2.0 |
 | org.mozilla:rhino-engine | 1.8.1 | Mozilla Public License, Version 2.0 |

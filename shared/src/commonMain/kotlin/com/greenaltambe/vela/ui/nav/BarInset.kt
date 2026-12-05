@@ -59,7 +59,7 @@ fun barPadding(base: PaddingValues): PaddingValues {
 fun Route.drawsUnderBar(): Boolean = when (this) {
     Route.Shorts, is Route.ShortsPlayer, is Route.Video, is Route.ChannelLink -> false
     Route.Home, Route.Explore, Route.Subscriptions, Route.Library, Route.History, Route.Downloads, Route.Notifications, Route.ManageSubscriptions,
-    Route.Settings, Route.Customize, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.DownloadRules, Route.Blocklist, Route.Diagnostics,
+    Route.Settings, Route.Customize, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.DownloadRules, Route.Blocklist, Route.WatchStats, Route.Diagnostics,
     is Route.Search, is Route.Channel, is Route.ChannelPlaylist, is Route.Playlist, is Route.HomeShelf, is Route.SettingsPage, is Route.CustomizePage,
     -> true
 }

@@ -200,6 +200,10 @@ fun VideoMenuSheet(
                 if (onRemoveFromHistory != null) VideoMenuSheetItem(
                     icon = AppIcons.delete, title = "Remove from watch history", onClick = { onDismiss(); onRemoveFromHistory() }, modifier = Modifier.testTag("video.menu.removeHistory"),
                 )
+                // A lasting note in the history (and maybe the account): never taken while incognito.
+                if (!services.isPrivate) VideoMenuSheetItem(
+                    icon = AppIcons.check, title = "Mark as watched", onClick = { onDismiss(); markAsWatched(services, video, toasts) }, modifier = Modifier.testTag("video.menu.markWatched"),
+                )
                 val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
                 if (incognito != null && !services.isPrivate) VideoMenuSheetItem(
                     icon = AppIcons.incognito, title = incognito.openLabel, onClick = { onDismiss(); incognito.openInIncognito(video) }, modifier = Modifier.testTag("video.menu.incognito"),
@@ -321,6 +325,30 @@ fun ShareMenuItem(video: VideoSummary, onDone: () -> Unit) {
         },
         modifier = Modifier.testTag("video.menu.share"),
     )
+}
+
+/** Runs the YouTube part of [markAsWatched]: it must outlive the menu, which closes as soon as the item is chosen. */
+private val markWatchedScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+
+/** The Undo toast stays this long ([com.greenaltambe.vela.ui.look.UndoHost], 5 s) and a little more: YouTube is told only after it. */
+const val MARK_WATCHED_UNDO_MS = 6_000L
+
+/**
+ * "Mark as watched": a watch played to the end goes into this device's history at once (Undo takes it out). Signed in, the account is told too, but only
+ * once the Undo has had its time, because a YouTube history entry cannot be taken back from here. A failure there is shown; the local mark stays.
+ */
+internal fun markAsWatched(services: AppServices, video: VideoSummary, toasts: com.greenaltambe.vela.ui.look.UndoToasts, undoWindowMs: Long = MARK_WATCHED_UNDO_MS) {
+    val undoLocal = services.history.markWatched(video.id, video.channelId, video.title, (video.durationSeconds ?: 0L) * 1000, services.clock.now())
+    val actions = services.actions?.takeIf { services.accounts.active.value.isSignedIn }
+    val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
+    toasts.show(if (actions != null) "Marked as watched, also on YouTube" else "Marked as watched") { undone.value = true; undoLocal() }
+    if (actions == null) return
+    markWatchedScope.launch {
+        kotlinx.coroutines.delay(undoWindowMs)
+        if (undone.value) return@launch
+        val r = actions.markWatched(video.id, (video.durationSeconds ?: 0L) * 1000)
+        if (r is com.greenaltambe.vela.auth.ActionResult.Failed) toasts.show("Not marked on YouTube: ${r.message}")
+    }
 }
 
 /** The standard feed pipeline (Shorts, watched, length, keywords) and then DeArrow for [surface], applied to a list. */

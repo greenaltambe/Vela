@@ -44,6 +44,9 @@ class InnertubeClient(
         return json
     }
 
+    /** A GET of one of YouTube's own reporting addresses (`playbackTracking`), signed like every other call. */
+    fun ping(url: String) { session.send(CallKind.REPORT, "GET", url) }
+
     /** [patience]: how long a listing may wait for the governor's browse window to reopen (see [com.greenaltambe.vela.auth.AccountGovernor.call]). */
     fun browse(browseId: String, patience: kotlin.time.Duration = kotlin.time.Duration.ZERO): JsonElement = call("browse", buildJsonObject { put("browseId", browseId) }, patience = patience)
     fun continuation(token: String, patience: kotlin.time.Duration = kotlin.time.Duration.ZERO): JsonElement = call("browse", buildJsonObject { put("continuation", token) }, patience = patience)

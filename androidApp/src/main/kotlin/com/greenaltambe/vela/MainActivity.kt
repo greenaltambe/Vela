@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
             audit = runtime.audit,
             incognito = runtime.incognito,
             updates = runtime.updates,
+            wellbeingGuard = runtime.wellbeing,
             health = runtime.health,
             governors = runtime.governors,
             faults = runtime.faults,
@@ -315,6 +316,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        runtime.appVisible = true
         if (listeningInBackground) { listeningInBackground = false; updatePipParams() }
         // Back after a long while with incognito still on and nothing playing: the app asks whether to stay in it (it never switches by itself).
         runtime.incognito.returned(System.currentTimeMillis()) { runtime.switching.state.value.status == PlaybackStatus.PLAYING }
@@ -323,6 +325,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        runtime.appVisible = false
         runtime.incognito.leftApp(System.currentTimeMillis())
         // Leaving the app: publish what changed (a short wait lets a burst of edits become one sync).
         services.syncService.nudge(CoroutineScope(SupervisorJob() + Dispatchers.IO), 2_000)

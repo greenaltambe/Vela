@@ -57,7 +57,6 @@ import kotlinx.coroutines.launch
 // Preserved for backwards compatibility
 enum class ChannelTab(val label: String) { HOME("Home"), VIDEOS("Videos"), SHORTS("Shorts"), LIVE("Live"), PLAYLISTS("Playlists"), ABOUT("About") }
 enum class ChannelSort(val label: String) { LATEST("Latest"), POPULAR("Popular"), OLDEST("Oldest") }
-enum class PlaylistSort(val label: String) { RECENT("Recently added"), AZ("A to Z") }
 
 /**
  * A channel page: one scrolling list holding the header (banner, picture, subscribe), the pinned tab row and the open tab's content, under a small top
@@ -945,7 +944,6 @@ private fun PostCard(
     inHorizontalShelf: Boolean = false,
     showComments: Boolean = true,
 ) {
-    val linkColor = MaterialTheme.colorScheme.primary
     var expanded by remember(post.id) { mutableStateOf(false) }
     val foldAt = if (inHorizontalShelf) 3 else 6
     var overflowing by remember(post.id) { mutableStateOf(false) }
@@ -963,10 +961,12 @@ private fun PostCard(
         }
 
         if (post.text.isNotBlank()) {
-            val annotated = remember(post.text, linkColor) { linkedText(post.text, linkColor) {} }
+            // No player here: a "1:23" in a post stays text.
+            val look = rememberLinkLook()
+            val annotated = remember(post.text, look) { richText(post.text, look, videoId = null, onSeek = {}, seekable = false, chips = false) }
             InAppLinks {
-                Text(
-                    annotated, style = MaterialTheme.typography.bodyMedium,
+                LinkedText(
+                    annotated, look, style = MaterialTheme.typography.bodyMedium,
                     maxLines = if (expanded) Int.MAX_VALUE else foldAt, overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (!expanded) overflowing = it.hasVisualOverflow },
                 )
@@ -1044,7 +1044,14 @@ private fun SortAndFilterBar(
     onSelect: (ChannelFilterOption) -> Unit,
 ) {
     HScrollRow(Modifier.testTag("channel.sort"), contentPadding = PaddingValues(horizontal = Spacing.gutter)) {
-        groups.forEach { group ->
+        // When YouTube marks a choice anywhere its marks are the truth for every group (a filter group with none marked has none chosen);
+        // only answers without any mark fall back to the last option clicked.
+        val flagged = groups.any { g -> g.options.any { it.selected } }
+        groups.forEachIndexed { gi, group ->
+            // A thin line between groups (the sort, then filters such as "Members only" / "Public"): they are chosen independently.
+            if (gi > 0) item(key = "divider-$gi") {
+                androidx.compose.material3.VerticalDivider(Modifier.height(24.dp).padding(horizontal = Spacing.xs))
+            }
             // A short list of choices is shown as pills like the Videos tab's Latest / Popular / Oldest; only a long one stays a dropdown.
             if (group.isDropdown && group.options.size > 5) {
                 item {
@@ -1066,11 +1073,10 @@ private fun SortAndFilterBar(
                     }
                 }
             } else {
-                // A group that used to be a dropdown can have the selection in it or not; the others' selected one must not blank it.
-                val sel = if (group.isDropdown) selectedOption?.takeIf { s -> group.options.any { it.label == s.label } } else selectedOption
+                // Each group shows its own choice; the fallback matches by label (a reload hands back new objects).
+                val sel = selectedOption?.takeIf { s -> group.options.any { it.label == s.label } }
                 items(group.options) { opt ->
-                    // By label: a reload hands back new option objects (new tokens, new selected flags), so equality with the clicked one never matches.
-                    val isSelected = if (sel != null) opt.label == sel.label else opt.selected
+                    val isSelected = if (flagged) opt.selected else opt.label == sel?.label
                     com.greenaltambe.vela.ui.components.ExpressiveChip(isSelected, opt.label, { onSelect(opt) }, Modifier.testTag("channel.sort.${opt.label.lowercase().replace(' ', '_')}"))
                 }
             }
@@ -1090,7 +1096,6 @@ private fun ChannelAboutContent(
 ) {
     var about by remember { mutableStateOf(initialAbout) }
     var loading by remember { mutableStateOf(about == null) }
-    val linkColor = MaterialTheme.colorScheme.primary
 
     LaunchedEffect(channelId) {
         if (about == null) {
@@ -1129,8 +1134,9 @@ private fun ChannelAboutContent(
         } else {
             val a = about ?: ChannelAbout()
             if (a.description.isNotBlank()) {
-                val annotated = remember(a.description, linkColor) { linkedText(a.description, linkColor) {} }
-                Text(annotated, style = MaterialTheme.typography.bodyMedium)
+                val look = rememberLinkLook()
+                val annotated = remember(a.description, look) { richText(a.description, look, videoId = null, onSeek = {}, seekable = false, chips = false) }
+                LinkedText(annotated, look, style = MaterialTheme.typography.bodyMedium)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

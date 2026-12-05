@@ -5,6 +5,44 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.2]
+
+### Added
+- Playlists: a "Most popular" sort (by views as YouTube last gave them).
+- Desktop Shorts: Space/K, M, Up/Down, Left/Right and J/L keys.
+- "Mark as watched" in every video's menu: the video counts as watched in the history at once (with Undo). When you are signed in, YouTube is told as well, a few seconds later, once the Undo has gone.
+- Settings > Digital wellbeing: one page with "Hide related videos", "Hide comments" and "Stop after videos in a row", plus autoplay, the break reminder, Shorts, Home, Explore and DeArrow (which stay on their own pages too).
+- Hide related videos: nothing recommended under or beside the video, and nothing recommended starts when it ends (also not from the notification's Next). Your queue still plays.
+- Hide comments: no comments on the video page or on Shorts, and none are loaded.
+- Stop after 1, 2 or 3 videos in a row: when the queue or autoplay would start one more, Vela stops and asks.
+- Watch statistics (Digital wellbeing > Watch statistics): time today and in the last 7 days, compared with the week before, late-night watching, and the channels watched most. Kept on this device.
+- Sorting for your own playlists: a playlist's videos can be shown by date added, title, channel, length or "not watched first". Each playlist keeps its own choice, and Play all follows it. The playlist itself, and its order on YouTube, stay as they were.
+- The Library's list of playlists can be sorted by date created, name, number of videos or last video added. Watch later and Liked videos stay first.
+- Digital wellbeing: Calm Home shows only Continue watching, Watch later and new videos from your subscriptions.
+- Digital wellbeing: Focus mode, switched on or on a daily schedule, hides related videos and comments and calms Home (each can be left out).
+- Digital wellbeing: Bedtime. In the hours you choose nothing plays by itself, Vela asks once whether to stop (with "Save for tomorrow"), and it can turn on Focus mode and a sleep timer.
+- Digital wellbeing: how strict each limit is (break reminder, Shorts limit, bedtime). Remind asks; Delay pauses and makes you wait a little longer each time; Lock stops until the break, the day or the night is over. Loosening a Delay or Lock takes effect the next day.
+
+### Changed
+- Sharing a video: "Start at" is off by default.
+- Shorts start faster: the next ones are looked up while the current one plays.
+- Desktop Shorts: one wheel notch or touchpad swipe moves exactly one Short.
+- Digital wellbeing counts time where the video plays: background listening on Android counts, and so does incognito (as time only, added to the statistics' day totals).
+- Descriptions, comments and posts show links as YouTube does: blue without underline. In a description, videos, channels and social profiles are chips with an icon, and bold, italic and struck-through text keeps its style.
+- A hashtag opens Vela's search for it, instead of the browser.
+- Rows with the thumbnail on the left (channel videos, playlists, related videos, search, history, downloads): the title starts at the thumbnail's top edge instead of being centred beside it.
+- NewPipeExtractor 0.27.1 (was 0.26.5) and yt-dlp 2026.11.23 (was 2026.10.26): Android installs the new yt-dlp by itself. The app now needs Java 17 to build (Gradle already runs on 21).
+
+### Fixed
+- Channels with members-only videos: Popular and Oldest are back, and the sort and "Members only" / "Public" can be combined (choosing Latest after a filter did nothing).
+- History: the search button brings the search field into view with the cursor in it.
+- Desktop: the rounded backgrounds of description chips no longer drift onto the wrong words (one sat behind a hashtag).
+- Calm Home: new videos from subscriptions are a grid of cards, not rows with a huge picture.
+- With related videos hidden, a wide video page shows the description in the right column instead of leaving it empty; it stays put (no drag).
+- A link to another video in a description no longer jumps the current video to 0:00: it opens that video (at its moment, if it names one). A "0:00" timestamp seeks to the start instead of reloading the video.
+- Desktop: minimising the video page in a wide window (Ctrl+M or swiping down) no longer makes the video grow to the window's width first. It now shrinks from where it is into the mini player, with the related videos fading in their column.
+- Desktop: a video no longer stops with "chunk request failed" when one name lookup or connection to YouTube's video server fails. Vela tries again after 1, 3 and 8 seconds while the buffer keeps playing.
+
 ## [0.8.1]
 
 ### Added
@@ -363,7 +401,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/greenaltambe/Vela/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/greenaltambe/Vela/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/greenaltambe/Vela/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/greenaltambe/Vela/compare/v0.7.0...v0.7.1

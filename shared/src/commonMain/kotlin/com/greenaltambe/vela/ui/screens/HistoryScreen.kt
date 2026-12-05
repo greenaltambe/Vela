@@ -67,6 +67,16 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     var limit by remember { mutableStateOf(500) }   // older history is loaded 500 rows at a time, never all at once
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
+    // Opening the search goes to the top, where the field is, and puts the cursor in it: in a long history scrolled down, the field opened out of
+    // sight and the button seemed to do nothing (owner's report).
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(searching) {
+        if (!searching) return@LaunchedEffect
+        listState.scrollToItem(0)
+        kotlinx.coroutines.delay(50)
+        runCatching { searchFocus.requestFocus() }
+    }
     val scope = rememberCoroutineScope()
     val toasts = LocalUndoToasts.current
     val removal = remember { DeferredRemoval<String>(scope, toasts) }
@@ -108,7 +118,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     }
 
     LibraryScaffold(
-        "History", modifier, subtitle = loaded?.let { "${it.map { r -> r.videoId }.distinct().size} videos" }, onBack = { navigator.back() }, listTag = "history.list",
+        "History", modifier, subtitle = loaded?.let { "${it.map { r -> r.videoId }.distinct().size} videos" }, onBack = { navigator.back() }, listTag = "history.list", state = listState,
         headingOf = { headings[it] },
         barActions = { IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.testTag("history.search")) { Icon(AppIcons.search, "Search history") } },
         menu = buildList {
@@ -128,7 +138,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         },
     ) {
         if (searching) item(key = "search") {
-            com.greenaltambe.vela.ui.components.VelaSearchField(query, { query = it }, {}, Modifier.fillMaxWidth().padding(bottom = Spacing.sm), placeholder = "Search your history")
+            com.greenaltambe.vela.ui.components.VelaSearchField(query, { query = it }, {}, Modifier.fillMaxWidth().padding(bottom = Spacing.sm), placeholder = "Search your history", focusRequester = searchFocus)
         }
         if (syncStatus is HistorySyncStatus.Running) item(key = "account-loading") { MediaRowSkeleton() }
         if (syncStatus is HistorySyncStatus.Failed) item(key = "account-failed") { AccountNote("Could not read your YouTube history right now.", "history.accountFailed") }

@@ -18,6 +18,10 @@ CREATE INDEX WatchHistory_account_video_time ON WatchHistory(accountId, videoId,
 selectRecent:
 SELECT * FROM WatchHistory WHERE accountId = ? ORDER BY watchedAt DESC LIMIT ?;
 
+-- Every watch since a time (the watch statistics read the last two weeks).
+selectSince:
+SELECT * FROM WatchHistory WHERE accountId = ? AND watchedAt >= ? ORDER BY watchedAt DESC;
+
 selectLastForVideo:
 SELECT * FROM WatchHistory WHERE accountId = ? AND videoId = ? ORDER BY watchedAt DESC LIMIT 1;
 

@@ -86,6 +86,13 @@ import com.greenaltambe.vela.ui.platform.LocalShare
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 
 /** What the Shorts page last showed (the list and which one was on), kept for as long as the shell lives so coming back does not reload it. */
 class ShortsFeedStore {
@@ -288,6 +295,11 @@ private fun ShortsPages(
     val rydRevision by services.modules.ryd.revision.collectAsState()
     var note by remember { mutableStateOf<String?>(null) }
     var commentsOpen by remember { mutableStateOf(false) }
+    // Digital wellbeing: "Hide comments" (or Focus mode hiding them) takes the button away (and closes an open panel).
+    val shortsSettingsRevision by services.settings.revision.collectAsState()
+    val wellbeingNow by services.wellbeing.now.collectAsState()
+    val hideComments = remember(shortsSettingsRevision, wellbeingNow) { services.wellbeing.hideComments() }
+    LaunchedEffect(hideComments) { if (hideComments) commentsOpen = false }
     // The comments panel slides in as the picture shrinks (and back out): one animated fraction drives both, and the panel stays until it has gone.
     // The description (the same panel the video page uses) takes the same slot as the comments; opening one closes the other.
     var descriptionOpen by remember { mutableStateOf(false) }
@@ -358,6 +370,13 @@ private fun ShortsPages(
             }
         }
     }
+    // The streams of the next two Shorts and the previous one are looked up while this one plays, so a swipe starts them without the ~1.3 s lookup
+    // (measured, report 240). Hidden ones are skipped by the pager, so they are not fetched.
+    LaunchedEffect(pager, host) {
+        if (host == null) return@LaunchedEffect
+        snapshotFlow { listOf(1, 2, -1).mapNotNull { itemsNow.getOrNull(pager.settledPage + it)?.id?.takeIf { id -> id !in hiddenNow } } }
+            .distinctUntilChanged().collect { ids -> if (ids.isNotEmpty()) host.session.prefetch(ids) }
+    }
     // Silence the Short being swiped away at once, not only when the next one has settled and started (the next one can take a while to resolve).
     LaunchedEffect(pager, host) {
         snapshotFlow { pager.currentPage }.distinctUntilChanged().collect { page ->
@@ -381,6 +400,33 @@ private fun ShortsPages(
 
     // The options menu (three dots, or hold the picture), and captions: once switched on they stay on for the next Short.
     var menu by remember { mutableStateOf<ShortsMenu?>(null) }
+    // YouTube's Shorts keys: Space or K play and pause, M mutes, Up and Down (or Page Up and Page Down) go to the previous and next Short, Left and
+    // Right seek 5 s, J and L 10 s. While a menu or a panel is open the keys are left alone (a panel may scroll with them).
+    val shortsKeys by androidx.compose.runtime.rememberUpdatedState { e: androidx.compose.ui.input.key.KeyEvent ->
+        val k = androidx.compose.ui.input.key.Key
+        val plain = !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && !e.isShiftPressed
+        if (!plain || menu != null || commentsOpen || descriptionOpen) false
+        else if (e.key == k.Spacebar || e.key == k.K || e.key == k.M || e.key == k.DirectionUp || e.key == k.DirectionDown || e.key == k.PageUp || e.key == k.PageDown ||
+            e.key == k.DirectionLeft || e.key == k.DirectionRight || e.key == k.J || e.key == k.L) {
+            // Only the press acts; its release is taken too, so nothing else reacts to half of it.
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) when (e.key) {
+                k.Spacebar, k.K -> if (host != null) { if (player.status == PlaybackStatus.PLAYING) { host.session.pause(); paused = true } else { host.session.play(); paused = false } }
+                k.M -> host?.session?.toggleMute()
+                k.DirectionUp, k.PageUp -> (pager.settledPage - 1).takeIf { it >= 0 }?.let { scope.launch { pager.animateScrollToPage(it) } }
+                k.DirectionDown, k.PageDown -> (pager.settledPage + 1).takeIf { it < itemsNow.size }?.let { scope.launch { pager.animateScrollToPage(it) } }
+                else -> {
+                    val step = when (e.key) { k.DirectionLeft -> -5_000L; k.DirectionRight -> 5_000L; k.J -> -10_000L; else -> 10_000L }
+                    host?.session?.seekTo((player.positionMs + step).coerceIn(0L, player.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE))
+                }
+            }
+            true
+        } else false
+    }
+    androidx.compose.runtime.DisposableEffect(navigator) {
+        val handler: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { shortsKeys(it) }
+        navigator.pageKeys = handler
+        onDispose { if (navigator.pageKeys === handler) navigator.pageKeys = null }
+    }
     var captionsOn by remember { mutableStateOf(false) }
     var captionStyle by remember { mutableStateOf(com.greenaltambe.vela.core.settings.CaptionStyle.read(services.settings)) }
     val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
@@ -404,7 +450,7 @@ private fun ShortsPages(
     }
     Column(modifier.fillMaxSize().background(ExtraColors.mediaBackground)) {
         Box(Modifier.fillMaxWidth().weight(1f - 0.58f * open)) {
-            VerticalPager(pager, Modifier.fillMaxSize().testTag("shorts.pager"), beyondViewportPageCount = 0) { page ->
+            VerticalPager(pager, Modifier.fillMaxSize().testTag("shorts.pager").oneShortPerScroll(pager, scope), beyondViewportPageCount = 0) { page ->
                 val v = items[page]
                 if (v.id in hidden) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -458,7 +504,7 @@ private fun ShortsPages(
                     Column(Modifier.align(Alignment.BottomEnd).padding(end = Spacing.xs, bottom = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         ShortsAction(AppIcons.of(IconSlot.LIKE, liked[v.id] == true), "Like", votes?.let { compact(it.likes) }, liked[v.id] == true, onMedia, Modifier.testTag("shorts.like")) { rate(if (liked[v.id] == true) VideoRating.NONE else VideoRating.LIKE) }
                         ShortsAction(AppIcons.of(IconSlot.DISLIKE, disliked[v.id] == true), "Dislike", votes?.let { compact(it.dislikes) }, disliked[v.id] == true, onMedia, Modifier.testTag("shorts.dislike")) { rate(if (disliked[v.id] == true) VideoRating.NONE else VideoRating.DISLIKE) }
-                        ShortsAction(AppIcons.of(IconSlot.COMMENT, commentsOpen), "Comments", null, commentsOpen, onMedia, Modifier.testTag("shorts.comments")) { descriptionOpen = false; commentsOpen = !commentsOpen }
+                        if (!hideComments) ShortsAction(AppIcons.of(IconSlot.COMMENT, commentsOpen), "Comments", null, commentsOpen, onMedia, Modifier.testTag("shorts.comments")) { descriptionOpen = false; commentsOpen = !commentsOpen }
                         ShortsAction(if (muted) AppIcons.mute else AppIcons.volume, if (muted) "Unmute" else "Mute", null, false, onMedia, Modifier.testTag("shorts.mute")) { host?.session?.toggleMute() }
                         ShortsAction(AppIcons.share, "Share", null, false, onMedia, Modifier.testTag("shorts.share")) { val link = "https://youtu.be/${v.id}"; if (share != null) share(v.title, link) else clipboard.setText(AnnotatedString(link)) }
                         ShortsAction(AppIcons.fullscreen, "Open as a video", null, false, onMedia, Modifier.testTag("shorts.open")) { host?.session?.stop(); navigator.push(Route.Video(v, null, asVideoPage = true)) }
@@ -517,3 +563,38 @@ private fun ShortsAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         if (caption != null) Text(caption, color = tint, style = MaterialTheme.typography.labelMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(ExtraColors.mediaBackground.copy(alpha = 0.8f), blurRadius = 6f)), maxLines = 1, softWrap = false)
     }
 }
+
+/**
+ * A mouse wheel or touchpad moves one Short per gesture, as on YouTube. The pager followed every bit of scrolling, so a light touchpad swipe and
+ * its momentum went past several Shorts (owner's report). A notch or a swipe moves one page; more scrolling is ignored until it has stopped for
+ * [SCROLL_QUIET_MS]. Touch drags are not scroll events and keep the pager's own handling.
+ */
+private fun Modifier.oneShortPerScroll(pager: androidx.compose.foundation.pager.PagerState, scope: kotlinx.coroutines.CoroutineScope): Modifier =
+    this.pointerInput(pager) {
+        var sum = 0f
+        var locked = false
+        var lastEvent = 0L
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (event.type != androidx.compose.ui.input.pointer.PointerEventType.Scroll) continue
+                val dy = event.changes.sumOf { it.scrollDelta.y.toDouble() }.toFloat()
+                event.changes.forEach { it.consume() }
+                val now = event.changes.firstOrNull()?.uptimeMillis ?: 0L
+                if (now - lastEvent > SCROLL_QUIET_MS) { locked = false; sum = 0f }
+                lastEvent = now
+                if (locked) continue
+                sum += dy
+                if (kotlin.math.abs(sum) >= SCROLL_STEP) {
+                    val to = (pager.settledPage + if (sum > 0) 1 else -1).coerceIn(0, (pager.pageCount - 1).coerceAtLeast(0))
+                    locked = true; sum = 0f
+                    if (to != pager.settledPage) scope.launch { pager.animateScrollToPage(to) }
+                }
+            }
+        }
+    }
+
+/** Scrolling that moves to the next Short: one wheel notch (1.0), or a short touchpad swipe of about the same. */
+private const val SCROLL_STEP = 0.9f
+/** How long scrolling must stop before another gesture can move again; a touchpad's momentum keeps sending events for longer than this between swipes. */
+private const val SCROLL_QUIET_MS = 220L

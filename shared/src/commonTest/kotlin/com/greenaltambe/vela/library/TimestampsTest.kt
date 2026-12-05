@@ -80,7 +80,7 @@ class TimestampsTest {
     @Test
     fun htmlAnchorsAndEntitiesAreReadable() {
         val parts = parseDescription("""Links:<br><a href="https://example.com/x">my site</a> &amp; more""")
-        val text = parts.joinToString("") { when (it) { is DescriptionPart.Text -> it.text; is DescriptionPart.Link -> it.text; is DescriptionPart.Time -> it.text } }
+        val text = parts.joinToString("") { it.shown }
         assertTrue(text.contains("my site"))
         assertTrue(text.contains("& more"))
         assertTrue(parts.any { it is DescriptionPart.Link && it.url == "https://example.com/x" })

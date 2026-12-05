@@ -65,7 +65,8 @@ fun MediaRow(
         modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(container)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        // Text from the thumbnail's top edge, as on YouTube.
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Box(Modifier.width(116.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("card.thumbnail")) {
             if (thumbnailUrl != null) AsyncImage(thumbnailUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -95,7 +96,7 @@ fun MediaRow(
 /** A row-shaped placeholder with the same geometry as [MediaRow], for while a list loads. */
 @Composable
 fun MediaRowSkeleton(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Row(modifier.fillMaxWidth().padding(Spacing.xs), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Box(Modifier.width(116.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Box(Modifier.fillMaxWidth().height(14.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh))

@@ -52,7 +52,8 @@ fun ShareSheet(videoId: String, title: String, positionMs: Long, onDone: (String
     val timed = "$link?t=$seconds"
     fun copy(text: String) { clipboard.setText(AnnotatedString(text)); onDone("Link copied: $text") }
 
-    var withTime by remember { mutableStateOf(atTime) }
+    // Off by default (owner's choice): a shared link starts at the beginning unless "Start at" is switched on.
+    var withTime by remember { mutableStateOf(false) }
     val shown = if (withTime && atTime) timed else link
     PlayerMenuSheet("Share", onDismiss, subtitle = title) {
         // Large square tiles: what you can do with the address. Share only where the system has a share sheet.

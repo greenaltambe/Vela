@@ -7,6 +7,8 @@ sealed interface YoutubeLink {
     data class Channel(val id: String) : YoutubeLink
     /** A channel named instead of numbered (`/@handle`, `/c/name`, `/user/name`, the old `/name`): [path] is what follows youtube.com, with its slash. */
     data class NamedChannel(val path: String, val url: String) : YoutubeLink
+    /** `youtube.com/hashtag/tag`: [tag] without the "#". */
+    data class Hashtag(val tag: String) : YoutubeLink
 }
 
 object YoutubeLinks {
@@ -48,6 +50,7 @@ object YoutubeLinks {
             "shorts", "live", "embed", "v" -> video(path.getOrNull(1))
             "playlist" -> query["list"]?.takeIf { playlistId.matches(it) }?.let { YoutubeLink.Playlist(it) }
             "channel" -> path.getOrNull(1)?.takeIf { channelId.matches(it) }?.let { YoutubeLink.Channel(it) }
+            "hashtag" -> path.getOrNull(1)?.let(::decodePath)?.takeIf { it.isNotBlank() && path.size == 2 }?.let { YoutubeLink.Hashtag(it) }
             else -> if (host == "youtube.com") namedChannel(path, s) else null
         }
     }
@@ -64,6 +67,17 @@ object YoutubeLinks {
         val rest = path.drop(length)
         if (rest.size > 1 || (rest.size == 1 && rest[0] !in channelTabs)) return null
         return YoutubeLink.NamedChannel("/" + path.take(length).joinToString("/"), url)
+    }
+
+    /** A path segment with its percent escapes (UTF-8) decoded: hashtags in other scripts arrive escaped. */
+    private fun decodePath(s: String): String {
+        if ('%' !in s) return s
+        val bytes = ArrayList<Byte>(); var i = 0
+        while (i < s.length) {
+            val hex = if (s[i] == '%' && i + 2 < s.length + 0) s.substring(i + 1, i + 3).toIntOrNull(16) else null
+            if (hex != null) { bytes += hex.toByte(); i += 3 } else { s[i].toString().encodeToByteArray().forEach { bytes += it }; i++ }
+        }
+        return bytes.toByteArray().decodeToString()
     }
 
     /** "83", "83s", "1m23s", "1h2m3s" as seconds; null if it is none of those. */

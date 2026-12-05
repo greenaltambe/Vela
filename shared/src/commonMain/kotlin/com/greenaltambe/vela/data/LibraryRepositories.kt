@@ -62,6 +62,11 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
         WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs)
     }
 
+    /** Every watch since [at], newest first. */
+    fun since(at: Instant): List<WatchRecord> = q.selectSince(accountId, at.toEpochMilliseconds()).executeAsList().map {
+        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs)
+    }
+
     /**
      * Removes one watch. When it is the latest watch of its video the whole video goes: with older watches left behind, the video would reappear in the list
      * (and Sync would hand the newer watch back from another device).
@@ -102,6 +107,20 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
 
     /** Undo of [dismissContinue]. */
     fun restoreContinue(videoId: String) { dq.deleteForVideo(accountId, videoId) }
+
+    /**
+     * Adds a watch of [videoId] that ends at the end, as if it had been played through: it then counts as watched (Hide watched, the watched bar) and leaves
+     * Continue watching. [durationMs] 0 (unknown) takes the length an earlier watch recorded; with none at all the video still counts as watched
+     * ([watchedPercents] treats an unknown length as 100). Returns the undo, which removes only this watch.
+     */
+    fun markWatched(videoId: String, channelId: String, title: String, durationMs: Long, at: Instant): () -> Unit {
+        val length = durationMs.takeIf { it > 0 } ?: q.selectLastForVideo(accountId, videoId).executeAsOneOrNull()?.durationMs ?: 0L
+        val id = q.transactionWithResult {
+            q.insert(accountId, videoId, channelId, title, at.toEpochMilliseconds(), length, length, length, 0)
+            q.lastInsertRowId().executeAsOne()
+        }
+        return { q.deleteById(id) }
+    }
 
     fun watchedVideoIds(): Set<String> = q.watchedVideoIds(accountId).executeAsList().toSet()
 
@@ -198,6 +217,11 @@ data class PlaylistSummary(
     val unavailableSince: Long? = null,
     /** A saved playlist that is also in the account's YouTube library. */
     val onAccount: Boolean = false,
+    /** How its videos are shown on this device. */
+    val sort: PlaylistVideoSort = PlaylistVideoSort.PLAYLIST,
+    val createdAt: Long = 0,
+    /** When the newest of its videos was added; null when it is empty. */
+    val lastAddedAt: Long? = null,
 ) {
     /** Linked with YouTube (the old "mirror"). */
     val isMirror: Boolean get() = remoteId != null
@@ -224,11 +248,15 @@ data class PlaylistVideo(
     val thumbnailUrl: String?,
     val durationSeconds: Long?,
     val rowState: RowState = RowState.SYNCED,
+    /** When it was put in this playlist (epoch ms); 0 when not known. */
+    val addedAt: Long = 0,
+    /** Views as YouTube last gave them (when added, or at the last sync); null when not known. */
+    val viewCount: Long? = null,
 ) {
-    fun toSummary() = VideoSummary(videoId, title, channelId, channelName, thumbnailUrl, durationSeconds)
+    fun toSummary() = VideoSummary(videoId, title, channelId, channelName, thumbnailUrl, durationSeconds, viewCount)
 
     companion object {
-        fun from(v: VideoSummary) = PlaylistVideo(v.id, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds)
+        fun from(v: VideoSummary) = PlaylistVideo(v.id, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, viewCount = v.viewCount)
     }
 }
 
@@ -243,7 +271,8 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
         watchLaterId()
         return q.selectForAccount(accountId).executeAsList().map {
             PlaylistSummary(it.id, it.name, it.systemKey == WATCH_LATER, it.itemCount.toInt(), it.remoteId, state(it.syncState), it.pendingCount.toInt(), it.overflowCount.toInt(), it.lastSyncedAt, it.syncError,
-                it.sourceId, it.ownerName, it.ownerChannelId, it.coverUrl, it.unavailableSince, it.onAccount != 0L)
+                it.sourceId, it.ownerName, it.ownerChannelId, it.coverUrl, it.unavailableSince, it.onAccount != 0L,
+                PlaylistVideoSort.parse(it.sortOrder), it.createdAt, it.lastAddedAt)
         }
     }
 
@@ -312,9 +341,10 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
     /** Makes the videos of a saved copy exactly [videos], in their order. */
     fun replaceItems(id: Long, videos: List<VideoSummary>, at: Instant) = q.transaction {
         val wanted = videos.distinctBy { it.id }
+        refreshViews(id, wanted)
         if (q.selectItems(id).executeAsList().map { it.videoId } == wanted.map { it.id }) return@transaction
         q.clearItems(id)
-        wanted.forEachIndexed { i, v -> q.insertItem(id, v.id, i.toLong(), v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), RowState.SYNCED.name) }
+        wanted.forEachIndexed { i, v -> q.insertItem(id, v.id, i.toLong(), v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), RowState.SYNCED.name, v.viewCount) }
         q.touch(at.toEpochMilliseconds(), id)
     }
 
@@ -331,19 +361,26 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
         q.setRemote(remoteId, state.name, at?.toEpochMilliseconds(), error, id)
     }
     fun setState(id: Long, state: PlaylistSync, error: String? = null) { q.setSyncState(state.name, error, id) }
+    /** How [id]'s videos are shown. Neither its changed time nor anything sent to YouTube or other devices changes. */
+    fun setSort(id: Long, sort: PlaylistVideoSort) { q.setSortOrder(sort.name.takeIf { sort != PlaylistVideoSort.PLAYLIST }, id) }
     fun markSynced(id: Long, at: Instant) { q.setSynced(PlaylistSync.SYNCED.name, at.toEpochMilliseconds(), id) }
 
     /** The visible videos (a tombstone for a removed video is hidden). */
     fun items(id: Long): List<PlaylistVideo> = q.selectItems(id).executeAsList().map {
-        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState))
+        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount)
     }
     /** Every row including tombstones (for the sync). */
     fun rows(id: Long): List<PlaylistVideo> = q.selectAllRows(id).executeAsList().map {
-        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState))
+        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount)
     }
     fun rowState(id: Long, videoId: String): RowState? = q.selectRow(id, videoId).executeAsOneOrNull()?.let { rowState(it.rowState) }
 
     fun contains(id: Long, videoId: String): Boolean = q.selectItemVideoIds(id).executeAsList().contains(videoId)
+
+    /** Stores the view counts [videos] carry for rows already in the playlist (a count YouTube did not give leaves the stored one). */
+    fun refreshViews(id: Long, videos: List<VideoSummary>) = q.transaction {
+        videos.forEach { v -> v.viewCount?.let { q.setItemViewCount(it, id, v.id) } }
+    }
 
     /** Appends [videos] that are not already in the playlist (a hidden tombstone is revived); returns how many were added. New rows get [state]. */
     fun add(id: Long, videos: List<VideoSummary>, at: Instant, state: RowState = RowState.SYNCED): Int = q.transactionWithResult {
@@ -355,7 +392,7 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
             if (!visible.add(v.id)) continue
             if (v.id in existing) { q.setRowState(RowState.SYNCED.name, id, v.id); added++; continue }   // revived: it never left YouTube
             existing.add(v.id)
-            q.insertItem(id, v.id, next++, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), state.name)
+            q.insertItem(id, v.id, next++, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), state.name, v.viewCount)
             added++
         }
         q.touch(at.toEpochMilliseconds(), id)

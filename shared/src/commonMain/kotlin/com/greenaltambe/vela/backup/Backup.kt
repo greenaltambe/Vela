@@ -16,7 +16,8 @@ const val BACKUP_SCHEMA_VERSION = 2
 @Serializable data class BackupSetting(val key: String, val scope: String, val id: String, val value: String)
 @Serializable data class BackupSubscription(val channelId: String, val name: String, val avatarUrl: String? = null, val subscribedAt: Long)
 @Serializable data class BackupVideo(val videoId: String, val title: String, val channelId: String, val channelName: String, val thumbnailUrl: String? = null, val durationSeconds: Long? = null)
-@Serializable data class BackupPlaylist(val name: String, val watchLater: Boolean = false, val videos: List<BackupVideo> = emptyList())
+/** [sort] is how its videos are shown (a PlaylistVideoSort name); null = playlist order, and in backups made before it existed. */
+@Serializable data class BackupPlaylist(val name: String, val watchLater: Boolean = false, val videos: List<BackupVideo> = emptyList(), val sort: String? = null)
 @Serializable data class BackupHistory(val videoId: String, val channelId: String, val title: String, val watchedAt: Long, val positionMs: Long, val durationMs: Long, val watchedMs: Long)
 @Serializable data class BackupSearch(val query: String, val at: Long = 0)
 /** A saved playlist (somebody else's): which one, not its videos, which are read from the original again. */
@@ -71,7 +72,7 @@ class BackupService(private val db: VelaDatabase, private val clock: Clock = Clo
         val playlists = PlaylistRepository(db, accountId).let { repo ->
             fun video(it: com.greenaltambe.vela.data.PlaylistVideo) = BackupVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds)
             // Local playlists in full. A synced playlist comes back from the account, so only what never reached it (waiting or "not on YouTube") is saved, as a local playlist.
-            repo.all().filter { it.isLocal }.map { p -> BackupPlaylist(p.name, p.isWatchLater, repo.items(p.id).map(::video)) } +
+            repo.all().filter { it.isLocal }.map { p -> BackupPlaylist(p.name, p.isWatchLater, repo.items(p.id).map(::video), p.sort.name.takeIf { p.sort != com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST }) } +
                 repo.all().filter { it.isMirror && !it.isReadOnly }.mapNotNull { p ->
                     val unsent = repo.items(p.id).filter { it.rowState == com.greenaltambe.vela.data.RowState.PENDING_ADD || it.rowState == com.greenaltambe.vela.data.RowState.OVERFLOW }
                     if (unsent.isEmpty()) null else BackupPlaylist(p.name + " (not yet on YouTube)", false, unsent.map(::video))
@@ -143,7 +144,8 @@ class BackupService(private val db: VelaDatabase, private val clock: Clock = Clo
         for (b in file.playlists) {
             val existing = if (b.watchLater) lists.all().firstOrNull { it.isWatchLater } else lists.all().firstOrNull { it.isLocal && !it.isWatchLater && it.name.equals(b.name, true) }
             val videos = b.videos.map { VideoSummary(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds) }
-            if (existing == null) { newLists += b.name; if (apply) lists.add(lists.create(b.name, now), videos, now) }
+            // A restored sort applies to a playlist made here; one that exists keeps the sort chosen on this device.
+            if (existing == null) { newLists += b.name; if (apply) { val id = lists.create(b.name, now); lists.add(id, videos, now); lists.setSort(id, com.greenaltambe.vela.data.PlaylistVideoSort.parse(b.sort)) } }
             else {
                 val missing = videos.filter { !lists.contains(existing.id, it.id) }
                 if (missing.isNotEmpty()) { merged[b.name] = missing.size; if (apply) lists.add(existing.id, missing, now) }

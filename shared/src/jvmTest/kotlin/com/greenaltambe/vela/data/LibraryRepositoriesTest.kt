@@ -6,6 +6,7 @@ import com.greenaltambe.vela.library.ImportedChannel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -178,5 +179,57 @@ class LibraryRepositoriesTest {
         assertTrue(repo.entries().first { it.video.id == "v1" }.video.isShort)
         repo.removeChannel("UC1")
         assertTrue(repo.entries().isEmpty())
+    }
+
+    @Test fun markWatchedCountsAsWatchedLeavesContinueWatchingAndUndoTakesOnlyThatWatchAway() {
+        val repo = SqlDelightWatchHistoryRepository(db)
+        val lib = HistoryLibrary(db)
+        repo.begin(LOCAL_ACCOUNT, "half", "UC1", "Half", at(10), positionMs = 300_000, durationMs = 1_000_000, watchedMs = 300_000) // 5 of 16 minutes
+        assertEquals(listOf("half"), lib.continueWatching().map { it.videoId })
+        // The caller does not know the length: the earlier watch's is used, so the video reaches 100 %.
+        val undo = lib.markWatched("half", "UC1", "Half", durationMs = 0, at = at(20))
+        assertEquals(100, lib.watchedPercents()["half"])
+        assertTrue(lib.continueWatching().isEmpty(), "watched to the end: off Continue watching")
+        undo()
+        assertEquals(30, lib.watchedPercents()["half"], "Undo removes only the mark; the earlier watch stays")
+        assertEquals(listOf("half"), lib.continueWatching().map { it.videoId })
+        // Never watched and no length known: it still counts as watched.
+        lib.markWatched("new", "UC2", "New", durationMs = 0, at = at(30))
+        assertEquals(100, lib.watchedPercents()["new"])
+        assertTrue("new" in lib.watchedVideoIds())
+    }
+
+    @Test fun aPlaylistsSortIsKeptWithoutChangingItOrSendingAnything() {
+        val p = PlaylistRepository(db)
+        val id = p.create("Mix", at(1))
+        p.add(id, listOf(VideoSummary("x", "X", "UC1", "C"), VideoSummary("y", "Y", "UC1", "C")), at(5))
+        p.add(id, listOf(VideoSummary("z", "Z", "UC1", "C")), at(9))
+        val before = db.playlistQueries.selectById(id).executeAsOne().updatedAt
+        assertEquals(PlaylistVideoSort.PLAYLIST, p.get(id)!!.sort)
+        p.setSort(id, PlaylistVideoSort.ADDED_NEWEST)
+        assertEquals(PlaylistVideoSort.ADDED_NEWEST, p.get(id)!!.sort)
+        assertEquals(before, db.playlistQueries.selectById(id).executeAsOne().updatedAt, "sorting is not a change to the playlist")
+        assertTrue(PlaylistOpRepository(db).forPlaylist(id).isEmpty(), "nothing waits to reach YouTube")
+        assertEquals(listOf("x", "y", "z"), p.items(id).map { it.videoId }, "stored order unchanged")
+        assertEquals(listOf(5_000L, 5_000L, 9_000L), p.items(id).map { it.addedAt })
+        assertEquals(9_000L, p.get(id)!!.lastAddedAt); assertEquals(1_000L, p.get(id)!!.createdAt)
+        p.setSort(id, PlaylistVideoSort.PLAYLIST)
+        assertNull(db.playlistQueries.selectById(id).executeAsOne().sortOrder, "playlist order is stored as nothing")
+        db.playlistQueries.setSortOrder("SOMETHING_NEWER", id)
+        assertEquals(PlaylistVideoSort.PLAYLIST, p.get(id)!!.sort, "a sort this version does not know reads as playlist order")
+    }
+
+    @Test fun viewCountsAreKeptWhenAddedAndRefreshedFromYoutube() {
+        val p = PlaylistRepository(db)
+        val id = p.create("Mix", at(1))
+        p.add(id, listOf(VideoSummary("x", "X", "UC1", "C", viewCount = 10), VideoSummary("y", "Y", "UC1", "C")), at(5))
+        assertEquals(listOf(10L, null), p.items(id).map { it.viewCount })
+        // A sync gives newer counts; one YouTube did not give keeps the stored count.
+        p.refreshViews(id, listOf(VideoSummary("x", "X", "UC1", "C"), VideoSummary("y", "Y", "UC1", "C", viewCount = 7)))
+        assertEquals(listOf(10L, 7L), p.items(id).map { it.viewCount })
+        // A saved copy read again with the same videos still takes the new counts.
+        p.replaceItems(id, listOf(VideoSummary("x", "X", "UC1", "C", viewCount = 99), VideoSummary("y", "Y", "UC1", "C", viewCount = 7)), at(9))
+        assertEquals(listOf(99L, 7L), p.items(id).map { it.viewCount })
+        assertEquals(listOf("x", "y"), sortVideos(p.items(id), PlaylistVideoSort.POPULAR, 90) { null }.map { it.videoId })
     }
 }

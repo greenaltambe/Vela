@@ -6,7 +6,7 @@ enum class SettingsGroup(val title: String) {
 }
 
 /** Where a page row goes when it is not a list of settings: another screen of the app. */
-enum class SettingsLink { NONE, CUSTOMIZE, ACCOUNTS, DOWNLOAD_RULES, BLOCKLIST, BACKUP, SYNC, HEALTH }
+enum class SettingsLink { NONE, CUSTOMIZE, ACCOUNTS, DOWNLOAD_RULES, BLOCKLIST, BACKUP, SYNC, HEALTH, WATCH_STATS }
 
 /**
  * One row of the settings home. A page shows the settings it [owns]; a row with a [link] opens another screen instead (and may own
@@ -14,6 +14,10 @@ enum class SettingsLink { NONE, CUSTOMIZE, ACCOUNTS, DOWNLOAD_RULES, BLOCKLIST, 
  */
 class SettingsPage(
     val id: String, val title: String, val group: SettingsGroup, val tile: Int, val link: SettingsLink = SettingsLink.NONE,
+    /** The words of the row that opens [link] on the page; null: "Manage" and the page's title. */
+    val linkLabel: String? = null,
+    /** Settings that belong to another page and are shown here as well (the same setting, one value): the wellbeing page gathers them. */
+    val alsoShows: (Setting<*>) -> Boolean = { false },
     val owns: (Setting<*>) -> Boolean = { false },
 )
 
@@ -24,10 +28,16 @@ object SettingsPages {
     private val safetyKeys = setOf("playback.accountFallbackMode", "playback.allowAgeRestricted", "playback.allowControversial")
     private val storageKeys = setOf("downloads.folder", "downloads.storageCapGb", "downloads.deleteAfterWatch")
 
+    /** What the wellbeing page shows besides its own switches (W1 in docs/WELLBEING.md); each stays on its own page too. */
+    private val wellbeingAlso = listOf(
+        "playback.autoplayNext", "playback.breakReminder", "feed.shortsMode", "feed.shortsDailyLimit", "look.nav.showHome", "look.nav.showExplore", "modules.dearrow.enabled",
+    )
+
     val all: List<SettingsPage> = listOf(
         SettingsPage("customize", "Customize Vela", SettingsGroup.MAKE_IT_YOURS, 0, SettingsLink.CUSTOMIZE) { LookKeys.isLookKey(it.key) },
         SettingsPage("playback", "Playback & quality", SettingsGroup.WATCHING, 1) { (it.key.startsWith("playback.") && it.key !in safetyKeys) || it.key == "device.miniPlayerStyle" },
         SettingsPage("extras", "SponsorBlock & extras", SettingsGroup.WATCHING, 2, owns = prefix("sponsorblock.", "ryd.", "dearrow.", "modules.")),
+        SettingsPage("wellbeing", "Digital wellbeing", SettingsGroup.WATCHING, 19, SettingsLink.WATCH_STATS, owns = prefix("wellbeing."), alsoShows = keys(*wellbeingAlso.toTypedArray()), linkLabel = "Watch statistics"),
         SettingsPage("home", "Home", SettingsGroup.YOUR_FEED, 3, owns = keys("home.youtubeChips", "home.youtubeGroups", "content.region")),
         SettingsPage("feed", "Subscriptions & feed filters", SettingsGroup.YOUR_FEED, 4, owns = prefix("feed.hide", "feed.watched", "feed.min", "feed.block", "feed.allow", "feed.keywords")),
         SettingsPage("playlists", "Playlists & YouTube", SettingsGroup.YOUR_FEED, 18, owns = prefix("library.")),
@@ -48,9 +58,13 @@ object SettingsPages {
 
     fun byId(id: String): SettingsPage? = all.firstOrNull { it.id == id }
 
-    /** The settings a page shows, in registry order. Each setting belongs to the FIRST page that owns it. */
+    /** The settings a page owns, in registry order. Each setting belongs to the FIRST page that owns it. */
     fun settingsOf(page: SettingsPage, registry: List<Setting<*>> = Settings.all): List<Setting<*>> =
         registry.filter { s -> all.firstOrNull { it.owns(s) } === page }
+
+    /** What a page shows: what it owns and what it also shows from other pages, in registry order. */
+    fun shownOn(page: SettingsPage, registry: List<Setting<*>> = Settings.all): List<Setting<*>> =
+        registry.filter { s -> all.firstOrNull { it.owns(s) } === page || page.alsoShows(s) }
 
     /** One titled block of a page: related settings together, so a long page reads as a few small cards instead of one list. */
     class Section(val title: String, val settings: List<Setting<*>>)
@@ -81,12 +95,31 @@ object SettingsPages {
         }
         "feed" -> if (s.key.startsWith("feed.hide") || s.key.startsWith("feed.watched") || s.key.startsWith("feed.min")) "Hide videos" else "Keyword rules"
         "updates" -> if (s.key.startsWith("updates.")) "Vela" else if (s.key.startsWith("ytdlp.")) "yt-dlp" else "Remote settings"
+        "wellbeing" -> when {
+            s.key in setOf("wellbeing.hideRelated", "wellbeing.hideComments", "wellbeing.calmHome", "modules.dearrow.enabled") -> "Less pull"
+            s.key in setOf("wellbeing.stopAfter", "playback.autoplayNext", "playback.breakReminder", "wellbeing.breakStrictness") -> "Stopping points"
+            s.key.startsWith("wellbeing.focus") -> "Focus mode"
+            s.key.startsWith("wellbeing.bedtime") -> "Bedtime"
+            s.key in setOf("feed.shortsMode", "feed.shortsDailyLimit", "wellbeing.shortsStrictness") -> "Shorts"
+            else -> "Feeds"
+        }
         else -> ""
     }
 
-    /** [settingsOf] split into the page's blocks, in the order they first appear. */
+    /** [shownOn] split into the page's blocks, in the order of [sectionOrder] (else as they first appear). */
     fun sectionsOf(page: SettingsPage, registry: List<Setting<*>> = Settings.all): List<Section> =
-        settingsOf(page, registry).groupBy { sectionOf(page, it) }.map { (t, list) -> Section(t, list) }
+        shownOn(page, registry).groupBy { sectionOf(page, it) }
+            .map { (t, list) -> Section(t, settingOrder[page.id]?.let { o -> list.sortedBy { s -> o.indexOf(s.key).takeIf { it >= 0 } ?: Int.MAX_VALUE } } ?: list) }
+            .sortedBy { sec -> sectionOrder[page.id]?.indexOf(sec.title)?.takeIf { it >= 0 } ?: Int.MAX_VALUE }
+
+    /** Pages whose blocks read better in a set order than in the registry's. */
+    private val sectionOrder = mapOf("wellbeing" to listOf("Stopping points", "Less pull", "Focus mode", "Bedtime", "Feeds", "Shorts"))
+
+    /** Within a block: each strictness right under the limit it is for. Settings not listed follow, in the registry's order. */
+    private val settingOrder = mapOf("wellbeing" to listOf(
+        "wellbeing.stopAfter", "playback.autoplayNext", "playback.breakReminder", "wellbeing.breakStrictness",
+        "feed.shortsMode", "feed.shortsDailyLimit", "wellbeing.shortsStrictness",
+    ))
 
     /** The page that shows [setting], or null if none does (a test makes sure that never happens). */
     fun pageOf(setting: Setting<*>): SettingsPage? = all.firstOrNull { it.owns(setting) }
@@ -118,6 +151,16 @@ object SettingsSummaries {
         }.joinToString(" · ")
         "notifications" -> "Background checks ${onOff(s.v(Settings.notifyBackground))} · system alerts ${onOff(s.v(Settings.notifySystem))}"
         "shorts" -> s.label(Settings.shortsMode)
+        "wellbeing" -> buildList {
+            s.v(Settings.stopAfter).takeIf { it != StopAfter.OFF }?.let { add("stop ${it.label.lowercase()}") }
+            if (s.v(Settings.hideRelated)) add("no related")
+            if (s.v(Settings.hideComments)) add("no comments")
+            if (s.v(Settings.calmHome)) add("calm Home")
+            s.v(Settings.focusMode).takeIf { it != FocusMode.OFF }?.let { add(if (it == FocusMode.ON) "focus on" else "focus ${s.v(Settings.focusFrom).label} to ${s.v(Settings.focusUntil).label}") }
+            if (s.v(Settings.bedtime)) add("bedtime ${s.v(Settings.bedtimeFrom).label}")
+            s.v(Settings.breakReminder).takeIf { it != BreakReminder.OFF }?.let { add("break every ${it.label}") }
+            add("autoplay ${onOff(s.v(Settings.autoplayNext))}")
+        }.joinToString(" · ")
         "accounts" -> "Sign in, switch, add"
         "safety" -> "Account ${s.label(Settings.accountFallbackMode).lowercase()} · age-restricted ${onOff(s.v(Settings.allowAgeRestricted))}${if (s.v(Settings.accountKillSwitch)) " · PAUSED" else ""}"
         "privacy" -> (if (s.v(Settings.accountReportActivity)) "Tells YouTube what you watch" else "What you watch stays on this device") + " · account history: ${s.label(Settings.historyAccountSync).lowercase()}"

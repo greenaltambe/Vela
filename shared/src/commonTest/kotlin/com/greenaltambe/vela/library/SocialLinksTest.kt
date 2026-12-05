@@ -22,7 +22,7 @@ class SocialLinksTest {
 
     @Test fun anchorsInADescriptionStayLinks() {
         val parts = parseDescription("""Follow: <a href="https://www.youtube.com/redirect?q=https%3A%2F%2Fwww.tiktok.com%2F%40peacocktv">TikTok: peacocktv</a>""")
-        val link = parts.filterIsInstance<DescriptionPart.Link>().single()
+        val link = parts.filterIsInstance<DescriptionPart.SocialProfile>().single()
         assertEquals("https://www.tiktok.com/@peacocktv", link.url)
     }
 }

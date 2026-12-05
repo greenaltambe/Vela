@@ -232,3 +232,22 @@ fun toggleInPlaylist(
         }
     }
 }
+
+/** A "Sort: …" chip that opens the [options]; [tag] names the chip and, with each option's name, the menu items. */
+@Composable
+fun <T : Enum<T>> SortChip(current: T, options: List<T>, label: (T) -> String, tag: String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box(modifier) {
+        com.greenaltambe.vela.ui.components.ExpressiveChip(current.ordinal != 0, label(current), { open = true }, Modifier.testTag(tag), icon = com.greenaltambe.vela.ui.theme.AppIcons.arrowDown)
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            options.forEach { o ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(label(o)) },
+                    leadingIcon = if (o == current) ({ androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.check, null) }) else null,
+                    onClick = { open = false; onSelect(o) },
+                    modifier = Modifier.testTag("$tag.${o.name.lowercase()}"),
+                )
+            }
+        }
+    }
+}

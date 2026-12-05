@@ -28,10 +28,11 @@ internal val webHeaders = mapOf(
     "Referer" to "https://www.youtube.com/",
 )
 
-/** URLs minted for the Android, iOS and visionOS InnerTube clients are only served to that client's user agent. */
+/**
+ * URLs minted for the visionOS InnerTube client are only served to that client's user agent. NewPipeExtractor 0.27 dropped its Android and iOS
+ * clients (their poToken can no longer be made), so no URL of theirs reaches here any more.
+ */
 internal fun streamHeaders(url: String): Map<String, String> = when (queryParam(url, "c")) {
-    "ANDROID" -> mapOf("User-Agent" to YoutubeParsingHelper.getAndroidUserAgent(null))
-    "IOS" -> mapOf("User-Agent" to YoutubeParsingHelper.getIosUserAgent(null))
     "VISIONOS" -> mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(null))
     else -> emptyMap()
 }
