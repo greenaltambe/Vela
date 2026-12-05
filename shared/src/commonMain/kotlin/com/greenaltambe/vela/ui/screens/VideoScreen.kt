@@ -299,7 +299,7 @@ fun VideoScreen(
             is ExtractorResult.Failure -> infoError = r.error.message
         }
     }
-    LaunchedEffect(video.id, hideRelated) { if (offline == null && related.isEmpty() && !hideRelated) (services.extractor.related(video.id) as? ExtractorResult.Success)?.let { related = it.value } }
+    LaunchedEffect(video.id, hideRelated) { if (offline == null && related.isEmpty() && !hideRelated) (services.related(video.id) as? ExtractorResult.Success)?.let { related = it.value } }
     LaunchedEffect(video.id, sort, hideComments) {
         if (hideComments) { commentsOpen = false; return@LaunchedEffect }
         if (offline == null) { if (skipFirstComments) skipFirstComments = false else loadComments(more = false) }
@@ -338,6 +338,7 @@ fun VideoScreen(
     val titleReplaced = brandedTitle != originalTitle
     val votes = remember(votesRevision) { modules.ryd.cached(video.id) }
     val relatedShown = rememberFiltered(services, if (hideRelated) emptyList() else related, DeArrowSurface.VIDEO_PAGE)
+    val relatedExtras = rememberCardExtras(services, relatedShown)
     // Previous: the video played before this one (none: starts this one over). Next: the queue's next, else the first related video.
     val nextRelated = relatedShown.firstOrNull { it.id != video.id && !it.isShort }
     val onNextVideo: (() -> Unit)? = if (navigator.queue.isNotEmpty() || nextRelated != null) ({ if (navigator.playNext() == null) nextRelated?.let { navigator.replaceWithVideo(it) } }) else null
@@ -650,7 +651,7 @@ fun VideoScreen(
             }
             items(relatedShown, key = { "rel-${it.id}" }) { v ->
                 // On a phone-sized MEDIUM window the column beside the player is narrow: a thumbnail across its width reads better than a tiny one.
-                VideoCard(v, onClick = { navigator.replaceWithVideo(v) }, style = if (size == WindowSizeClass.MEDIUM || size == WindowSizeClass.COMPACT) VideoCardStyle.VERTICAL else VideoCardStyle.HORIZONTAL, onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }, trailing = { VideoMenu(services, v) })
+                VideoCard(v, onClick = { navigator.replaceWithVideo(v) }, extras = relatedExtras(v), style = if (size == WindowSizeClass.MEDIUM || size == WindowSizeClass.COMPACT) VideoCardStyle.VERTICAL else VideoCardStyle.HORIZONTAL, onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }, trailing = { VideoMenu(services, v) })
             }
         }
     }

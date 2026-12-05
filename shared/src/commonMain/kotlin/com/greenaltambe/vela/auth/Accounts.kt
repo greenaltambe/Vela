@@ -345,6 +345,11 @@ interface AccountReads {
      * read failed (the caller reads it without the account). A token from the other source is refused the same way.
      */
     suspend fun playlistPage(playlistId: String, continuation: String? = null): com.greenaltambe.vela.extractor.PlaylistContents? = null
+    /**
+     * The videos YouTube suggests beside [videoId] for this account (its watch page's list, personal). Null when nobody is signed in, the read
+     * failed or YouTube named no video, so the caller uses the anonymous list.
+     */
+    suspend fun related(videoId: String): List<com.greenaltambe.vela.extractor.VideoSummary>? = null
     /** The account's watch history (newest first); entries carry no time, only the order YouTube lists them in. */
     suspend fun history(): List<com.greenaltambe.vela.extractor.VideoSummary>? = null
 

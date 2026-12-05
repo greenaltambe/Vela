@@ -5,6 +5,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.3]
+
+### Added
+- Related videos are personalized when you are signed in: the video page shows what YouTube suggests to your account (Settings > Account safety > "Personalized related videos", on by default; never in incognito).
+
+### Changed
+- Sakura pink is cuter: candy pastel pinks, a blush page with clearly pink cards, an orchid selected tab, mint accents and a plum dark theme.
+
+### Fixed
+- The Shorts tab stayed on anonymous Shorts for the rest of the visit after one failed read of your account's Shorts (for example when the account's per-minute budget was used up); it now goes back to your Shorts a minute later.
+- View counts were missing on some lists read from YouTube's newer layout (the count there carries no "views").
+- The watched-progress bar now shows on related videos, channel pages, the search "From <channel>" row, post attachments and finished downloads, and lists update after you watch something.
+
 ## [0.8.2]
 
 ### Added
@@ -401,7 +414,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/greenaltambe/Vela/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/greenaltambe/Vela/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/greenaltambe/Vela/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/greenaltambe/Vela/compare/v0.7.1...v0.8.0

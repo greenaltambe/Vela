@@ -48,7 +48,7 @@ suspend fun AppServices.skipToNext(navigator: Navigator) {
         navigator.playNext()
     } else {
         val related = navigator.videoPageCache.get(now.id, clock.now())?.related?.takeIf { it.isNotEmpty() }
-            ?: (extractor.related(now.id) as? ExtractorResult.Success)?.value.orEmpty()
+            ?: (related(now.id) as? ExtractorResult.Success)?.value.orEmpty()
         // Something else was started while the list was on its way.
         if (navigator.nowPlaying?.id != now.id) return
         filterFeed(related, DeArrowSurface.VIDEO_PAGE).firstOrNull { it.id != now.id && !it.isShort }?.also { navigator.replaceWithVideo(it) }

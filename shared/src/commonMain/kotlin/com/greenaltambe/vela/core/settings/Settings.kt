@@ -813,6 +813,14 @@ object Settings {
         codec = SettingCodecs.boolean, section = SettingSection.ACCOUNT,
     )
 
+    /** Related videos as YouTube suggests them to the signed-in account (one read as the account per video page); off: the anonymous list. */
+    val accountPersonalizedRelated = Setting(
+        key = "account.personalizedRelated", default = true, scope = SettingScope.GLOBAL,
+        label = "Personalized related videos (as YouTube suggests them to your account)",
+        keywords = listOf("account", "related", "recommended", "suggestions", "personal", "personalized", "login"),
+        codec = SettingCodecs.boolean, section = SettingSection.ACCOUNT,
+    )
+
     val accountDownloadsMayUse = Setting(
         key = "account.downloadsMayUseAccount", default = false, scope = SettingScope.GLOBAL,
         label = "Downloads may use the account when anonymous fails",
@@ -868,7 +876,7 @@ object Settings {
 
     val all: List<Setting<*>> = listOf(
         historyAccountSync, libraryAccountSync, libraryNewPlaylistSync, libraryPlaylistOrder, accountReportActivity, hideWatched, hideMembersOnly, watchedThresholdPercent, minLengthSeconds, blockKeywords, allowKeywords, keywordsAreRegex,
-        debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountSyncRemovesChannels, accountUseForDetails, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck,
+        debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountSyncRemovesChannels, accountUseForDetails, accountPersonalizedRelated, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck,
         accountPlaybackPerHour, accountBrowsePerMinute, accountWritesPerHour, shortsMode, defaultPlaybackSpeed, autoplayNext, seekStepSeconds, holdSpeed, maxQualityUnmetered, maxQualityMetered, preferredCodec, breakReminder, miniPlayerStyle, shortsDailyLimit, hideRelated, hideComments, stopAfter, breakStrictness, shortsStrictness, calmHome, focusMode, focusFrom, focusUntil,
         focusHidesRelated, focusHidesComments, focusCalmHome, bedtime, bedtimeFrom, bedtimeUntil, bedtimeStrictness, bedtimeFocus, bedtimeSleepTimer, volumeBoost, captionSize, captionBackground, captionCreatorStyle, audioOnly, ytDlpPath,
         sponsorBlockEnabled, returnYouTubeDislikeEnabled, deArrowEnabled,

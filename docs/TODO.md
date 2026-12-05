@@ -31,6 +31,7 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T67 | To confirm | Chip backgrounds, Calm Home grid, description beside the video |
 | T69 | To confirm | "Most popular" playlist sort; Shorts prefetch, keys and one Short per scroll |
 | T70 | To confirm | Channel sort with members-only videos; share without time; History search |
+| T71 | To confirm | Watched progress bars on every list (related, channel tabs, search row, downloads), kept current |
 
 ## Fixes
 
@@ -107,6 +108,11 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** in a description, a link to another video (YouTube's chip) opens that video instead of seeking the current one to 0:00; "0:00" seeks instead of reopening the video; hashtags open Vela's search; links are YouTube's blue without underline, and videos, channels and social profiles are chips. Comments, posts and a channel's About use the same handling (no chips there).
 - **Notes:** measured on 26 real descriptions; desktop UI tested. Not done: Snapchat and Tumblr icons, channel pictures in chips, the panels under a description (info cards, people, products, music).
 - **Refs:** report 239.
+
+### T71 · Watched progress bars on every list
+- **What:** the red watched bar shows on related videos, channel tabs and shelves, the search "From <channel>" row, post attachments and finished downloads; lists kept in the back stack update when the player writes the history.
+- **Notes:** desktop tested, each case also against the old code. Shorts shelves still show none (as on YouTube). Android compile-only.
+- **Refs:** report 243.
 
 ### T70 · Channel sort with members-only videos; share without time; History search
 - **What:** a channel with members chips shows Latest / Popular / Oldest beside Members only / Public, chosen independently; the share sheet's "Start at" starts off; History's search button scrolls to the field and focuses it.

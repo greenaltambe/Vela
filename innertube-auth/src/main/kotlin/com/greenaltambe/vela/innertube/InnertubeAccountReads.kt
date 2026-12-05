@@ -101,6 +101,17 @@ class InnertubeAccountReads(
         }
     }
 
+    /**
+     * The watch page's suggestions (`next`, the same call youtube.com makes when a video opens), read as the account. A view or a history entry
+     * comes from the player's reports, not from this call (measured: see report 245). The region is the content region, as for Home.
+     */
+    override suspend fun related(videoId: String): List<VideoSummary>? = run(::homeClient) {
+        // No patience: with the browse budget used up the page shows the anonymous list at once rather than wait (or take a call Home or Shorts need).
+        val page = call("next", kotlinx.serialization.json.buildJsonObject { put("videoId", kotlinx.serialization.json.JsonPrimitive(videoId)) })
+        // A signed-out answer here is not proof the account is gone (the watch page is not Home): just use the anonymous list.
+        if (InnertubeParsers.isSignedOutPage(page)) null else InnertubeParsers.related(page).filter { it.id != videoId }.ifEmpty { null }
+    }
+
     override suspend fun history(): List<VideoSummary>? = run {
         val page = browse("FEhistory", kotlin.time.Duration.parse("70s"))
         if (InnertubeParsers.isSignedOutPage(page)) throw AuthFailure.LoggedOut("history is the signed-out page")
