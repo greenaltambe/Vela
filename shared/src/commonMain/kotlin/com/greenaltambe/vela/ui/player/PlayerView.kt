@@ -145,6 +145,9 @@ fun PlayerView(
     /** How far a double-tap (and the skip buttons) jump, in seconds; and the speed while the picture is held. Both are playback settings. */
     seekStepSeconds: Int = 10,
     holdSpeed: Float = 2f,
+    /** The fullscreen edge swipes (Settings, Playback): brightness on the left, volume on the right. A side that is off is left to the page, like the middle. */
+    swipeBrightness: Boolean = true,
+    swipeVolume: Boolean = true,
     /** The previous / next video buttons beside play. Null disables the button (nothing before / after). */
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
@@ -292,12 +295,12 @@ fun PlayerView(
                         }
                     }
                 } else Modifier)
-                // Brightness (left third) and volume (right third). The middle third is left alone, so a swipe down there still leaves fullscreen.
-                .then(if (fullscreen && levels != null) Modifier.pointerInput(levels) {
+                // Brightness (left third) and volume (right third). The middle third, and a side switched off in Settings, is left alone, so a swipe down there still leaves fullscreen.
+                .then(if (fullscreen && levels != null && (swipeBrightness || swipeVolume)) Modifier.pointerInput(levels, swipeBrightness, swipeVolume) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val left = down.position.x < size.width * 0.35f
-                        val right = down.position.x > size.width * 0.65f
+                        val left = swipeBrightness && down.position.x < size.width * 0.35f
+                        val right = swipeVolume && down.position.x > size.width * 0.65f
                         if ((!left && !right) || !activeNow || gestureLock?.active == true) return@awaitEachGesture
                         val start = if (left) levels.brightness else levels.volume
                         var total = 0f

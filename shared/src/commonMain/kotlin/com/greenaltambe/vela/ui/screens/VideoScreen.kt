@@ -248,6 +248,8 @@ fun VideoScreen(
     val seekStep = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.seekStepSeconds).toInt()
     var captionStyle by remember { mutableStateOf(com.greenaltambe.vela.core.settings.CaptionStyle.read(services.settings)) }
     val holdSpeedSetting = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.holdSpeed)
+    val swipeBrightness = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.swipeBrightness)
+    val swipeVolume = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.swipeVolume)
 
     fun loadComments(more: Boolean) {
         if (commentsLoading) return
@@ -370,7 +372,7 @@ fun VideoScreen(
         val bandPx = with(density) { com.greenaltambe.vela.ui.components.PlayerGestureLock.BAND_DP.dp.toPx() }
         PlayerView(
             host, video, chapters, markers, storyboard = info?.storyboard,
-            seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, onPrevious = onPreviousVideo, onNext = onNextVideo,
+            seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
             captionStyle = captionStyle, onCaptionStyleChange = { captionStyle = it; it.write(services.settings) },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
             modifier = modifier.fillMaxSize()
@@ -417,7 +419,7 @@ fun VideoScreen(
     val playerBox: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().testTag("video.player")) {
             if (host != null) PlayerView(
-                host, video, chapters, markers, Modifier.fillMaxSize(), onBack = onBack ?: { navigator.back(); Unit }, onClose = closeVideo, seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, onPrevious = onPreviousVideo, onNext = onNextVideo,
+                host, video, chapters, markers, Modifier.fillMaxSize(), onBack = onBack ?: { navigator.back(); Unit }, onClose = closeVideo, seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
                 onOpenChapters = if (chapters.isNotEmpty()) ({ chaptersOpen = true; commentsOpen = false; descriptionOpen = false }) else null,
                 autoplay = autoplay, onAutoplayChange = { services.settings.set(com.greenaltambe.vela.core.settings.Settings.autoplayNext, it) },
                 repeat = navigator.repeatOne, onRepeatChange = { navigator.repeatOne = it },
