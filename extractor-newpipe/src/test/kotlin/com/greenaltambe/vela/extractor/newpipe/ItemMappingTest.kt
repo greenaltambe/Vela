@@ -48,7 +48,7 @@ class ItemMappingTest {
         val c = CommentsInfoItem(0, "https://www.youtube.com/watch?v=abc&lc=1", "name").apply {
             commentId = "c1"
             uploaderName = "Bob"
-            commentText = Description("Nice", Description.PLAIN_TEXT)
+            commentText = Description("Nice", Description.Type.PLAIN_TEXT)
             likeCount = -1
             textualUploadDate = "2 days ago"
             replyCount = 4

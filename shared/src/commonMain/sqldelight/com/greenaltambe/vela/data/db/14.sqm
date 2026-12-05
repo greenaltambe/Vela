@@ -1,0 +1,2 @@
+-- 14 -> 15: each playlist remembers how its videos are sorted on screen (null = playlist order). Shown order only; positions are unchanged.
+ALTER TABLE Playlist ADD COLUMN sortOrder TEXT;

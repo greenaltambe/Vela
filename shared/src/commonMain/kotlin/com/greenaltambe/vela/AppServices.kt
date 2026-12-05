@@ -105,6 +105,8 @@ class AppServices(
     private val origin: AppServices? = null,
     /** Vela's own updates; null where there are none (tests). */
     val updates: com.greenaltambe.vela.update.AppUpdater? = null,
+    /** Digital wellbeing's limits; Android passes the one its playback service also ticks, so background listening counts. */
+    wellbeingGuard: com.greenaltambe.vela.wellbeing.WellbeingGuard? = null,
 ) {
     private val privacy = Privacy(incognito, always = origin != null)
     /** Incognito here, now: this is an incognito tab, or the app-wide switch is on. Observable: a screen that reads it follows it. */
@@ -180,6 +182,9 @@ class AppServices(
     val syncService: com.greenaltambe.vela.sync.SyncService by lazy { origin?.syncService ?: com.greenaltambe.vela.sync.SyncService(database, homeStore, accounts.credentials, syncFolders, lanTransport, webDavFactory, blocklist, accounts, deviceName, clock, work = syncWork, network = networkType, safetyBackup = { reason -> autoBackups.beforeSync(reason) }, onSettingsChanged = { settings.reload() }) }
     /** Time spent in Shorts today (for the daily limit); shared by all accounts. */
     val shortsUsage = com.greenaltambe.vela.viewing.DailyUsage(homeStore, "viewing.shortsToday", { clock.now().toEpochMilliseconds() }, { utcOffsetMinutes() })
+    /** Digital wellbeing's limits and Focus mode, shared by every tab (an incognito tab's time counts too). */
+    val wellbeing: com.greenaltambe.vela.wellbeing.WellbeingGuard = origin?.wellbeing ?: wellbeingGuard
+        ?: com.greenaltambe.vela.wellbeing.WellbeingGuard(settings, homeStore, { clock.now().toEpochMilliseconds() }, utcOffsetMinutes, shortsUsage)
     /** The active account's subscription groups. */
     val subscriptionGroups get() = com.greenaltambe.vela.feed.SubscriptionGroups(homeStore, activeId)
     /** The feeds the active account made from rules, shown as chips on Home. */

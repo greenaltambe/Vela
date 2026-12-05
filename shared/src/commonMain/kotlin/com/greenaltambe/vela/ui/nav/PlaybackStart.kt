@@ -42,6 +42,8 @@ suspend fun AppServices.skipToNext(navigator: Navigator) {
     val host = player ?: return
     val now = navigator.nowPlaying ?: return
     if (host.session.state.value.videoIdOrNull() != now.id) return
+    // "Hide related videos" (or Focus mode hiding them): only the queue goes on.
+    if (navigator.queue.isEmpty() && wellbeing.hideRelated()) return
     val next = if (navigator.queue.isNotEmpty()) {
         navigator.playNext()
     } else {

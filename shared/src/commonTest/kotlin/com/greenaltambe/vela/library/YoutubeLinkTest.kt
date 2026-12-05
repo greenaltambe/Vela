@@ -31,10 +31,12 @@ class YoutubeLinkTest {
         assertEquals("/c/SomeName", path("https://www.youtube.com/c/SomeName?sub_confirmation=1"))
         assertEquals("/user/KSIOlajidebtHD", path("https://m.youtube.com/user/KSIOlajidebtHD/featured"))
         listOf(
-            "https://www.youtube.com/", "https://www.youtube.com/results?search_query=a", "https://www.youtube.com/feed/subscriptions", "https://www.youtube.com/hashtag/a",
+            "https://www.youtube.com/", "https://www.youtube.com/results?search_query=a", "https://www.youtube.com/feed/subscriptions",
             "https://www.youtube.com/redirect?q=x", "https://www.youtube.com/favicon.ico", "https://www.youtube.com/c/", "https://www.youtube.com/@", "https://www.youtube.com/name/whatever",
             "https://youtube-nocookie.com/Zerkaa", "https://example.com/@sidemen",
         ).forEach { assertNull(YoutubeLinks.parse(it), it) }
+        // A hashtag page is no channel: it opens as a search (report 239).
+        assertEquals(YoutubeLink.Hashtag("a"), YoutubeLinks.parse("https://www.youtube.com/hashtag/a"))
     }
 
     @Test fun notYoutube() {

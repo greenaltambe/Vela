@@ -23,6 +23,7 @@ class SettingsPagesTest {
         for (k in listOf("account.tierOrder", "account.killSwitch", "playback.allowAgeRestricted", "playback.accountFallbackMode")) assertEquals("safety", SettingsPages.pageOf(Settings.all.first { it.key == k })?.id, k)
         assertEquals("playback", SettingsPages.pageOf(Settings.defaultPlaybackSpeed)?.id)
         assertEquals("extras", SettingsPages.pageOf(Settings.deArrowEnabled)?.id)
+        assertEquals("playlists", SettingsPages.pageOf(Settings.libraryPlaylistOrder)?.id, "the Library's playlist order lives with the playlist settings")
     }
 
     @Test fun summariesAreGeneratedFromTheCurrentValues() {
@@ -39,5 +40,28 @@ class SettingsPagesTest {
         assertEquals("Dark · Material icons · Wave (classic) progress bar", SettingsSummaries.of(customize, s))
         assertTrue(SettingsSummaries.of(SettingsPages.byId("playback")!!, s).contains("x"))
         for (p in SettingsPages.all) assertTrue(SettingsSummaries.of(p, s).isNotBlank(), "${p.id} has a summary")
+    }
+
+    @Test fun theWellbeingPageOwnsItsSwitchesAndAlsoShowsTheRelatedOnesWhichStayOnTheirOwnPages() {
+        val page = SettingsPages.byId("wellbeing")!!
+        assertEquals(Settings.all.map { it.key }.filter { it.startsWith("wellbeing.") }.sorted(), SettingsPages.settingsOf(page).map { it.key }.sorted())
+        assertEquals(18, SettingsPages.settingsOf(page).size, "the first set and Focus mode, Bedtime, Calm Home and the strictness levels")
+        val shown = SettingsPages.sectionsOf(page).flatMap { it.settings }.map { it.key }
+        for (k in listOf("playback.autoplayNext", "playback.breakReminder", "feed.shortsMode", "feed.shortsDailyLimit", "look.nav.showHome", "look.nav.showExplore", "modules.dearrow.enabled")) {
+            assertTrue(k in shown, "$k is shown on the wellbeing page")
+            assertNotEquals("wellbeing", SettingsPages.pageOf(Settings.all.first { it.key == k })?.id, "$k still belongs to its own page")
+        }
+        assertEquals(listOf("Stopping points", "Less pull", "Focus mode", "Bedtime", "Feeds", "Shorts"), SettingsPages.sectionsOf(page).map { it.title })
+        val sections = SettingsPages.sectionsOf(page).associate { it.title to it.settings.map { s -> s.key } }
+        assertEquals(listOf("wellbeing.stopAfter", "playback.autoplayNext", "playback.breakReminder", "wellbeing.breakStrictness"), sections["Stopping points"])
+        assertEquals(listOf("feed.shortsMode", "feed.shortsDailyLimit", "wellbeing.shortsStrictness"), sections["Shorts"])
+        assertTrue(sections["Bedtime"]!!.first() == "wellbeing.bedtime" && sections["Focus mode"]!!.first() == "wellbeing.focus")
+        assertTrue("wellbeing.calmHome" in sections["Less pull"]!!)
+        assertEquals(SettingsLink.WATCH_STATS, page.link)
+        assertEquals("autoplay off", SettingsSummaries.of(page, s))
+        s.set(Settings.stopAfter, StopAfter.TWO); s.set(Settings.hideRelated, true); s.set(Settings.hideComments, true)
+        assertEquals("stop after 2 videos · no related · no comments · autoplay off", SettingsSummaries.of(page, s))
+        s.set(Settings.calmHome, true); s.set(Settings.focusMode, FocusMode.SCHEDULED); s.set(Settings.bedtime, true)
+        assertEquals("stop after 2 videos · no related · no comments · calm Home · focus 09:00 to 17:00 · bedtime 23:00 · autoplay off", SettingsSummaries.of(page, s))
     }
 }

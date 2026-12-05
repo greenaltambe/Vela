@@ -72,7 +72,8 @@ class ExtractorHealthTest {
     }
 
     @Test fun ageAloneNeverWarns() {
-        assertEquals(74L, NewPipeVersion.ageDays(Instant.parse("2026-10-28T00:00:00Z")))
+        // Counted from the bundled release's date (gradle/libs.versions.toml), whatever version that is.
+        assertEquals(74L, NewPipeVersion.ageDays(Instant.parse("${NewPipeVersion.RELEASED}T00:00:00Z") + kotlin.time.Duration.parse("74d")))
     }
 
     @Test fun theShortsFeedIsCheckedOnTheTierThatHasItStartAndSequence() = runTest {

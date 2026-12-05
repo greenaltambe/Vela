@@ -9,6 +9,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class JvmDatabaseFactoryTest {
@@ -43,8 +44,53 @@ class JvmDatabaseFactoryTest {
         assertEquals(1, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA foreign_keys"))
     }
 
+    /** Takes a current database back to what version 15 looked like: playlist rows have no view count. */
+    private fun SqlDriver.dropVersion15Changes() {
+        execute(null, "ALTER TABLE PlaylistItem DROP COLUMN viewCount", 0) // version 16
+    }
+
+    @Test
+    fun versionFifteenPlaylistRowsHaveNoViewsAndSortLast() {
+        val v15 = JvmDatabaseDriverFactory(file).create()
+        v15.dropVersion15Changes()
+        v15.execute(null, "PRAGMA user_version = 15", 0)
+        v15.execute(null, "INSERT INTO Playlist(accountId, name, createdAt, updatedAt) VALUES ('a1','Local',2,2)", 0)
+        v15.execute(null, "INSERT INTO PlaylistItem(playlistId, videoId, position, title, channelId, channelName, addedAt) SELECT id, 'old', 0, 'Old', 'UC1', 'C', 3 FROM Playlist WHERE name = 'Local'", 0)
+        v15.close()
+
+        val lists = PlaylistRepository(createDatabase(JvmDatabaseDriverFactory(file)), "a1")
+        val id = lists.all().single { it.name == "Local" }.id
+        assertNull(lists.items(id).single().viewCount)
+        lists.add(id, listOf(com.greenaltambe.vela.extractor.VideoSummary("new", "New", "UC1", "C", viewCount = 5)), kotlin.time.Instant.fromEpochSeconds(9))
+        assertEquals(listOf("new", "old"), com.greenaltambe.vela.data.sortVideos(lists.items(id), com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR, 90) { null }.map { it.videoId })
+        assertEquals(VelaDatabase.Schema.version, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA user_version"))
+    }
+
+    /** Takes a current database back to what version 14 looked like: playlists have no sort. */
+    private fun SqlDriver.dropVersion14Changes() {
+        dropVersion15Changes()
+        execute(null, "ALTER TABLE Playlist DROP COLUMN sortOrder", 0) // version 15
+    }
+
+    @Test
+    fun versionFourteenPlaylistsShowInPlaylistOrderAndCanBeSorted() {
+        val v14 = JvmDatabaseDriverFactory(file).create()
+        v14.dropVersion14Changes()
+        v14.execute(null, "PRAGMA user_version = 14", 0)
+        v14.execute(null, "INSERT INTO Playlist(accountId, name, createdAt, updatedAt) VALUES ('a1','Local',2,2)", 0)
+        v14.close()
+
+        val lists = PlaylistRepository(createDatabase(JvmDatabaseDriverFactory(file)), "a1")
+        val local = lists.all().single { it.name == "Local" }
+        assertEquals(com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST, local.sort)
+        lists.setSort(local.id, com.greenaltambe.vela.data.PlaylistVideoSort.TITLE)
+        assertEquals(com.greenaltambe.vela.data.PlaylistVideoSort.TITLE, lists.get(local.id)!!.sort)
+        assertEquals(VelaDatabase.Schema.version, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA user_version"))
+    }
+
     /** Takes a current database back to what version 12 looked like: no saved playlists. */
     private fun SqlDriver.dropVersion13Changes() {
+        dropVersion14Changes()
         execute(null, "DROP TABLE PendingAccountWrite", 0) // version 14
         execute(null, "DROP INDEX Playlist_source", 0)
         listOf("sourceId", "ownerName", "ownerChannelId", "coverUrl", "onAccount", "unavailableSince").forEach { execute(null, "ALTER TABLE Playlist DROP COLUMN $it", 0) }

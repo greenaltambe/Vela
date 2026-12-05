@@ -241,6 +241,12 @@ interface AccountActions {
     suspend fun unsavePlaylist(playlistId: String): ActionResult = ActionResult.Failed("Saving to YouTube is not available here.")
 
     /**
+     * Tells the account that [videoId] was watched to the end ([durationMs], 0 when unknown), so it lands in the account's YouTube history, the way a
+     * full viewing in YouTube's own player does. Answered now or not at all, never queued.
+     */
+    suspend fun markWatched(videoId: String, durationMs: Long): ActionResult = ActionResult.Failed("Marking as watched on YouTube is not available here.")
+
+    /**
      * Asks YouTube to make a custom feed from [description]; with an Ok comes the name YouTube gave it. Custom feed changes are answered now or not at
      * all, never queued.
      */

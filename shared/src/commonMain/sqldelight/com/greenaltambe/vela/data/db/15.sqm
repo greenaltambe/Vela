@@ -1,0 +1,2 @@
+-- 15 -> 16: a playlist row keeps the video's view count as YouTube last gave it (null = not known), for the "Most popular" sort.
+ALTER TABLE PlaylistItem ADD COLUMN viewCount INTEGER;

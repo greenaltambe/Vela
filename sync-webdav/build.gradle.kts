@@ -6,13 +6,13 @@ plugins {
 
 // Pure JVM (java.net only): shared by :androidApp and :desktopApp. Sync through a WebDAV folder (Nextcloud, Koofr, Synology...), over OkHttp.
 java {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_11
+        jvmTarget = JvmTarget.JVM_17
     }
 }
 

@@ -20,6 +20,8 @@ CREATE TABLE Playlist (
     onAccount INTEGER NOT NULL DEFAULT 0,
     -- when the original stopped being readable (deleted or made private); the copy is kept
     unavailableSince INTEGER,
+    -- how the videos are shown (a PlaylistVideoSort name); null = playlist order. Never sent anywhere.
+    sortOrder TEXT,
     UNIQUE (accountId, systemKey)
 );
 CREATE UNIQUE INDEX Playlist_source ON Playlist(accountId, sourceId);
@@ -36,6 +38,8 @@ CREATE TABLE PlaylistItem (
     addedAt INTEGER NOT NULL,
     -- SYNCED, PENDING_ADD (not on YouTube yet), PENDING_REMOVE (hidden tombstone, still on YouTube) or OVERFLOW (YouTube's playlist is full)
     rowState TEXT NOT NULL DEFAULT 'SYNCED',
+    -- the view count as YouTube last gave it (when added, or at the last sync); null = not known
+    viewCount INTEGER,
     PRIMARY KEY (playlistId, videoId)
 );
 
@@ -45,7 +49,8 @@ selectForAccount:
 SELECT p.*,
   (SELECT COUNT(*) FROM PlaylistItem i WHERE i.playlistId = p.id AND i.rowState != 'PENDING_REMOVE') AS itemCount,
   (SELECT COUNT(*) FROM PlaylistItem i WHERE i.playlistId = p.id AND i.rowState = 'PENDING_ADD') AS pendingCount,
-  (SELECT COUNT(*) FROM PlaylistItem i WHERE i.playlistId = p.id AND i.rowState = 'OVERFLOW') AS overflowCount
+  (SELECT COUNT(*) FROM PlaylistItem i WHERE i.playlistId = p.id AND i.rowState = 'OVERFLOW') AS overflowCount,
+  (SELECT MAX(i.addedAt) FROM PlaylistItem i WHERE i.playlistId = p.id AND i.rowState != 'PENDING_REMOVE') AS lastAddedAt
 FROM Playlist p WHERE p.accountId = ? ORDER BY p.systemKey IS NULL, p.createdAt;
 
 selectById:
@@ -110,6 +115,9 @@ SELECT * FROM Playlist WHERE accountId = ? AND remoteId = ?;
 touch:
 UPDATE Playlist SET updatedAt = ? WHERE id = ?;
 
+setSortOrder:
+UPDATE Playlist SET sortOrder = ? WHERE id = ?;
+
 delete:
 DELETE FROM Playlist WHERE id = ? AND systemKey IS NULL;
 
@@ -141,8 +149,11 @@ maxPosition:
 SELECT COALESCE(MAX(position), -1) FROM PlaylistItem WHERE playlistId = ?;
 
 insertItem:
-INSERT OR IGNORE INTO PlaylistItem(playlistId, videoId, position, title, channelId, channelName, thumbnailUrl, durationSeconds, addedAt, rowState)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO PlaylistItem(playlistId, videoId, position, title, channelId, channelName, thumbnailUrl, durationSeconds, addedAt, rowState, viewCount)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+setItemViewCount:
+UPDATE PlaylistItem SET viewCount = ? WHERE playlistId = ? AND videoId = ?;
 
 deleteItem:
 DELETE FROM PlaylistItem WHERE playlistId = ? AND videoId = ?;

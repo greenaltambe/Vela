@@ -504,4 +504,29 @@ class ChannelBrowseTest {
         val b500 = ChannelBrowse(transport = t500)
         assertIs<ExtractorError.TierUnavailable>((b500.landing("UC123") as ExtractorResult.Failure).error)
     }
+
+    /**
+     * A channel with members-only videos (shape of Linus Tech Tips' Videos tab, 2026-12-05, report 242): the first chip is a dropdown whose menu
+     * holds the sorts, beside the toggles. The sorts become a group of their own, with YouTube's selection; the toggles stay chips.
+     */
+    @Test
+    fun aDropdownChipsMenuIsTheSortGroupBesideTheMembersToggles() {
+        fun cont(t: String) = """{"innertubeCommand":{"continuationCommand":{"token":"$t"}}}"""
+        fun item(label: String, t: String, sel: Boolean) = """{"listItemViewModel":{"title":{"content":"$label"},${if (sel) "\"isSelected\":true," else ""}"rendererContext":{"commandContext":{"onTap":${cont(t)}}}}}"""
+        val raw = """{"header":{"chipBarViewModel":{"chips":[
+            {"chipViewModel":{"text":"Latest","displayType":"CHIP_VIEW_MODEL_DISPLAY_TYPE_DROP_DOWN","tapCommand":{"innertubeCommand":{"showSheetCommand":{"panelLoadingStrategy":{"inlineContent":{"sheetViewModel":{"content":{"listViewModel":{"listItems":[
+                ${item("Latest", "mLatest", true)},${item("Popular", "mPopular", false)},${item("Oldest", "mOldest", false)}]}}}}}}}}}},
+            {"chipViewModel":{"text":"Members only","selected":true,"tapCommand":${cont("off")}}},
+            {"chipViewModel":{"text":"Public","selected":false,"tapCommand":${cont("public")}}}
+        ]}}}"""
+        val groups = ChannelBrowse().parseFilters(lenientJson.parseToJsonElement(raw))
+        assertEquals(2, groups.size, "$groups")
+        val (sort, toggles) = groups
+        assertEquals(listOf("Latest", "Popular", "Oldest"), sort.options.map { it.label })
+        assertEquals(listOf("mLatest", "mPopular", "mOldest"), sort.options.map { it.token })
+        assertEquals(listOf(true, false, false), sort.options.map { it.selected })
+        assertEquals(listOf("Members only", "Public"), toggles.options.map { it.label })
+        assertEquals(listOf(true, false), toggles.options.map { it.selected })
+        assertEquals("off", toggles.options[0].token, "the selected toggle's token turns it off")
+    }
 }

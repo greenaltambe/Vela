@@ -281,6 +281,32 @@ class PlaybackRuntime private constructor(context: Context) {
         )
     }
 
+    /** Whether an activity of the app is on screen (set by MainActivity): a limit reached with none is told by notification. */
+    @Volatile var appVisible = false
+
+    /**
+     * Digital wellbeing's limits, shared with the activity's services: ticked here too, so listening with the app closed or the screen off counts
+     * (owner's decision: passive viewing counts) and a limit can pause it.
+     */
+    val wellbeing: com.greenaltambe.vela.wellbeing.WellbeingGuard by lazy {
+        val store = SqlDelightSettingsStore(database)
+        com.greenaltambe.vela.wellbeing.WellbeingGuard(settings, store, { System.currentTimeMillis() }, { java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000 }).also { guard ->
+            guard.register {
+                com.greenaltambe.vela.wellbeing.PlayState(
+                    playing = switching.state.value.status == com.greenaltambe.vela.player.PlaybackStatus.PLAYING, private = incognito.on, pause = { session.pause() },
+                    startSleepTimer = { m -> if (session.sleepTimer.value == null) session.setSleepTimer(com.greenaltambe.vela.library.SleepTimerMode.After(kotlin.time.Duration.parse("${m}m"))) },
+                )
+            }
+            scope.launch {
+                while (true) {
+                    kotlinx.coroutines.delay(1_000)
+                    val paused = runCatching { guard.tick() }.getOrDefault(false)
+                    if (paused && !appVisible) guard.hold.value?.let { WellbeingNotifier.show(appContext, it) }
+                }
+            }
+        }
+    }
+
     companion object {
         private const val UPDATE_KEY = "health.ytdlp.lastUpdate"
         private const val SYSTEM_NEXT_TIMEOUT_MS = 60_000L

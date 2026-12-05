@@ -309,13 +309,14 @@ internal fun CommentRow(c: Comment, avatar: Dp, onSeek: (Long) -> Unit, onReplie
                 if (c.publishedText.isNotEmpty()) Text("\u00B7 " + c.publishedText + if (c.isEdited) " \u00B7 edited" else "", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // Links open and timestamps seek the video, as in the description.
-            val linkColor = MaterialTheme.colorScheme.primary
+            val look = rememberLinkLook()
             // Long comments are cut after a few lines, with "Read more" (as in YouTube).
             var open by remember(c.id) { mutableStateOf(expanded) }
             var cut by remember(c.id) { mutableStateOf(false) }
             InAppLinks {
-                Text(
-                    remember(c.text, linkColor) { linkedText(c.text, linkColor, onSeek) }, style = MaterialTheme.typography.bodyMedium,
+                // As on YouTube, a comment's mentions and links are blue text, not chips.
+                LinkedText(
+                    remember(c.text, look) { richText(c.text, look, videoId = null, onSeek = onSeek, chips = false) }, look, style = MaterialTheme.typography.bodyMedium,
                     maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow) cut = true },
                 )
             }

@@ -20,7 +20,7 @@ class LiveUpdaterTest {
             ok
         })
         var result: UpdateResult? = null
-        val ms = measureTimeMillis { result = u.update("2026.10.26") }
+        val ms = measureTimeMillis { result = u.update("2026.11.23") }
         println("UPDATER result=${result!!::class.simpleName} total=${ms}ms canary=${canaryMs}ms size=${u.managed.length()} status=${u.status.value}")
         assertIs<UpdateResult.Updated>(result)
     }

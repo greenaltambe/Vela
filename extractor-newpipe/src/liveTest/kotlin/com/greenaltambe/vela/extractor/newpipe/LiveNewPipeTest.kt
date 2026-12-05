@@ -98,7 +98,7 @@ class LiveNewPipeTest {
     fun foreignTokenFailsCleanly() = runBlocking {
         val result = extractor.search("rick astley", "ytdlp:21")
         println("foreign token: $result".take(200))
-        assertTrue(result is ExtractorResult.Failure && result.error.message == "continuation from a different tier")
+        assertTrue(result is ExtractorResult.Failure && result.error is com.greenaltambe.vela.extractor.ExtractorError.TokenNotMine, "$result")
     }
 
     @Test

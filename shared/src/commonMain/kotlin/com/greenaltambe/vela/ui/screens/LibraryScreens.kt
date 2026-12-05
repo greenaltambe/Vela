@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +80,9 @@ fun ListRow(title: String, modifier: Modifier = Modifier, subtitle: String? = nu
 fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     var localRevision by remember { mutableStateOf(0) }
     val revision = localRevision + playlistRevision(services)
-    val playlists = remember(revision) { services.playlists.all() }
+    val settingsRevision by services.settings.revision.collectAsState()
+    val order = remember(settingsRevision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.libraryPlaylistOrder) }
+    val playlists = remember(revision, order) { com.greenaltambe.vela.data.sortPlaylists(services.playlists.all(), order) }
     var creating by remember { mutableStateOf(false) }
     var syncing by remember { mutableStateOf<PlaylistSummary?>(null) }
     var renaming by remember { mutableStateOf<PlaylistSummary?>(null) }
@@ -114,7 +117,12 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             if (recent.isNotEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 com.greenaltambe.vela.ui.screens.WatchRecordCarousel("Recently watched", recent, navigator, tag = "library.recent", onSeeAll = { navigator.push(Route.History) })
             }
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SectionHeader("Playlists") { TextButton(onClick = { creating = true }, modifier = Modifier.testTag("library.newPlaylist")) { Text("New playlist", maxLines = 1) } } }
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SectionHeader("Playlists") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    if (playlists.size > 2) SortChip(order, com.greenaltambe.vela.data.PlaylistListSort.entries, { it.label }, "library.sort") { services.settings.set(com.greenaltambe.vela.core.settings.Settings.libraryPlaylistOrder, it) }
+                    TextButton(onClick = { creating = true }, modifier = Modifier.testTag("library.newPlaylist")) { Text("New playlist", maxLines = 1) }
+                }
+            } }
             gridItems(playlists, key = { it.id }) { p ->
                 // Liked videos belongs to the like button (open and play only); Watch later keeps its name and cannot be deleted but can be synced.
                 val editable = !p.isReadOnly

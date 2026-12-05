@@ -33,7 +33,7 @@ val releaseKey: ReleaseKey? = run {
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_11
+        jvmTarget = JvmTarget.JVM_17
     }
 }
 // Robolectric downloads the Android jar its tests run on with its own fetcher, which fails on CI whenever Maven Central answers it badly (two runs in a row did).
@@ -139,8 +139,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
     lint {

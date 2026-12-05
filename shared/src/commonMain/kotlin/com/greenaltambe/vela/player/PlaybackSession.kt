@@ -508,10 +508,37 @@ class PlaybackSession(
 
     // ---- resolving ----
 
+    /** Streams looked up ahead of time ([prefetch]), with when the lookup started. */
+    private val prefetched = LinkedHashMap<String, Pair<kotlinx.coroutines.Deferred<ExtractorResult<com.greenaltambe.vela.extractor.StreamSet>>, kotlin.time.Instant>>()
+
+    /**
+     * Looks up the streams of [videoIds] now, so that starting one of them later skips the lookup (about 1.3 s per Short, measured in report 240).
+     * Used by the Shorts pager for the next videos. At most [PREFETCH_KEEP] are kept, each for [PREFETCH_TTL] (stream addresses expire after hours).
+     */
+    fun prefetch(videoIds: List<String>) {
+        val now = clock.now()
+        prefetched.entries.removeAll { (_, v) -> now - v.second > PREFETCH_TTL || (v.first.isCompleted && v.first.getCompletedOrNull() is ExtractorResult.Failure) }
+        for (id in videoIds) {
+            if (id in prefetched) continue
+            prefetched[id] = sessionScope.async { extractor.streams(id) } to now
+        }
+        while (prefetched.size > PREFETCH_KEEP) prefetched.remove(prefetched.keys.first())?.first?.cancel()
+    }
+
+    /** A prefetched lookup for [id] that is still fresh, taken out of the store. */
+    private fun takePrefetched(id: String): kotlinx.coroutines.Deferred<ExtractorResult<com.greenaltambe.vela.extractor.StreamSet>>? {
+        val (d, at) = prefetched.remove(id) ?: return null
+        return d.takeIf { clock.now() - at <= PREFETCH_TTL }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun <T> kotlinx.coroutines.Deferred<T>.getCompletedOrNull(): T? = runCatching { getCompleted() }.getOrNull()
+
     private suspend fun resolveAndLoad(id: String, resume: Boolean, needsInfo: Boolean, autoPlay: Boolean = true) {
         _state.value = SessionState.Resolving(id, refresh = false)
         val (result, info) = coroutineScope {
-            val s = async { extractor.streams(id) }
+            val ahead = takePrefetched(id)
+            val s = async { ahead?.let { d -> runCatching { d.await() }.getOrNull() }?.takeIf { it is ExtractorResult.Success } ?: extractor.streams(id) }
             // Only when there is no hint: videoInfo is a second full request on some tiers.
             val i = if (needsInfo) async { extractor.videoInfo(id) } else null
             s.await() to i?.await()
@@ -731,3 +758,7 @@ internal fun StreamSet.audioChoices(): List<AudioTrackChoice> {
         .map { AudioTrackChoice(it.languageCode!!, it.trackName ?: it.languageCode!!, it.isOriginalTrack) }
     return if (tracks.size >= 2) tracks.sortedByDescending { it.original } else emptyList()
 }
+
+/** How long a prefetched stream lookup is used: well inside the hours YouTube's stream addresses last. */
+private val PREFETCH_TTL = kotlin.time.Duration.parse("10m")
+private const val PREFETCH_KEEP = 4

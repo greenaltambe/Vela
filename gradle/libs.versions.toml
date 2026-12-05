@@ -20,11 +20,11 @@ media3 = "1.11.1"
 robolectric = "4.17"
 # The Android jar Robolectric runs @Config(sdk = [34]) tests on. Gradle fetches it (see androidApp/build.gradle.kts); keep it the one Robolectric 4.17 names for SDK 34.
 robolectric-android-all = "14-robolectric-10818077-i7"
-newpipe-extractor = "v0.26.5"
+newpipe-extractor = "v0.27.1"
 # Release date of the NewPipeExtractor above (scripts/bump-newpipe.sh keeps it in step); drives the staleness warning.
-newpipe-released = "2026-08-15"
+newpipe-released = "2026-11-10"
 # Newest yt-dlp whose age-restricted anonymous playback was measured here (docs/reports/15-reliability-2.md).
-ytdlp-verified = "2026.10.26"
+ytdlp-verified = "2026.11.23"
 okhttp = "5.5.1"
 desugar-jdkLibs = "2.1.5"
 material3 = "1.12.0-alpha03"

@@ -77,6 +77,10 @@ import kotlinx.coroutines.withContext
 @Composable
 fun HomeScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     val revision by services.settings.revision.collectAsState()
+    // Digital wellbeing: Calm Home (switched on, or by Focus mode) replaces the whole feed.
+    val wellbeingNow by services.wellbeing.now.collectAsState()
+    val calm = remember(revision, wellbeingNow) { services.wellbeing.calmHome() }
+    if (calm) { CalmHome(services, navigator, modifier); return }
     val region = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion) }
     LocalHomeFeed.current?.forRegion(region)
     androidx.compose.runtime.key(region) { HomeContent(services, navigator, modifier) }

@@ -25,6 +25,29 @@ enum class BreakReminder(val minutes: Int, val label: String) { OFF(0, "Off"), M
 /** How much Shorts a day before Vela stops and asks. */
 enum class ShortsLimit(val minutes: Int, val label: String) { OFF(0, "No limit"), M15(15, "15 minutes"), M30(30, "30 minutes"), M60(60, "1 hour") }
 
+/** Digital wellbeing (W7): how many videos may play back to back by themselves (the queue, autoplay) before Vela stops and asks. */
+enum class StopAfter(val videos: Int, val label: String) { OFF(0, "Off"), ONE(1, "After 1 video"), TWO(2, "After 2 videos"), THREE(3, "After 3 videos") }
+
+/** Digital wellbeing (W12): what happens when a limit is reached. Delay and Lock are commitments: loosening them applies only from the next day. */
+enum class Strictness(val label: String) {
+    REMIND("Remind"),
+    DELAY("Delay"),
+    LOCK("Lock"),
+}
+
+/** Digital wellbeing (W6): when Focus mode applies. */
+enum class FocusMode(val label: String) { OFF("Off"), ON("On"), SCHEDULED("On a schedule") }
+
+/** An hour of the day, for the Focus mode and Bedtime schedules. */
+enum class DayHour(val hour: Int) {
+    H00(0), H01(1), H02(2), H03(3), H04(4), H05(5), H06(6), H07(7), H08(8), H09(9), H10(10), H11(11),
+    H12(12), H13(13), H14(14), H15(15), H16(16), H17(17), H18(18), H19(19), H20(20), H21(21), H22(22), H23(23);
+    val label: String get() = "${hour.toString().padStart(2, '0')}:00"
+}
+
+/** Digital wellbeing (W14): a sleep timer that bedtime starts for what is playing. */
+enum class BedtimeTimer(val minutes: Int, val label: String) { OFF(0, "Off"), M15(15, "15 minutes"), M30(30, "30 minutes"), M60(60, "1 hour") }
+
 /** Extra loudness above the video's own level, in decibels, for videos that are too quiet. */
 enum class VolumeBoost(val db: Int, val label: String) { OFF(0, "Off"), LOW(3, "+3 dB"), MEDIUM(6, "+6 dB"), HIGH(9, "+9 dB") }
 
@@ -150,6 +173,113 @@ object Settings {
         key = "feed.shortsDailyLimit", default = ShortsLimit.OFF, scope = SettingScope.GLOBAL, label = "Daily Shorts limit",
         keywords = listOf("shorts", "limit", "daily", "time", "break", "scroll", "doomscroll", "wellbeing"),
         codec = SettingCodecs.enum(ShortsLimit.entries), section = SettingSection.FEED, choices = ShortsLimit.entries.map { SettingChoice(it.name, it.label) },
+    )
+
+    // ---- Digital wellbeing (docs/WELLBEING.md; the page is "Digital wellbeing") ----
+    val hideRelated = Setting(
+        key = "wellbeing.hideRelated", default = false, scope = SettingScope.GLOBAL, label = "Hide related videos",
+        keywords = listOf("related", "recommended", "recommendations", "up next", "suggestions", "rabbit hole", "wellbeing", "focus", "hide"),
+        codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+        info = "Nothing recommended under or beside the video, and nothing recommended starts when it ends. Your queue still plays.",
+    )
+    val hideComments = Setting(
+        key = "wellbeing.hideComments", default = false, scope = SettingScope.GLOBAL, label = "Hide comments",
+        keywords = listOf("comments", "replies", "hide", "wellbeing", "focus"),
+        codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+        info = "No comments on the video page or on Shorts; they are not loaded either.",
+    )
+    val stopAfter = Setting(
+        key = "wellbeing.stopAfter", default = StopAfter.OFF, scope = SettingScope.GLOBAL, label = "Stop after videos in a row",
+        keywords = listOf("stop", "after", "videos", "queue", "autoplay", "in a row", "binge", "limit", "wellbeing", "break"),
+        codec = SettingCodecs.enum(StopAfter.entries), section = SettingSection.PLAYBACK, choices = StopAfter.entries.map { SettingChoice(it.name, it.label) },
+        info = "Counts the videos that play one after another by themselves (the queue, autoplay), starting with the one you chose. When the number is reached, nothing more starts and Vela asks whether to go on. Choosing a video yourself starts the count again.",
+    )
+
+    /** W12: how strict the break reminder is. */
+    val breakStrictness = Setting(
+        key = "wellbeing.breakStrictness", default = Strictness.REMIND, scope = SettingScope.GLOBAL, label = "When it is time for a break",
+        keywords = listOf("break", "strict", "strictness", "remind", "delay", "lock", "rest", "wellbeing"),
+        codec = SettingCodecs.enum(Strictness.entries), section = SettingSection.PLAYBACK, choices = Strictness.entries.map { SettingChoice(it.name, it.label) },
+        info = "Remind asks and lets you carry on. Delay pauses, and \"Keep watching\" comes back after a wait (1 minute, then longer each time that day). Lock pauses for the 5 minute break. With Delay or Lock, making it looser takes effect tomorrow.",
+    )
+    /** W12: how strict the daily Shorts limit is. */
+    val shortsStrictness = Setting(
+        key = "wellbeing.shortsStrictness", default = Strictness.REMIND, scope = SettingScope.GLOBAL, label = "When the Shorts limit is reached",
+        keywords = listOf("shorts", "limit", "strict", "strictness", "remind", "delay", "lock", "wellbeing"),
+        codec = SettingCodecs.enum(Strictness.entries), section = SettingSection.PLAYBACK, choices = Strictness.entries.map { SettingChoice(it.name, it.label) },
+        info = "Remind offers 5 more minutes at once. Delay offers them after a wait, longer each time that day. Lock closes Shorts until tomorrow. With Delay or Lock, making it looser takes effect tomorrow.",
+    )
+
+    /** W4: Home without recommendations. */
+    val calmHome = Setting(
+        key = "wellbeing.calmHome", default = false, scope = SettingScope.GLOBAL, label = "Calm Home",
+        keywords = listOf("home", "calm", "recommendations", "feed", "quiet", "watch later", "subscriptions", "wellbeing", "focus"),
+        codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+        info = "Home shows only Continue watching, Watch later and the newest videos from your subscriptions: no recommendations, shelves or chips.",
+    )
+
+    /** W6: one switch (or a schedule) for the options below. */
+    val focusMode = Setting(
+        key = "wellbeing.focus", default = FocusMode.OFF, scope = SettingScope.GLOBAL, label = "Focus mode",
+        keywords = listOf("focus", "mode", "schedule", "work", "study", "distraction", "wellbeing"),
+        codec = SettingCodecs.enum(FocusMode.entries), section = SettingSection.PLAYBACK, choices = FocusMode.entries.map { SettingChoice(it.name, it.label) },
+        info = "While Focus mode is on, the options chosen below apply as if they were switched on. Turn it off for relaxed viewing.",
+    )
+    val focusFrom = Setting(
+        key = "wellbeing.focusFrom", default = DayHour.H09, scope = SettingScope.GLOBAL, label = "Focus mode from",
+        keywords = listOf("focus", "schedule", "from", "start", "hour"),
+        codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+    )
+    val focusUntil = Setting(
+        key = "wellbeing.focusUntil", default = DayHour.H17, scope = SettingScope.GLOBAL, label = "Focus mode until",
+        keywords = listOf("focus", "schedule", "until", "end", "hour"),
+        codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+    )
+    val focusHidesRelated = Setting(
+        key = "wellbeing.focusHidesRelated", default = true, scope = SettingScope.GLOBAL, label = "Focus mode hides related videos",
+        keywords = listOf("focus", "related", "recommended"), codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+    )
+    val focusHidesComments = Setting(
+        key = "wellbeing.focusHidesComments", default = true, scope = SettingScope.GLOBAL, label = "Focus mode hides comments",
+        keywords = listOf("focus", "comments"), codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+    )
+    val focusCalmHome = Setting(
+        key = "wellbeing.focusCalmHome", default = true, scope = SettingScope.GLOBAL, label = "Focus mode calms Home",
+        keywords = listOf("focus", "home", "calm"), codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+    )
+
+    /** W14: bedtime. */
+    val bedtime = Setting(
+        key = "wellbeing.bedtime", default = false, scope = SettingScope.GLOBAL, label = "Bedtime",
+        keywords = listOf("bedtime", "sleep", "night", "late", "wind down", "wellbeing"),
+        codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+        info = "In the hours below: a reminder when bedtime starts (with \"Save for tomorrow\"), and nothing plays by itself. Optionally Focus mode and a sleep timer.",
+    )
+    val bedtimeFrom = Setting(
+        key = "wellbeing.bedtimeFrom", default = DayHour.H23, scope = SettingScope.GLOBAL, label = "Bedtime from",
+        keywords = listOf("bedtime", "from", "start", "hour"),
+        codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+    )
+    val bedtimeUntil = Setting(
+        key = "wellbeing.bedtimeUntil", default = DayHour.H06, scope = SettingScope.GLOBAL, label = "Bedtime until",
+        keywords = listOf("bedtime", "until", "end", "morning", "hour"),
+        codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+    )
+    val bedtimeStrictness = Setting(
+        key = "wellbeing.bedtimeStrictness", default = Strictness.REMIND, scope = SettingScope.GLOBAL, label = "When bedtime starts",
+        keywords = listOf("bedtime", "strict", "strictness", "remind", "delay", "lock"),
+        codec = SettingCodecs.enum(Strictness.entries), section = SettingSection.PLAYBACK, choices = Strictness.entries.map { SettingChoice(it.name, it.label) },
+        info = "Remind asks again every 30 minutes. Delay pauses, with a wait before carrying on. Lock stops playback until bedtime ends. With Delay or Lock, changing bedtime takes effect after tonight.",
+    )
+    val bedtimeFocus = Setting(
+        key = "wellbeing.bedtimeFocus", default = false, scope = SettingScope.GLOBAL, label = "Focus mode at bedtime",
+        keywords = listOf("bedtime", "focus"), codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+    )
+    val bedtimeSleepTimer = Setting(
+        key = "wellbeing.bedtimeSleepTimer", default = BedtimeTimer.OFF, scope = SettingScope.GLOBAL, label = "Sleep timer at bedtime",
+        keywords = listOf("bedtime", "sleep", "timer"),
+        codec = SettingCodecs.enum(BedtimeTimer.entries), section = SettingSection.PLAYBACK, choices = BedtimeTimer.entries.map { SettingChoice(it.name, it.label) },
+        info = "When bedtime starts while something plays, it stops after this long (unless a sleep timer is already set).",
     )
 
     val volumeBoost = Setting(
@@ -559,6 +689,16 @@ object Settings {
         codec = SettingCodecs.boolean, section = SettingSection.LIBRARY,
     )
 
+    /** How the Library lists your playlists; also chosen from the Library page itself. */
+    val libraryPlaylistOrder = Setting(
+        key = "library.playlistOrder", default = com.greenaltambe.vela.data.PlaylistListSort.CREATED_OLDEST, scope = SettingScope.GLOBAL,
+        label = "Order of playlists in the Library",
+        keywords = listOf("playlist", "playlists", "sort", "order", "library", "name", "newest", "oldest", "a to z"),
+        codec = SettingCodecs.enum(com.greenaltambe.vela.data.PlaylistListSort.entries), section = SettingSection.LIBRARY,
+        choices = com.greenaltambe.vela.data.PlaylistListSort.entries.map { SettingChoice(it.name, it.label) },
+        info = "Watch later and Liked videos always come first. Each playlist's own videos are sorted from the playlist's page.",
+    )
+
     val accountReportActivity = Setting(
         key = "account.reportActivity", default = false, scope = SettingScope.GLOBAL,
         label = "Tell YouTube what I watch",
@@ -727,9 +867,10 @@ object Settings {
     )
 
     val all: List<Setting<*>> = listOf(
-        historyAccountSync, libraryAccountSync, libraryNewPlaylistSync, accountReportActivity, hideWatched, hideMembersOnly, watchedThresholdPercent, minLengthSeconds, blockKeywords, allowKeywords, keywordsAreRegex,
+        historyAccountSync, libraryAccountSync, libraryNewPlaylistSync, libraryPlaylistOrder, accountReportActivity, hideWatched, hideMembersOnly, watchedThresholdPercent, minLengthSeconds, blockKeywords, allowKeywords, keywordsAreRegex,
         debugFrameStats, homeYoutubeChips, homeYoutubeGroups, contentRegion, allowAgeRestricted, allowControversial, slowStreamFailover, notifyBackground, notifySystem, notifyDownloads, accountFallbackMode, accountProfilesExperimental, accountUseForChannels, accountSyncRemovesChannels, accountUseForDetails, accountDownloadsMayUse, accountKillSwitch, accountTierOrder, remoteConfigUrl, ytDlpAutoUpdate, updatesCheck,
-        accountPlaybackPerHour, accountBrowsePerMinute, accountWritesPerHour, shortsMode, defaultPlaybackSpeed, autoplayNext, seekStepSeconds, holdSpeed, maxQualityUnmetered, maxQualityMetered, preferredCodec, breakReminder, miniPlayerStyle, shortsDailyLimit, volumeBoost, captionSize, captionBackground, captionCreatorStyle, audioOnly, ytDlpPath,
+        accountPlaybackPerHour, accountBrowsePerMinute, accountWritesPerHour, shortsMode, defaultPlaybackSpeed, autoplayNext, seekStepSeconds, holdSpeed, maxQualityUnmetered, maxQualityMetered, preferredCodec, breakReminder, miniPlayerStyle, shortsDailyLimit, hideRelated, hideComments, stopAfter, breakStrictness, shortsStrictness, calmHome, focusMode, focusFrom, focusUntil,
+        focusHidesRelated, focusHidesComments, focusCalmHome, bedtime, bedtimeFrom, bedtimeUntil, bedtimeStrictness, bedtimeFocus, bedtimeSleepTimer, volumeBoost, captionSize, captionBackground, captionCreatorStyle, audioOnly, ytDlpPath,
         sponsorBlockEnabled, returnYouTubeDislikeEnabled, deArrowEnabled,
         sponsorBlockMinSegmentSeconds, sponsorBlockNotifications, showContribute, sponsorBlockServer, sponsorBlockUserId, rydInFeed, rydServer,
         deArrowFeed, deArrowSearch, deArrowVideoPage, deArrowPlayerTitle, deArrowTitleCasing, deArrowMinVotes, deArrowGeneratedThumbnails, deArrowThumbnailServer,

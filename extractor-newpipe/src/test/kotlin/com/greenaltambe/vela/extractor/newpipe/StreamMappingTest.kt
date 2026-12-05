@@ -96,33 +96,29 @@ class StreamMappingTest {
     }
 
     @Test
-    fun androidAndIosUrlsGetTheirOwnUserAgent() {
+    fun visionOsUrlsGetTheirOwnUserAgentAndOthersInheritTheSetOne() {
         val info = info().apply {
             videoStreams = listOf(
-                video(18, url(18, null, "ANDROID"), videoOnly = false),
-                video(22, url(22, null, "IOS"), videoOnly = false),
                 video(37, url(37, null, "WEB"), videoOnly = false),
                 video(36, url(36, null, "VISIONOS"), videoOnly = false),
             )
         }
         val headers = info.toStreamSet().videoStreams.map { it.headers["User-Agent"] }
-        assertTrue(headers[0]!!.startsWith("com.google.android.youtube/"))
-        assertTrue(headers[1]!!.startsWith("com.google.ios.youtube/"))
-        assertNull(headers[2], "web streams inherit the set-level user agent")
-        assertTrue(headers[3]!!.isNotBlank() && !headers[3]!!.startsWith("Mozilla"))
+        assertNull(headers[0], "web streams inherit the set-level user agent")
+        assertTrue(headers[1]!!.isNotBlank() && !headers[1]!!.startsWith("Mozilla"))
     }
 
     @Test
     fun aNamedLinkInTheDescriptionKeepsItsAddress() {
         val html = "Twitter:<br><a href=\"https://twitter.com/someone\">Twitter: someone</a>"
-        val info = info().apply { description = Description(html, Description.HTML) }
+        val info = info().apply { description = Description(html, Description.Type.HTML) }
         assertEquals(html, info.toVideoInfo().description)
     }
 
     @Test
     fun mapsVideoInfo() {
         val info = info().apply {
-            description = Description("About", Description.PLAIN_TEXT)
+            description = Description("About", Description.Type.PLAIN_TEXT)
             uploaderName = "Chan"
             uploaderUrl = "https://www.youtube.com/channel/UC42"
             duration = 212

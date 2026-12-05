@@ -113,6 +113,11 @@ fun DescriptionPanel(
     modifier: Modifier = Modifier,
     /** Opens a link of the description inside the app; false when it is not one the app shows, and it then goes to the system. */
     onOpenLink: (String) -> Boolean = { false },
+    /**
+     * False where the panel is the column's resting content (wide window, related videos hidden): no close button, no handle, and it cannot be
+     * dragged (a swipe "closed" it while it stayed shown, and it was left halfway down the column; owner's screenshot).
+     */
+    closable: Boolean = true,
 ) {
     val motion = LocalMotion.current
     val outside = androidx.compose.ui.platform.LocalUriHandler.current
@@ -132,19 +137,19 @@ fun DescriptionPanel(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val dismissAt = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     // The handle and the header row (title, copy, close) are all grab points: dragging any of them down follows the finger and closes the panel past a short distance.
-    val dismissSwipe = Modifier.playerVerticalSwipe(
+    val dismissSwipe = if (!closable) Modifier else Modifier.playerVerticalSwipe(
         onDelta = { dy -> drag = (drag + dy).coerceAtLeast(0f) },
         onEnd = { _, v -> if (drag > dismissAt || v > 900f) onDismiss() else scope.launch { androidx.compose.animation.core.animate(drag, 0f) { x, _ -> drag = x } } },
     )
     Column(
-        modifier.graphicsLayer { translationY = drag }
+        modifier.graphicsLayer { translationY = if (closable) drag else 0f }
             .clip(MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize))
             .background(MaterialTheme.colorScheme.surfaceContainerLow).testTag("video.descriptionSheet"),
     ) {
-        Box(
-            Modifier.fillMaxWidth().then(dismissSwipe).padding(vertical = Spacing.xs),
+        if (closable) Box(
+            Modifier.fillMaxWidth().then(dismissSwipe).padding(vertical = Spacing.xs).testTag("video.descriptionHandle"),
             contentAlignment = Alignment.Center,
-        ) { com.greenaltambe.vela.ui.components.SheetHandle() }
+        ) { com.greenaltambe.vela.ui.components.SheetHandle() } else androidx.compose.foundation.layout.Spacer(Modifier.height(Spacing.sm))
         AnimatedContent(
             targetState = page, modifier = Modifier.fillMaxWidth().weight(1f),
             transitionSpec = {
@@ -159,7 +164,7 @@ fun DescriptionPanel(
                     Row(Modifier.fillMaxWidth().then(dismissSwipe).padding(start = Spacing.gutter, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         Text("About this video", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         if (description.isNotBlank()) CopyButton(description)
-                        androidx.compose.material3.FilledTonalIconButton(onClick = onDismiss, shapes = androidx.compose.material3.IconButtonDefaults.shapes(), modifier = Modifier.testTag("video.descriptionClose")) { Icon(AppIcons.close, "Close") }
+                        if (closable) androidx.compose.material3.FilledTonalIconButton(onClick = onDismiss, shapes = androidx.compose.material3.IconButtonDefaults.shapes(), modifier = Modifier.testTag("video.descriptionClose")) { Icon(AppIcons.close, "Close") }
                     }
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = Spacing.gutter, vertical = Spacing.md),
@@ -191,17 +196,16 @@ fun DescriptionPanel(
                         // The description, with links and timestamps that work; long ones fold.
                         if (description.isNotBlank()) {
                             var expanded by remember { mutableStateOf(false) }
-                            val linkColor = MaterialTheme.colorScheme.primary
-                            val chip = MaterialTheme.colorScheme.surfaceContainerHighest; val chipText = MaterialTheme.colorScheme.onSurface
-                            // The raw description keeps each link's address (the plain text has dropped the ones with a name); social links become chips.
+                            val look = rememberLinkLook()
+                            // The raw description keeps each link's address (the plain text has dropped the ones with a name). Links to this video
+                            // seek it; other videos, channels and social profiles are YouTube's chips.
                             val rawDescription = info?.description.orEmpty()
-                            val content = remember(rawDescription, linkColor, chip, chipText) { descriptionText(rawDescription, linkColor, chip, chipText) { seconds -> onSeek(seconds * 1000); onDismiss() } }
-                            val text = content.text
+                            val content = remember(rawDescription, look, info?.id) { richText(rawDescription, look, info?.id, onSeek = { seconds -> onSeek(seconds * 1000); onDismiss() }) }
                             Column(Modifier.fillMaxWidth().reveal(n++).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHigh).animateContentSize(VelaMotion.standard(motion)).padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 // Selectable: drag over a part of it to copy just that.
                                 androidx.compose.foundation.text.selection.SelectionContainer {
                                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides links) {
-                                        Text(text, inlineContent = content.inline, style = MaterialTheme.typography.bodyLarge, maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("video.description"))
+                                        LinkedText(content, look, style = MaterialTheme.typography.bodyLarge, maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("video.description"))
                                     }
                                 }
                                 if (description.count { it == '\n' } > 6 || description.length > 380) {

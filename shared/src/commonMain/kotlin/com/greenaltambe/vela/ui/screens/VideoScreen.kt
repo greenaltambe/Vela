@@ -191,6 +191,12 @@ fun VideoScreen(
     var info by remember(video.id) { mutableStateOf<VideoInfo?>(offline?.let(::storedVideoInfo) ?: cached?.info) }
     var infoError by remember(video.id) { mutableStateOf<String?>(null) }
     var related by remember(video.id) { mutableStateOf<List<VideoSummary>>(cached?.related.orEmpty()) }
+    // Digital wellbeing: with these on, related videos and comments are neither shown nor fetched.
+    // Focus mode (switched on, on its schedule, or at bedtime) can hide them too.
+    val wellbeingRevision by services.settings.revision.collectAsState()
+    val wellbeingNow by services.wellbeing.now.collectAsState()
+    val hideRelated = remember(wellbeingRevision, wellbeingNow) { services.wellbeing.hideRelated() }
+    val hideComments = remember(wellbeingRevision, wellbeingNow) { services.wellbeing.hideComments() }
     var comments by remember(video.id) { mutableStateOf<List<Comment>>(offline?.comments ?: cached?.comments.orEmpty()) }
     var commentsNext by remember(video.id) { mutableStateOf<String?>(cached?.commentsNext) }
     var commentTotal by remember(video.id) { mutableStateOf<Long?>(cached?.commentTotal) }
@@ -293,8 +299,9 @@ fun VideoScreen(
             is ExtractorResult.Failure -> infoError = r.error.message
         }
     }
-    LaunchedEffect(video.id) { if (offline == null && related.isEmpty()) (services.extractor.related(video.id) as? ExtractorResult.Success)?.let { related = it.value } }
-    LaunchedEffect(video.id, sort) {
+    LaunchedEffect(video.id, hideRelated) { if (offline == null && related.isEmpty() && !hideRelated) (services.extractor.related(video.id) as? ExtractorResult.Success)?.let { related = it.value } }
+    LaunchedEffect(video.id, sort, hideComments) {
+        if (hideComments) { commentsOpen = false; return@LaunchedEffect }
         if (offline == null) { if (skipFirstComments) skipFirstComments = false else loadComments(more = false) }
     }
     // What this page loaded is kept for the next time it is opened (see VideoPageCache).
@@ -330,7 +337,7 @@ fun VideoScreen(
     val shownTitle = if (showOriginalTitle) originalTitle else brandedTitle
     val titleReplaced = brandedTitle != originalTitle
     val votes = remember(votesRevision) { modules.ryd.cached(video.id) }
-    val relatedShown = rememberFiltered(services, related, DeArrowSurface.VIDEO_PAGE)
+    val relatedShown = rememberFiltered(services, if (hideRelated) emptyList() else related, DeArrowSurface.VIDEO_PAGE)
     // Previous: the video played before this one (none: starts this one over). Next: the queue's next, else the first related video.
     val nextRelated = relatedShown.firstOrNull { it.id != video.id && !it.isShort }
     val onNextVideo: (() -> Unit)? = if (navigator.queue.isNotEmpty() || nextRelated != null) ({ if (navigator.playNext() == null) nextRelated?.let { navigator.replaceWithVideo(it) } }) else null
@@ -586,7 +593,7 @@ fun VideoScreen(
             ContributeSection(modules = modules, videoId = video.id, positionMs = player?.positionMs ?: 0, durationMs = player?.durationMs ?: 0, status = submitting, onStatus = { submitting = it })
         }
         // Comments are one wide button, right under the description (also in the wide layout, where related videos sit in the side column): it opens the panel here.
-        item {
+        if (!hideComments) item {
             // The comments card: the count, and a taste of the top comment (so the card says what is inside before it is opened).
             Column(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { commentsOpen = true; chaptersOpen = false; descriptionOpen = false }
@@ -612,7 +619,11 @@ fun VideoScreen(
     LaunchedEffect(player?.status, autoplay) {
         if (!autoplay || navigator.repeatOne || autoplayed || offline != null || player?.status != com.greenaltambe.vela.player.PlaybackStatus.ENDED) return@LaunchedEffect
         autoplayed = true
-        if (navigator.playNext() == null) relatedShown.firstOrNull { it.id != video.id && !it.isShort }?.let { navigator.replaceWithVideo(it) }
+        val nextRelated = relatedShown.firstOrNull { it.id != video.id && !it.isShort }
+        if (navigator.queue.isEmpty() && nextRelated == null) return@LaunchedEffect
+        navigator.advanceByItself(services.wellbeing.inARowLimit()) {
+            navigator.playNext() != null || nextRelated?.let { navigator.replaceWithVideo(it); true } == true
+        }
     }
 
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
@@ -686,8 +697,13 @@ fun VideoScreen(
     )
     // The description sits in the room under the picture too (never over it), like the comments.
     PlatformBackHandler(enabled = descriptionOpen) { descriptionOpen = false }
+    // With related videos hidden and nothing queued, a wide window's right column would stand empty: the description rests there (owner's
+    // choice), and comments or chapters opened over it go back to it when closed.
+    val twoColumnNow = LocalWindowWidthDp.current >= 1000f
+    val descriptionResting = twoColumnNow && hideRelated && navigator.queue.isEmpty()
+    val descriptionShown = descriptionOpen || (descriptionResting && !commentsOpen && !chaptersOpen)
     val descriptionPanel: @Composable (Modifier) -> Unit = { m ->
-        androidx.compose.animation.AnimatedVisibility(descriptionOpen, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+        androidx.compose.animation.AnimatedVisibility(descriptionShown, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
             val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
             DescriptionPanel(
                 title = shownTitle, info = info,
@@ -702,6 +718,7 @@ fun VideoScreen(
                 onDismiss = { descriptionOpen = false },
                 modifier = Modifier.fillMaxSize(),
                 onOpenLink = navigator::openYoutubeLink,
+                closable = !descriptionResting,
             )
         }
     }
@@ -718,8 +735,11 @@ fun VideoScreen(
         val winW = (pageWidthPx ?: containerSize.width.toFloat()).coerceAtLeast(100f)
         val winH = (pageHeightPx ?: containerSize.height.toFloat()).coerceAtLeast(100f)
 
-        val fullWidthDp = with(density) { winW.toDp() }
-        val fullHeightDp = with(density) { (winW * 9f / 16f).toDp() }
+        // A wide window shows the picture in the left column (1.6 of 2.6, as the open layout below) with the related videos beside it. The morph
+        // starts and ends at that same place: sized to the whole width, the picture jumped to fill the window the moment minimising began.
+        val columnW = if (twoColumn) winW * 1.6f / 2.6f else winW
+        val fullWidthDp = with(density) { columnW.toDp() }
+        val fullHeightDp = with(density) { (columnW * 9f / 16f).toDp() }
 
         val targetLeftDp: androidx.compose.ui.unit.Dp
         val targetTopDp: androidx.compose.ui.unit.Dp
@@ -775,8 +795,29 @@ fun VideoScreen(
                         verticalArrangement = gap
                     ) {
                         details()
-                        secondary()
+                        if (!twoColumn) secondary()
                     }
+                    if (!twoColumn) {
+                        commentsPanel(Modifier.fillMaxSize())
+                        chaptersPanel(Modifier.fillMaxSize())
+                        descriptionPanel(Modifier.fillMaxSize())
+                    }
+                }
+                // The right column of a wide window, where the open layout has it, fading with the details.
+                if (twoColumn) Box(
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val sideW = (winW.roundToInt() - fullWidthPx).coerceAtLeast(0)
+                            val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(sideW, winH.roundToInt()))
+                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(fullWidthPx, 0) }
+                        }
+                        .graphicsLayer {
+                            val p = progressNow()
+                            alpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                            translationY = (1f - p) * 48.dp.toPx()
+                        }
+                ) {
+                    LazyColumn(Modifier.fillMaxSize().testTag("video.side"), state = sideState, contentPadding = Spacing.contentPadding, verticalArrangement = gap) { secondary() }
                     commentsPanel(Modifier.fillMaxSize())
                     chaptersPanel(Modifier.fillMaxSize())
                     descriptionPanel(Modifier.fillMaxSize())

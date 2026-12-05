@@ -69,7 +69,7 @@ import com.greenaltambe.vela.ui.theme.Spacing
 @Composable
 internal fun SettingsPage.tileIcon(): ImageVector = when (id) {
     "customize" -> AppIcons.palette; "playback" -> AppIcons.play; "extras" -> AppIcons.timer; "home" -> AppIcons.home; "feed" -> AppIcons.subscriptions
-    "shorts" -> AppIcons.shorts; "accounts" -> AppIcons.account; "safety" -> AppIcons.shield; "privacy" -> AppIcons.lock; "downloads" -> AppIcons.download
+    "shorts" -> AppIcons.shorts; "wellbeing" -> AppIcons.history; "accounts" -> AppIcons.account; "safety" -> AppIcons.shield; "privacy" -> AppIcons.lock; "downloads" -> AppIcons.download
     "auto" -> AppIcons.refresh; "blocklist" -> AppIcons.close; "storage" -> AppIcons.folder; "backup" -> AppIcons.save; "sync" -> AppIcons.cloud; "updates" -> AppIcons.speed; "health" -> AppIcons.info
     else -> AppIcons.settings
 }
@@ -97,6 +97,7 @@ internal fun SettingsPage.linkRoute(): Route = when (link) {
     SettingsLink.BACKUP -> Route.Backup
     SettingsLink.SYNC -> Route.Sync
     SettingsLink.HEALTH -> Route.Health
+    SettingsLink.WATCH_STATS -> Route.WatchStats
     SettingsLink.NONE -> Route.SettingsPage(id)
 }
 
@@ -287,13 +288,22 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
             }
         },
     ) {
-        if (page.link != SettingsLink.NONE) item(key = "linked") {
+        if (page.link != SettingsLink.NONE) item(key = "linked") { androidx.compose.foundation.layout.Column {
             SegmentedListItem(
                 onClick = { navigator.push(page.linkRoute()) }, shapes = ListItemDefaults.segmentedShapes(0, 1),
                 leadingContent = { IconTile(page) }, trailingContent = { Icon(AppIcons.chevronRight, null) }, colors = segmentedItemColors(),
                 modifier = Modifier.testTag("settings.openLinked"),
-            ) { Text("Manage ${page.title.replaceFirstChar { it.lowercase() }}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
+            ) { Text(page.linkLabel ?: "Manage ${page.title.replaceFirstChar { it.lowercase() }}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // Digital wellbeing: a Delay or Lock that was loosened still applies today (in the same item, so a search jump's row count stays right).
+            if (page.id == "wellbeing") {
+                val kept = remember(revision) { services.wellbeing.keptUntilLater() }
+                if (kept.isNotEmpty()) Text(
+                    "You loosened a limit you had set to Delay or Lock. It applies as before for now: ${kept.joinToString("; ")}.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.sm, start = Spacing.sm, end = Spacing.sm).testTag("wellbeing.kept"),
+                )
+            }
+        } }
         rowsBySection.forEach { (sec, rows) ->
             settingsSection("sec-${sec.title.ifBlank { "main" }}", sec.title, rows, { it.key }) { row, shape ->
                 when (row) {

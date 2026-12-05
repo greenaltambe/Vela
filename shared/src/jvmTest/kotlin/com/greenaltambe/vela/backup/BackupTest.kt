@@ -91,4 +91,24 @@ class BackupTest {
         val file = BackupService(db).parse(text).first
         assertTrue(file.history.isEmpty() && file.searchHistory.isEmpty()); assertTrue(file.playlists.none { it.name.contains("YouTube") })
     }
+
+    @Test fun aPlaylistsSortComesBackOnlyWithAPlaylistMadeByTheRestore() {
+        val db = filled()
+        PlaylistRepository(db).apply { setSort(all().single { it.name == "Road trip" }.id, PlaylistVideoSort.TITLE) }
+        val text = BackupService(db).create()
+        val fresh = createDatabase(JvmDatabaseDriverFactory())
+        BackupService(fresh).restore(text)
+        val lists = PlaylistRepository(fresh)
+        assertEquals(PlaylistVideoSort.TITLE, lists.all().single { it.name == "Road trip" }.sort)
+        assertEquals(PlaylistVideoSort.PLAYLIST, lists.get(lists.watchLaterId())!!.sort)
+        // A playlist that is already here keeps the sort chosen on this device.
+        lists.setSort(lists.all().single { it.name == "Road trip" }.id, PlaylistVideoSort.LONGEST)
+        BackupService(fresh).restore(text)
+        assertEquals(PlaylistVideoSort.LONGEST, lists.all().single { it.name == "Road trip" }.sort)
+        // A backup from before sorting has no "sort": playlist order.
+        val old = text.replace(Regex(""",\s*"sort"\s*:\s*("[A-Z_]+"|null)"""), "")
+        assertFalse("\"sort\"" in old)
+        val older = createDatabase(JvmDatabaseDriverFactory()); BackupService(older).restore(old)
+        assertEquals(PlaylistVideoSort.PLAYLIST, PlaylistRepository(older).all().single { it.name == "Road trip" }.sort)
+    }
 }

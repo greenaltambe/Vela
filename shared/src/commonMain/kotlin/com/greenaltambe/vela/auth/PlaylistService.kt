@@ -746,6 +746,7 @@ class PlaylistService(
                 }
                 // One write for all that is new: Liked videos can bring thousands at once.
                 pulledTotal += repo.add(id, listing.videos.filter { it.id !in have }, now(), RowState.SYNCED)
+                repo.refreshViews(id, listing.videos)
                 if (listing.complete) for (row in rows) when {
                     row.rowState == RowState.SYNCED && row.videoId !in remoteSet -> repo.remove(id, row.videoId)
                     row.rowState == RowState.PENDING_REMOVE && row.videoId !in remoteSet -> { repo.remove(id, row.videoId); ops.cancelRemove(id, row.videoId) }
