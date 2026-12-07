@@ -32,6 +32,14 @@ class InnertubeWritesTest {
         assertEquals(10, audits.size); assertTrue(audits.all { it.kind == CallKind.WRITE.name || it.kind.contains("WRITE", true) }, audits.map { it.kind }.toString())
     }
 
+    @Test fun theBellIsOneWriteWithTheParamsYouTubeHandsOut() {
+        val c = client(GovernorLimits(minSpacingMs = 0, writesPerHour = 100))
+        c.setBell("UCoOJhQHVjtRM1ObXX7xiXHA", com.greenaltambe.vela.data.NotifyLevel.NONE)
+        assertEquals(listOf("notification/modify_channel_preference"), bodies.map { it.first })
+        assertTrue("\"params\":\"ChhVQ29PSmhRSFZqdFJNMU9iWFg3eGlYSEESAggDGAAgBFIICgIIARIAGAA%3D\"" in bodies[0].second, bodies[0].second)
+        assertEquals(CallKind.WRITE.name, audits.single().kind)
+    }
+
     @Test fun savingAPlaylistToTheLibraryAndRemovingItAreTheLikeCallsWithThePlaylistAsTarget() {
         val c = client(GovernorLimits(minSpacingMs = 0, writesPerHour = 100))
         c.savePlaylist("PL1"); c.unsavePlaylist("PL1")

@@ -112,6 +112,12 @@ class InnertubeAccountReads(
         if (InnertubeParsers.isSignedOutPage(page)) null else InnertubeParsers.related(page).filter { it.id != videoId }.ifEmpty { null }
     }
 
+    /** One call, about 20 kB (measured 2026-12-07); no patience, so a used-up browse budget skips it for this refresh rather than holding the feed. */
+    override suspend fun notificationInbox(): List<String>? = run {
+        val page = call("notification/get_notification_menu", kotlinx.serialization.json.buildJsonObject { put("notificationsMenuRequestType", kotlinx.serialization.json.JsonPrimitive("NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX")) })
+        if (InnertubeParsers.isSignedOutPage(page)) null else InnertubeParsers.notificationInbox(page).mapNotNull { it.videoId }
+    }
+
     override suspend fun history(): List<VideoSummary>? = run {
         val page = browse("FEhistory", kotlin.time.Duration.parse("70s"))
         if (InnertubeParsers.isSignedOutPage(page)) throw AuthFailure.LoggedOut("history is the signed-out page")

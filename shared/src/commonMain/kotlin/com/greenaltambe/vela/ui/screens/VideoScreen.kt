@@ -610,7 +610,9 @@ fun VideoScreen(
                 comments.firstOrNull()?.let { top ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Avatar(top.author.removePrefix("@"), size = 28.dp, url = top.authorAvatarUrl)
-                        Text(top.text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        // The comment comes as NewPipe's light HTML (`<br>`, `&quot;`); the sheet parses it, the taste shows it as plain text.
+                        val taste = remember(top.text) { com.greenaltambe.vela.extractor.plainDescription(top.text).trim().replace(Regex("\n\\s*\n+"), "\n") }
+                        Text(taste, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -237,7 +237,7 @@ class AppServices(
     /** One feed service per account, so each keeps its own entries and refresh state. */
     val feed: FeedService
         // One per app, an incognito tab's too: what it fetches are the subscriptions' uploads, whoever is looking.
-        get() = origin?.feed ?: activeId.let { id -> feeds.getOrPut(id) { FeedService(this.extractor, SubscriptionRepository(db, id), FeedRepository(db, id), clock, notifications = com.greenaltambe.vela.data.NotificationRepository(db, id) { notificationsRevision.value++ }, onNewUploads = { list -> onNewUploads(list) }, isBlocked = { v -> blocklist.rules().blocks(v) }) } }
+        get() = origin?.feed ?: activeId.let { id -> feeds.getOrPut(id) { FeedService(this.extractor, SubscriptionRepository(db, id), FeedRepository(db, id), clock, notifications = com.greenaltambe.vela.data.NotificationRepository(db, id) { notificationsRevision.value++ }, onNewUploads = { list -> onNewUploads(list) }, isBlocked = { v -> blocklist.rules().blocks(v) }, personalPicks = { if (activeId == id) reads?.notificationInbox()?.toSet() else null }) } }
 
     /** These services as a desktop incognito tab sees them: the same data and settings, always incognito, with modules that keep nothing. */
     fun incognitoTab(): AppServices = AppServices(

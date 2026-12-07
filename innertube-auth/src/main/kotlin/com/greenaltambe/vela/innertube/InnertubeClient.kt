@@ -123,6 +123,10 @@ class InnertubeClient(
     })
 
     fun subscribe(channelId: String) { write("subscription/subscribe", buildJsonObject { putJsonArray("channelIds") { add(channelId) }; put("params", "EgIIAhgA") }) }
+    /** Sets the bell of a subscribed channel on YouTube (the same call as the bell menu on youtube.com). */
+    fun setBell(channelId: String, level: com.greenaltambe.vela.data.NotifyLevel) {
+        write("notification/modify_channel_preference", buildJsonObject { put("params", InnertubeParsers.bellParams(channelId, level)) })
+    }
     fun unsubscribe(channelId: String) { write("subscription/unsubscribe", buildJsonObject { putJsonArray("channelIds") { add(channelId) }; put("params", "CgIIAhgA") }) }
 
     /** Like, dislike, or remove the rating. */
@@ -170,6 +174,10 @@ class InnertubeClient(
     fun rating(videoId: String): Rating? = InnertubeParsers.rating(call("next", buildJsonObject { put("videoId", videoId) }))
 
     /** Whether the account subscribes to the channel, from the channel page's subscription state entity; null when the page has none. The subscriptions feed itself is not stable enough to answer this. */
+    /** The account's notification inbox (youtube.com's bell), newest first: one call, about 20 kB (measured). */
+    fun notificationInbox(): List<InboxItem> =
+        InnertubeParsers.notificationInbox(call("notification/get_notification_menu", buildJsonObject { put("notificationsMenuRequestType", "NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX") }))
+
     fun isSubscribed(channelId: String): Boolean? = InnertubeParsers.subscribed(browse(channelId))
 
     /** The account's playlists (the library's "playlists" shelf), including Watch Later and Liked when the page lists them. */

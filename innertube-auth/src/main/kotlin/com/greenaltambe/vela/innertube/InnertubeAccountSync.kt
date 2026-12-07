@@ -43,6 +43,14 @@ class InnertubeAccountSync(
         db.transaction {
             val leaving = pending.unsubscribing(account.id)
             for (c in listed) if (c.channelId !in leaving && !repo.isSubscribed(c.channelId)) { repo.subscribe(c.channelId, c.title, c.avatarUrl, now); added++ }
+            // The bell as set on YouTube (the subscriptions page shows it), except where a change made here is still waiting to be sent.
+            val bellsWaiting = pending.bellsPending(account.id)
+            val levels = repo.notifyLevels()
+            for (c in listed) {
+                val bell = c.bell ?: continue
+                if (c.channelId in bellsWaiting || c.channelId in leaving || !repo.isSubscribed(c.channelId)) continue
+                if ((levels[c.channelId] ?: com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED) != bell) repo.setNotifyLevel(c.channelId, bell)
+            }
         }
         val had = listed.size - added
         if (!removeMissing) return SyncResult(added, had)

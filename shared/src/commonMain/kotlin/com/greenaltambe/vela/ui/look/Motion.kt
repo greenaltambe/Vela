@@ -96,6 +96,25 @@ object VelaMotion {
     fun staggerDelayMs(m: MotionTokens, index: Int): Int = if (m.reduced) 0 else (index.coerceAtMost(MAX_STAGGERED) * m.staggerMs)
 
     const val MAX_STAGGERED = 8
+
+    /**
+     * The one page transition, for every page change (tabs, pushed pages, Back, the search page, the Settings detail pane): the new page fades
+     * in while sliding [toward] it by a fifth of its width (at most [maxShiftPx]), the old one fades out a little faster sliding half as far the
+     * other way. [toward]: 1 forward (a push, a later tab), -1 back (Back, an earlier tab), 0 the same place (a replace): a cross-fade only.
+     * Reduced motion: always the cross-fade, with the shortened durations.
+     */
+    fun pageTransition(m: MotionTokens, toward: Int, maxShiftPx: Int): androidx.compose.animation.ContentTransform {
+        val way = if (m.reduced) 0 else toward
+        fun shift(width: Int) = minOf(width / 5, maxShiftPx)
+        val enter = androidx.compose.animation.fadeIn(tween(m, Level.STANDARD)) +
+            androidx.compose.animation.slideInHorizontally(tween(m, Level.STANDARD)) { w -> way * shift(w) }
+        val exit = androidx.compose.animation.fadeOut(tween(m, Level.QUICK)) +
+            androidx.compose.animation.slideOutHorizontally(tween(m, Level.STANDARD)) { w -> -way * shift(w) / 2 }
+        return androidx.compose.animation.ContentTransform(enter, exit, sizeTransform = androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() })
+    }
+
+    /** The upper bound of [pageTransition]'s slide, so a wide desktop window does not throw pages a quarter of a screen. */
+    val PAGE_SHIFT_MAX = 96.dp
     const val PRESS_SCALE = 0.96f
     const val PRESS_DIM = 0.88f
 }

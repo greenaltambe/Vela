@@ -283,7 +283,7 @@ fun CommentItem(comment: Comment, replies: List<Comment>?, repliesLoading: Boole
             if (comment.publishedText.isNotEmpty()) Text(comment.publishedText, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (comment.isPinned) Text("Pinned", style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.primary)
         }
-        Text(comment.text.colorEmoji(), style = MaterialTheme.typography.bodyMedium, maxLines = 12, overflow = TextOverflow.Ellipsis)
+        Text(com.greenaltambe.vela.extractor.plainDescription(comment.text).colorEmoji(), style = MaterialTheme.typography.bodyMedium, maxLines = 12, overflow = TextOverflow.Ellipsis)
         val likes = formatCount(comment.likeCount.takeIf { it > 0 })
         if (likes != null) Text("$likes likes", style = MaterialTheme.typography.bodySmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (comment.replyCount > 0 && comment.repliesContinuation != null) {

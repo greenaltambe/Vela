@@ -9,7 +9,11 @@ data class AccountInfo(val displayName: String, val email: String?, val avatarUr
 data class ProfileInfo(val name: String, val selected: Boolean, val pageId: String?)
 data class AccountPlaylistInfo(val id: String, val title: String, val videoCount: Int?, val thumbnailUrl: String?)
 data class AccountPlaylistVideo(val videoId: String, val title: String, val channelName: String?, val durationSeconds: Long?, val setVideoId: String?, val channelId: String = "")
-data class SubscribedChannelInfo(val channelId: String, val title: String, val avatarUrl: String?)
+/** [bell]: the channel's notification level on YouTube, when the listing shows its bell (`FEchannels` does); null when it does not. */
+data class SubscribedChannelInfo(val channelId: String, val title: String, val avatarUrl: String?, val bell: com.greenaltambe.vela.data.NotifyLevel? = null)
+
+/** One entry of the account's notification inbox (the bell on youtube.com). [videoId]: the video it opens, null for a post, a comment reply and the like. */
+data class InboxItem(val id: String, val videoId: String?, val message: String, val read: Boolean)
 
 /** Path-based extractors over youtubei JSON. Each returns null / empty when the shape is not there. */
 object InnertubeParsers {
@@ -26,8 +30,47 @@ object InnertubeParsers {
     fun channels(json: JsonElement): List<SubscribedChannelInfo> =
         (json.findAll("gridChannelRenderer") + json.findAll("channelRenderer")).mapNotNull { c ->
             val id = c["channelId"].string ?: return@mapNotNull null
-            SubscribedChannelInfo(id, c["title"].text() ?: return@mapNotNull null, c["thumbnail"]["thumbnails"].array.lastOrNull()["url"].string?.let { if (it.startsWith("//")) "https:$it" else it })
+            SubscribedChannelInfo(id, c["title"].text() ?: return@mapNotNull null, c["thumbnail"]["thumbnails"].array.lastOrNull()["url"].string?.let { if (it.startsWith("//")) "https:$it" else it }, bell(c))
         }
+
+    /**
+     * The bell of one subscribed channel row: the toggle button's current state, told by its icon (measured on `FEchannels` 2026-12-07:
+     * NOTIFICATIONS_ACTIVE is All, NOTIFICATIONS_NONE is Personalized, NOTIFICATIONS_OFF is None).
+     */
+    fun bell(channel: JsonElement?): com.greenaltambe.vela.data.NotifyLevel? {
+        val t = channel.findAll("subscriptionNotificationToggleButtonRenderer").firstOrNull() ?: return null
+        val current = (t["currentStateId"] as? JsonPrimitive)?.contentOrNull ?: return null
+        val icon = t["states"].array.firstOrNull { (it["stateId"] as? JsonPrimitive)?.contentOrNull == current }["state"]["buttonRenderer"]["icon"]["iconType"].string
+        return when (icon) {
+            "NOTIFICATIONS_ACTIVE" -> com.greenaltambe.vela.data.NotifyLevel.ALL
+            "NOTIFICATIONS_NONE" -> com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED
+            "NOTIFICATIONS_OFF" -> com.greenaltambe.vela.data.NotifyLevel.NONE
+            else -> null
+        }
+    }
+
+    /** The entries of `notification/get_notification_menu` (the inbox), newest first. */
+    fun notificationInbox(json: JsonElement): List<InboxItem> = json.findAll("notificationRenderer").mapNotNull { n ->
+        val id = n["notificationId"].string ?: return@mapNotNull null
+        val endpoint = n["navigationEndpoint"]
+        val videoId = endpoint["watchEndpoint"]["videoId"].string
+            ?: endpoint["reelWatchEndpoint"]["videoId"].string
+            ?: endpoint["commandMetadata"]["webCommandMetadata"]["url"].string?.let { Regex("[?&]v=([A-Za-z0-9_-]{11})").find(it)?.groupValues?.get(1) }
+        InboxItem(id, videoId, n["shortMessage"].text().orEmpty(), (n["read"] as? JsonPrimitive)?.contentOrNull == "true")
+    }
+
+    /**
+     * The `params` of `notification/modify_channel_preference` for [channelId] at [level]. YouTube hands these out with each channel's bell menu; they
+     * are a fixed message (measured on 60 channels, 2026-12-07): field 1 the channel id, field 2 {1: level} with All 2, Personalized 1, None 3, then
+     * the constant `18 00 20 04 52 08 0a 02 08 01 12 00 18 00`. Base64url, with its padding written as %3D like YouTube's own.
+     */
+    fun bellParams(channelId: String, level: com.greenaltambe.vela.data.NotifyLevel): String {
+        val code = when (level) { com.greenaltambe.vela.data.NotifyLevel.ALL -> 2; com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED -> 1; com.greenaltambe.vela.data.NotifyLevel.NONE -> 3 }
+        val id = channelId.encodeToByteArray()
+        require(id.size < 128) { "channel id too long" }
+        val bytes = byteArrayOf(0x0a, id.size.toByte()) + id + byteArrayOf(0x12, 0x02, 0x08, code.toByte(), 0x18, 0x00, 0x20, 0x04, 0x52, 0x08, 0x0a, 0x02, 0x08, 0x01, 0x12, 0x00, 0x18, 0x00)
+        return java.util.Base64.getUrlEncoder().encodeToString(bytes).replace("=", "%3D")
+    }
 
     fun continuationToken(json: JsonElement): String? =
         json.findAll("continuationCommand").firstNotNullOfOrNull { it["token"].string }

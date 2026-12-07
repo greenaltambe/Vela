@@ -651,40 +651,39 @@ fun routeTitle(route: Route): String = when (route) {
 }
 
 /**
- * The page, with the app's navigation motion (all numbers from the Motion tokens): tabs crossfade with a slight slide towards the new
- * tab, a pushed page slides in over the old one, a pop slides it back out. Moving between two videos is not animated (the same page
- * just shows the next one, as before), and nothing here animates when motion is reduced beyond a short crossfade.
+ * The page, with the app's one navigation motion ([VelaMotion.pageTransition]) for every kind of page change: a tab, a pushed page, Back and the
+ * search page all fade and slide the same way, towards a later tab or a pushed page, back for Back or an earlier tab; a replace (a new search,
+ * a Settings page beside the list) only cross-fades. Moving between two videos is not animated here (the video layer above shows the next one).
  */
 @Composable
 private fun AnimatedDestination(services: AppServices, navigator: Navigator, route: Route, modifier: Modifier) {
     val m = LocalMotion.current
     val action = navigator.lastAction
+    val maxShift = with(androidx.compose.ui.platform.LocalDensity.current) { VelaMotion.PAGE_SHIFT_MAX.roundToPx() }
     // In the two-pane Settings the panes animate themselves: the list on the left must not slide when another page opens, so the area is one destination.
     val settingsPanes = LocalWindowSize.current == WindowSizeClass.EXPANDED && route.isSettingsPaneRoute()
     androidx.compose.animation.AnimatedContent(
         targetState = if (settingsPanes) Route.Settings else route,
         modifier = modifier,
         transitionSpec = {
-            val fade = VelaMotion.tween<Float>(m, VelaMotion.Level.STANDARD)
             val tabs = TopLevelRoutes
-            val toward = if (m.reduced) 0 else when (action) {
-                NavAction.TAB -> if (tabs.indexOf(targetState.topLevel()) >= tabs.indexOf(initialState.topLevel())) 1 else -1
-                NavAction.PUSH -> 1
-                NavAction.POP -> -1
-                NavAction.REPLACE -> 0
-            }
-            val slide = if (action == NavAction.TAB) 14 else 5
-            // Switching tabs is a quick cross-fade only: sliding two whole pages while the new one loads its first content was the stutter. Pushes and pops still slide.
-            // Opening or leaving the search page is also only a quick cross-fade: its field settles into place by itself (see SearchScreen), and sliding the whole page made it
-            // come in sideways from nowhere.
-            val searchSwap = targetState is Route.Search || initialState is Route.Search
-            (if (action == NavAction.TAB || searchSwap) fadeIn(VelaMotion.tween(m, VelaMotion.Level.QUICK)).togetherWith(fadeOut(VelaMotion.tween(m, VelaMotion.Level.QUICK)))
-            else (fadeIn(fade) + slideInHorizontally(VelaMotion.tween(m, VelaMotion.Level.STANDARD)) { toward * it / slide })
-                .togetherWith(fadeOut(VelaMotion.tween(m, VelaMotion.Level.QUICK)) + slideOutHorizontally(VelaMotion.tween(m, VelaMotion.Level.STANDARD)) { -toward * it / (slide * 2) }))
-                .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() })
+            VelaMotion.pageTransition(m, navDirection(action) { if (tabs.indexOf(targetState.topLevel()) >= tabs.indexOf(initialState.topLevel())) 1 else -1 }, maxShift)
         },
         label = "destination",
-    ) { target -> Destination(services, navigator, if (settingsPanes && target == Route.Settings) route else target, Modifier.fillMaxSize()) }
+    ) { target ->
+        // Tagged by the kind of page, so tests can find the page coming in and the one going out.
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("destination.${target::class.simpleName}")) {
+            Destination(services, navigator, if (settingsPanes && target == Route.Settings) route else target, Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** Which way a page change moves for [VelaMotion.pageTransition]: forward for a push, back for a pop, by [tabOrder] for a tab, none for a replace. */
+internal inline fun navDirection(action: NavAction, tabOrder: () -> Int): Int = when (action) {
+    NavAction.TAB -> tabOrder()
+    NavAction.PUSH -> 1
+    NavAction.POP -> -1
+    NavAction.REPLACE -> 0
 }
 
 private fun Route.isSettingsPaneRoute() = this == Route.Settings || this is Route.SettingsPage || this == Route.Customize || this is Route.CustomizePage || this == Route.Accounts || this == Route.Backup || this == Route.Sync || this == Route.Health

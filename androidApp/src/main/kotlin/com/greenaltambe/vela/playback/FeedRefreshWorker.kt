@@ -10,8 +10,9 @@ import com.greenaltambe.vela.feed.FeedService
 import java.util.concurrent.TimeUnit
 
 /**
- * Looks for new uploads of the subscribed channels every few hours, so the notification feed (and, for channels set to All, a system
- * notification) is up to date when the app is closed. Anonymous requests only; skipped when the setting is off.
+ * Looks for new uploads of the subscribed channels every few hours, so the notification feed (and, for channels set to All or the uploads YouTube
+ * picked for channels on Personalized, a system notification) is up to date when the app is closed. The uploads come from anonymous requests; only
+ * the account's notification inbox is read signed in. Skipped when the setting is off.
  * (Compile-only: not run on a device by the agent.)
  */
 class FeedRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -24,6 +25,8 @@ class FeedRefreshWorker(context: Context, params: WorkerParameters) : CoroutineW
                 rt.chain, SubscriptionRepository(rt.database, id), FeedRepository(rt.database, id),
                 notifications = NotificationRepository(rt.database, id),
                 onNewUploads = { if (system) UploadNotifier.show(applicationContext, it) },
+                // YouTube's picks for channels on Personalized (signed in, not incognito); null otherwise, which makes Personalized "in the app only".
+                personalPicks = { if (rt.incognito.on || rt.accounts.active.value.id != id) null else rt.reads.notificationInbox()?.toSet() },
                 isBlocked = com.greenaltambe.vela.feed.Blocklist(com.greenaltambe.vela.data.SqlDelightSettingsStore(rt.database)).rules()::blocks,
             ).refresh()
         }

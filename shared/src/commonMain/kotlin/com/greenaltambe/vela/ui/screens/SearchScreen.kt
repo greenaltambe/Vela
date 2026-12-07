@@ -219,19 +219,8 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
     val searching = loading || ((type == SearchType.VIDEOS || type == SearchType.LIVE) && view.size < 8 && results.continuation != null && autoPages < 4)
     // Desktop: the top bar's search pill leads here, so the field starts as wide as the pill and grows to the row's width.
     val desktop = com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current
-    // The field settles into place instead of sliding in: from where the top bar's search pill was (slightly higher, a touch smaller) and faded in; on a phone only the
-    // fade and the small scale. Skipped with reduced motion.
-    val reduced = com.greenaltambe.vela.ui.theme.LocalMotion.current.reduced
-    var entered by remember { mutableStateOf(reduced) }
-    LaunchedEffect(Unit) { entered = true }
-    val enter by androidx.compose.animation.core.animateFloatAsState(if (entered) 1f else 0f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "searchFieldEnter")
+    // The page comes in with the app's one page motion (AppShell); the field has no entrance of its own.
     val fieldShare = 1f
-    val settle = Modifier.graphicsLayer {
-        alpha = enter
-        val s = 0.96f + 0.04f * enter
-        scaleX = s; scaleY = s
-        if (desktop) translationY = -(1f - enter) * 56.dp.toPx()
-    }
     if (confirmClearSearches) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmClearSearches = false }, title = { Text("Clear recent searches?") },
         text = { Text("This clears them here and, through Sync, on your other devices too.") },
@@ -253,7 +242,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             // One centred column for the field and the lists under it, so their edges line up; the back and filter buttons sit at the window's sides.
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 64.dp).padding(horizontal = Spacing.xs)) {
                 IconButton(onClick = { navigator.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("nav.back")) { Icon(AppIcons.back, "Back") }
-                com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.align(Alignment.Center).widthIn(max = SearchColumnMax).fillMaxWidth(fieldShare).then(settle), focusRequester = focus, compact = true)
+                com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.align(Alignment.Center).widthIn(max = SearchColumnMax).fillMaxWidth(fieldShare), focusRequester = focus, compact = true)
                 if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(!filters.isDefault) { sheet = true } }
             }
         } else Row(
@@ -262,7 +251,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
         ) {
             IconButton(onClick = { navigator.back() }, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
             Box(Modifier.weight(1f).padding(end = Spacing.xs), contentAlignment = Alignment.CenterEnd) {
-                com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.fillMaxWidth(fieldShare).then(settle), focusRequester = focus)
+                com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.fillMaxWidth(fieldShare), focusRequester = focus)
             }
             if (tuneVisible) FilterTuneButton(!filters.isDefault) { sheet = true }
         }

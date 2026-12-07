@@ -36,5 +36,10 @@ class DescriptionTextTest {
 
     @Test fun carriageReturnsGoFromPlainTextToo() = assertEquals("a\nb", plainDescription("a\r\nb"))
 
+    @Test fun aCommentPreviewDecodesQuotesAndBreaks() = assertEquals(
+        "\"why am i so bad at this?\"\n\nidk man, sounds like a krill issue",
+        plainDescription("&quot;why am i so bad at this?&quot;<br><br>idk man, sounds like a krill issue"),
+    )
+
     @Test fun aLabelledLinkKeepsItsLabel() = assertEquals("0:10 Intro", plainDescription("<a href=\"https://www.youtube.com/watch?v=x&t=10\">0:10</a> Intro"))
 }

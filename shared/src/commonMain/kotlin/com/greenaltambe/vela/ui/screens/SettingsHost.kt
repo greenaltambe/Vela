@@ -152,7 +152,11 @@ internal fun SettingsPaneHost(services: AppServices, navigator: Navigator, route
         VerticalDivider()
         Box(Modifier.weight(1f).fillMaxHeight()) {
             CompositionLocalProvider(LocalEmbeddedInPane provides true) {
-                AnimatedContent(detail, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "settingsPane") { r -> SettingsRouteContent(services, navigator, r, Modifier) }
+                // The same page motion as everywhere: a page picked from the list replaces the pane (a cross-fade), a page opened from it slides in.
+                val m = com.greenaltambe.vela.ui.theme.LocalMotion.current
+                val action = navigator.lastAction
+                val maxShift = with(androidx.compose.ui.platform.LocalDensity.current) { com.greenaltambe.vela.ui.look.VelaMotion.PAGE_SHIFT_MAX.roundToPx() }
+                AnimatedContent(detail, transitionSpec = { com.greenaltambe.vela.ui.look.VelaMotion.pageTransition(m, com.greenaltambe.vela.ui.navDirection(action) { 0 }, maxShift) }, label = "settingsPane") { r -> SettingsRouteContent(services, navigator, r, Modifier) }
             }
         }
     }

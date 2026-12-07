@@ -209,6 +209,24 @@ class SyncTest {
         assertTrue(repo.isSubscribed("UCmany5"))
     }
 
+    @Test fun theBellsSetOnYouTubeAreTakenExceptOneWaitingToBeSent() = runBlocking {
+        fun row(id: String, state: Int) = """{"channelRenderer":{"channelId":"$id","title":{"simpleText":"$id"},"subscribeButton":{"subscribeButtonRenderer":{"notificationPreferenceButton":{"subscriptionNotificationToggleButtonRenderer":{
+            "states":[{"stateId":2,"state":{"buttonRenderer":{"icon":{"iconType":"NOTIFICATIONS_ACTIVE"}}}},{"stateId":3,"state":{"buttonRenderer":{"icon":{"iconType":"NOTIFICATIONS_NONE"}}}},{"stateId":0,"state":{"buttonRenderer":{"icon":{"iconType":"NOTIFICATIONS_OFF"}}}}],
+            "currentStateId":$state}}}}}}"""
+        val page = """{"items":[${row("UCall", 2)},${row("UCpers", 3)},${row("UCnone", 0)},${row("UCwait", 0)}]}"""
+        val repo = com.greenaltambe.vela.data.SubscriptionRepository(db, g.id)
+        repo.subscribe("UCpers", "pers", null, Instant.fromEpochSeconds(1)); repo.setNotifyLevel("UCpers", com.greenaltambe.vela.data.NotifyLevel.ALL)
+        repo.subscribe("UCwait", "wait", null, Instant.fromEpochSeconds(1)); repo.setNotifyLevel("UCwait", com.greenaltambe.vela.data.NotifyLevel.ALL)
+        // Set to All here, not yet sent: YouTube still shows the old bell, which must not undo it.
+        com.greenaltambe.vela.auth.DbPendingWrites(db).put(com.greenaltambe.vela.auth.PendingWrite(g.id, "bell:UCwait", "ALL", 1))
+        sync(FakeTransport { _, _, _, _ -> ok(page) }).pullSubscriptions()
+        val levels = repo.notifyLevels()
+        assertEquals(com.greenaltambe.vela.data.NotifyLevel.ALL, levels["UCall"], "a new channel comes with its bell")
+        assertEquals(com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED, levels["UCpers"], "YouTube's bell replaces the one here")
+        assertEquals(com.greenaltambe.vela.data.NotifyLevel.NONE, levels["UCnone"])
+        assertEquals(com.greenaltambe.vela.data.NotifyLevel.ALL, levels["UCwait"], "a change waiting to be sent is kept")
+    }
+
     @Test fun otherAccountsRowsAreUntouched() = runBlocking {
         val local = com.greenaltambe.vela.data.SubscriptionRepository(db)
         sync(feed).pullSubscriptions()

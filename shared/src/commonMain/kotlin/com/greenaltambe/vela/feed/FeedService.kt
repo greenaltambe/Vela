@@ -28,8 +28,14 @@ class FeedService(
     private val concurrency: Int = 6,
     /** Where new uploads of subscribed channels are recorded for the notification feed (null: not recorded). */
     private val notifications: com.greenaltambe.vela.data.NotificationRepository? = null,
-    /** Called with the new uploads of channels whose level is All, for a system notification. */
+    /** Called with the new uploads to raise a system notification for: channels on All, and on Personalized the ones YouTube picked (see [personalPicks]). */
     private val onNewUploads: (List<com.greenaltambe.vela.extractor.VideoSummary>) -> Unit = {},
+    /**
+     * YouTube's own selection for channels on Personalized: the video ids in the signed-in account's notification inbox. Null when nobody is signed
+     * in (or it could not be read): Personalized then means "in the app only", a row in Notifications for every new upload and no system notification.
+     * With a selection, a Personalized channel notifies (row and system notification) only for the uploads YouTube picked, and nothing for the rest.
+     */
+    private val personalPicks: suspend () -> Set<String>? = { null },
     /** Uploads this says are blocked (the viewer's blocklist) leave no notification, in the app or on the system. */
     private val isBlocked: (com.greenaltambe.vela.extractor.VideoSummary) -> Boolean = { false },
 ) {
@@ -83,20 +89,34 @@ class FeedService(
                 val known = cached.mapTo(HashSet()) { it.video.id }
                 val loud = ArrayList<com.greenaltambe.vela.extractor.VideoSummary>()
                 val levels = subscriptions.notifyLevels()
+                fun levelOf(channelId: String) = levels[channelId] ?: com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED
+                // Asked only when some channel is on Personalized: one account call per refresh.
+                val picks = if (channels.any { levelOf(it.channelId) == com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED }) personalPicks() else null
+                fun announce(e: FeedEntry): Boolean = notifications.add(com.greenaltambe.vela.data.NotificationKind.UPLOAD, e.video.id, e.video.title, now, channelId = e.video.channelId, channelName = e.video.channelName, videoId = e.video.id, thumbnailUrl = e.video.thumbnailUrl)
+                fun isNew(e: FeedEntry): Boolean { val published = e.video.uploadedAt; return published != null && now - published <= NEW_UPLOAD_MAX_AGE && !isBlocked(e.video) }
                 // At most the newest few per refresh: one burst of uploads must not become hundreds of rows (or database calls).
                 // Only what is really new: a video published in the last few days, from a channel that was already in the cache. A channel that was just subscribed (or imported,
                 // or synced from the account) brings its whole recent list, and a video that only now reached the feed (the cache was trimmed, the source reshuffled) can be
                 // weeks old: neither is "a new upload", and saying "19 minutes ago" about it would be wrong.
                 val cachedChannels = cached.mapTo(HashSet()) { it.video.channelId }
-                fresh.filter { e ->
-                    val published = e.video.uploadedAt
-                    e.video.id !in known && e.video.channelId in cachedChannels && published != null && now - published <= NEW_UPLOAD_MAX_AGE && !isBlocked(e.video)
-                }.sortedByDescending { it.video.uploadedAt }.take(MAX_NEW_PER_REFRESH).forEach { e ->
-                    val level = levels[e.video.channelId] ?: com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED
-                    if (level != com.greenaltambe.vela.data.NotifyLevel.NONE) {
-                        notifications.add(com.greenaltambe.vela.data.NotificationKind.UPLOAD, e.video.id, e.video.title, now, channelId = e.video.channelId, channelName = e.video.channelName, videoId = e.video.id, thumbnailUrl = e.video.thumbnailUrl)
-                        if (level == com.greenaltambe.vela.data.NotifyLevel.ALL) loud += e.video
+                fresh.filter { e -> e.video.id !in known && e.video.channelId in cachedChannels && isNew(e) }
+                    .sortedByDescending { it.video.uploadedAt }.take(MAX_NEW_PER_REFRESH).forEach { e ->
+                        when (levelOf(e.video.channelId)) {
+                            com.greenaltambe.vela.data.NotifyLevel.NONE -> Unit
+                            com.greenaltambe.vela.data.NotifyLevel.ALL -> { announce(e); loud += e.video }
+                            com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED ->
+                                if (picks == null) announce(e)
+                                else if (e.video.id in picks) { announce(e); loud += e.video }
+                        }
                     }
+                // YouTube can put an upload in the inbox after Vela has already seen it (on an earlier refresh, when it was not picked yet): a pick of a
+                // Personalized channel that has no row yet is announced now. Uploads Vela does not have (not in this feed) wait for a later refresh.
+                if (picks != null) {
+                    val byId = HashMap<String, FeedEntry>().apply { cached.forEach { put(it.video.id, it) }; fresh.forEach { put(it.video.id, it) } }
+                    picks.mapNotNull { byId[it] }
+                        .filter { e -> e.video.channelId in subscribed && e.video.channelId in cachedChannels && levelOf(e.video.channelId) == com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED && isNew(e) && e.video !in loud }
+                        .sortedByDescending { it.video.uploadedAt }.take(MAX_NEW_PER_REFRESH)
+                        .forEach { e -> if (announce(e)) loud += e.video }
                 }
                 if (loud.isNotEmpty()) onNewUploads(loud)
             }

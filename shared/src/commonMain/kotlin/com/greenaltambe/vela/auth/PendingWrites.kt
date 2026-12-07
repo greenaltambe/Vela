@@ -2,11 +2,13 @@ package com.greenaltambe.vela.auth
 
 import com.greenaltambe.vela.data.db.VelaDatabase
 
-/** One change waiting to reach the account [accountId]. [key] names the thing changed ("sub:<channel>", "rate:<video>"), [value] what it should become. */
+/** One change waiting to reach the account [accountId]. [key] names the thing changed ("sub:<channel>", "rate:<video>", "bell:<channel>"), [value] what it should become. */
 data class PendingWrite(val accountId: String, val key: String, val value: String, val createdAt: Long, val attempts: Int = 0) {
     companion object {
         const val SUBSCRIPTION = "sub:"
         const val RATING = "rate:"
+        /** A channel's bell; the value is a [com.greenaltambe.vela.data.NotifyLevel] name. */
+        const val BELL = "bell:"
         const val SUBSCRIBED = "1"
         const val UNSUBSCRIBED = "0"
     }
@@ -24,6 +26,11 @@ interface PendingWrites {
     fun unsubscribing(accountId: String): Set<String> = all()
         .filter { it.accountId == accountId && it.key.startsWith(PendingWrite.SUBSCRIPTION) && it.value == PendingWrite.UNSUBSCRIBED }
         .mapTo(HashSet()) { it.key.removePrefix(PendingWrite.SUBSCRIPTION) }
+
+    /** The channels whose bell [accountId] is waiting to change: reading the account must not undo that change here. */
+    fun bellsPending(accountId: String): Set<String> = all()
+        .filter { it.accountId == accountId && it.key.startsWith(PendingWrite.BELL) }
+        .mapTo(HashSet()) { it.key.removePrefix(PendingWrite.BELL) }
 }
 
 /** Kept only while the app runs: for tests. */

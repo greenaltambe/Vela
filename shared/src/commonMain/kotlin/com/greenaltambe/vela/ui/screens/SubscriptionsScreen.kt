@@ -176,6 +176,17 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
     val changeSubscription = rememberSubscriptionChange(services)
     val channels = remember(revision) { services.subscriptions.all() }
     val levels = remember(revision) { services.subscriptions.notifyLevels() }
+    val real = services.personalizedIsReal()
+    val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
+    val accountScope = LocalAccountScope.current ?: rememberCoroutineScope()
+    // Signed in, every channel's bell is one change on YouTube, and those are limited per hour: say what that means before starting.
+    var bulk by remember { mutableStateOf<com.greenaltambe.vela.data.NotifyLevel?>(null) }
+    fun setAll(l: com.greenaltambe.vela.data.NotifyLevel) {
+        val changing = channels.map { it.channelId }.filter { (levels[it] ?: com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED) != l }
+        if (real) changing.forEach { id -> changeBell(services, toasts, accountScope, id, l) }
+        else services.subscriptions.setAllNotifyLevels(l)
+        revision++; message = "All channels set to ${l.shownLabel(real)}."
+    }
     val shown = remember(channels, query) { if (query.isBlank()) channels else channels.filter { it.name.contains(query.trim(), ignoreCase = true) } }
     val pick = rememberTextFilePicker { text ->
         message = when {
@@ -192,6 +203,17 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
             }
         }
     }
+    bulk?.let { l ->
+        val n = channels.count { (levels[it.channelId] ?: com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED) != l }
+        val perHour = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountWritesPerHour).toInt().coerceAtLeast(1)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { bulk = null },
+            title = { Text("Set $n channel${if (n == 1) "" else "s"} to ${l.shownLabel(real)}?") },
+            text = { Text(if (n <= perHour) "Each one is changed on YouTube too." else "Each one is changed on YouTube too. Vela sends at most $perHour account changes an hour, so this takes about ${(n + perHour - 1) / perHour} hours, and likes or subscriptions made meanwhile wait behind it. This device shows the new bells at once.") },
+            confirmButton = { androidx.compose.material3.TextButton({ bulk = null; setAll(l) }, Modifier.testTag("subs.notifyAll.confirm")) { Text("Change") } },
+            dismissButton = { androidx.compose.material3.TextButton({ bulk = null }) { Text("Cancel") } },
+        )
+    }
     com.greenaltambe.vela.ui.settings.SettingsScaffold(
         "Channels", modifier, onBack = { navigator.back() }, listTag = "subs.channels",
         actions = { com.greenaltambe.vela.ui.components.ActionChip(AppIcons.download, "Import", pick, Modifier.padding(end = Spacing.sm).testTag("subs.import")) },
@@ -207,10 +229,11 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     Text("Notifications for every channel", style = MaterialTheme.typography.titleSmall)
-                    Text("All also shows a system notification; Personalized only lists new videos in Notifications; None is silent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (real) "All: every new video, also as a system notification. Personalized: only what YouTube picks for you, also as a system notification. None: nothing. The same bells as on YouTube."
+                         else "All: every new video, also as a system notification. In app only: every new video, listed in Notifications only. None: nothing.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         com.greenaltambe.vela.data.NotifyLevel.entries.forEach { l ->
-                            com.greenaltambe.vela.ui.components.ExpressiveChip(levels.values.isNotEmpty() && levels.values.all { it == l }, l.label, { services.subscriptions.setAllNotifyLevels(l); revision++; message = "All channels set to ${l.label}." }, Modifier.testTag("subs.notifyAll.${l.name}"))
+                            com.greenaltambe.vela.ui.components.ExpressiveChip(levels.values.isNotEmpty() && levels.values.all { it == l }, l.shownLabel(real), { if (real) bulk = l else setAll(l) }, Modifier.testTag("subs.notifyAll.${l.name}"))
                         }
                     }
                 }
@@ -223,7 +246,7 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
                 onClick = { navigator.push(Route.Channel(c.channelId, c.name)) },
                 shapes = androidx.compose.material3.ListItemDefaults.segmentedShapes(i, shown.size), colors = com.greenaltambe.vela.ui.settings.segmentedItemColors(),
                 leadingContent = { Avatar(c.name, size = 48.dp, url = c.avatarUrl) },
-                supportingContent = { Text(levels[c.channelId]?.label ?: "Personalized", maxLines = 1) },
+                supportingContent = { Text((levels[c.channelId] ?: com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED).shownLabel(real), maxLines = 1) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         key(revision) { com.greenaltambe.vela.ui.screens.ChannelBell(services, c.channelId, connected = false, onChanged = { revision++ }) }

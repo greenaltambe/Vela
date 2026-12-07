@@ -3,7 +3,10 @@ package com.greenaltambe.vela.data
 import com.greenaltambe.vela.data.db.VelaDatabase
 import kotlin.time.Instant
 
-/** What a subscribed channel may notify about: everything it posts, a quieter selection (rows in the feed, no system notification), or nothing. */
+/**
+ * What a subscribed channel may notify about (its bell): everything it posts; Personalized, which signed in is YouTube's own selection (the account's
+ * notification inbox) and signed out is shown as "In app only" (a row in Notifications, no system notification); or nothing. See FeedService.
+ */
 enum class NotifyLevel(val label: String) { ALL("All"), PERSONALIZED("Personalized"), NONE("None") }
 
 enum class NotificationKind { UPLOAD, DOWNLOAD_DONE, DOWNLOAD_FAILED, HEALTH, ACCOUNT }

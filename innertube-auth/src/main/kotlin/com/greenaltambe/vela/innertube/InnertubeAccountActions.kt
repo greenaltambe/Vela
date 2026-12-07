@@ -87,6 +87,8 @@ class InnertubeAccountActions(
         if (key.startsWith(PendingWrite.SUBSCRIPTION)) {
             val channelId = key.removePrefix(PendingWrite.SUBSCRIPTION)
             if (value == PendingWrite.SUBSCRIBED) subscribe(channelId) else unsubscribe(channelId)
+        } else if (key.startsWith(PendingWrite.BELL)) {
+            setBell(key.removePrefix(PendingWrite.BELL), com.greenaltambe.vela.data.NotifyLevel.valueOf(value))
         } else {
             rate(key.removePrefix(PendingWrite.RATING), VideoRating.valueOf(value))
         }
@@ -176,6 +178,7 @@ class InnertubeAccountActions(
     override suspend fun subscribe(channelId: String) = queueable(PendingWrite.SUBSCRIPTION + channelId, PendingWrite.SUBSCRIBED)
     override suspend fun unsubscribe(channelId: String) = queueable(PendingWrite.SUBSCRIPTION + channelId, PendingWrite.UNSUBSCRIBED)
     override suspend fun rate(videoId: String, rating: VideoRating) = queueable(PendingWrite.RATING + videoId, rating.name)
+    override suspend fun setNotifyLevel(channelId: String, level: com.greenaltambe.vela.data.NotifyLevel) = queueable(PendingWrite.BELL + channelId, level.name)
     override suspend fun addToPlaylist(playlistId: String, videoId: String) = deferrable { addToPlaylist(playlistId, videoId) }
     override suspend fun removeFromPlaylist(playlistId: String, videoId: String) = deferrable { removeFromPlaylist(playlistId, videoId) }
     override suspend fun addManyToPlaylist(playlistId: String, videoIds: List<String>) = deferrable { addManyToPlaylist(playlistId, videoIds) }

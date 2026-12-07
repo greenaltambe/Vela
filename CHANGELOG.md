@@ -5,6 +5,20 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.5]
+
+### Added
+- Hold the profile picture in the top bar to get a list of your accounts (tap one, or slide onto one and let go); swipe it up or down to switch to the next or previous account. The picture slides to the new account and its name shows briefly.
+- Personalized notifications are real when you are signed in: Vela reads your YouTube notification inbox and notifies (in the app and in the system) only for the uploads YouTube picked for you.
+
+### Changed
+- Channel bells are now the same as on YouTube: changing one in Vela changes it on your account, and "Sync from account" brings in YouTube's bells. Setting every channel at once asks first, since each channel uses one account write.
+- Signed out, the Personalized bell is shown as "In app only" (a row in Notifications, no system notification), which is what it always did. Every bell choice now says what it does.
+- Every page change uses the same fade-and-slide, including tabs and the search page.
+
+### Fixed
+- The video page's comment preview showed raw HTML (`&quot;`, `<br>`) for some comments.
+
 ## [0.8.4]
 
 ### Added
@@ -419,7 +433,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.4...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/greenaltambe/Vela/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/greenaltambe/Vela/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/greenaltambe/Vela/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/greenaltambe/Vela/compare/v0.8.1...v0.8.2

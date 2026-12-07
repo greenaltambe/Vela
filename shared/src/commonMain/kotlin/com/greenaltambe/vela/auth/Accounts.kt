@@ -259,6 +259,9 @@ interface AccountActions {
     /** Replaces that description, and with it what the feed shows. With an Ok comes the feed's name afterwards: YouTube may change it. */
     suspend fun changeCustomFeed(feed: HomeChip, description: String): Pair<ActionResult, String?> = ActionResult.Failed(NO_CUSTOM_FEEDS) to null
 
+    /** Sets a subscribed channel's bell on the account (YouTube's All / Personalized / None). [ActionResult.LocalOnly] when nobody is signed in. */
+    suspend fun setNotifyLevel(channelId: String, level: com.greenaltambe.vela.data.NotifyLevel): ActionResult = ActionResult.LocalOnly
+
     /** What to tell the viewer about a waiting change that was given up on; null when there is nothing. */
     val problems: StateFlow<String?> get() = NoProblems
     fun problemShown() {}
@@ -328,6 +331,12 @@ interface AccountReads {
      */
     suspend fun home(chip: String? = null, continuation: String? = null): HomePage? =
         if (chip != null || continuation != null) null else recommended()?.let { HomePage(it, null) }
+
+    /**
+     * The videos in the account's notification inbox (youtube.com's bell): the uploads YouTube chose to notify about, which for a channel on
+     * Personalized is YouTube's own selection. Posts and other entries without a video are left out. Null when nobody is signed in or the call failed.
+     */
+    suspend fun notificationInbox(): List<String>? = null
     /**
      * A page of the account's own recommended Shorts, with the same arguments as [com.greenaltambe.vela.extractor.Extractor.shortsFeed]. Null when nobody
      * is signed in or the read failed (the caller turns to another source). A token from the other source is refused the same way.
