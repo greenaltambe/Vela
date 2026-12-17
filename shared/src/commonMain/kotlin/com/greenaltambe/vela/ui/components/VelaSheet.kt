@@ -3,6 +3,24 @@
 package com.greenaltambe.vela.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
@@ -49,6 +67,22 @@ import androidx.compose.ui.window.DialogProperties
 import com.greenaltambe.vela.ui.theme.LocalMotion
 import com.greenaltambe.vela.ui.theme.AppIcons
 
+/** Where the pointer last pressed, in window pixels: desktop sheets open there (next to the button that was clicked) instead of at a screen edge. */
+object SheetAnchor { var last: androidx.compose.ui.unit.IntOffset? = null }
+
+/** Remembers where the pointer last pressed (see [SheetAnchor]). Observes only: nothing is consumed. */
+fun Modifier.trackSheetAnchor(): Modifier = composed {
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    this.onGloballyPositioned { origin = it.positionInWindow() }.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.type == PointerEventType.Press) e.changes.firstOrNull()?.position?.let { p -> SheetAnchor.last = androidx.compose.ui.unit.IntOffset((origin.x + p.x).toInt(), (origin.y + p.y).toInt()) }
+            }
+        }
+    }
+}
+
 /** True inside a sheet that is drawn as a side panel (landscape, wide windows): menu rows there are compact and need no entrance animation. */
 val LocalSheetPanel = compositionLocalOf { false }
 
@@ -85,6 +119,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
         )
         return
     }
+    if (LocalWindowControls.current != null) { AnchoredCard(onDismiss, modifier, title, content); return }
     val density = LocalDensity.current
     val panelWidth = with(density) { (size.width * 0.38f).toDp() }.coerceIn(320.dp, 400.dp)
     val motion = LocalMotion.current
@@ -122,3 +157,45 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
 /** Material's sheet drag handle, for the panels that sit inside a page instead of in a modal sheet. */
 @Composable
 fun SheetHandle() { BottomSheetDefaults.DragHandle() }
+
+/**
+ * Desktop: a floating card next to where the pointer last pressed, so a menu opens under the mouse instead of at the far edge. It opens upward when
+ * the click was in the lower half (the player's buttons), downward otherwise, and is kept inside the window. Esc or a click outside closes it.
+ */
+@Composable
+private fun AnchoredCard(onDismiss: () -> Unit, modifier: Modifier, title: String?, content: @Composable ColumnScope.() -> Unit) {
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    val gap = with(density) { 8.dp.roundToPx() }
+    val maxHeight = with(density) { (window.height * 0.8f).toDp() }
+    val anchor = SheetAnchor.last
+    val provider = remember(anchor, window) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+                val at = anchor ?: IntOffset(windowSize.width / 2, windowSize.height / 2)
+                val x = (at.x - popupContentSize.width / 2).coerceIn(gap, (windowSize.width - popupContentSize.width - gap).coerceAtLeast(gap))
+                val above = at.y > windowSize.height / 2
+                val y = (if (above) at.y - popupContentSize.height - gap else at.y + gap).coerceIn(gap, (windowSize.height - popupContentSize.height - gap).coerceAtLeast(gap))
+                return IntOffset(x, y)
+            }
+        }
+    }
+    val motion = LocalMotion.current
+    val visible = remember { MutableTransitionState(motion.reduced).apply { targetState = true } }
+    Popup(provider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        AnimatedVisibility(visible, enter = if (motion.reduced) fadeIn() else fadeIn() + scaleIn(initialScale = 0.96f)) {
+            androidx.compose.material3.Surface(
+                modifier.width(360.dp).heightIn(max = maxHeight).semantics { if (title != null) paneTitle = title },
+                shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = 12.dp, tonalElevation = 0.dp,
+            ) {
+                Box {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalSheetPanel provides true) {
+                        Column(Modifier.padding(vertical = 16.dp), content = content)
+                    }
+                    IconButton(onDismiss, Modifier.align(Alignment.TopEnd).size(48.dp).testTag("sheet.close")) { Icon(AppIcons.close, "Close") }
+                }
+            }
+        }
+    }
+}

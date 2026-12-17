@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.CompositionLocalProvider
+import com.greenaltambe.vela.ui.components.trackSheetAnchor
 import com.greenaltambe.vela.ui.components.MenuAction
 import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
@@ -422,6 +423,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             // When the focused control goes away (the player's buttons fade out after a click) nothing holds focus and the keys would stop: the page takes it back.
             .onFocusChanged { rootFocused = it.hasFocus; pageFocused = it.isFocused }
             .focusRequester(focus)
+            .trackSheetAnchor()
             .focusable()
             // On the video page the keys are taken before a focused button can use them (Space would press the button the mouse last clicked). Elsewhere onKeyEvent
             // (not preview): a focused text field takes its own keys first, so typing never triggers a shortcut.

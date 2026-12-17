@@ -4,6 +4,10 @@ package com.greenaltambe.vela.ui
 
 import androidx.compose.ui.test.*
 import com.greenaltambe.vela.ui.nav.Route
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import com.greenaltambe.vela.ui.platform.LocalWindowControls
+import com.greenaltambe.vela.ui.platform.WindowControls
 import org.junit.Test
 import kotlin.test.assertTrue
 
@@ -35,5 +39,23 @@ class SheetLayoutUiTest {
         open()
         onNodeWithTag(sheet).assertExists()
         onNodeWithTag("sheet.close").assertDoesNotExist()
+    }
+
+    private class Win : WindowControls { override val isFullscreen = false; override fun toggleFullscreen() {} }
+
+    /** On desktop (a window with controls) the menu opens as a card next to the button that was clicked, not at the screen edge. */
+    @Test fun desktopMenuOpensNextToTheClick() = runDesktopComposeUiTest(1280, 720) {
+        val f = buildFixture(withDownloads = false)
+        f.navigator.selectTab(Route.Settings); f.navigator.push(Route.SettingsPage("playback"))
+        setContent { CompositionLocalProvider(LocalWindowControls provides Win()) { AppUnderTest(f) } }; waitForIdle()
+        onNodeWithTag("settings.pageList").performScrollToNode(hasTestTag("setting.playback.maxQualityWifi"))
+        val row = onNodeWithTag("setting.playback.maxQualityWifi")
+        val r = row.getUnclippedBoundsInRoot()
+        row.performMouseInput { click(Offset(40f, 10f)) }; waitForIdle()
+        val b = onNodeWithTag(sheet).getUnclippedBoundsInRoot()
+        assertTrue((b.right.value - b.left.value) <= 361f, "card width")
+        assertTrue((b.bottom.value - b.top.value) < 700f, "card is not full height: ${b.top} ${b.bottom}")
+        assertTrue(kotlin.math.abs(b.left.value - r.left.value) < 400f, "card ${b.left} near the click ${r.left}")
+        onNodeWithTag("sheet.close").assertExists()
     }
 }

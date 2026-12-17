@@ -413,7 +413,7 @@ fun PlayerView(
     // they move to the top bar, so the bottom holds only the time, the chapter and the seek bar, well away from the play buttons.
     val captionsButton: @Composable () -> Unit = {
                         if (captions.isEmpty()) ControlButton({}, enabled = false, modifier = Modifier.testTag("player.captions")) { Icon(AppIcons.captions, "No captions for this video", tint = onMedia.copy(alpha = 0.4f)) }
-                        else ControlButton({ touch(); session.toggleCaptions() }, haptic = if (activeCaption != null) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON, onLongClick = { touch(); menu = Menu.CAPTIONS }, modifier = Modifier.testTag("player.captions")) {
+                        else ControlButton({ touch(); session.toggleCaptions() }, haptic = if (activeCaption != null) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON, onLongClick = { touch(); menu = Menu.CAPTIONS }, onSecondaryClick = { touch(); menu = Menu.CAPTIONS }, modifier = Modifier.testTag("player.captions")) {
                             SwapIcon(AppIcons.captions, if (activeCaption != null) "Captions on" else "Captions off", if (activeCaption != null) ExtraColors.activeOnMedia else onMedia)
                         }
     }
@@ -566,7 +566,7 @@ fun PlayerView(
     val backMenu: (() -> Unit)? = menuFrom?.let { from -> { menu = from; menuFrom = null } }
     when (menu) {
         Menu.CAST -> host.cast?.let { CastSheet(it, session, dismissMenu) }
-        Menu.CAPTIONS -> PlayerMenuSheet("Captions", dismissMenu, subtitle = activeCaption?.label ?: "Off") {
+        Menu.CAPTIONS -> PlayerMenuSheet("Captions", dismissMenu, onBack = backMenu, subtitle = activeCaption?.label ?: "Off") {
             PlayerMenuRow("Off", selected = activeCaption == null, onClick = { session.selectCaption(null); menu = null }, index = 0)
             captions.forEachIndexed { i, c -> PlayerMenuRow(c.label, selected = activeCaption == c, onClick = { session.selectCaption(c); menu = null }, index = i + 1) }
             if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = captions.size + 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
@@ -583,6 +583,7 @@ fun PlayerView(
             PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = (st?.heights?.size ?: 0) + 1, leading = AppIcons.info)
         }
         Menu.SETTINGS -> PlayerMenuSheet("Settings", dismissMenu) {
+            if (captions.isNotEmpty()) PlayerMenuRow("Captions", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTIONS }, index = 0, leading = AppIcons.captions, supporting = activeCaption?.label ?: "Off", modifier = Modifier.testTag("player.settings.captions"))
             PlayerMenuRow("Quality", selected = false, onClick = { menuFrom = menu; menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, supporting = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto")
             PlayerMenuRow("Playback speed", selected = false, onClick = { menuFrom = menu; menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, supporting = formatSpeed(player.speed))
             if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")

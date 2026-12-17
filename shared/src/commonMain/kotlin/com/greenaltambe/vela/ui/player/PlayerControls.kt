@@ -56,6 +56,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -127,9 +131,20 @@ fun PlayerIconButton(
     background: Color = Color.Transparent,
     /** A press-and-hold action (a second, heavier gesture; the buzz is stronger when it fires). */
     onLongClick: (() -> Unit)? = null,
+    /** A right click with a mouse (desktop): the same second action as [onLongClick], without having to hold the button. */
+    onSecondaryClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
+    val latestSecondary by androidx.compose.runtime.rememberUpdatedState(onSecondaryClick)
+    val secondary = if (onSecondaryClick == null) Modifier else Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; latestSecondary?.invoke() }
+            }
+        }
+    }
     val pressed by source.collectIsPressedAsState()
     val haptics = rememberPlayerHaptics()
     // ONE implementation for every round player button: Material 3 Expressive's own icon button (it morphs from a circle to a rounded square while
@@ -149,12 +164,12 @@ fun PlayerIconButton(
     val click: () -> Unit = { if (longFired.value) { longFired.value = false } else { onClick() } }
     val body: @Composable () -> Unit = { Box(Modifier.graphicsLayer { translationX = if (pressed) pressShift.toPx() else 0f }, contentAlignment = Alignment.Center) { content() } }
     if (background != Color.Transparent) androidx.compose.material3.FilledIconButton(
-        onClick = click, modifier = modifier.size(size), enabled = enabled, interactionSource = source,
+        onClick = click, modifier = modifier.size(size).then(secondary), enabled = enabled, interactionSource = source,
         shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = background, contentColor = ExtraColors.onMedia, disabledContainerColor = background.copy(alpha = 0.12f)),
         content = body,
     ) else androidx.compose.material3.IconButton(
-        onClick = click, modifier = modifier.size(size), enabled = enabled, interactionSource = source,
+        onClick = click, modifier = modifier.size(size).then(secondary), enabled = enabled, interactionSource = source,
         shapes = androidx.compose.material3.IconButtonDefaults.shapes(), content = body,
     )
 }
@@ -398,8 +413,9 @@ fun ControlButton(
     haptic: HapticKind = HapticKind.CLICK,
     pressShift: Dp = 0.dp,
     onLongClick: (() -> Unit)? = null,
+    onSecondaryClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
-) = PlayerIconButton(onClick, modifier, enabled, size, haptic, pressShift, background = ExtraColors.mediaScrim.copy(alpha = 0.30f), onLongClick = onLongClick, content = content)
+) = PlayerIconButton(onClick, modifier, enabled, size, haptic, pressShift, background = ExtraColors.mediaScrim.copy(alpha = 0.30f), onLongClick = onLongClick, onSecondaryClick = onSecondaryClick, content = content)
 
 /** A small caption between groups of rows in a menu sheet ("Send", "Copy"). */
 @Composable

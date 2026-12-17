@@ -3,6 +3,8 @@
 ## 1. Summary
 Every sheet goes through `VelaSheet`. In a window wider than tall (phone in landscape or fullscreen, any desktop window) it is now a side panel on the end edge: full height, 320-400 dp wide, video still visible on the left, with a Close button. In a taller window it is the same bottom sheet as before. Player submenus (Quality, Speed, Caption style, Audio, Boost, Sleep timer; Shorts Captions/Style/Speed) show a Back arrow in the panel to return to the menu they came from. Fixed 320/420 dp list caps now follow the window height.
 
+**Follow-up (desktop):** the full-height side panel put the menu far from the mouse. On desktop (a window that provides `WindowControls`) a sheet is now a 360 dp card (up to 80% of the window height) that opens next to where the pointer last pressed: above the click when it was in the lower half, below it otherwise, kept inside the window. The side panel stays for the phone in landscape. Esc, a click outside, or Close dismiss the card. Files: `VelaSheet.kt` (`AnchoredCard`, `SheetAnchor`, `trackSheetAnchor`), `AppShell.kt` (tracks presses), `SheetLayoutUiTest.kt` (new desktop test). A menu opened with the keyboard alone opens at the last click, or centred if there was none.
+
 ## 2. Verification
 | check | result | verified-by-running vs compile-only |
 |---|---|---|
@@ -10,6 +12,8 @@ Every sheet goes through `VelaSheet`. In a window wider than tall (phone in land
 | New `SheetLayoutUiTest`: 1280x720 gives a 320-400 dp panel on the right edge, full height, Close dismisses; 400x1200 keeps the bottom sheet with no Close | pass | verified-by-running (desktop) |
 | Existing sheet/menu UI tests (Share, Settings items, Shortcuts, Local/YouTube feeds, Groups, Minimise morph, Comment links, Player polish/failure, Swipe levels, Account actions) | pass | verified-by-running (desktop) |
 | Debug APK installed on the phone | installed, not opened | compile-only for behaviour |
+| Desktop card next to the click (`desktopMenuOpensNextToTheClick`); all `*UiTest` classes | pass | verified-by-running (desktop) |
+| Where the card lands relative to the real button, with the real player | not seen | not verified |
 | Panel on a real phone in fullscreen (system bars, cutout, IME) | not seen | not verified |
 | Screen reader, 200% font, keyboard Tab/Up/Down order | not tested | not verified |
 
