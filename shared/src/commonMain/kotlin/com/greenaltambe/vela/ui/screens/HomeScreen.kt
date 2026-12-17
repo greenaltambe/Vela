@@ -588,6 +588,7 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
                     onRemoved()
                     toasts.show("Removed from history") { undo(); onRemoved() }
                 },
+                onMarkedWatched = onRemoved,
             )
         },
     )

@@ -135,8 +135,9 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
     }
 
     /** How far through each recently watched video the viewer got, 0..1 (the latest watch of each). */
-    fun progress(limit: Long = 500): Map<String, Float> = buildMap {
-        for (r in recent(limit)) if (r.durationMs > 0 && r.videoId !in this) put(r.videoId, (r.positionMs.toFloat() / r.durationMs).coerceIn(0f, 1f))
+    fun progress(): Map<String, Float> = buildMap {
+        // Per video, not per row: a video watched in many sessions has many rows, and a row limit would push older videos out of the map.
+        for (it in q.latestPerVideo(accountId).executeAsList()) if (it.durationMs > 0) put(it.videoId, (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f))
     }
 
     /**

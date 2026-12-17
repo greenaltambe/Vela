@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 /** The "⋮" on a video row: Watch later and the user's playlists in a bottom sheet. */
 @Composable
-fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null) {
+fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null, onMarkedWatched: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf(false) }
     if (download) DownloadDialog(services, listOf(video), onDismiss = { download = false })
@@ -77,6 +77,7 @@ fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = M
                 onHideChannel = onHideChannel,
                 onRemoveFromContinue = onRemoveFromContinue,
                 onRemoveFromHistory = onRemoveFromHistory,
+                onMarkedWatched = onMarkedWatched,
             )
         }
     }
@@ -97,6 +98,8 @@ fun VideoMenuSheet(
     onRemoveFromContinue: (() -> Unit)? = null,
     /** Continue watching only: delete every watch of this video from this device's history. */
     onRemoveFromHistory: (() -> Unit)? = null,
+    /** Called after "Mark as watched" and after its Undo, for a list that shows what the history holds (Continue watching). */
+    onMarkedWatched: (() -> Unit)? = null,
 ) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -202,7 +205,7 @@ fun VideoMenuSheet(
                 )
                 // A lasting note in the history (and maybe the account): never taken while incognito.
                 if (!services.isPrivate) VideoMenuSheetItem(
-                    icon = AppIcons.check, title = "Mark as watched", onClick = { onDismiss(); markAsWatched(services, video, toasts) }, modifier = Modifier.testTag("video.menu.markWatched"),
+                    icon = AppIcons.check, title = "Mark as watched", onClick = { onDismiss(); markAsWatched(services, video, toasts, onChanged = onMarkedWatched) }, modifier = Modifier.testTag("video.menu.markWatched"),
                 )
                 val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
                 if (incognito != null && !services.isPrivate) VideoMenuSheetItem(
@@ -337,11 +340,12 @@ const val MARK_WATCHED_UNDO_MS = 6_000L
  * "Mark as watched": a watch played to the end goes into this device's history at once (Undo takes it out). Signed in, the account is told too, but only
  * once the Undo has had its time, because a YouTube history entry cannot be taken back from here. A failure there is shown; the local mark stays.
  */
-internal fun markAsWatched(services: AppServices, video: VideoSummary, toasts: com.greenaltambe.vela.ui.look.UndoToasts, undoWindowMs: Long = MARK_WATCHED_UNDO_MS) {
+internal fun markAsWatched(services: AppServices, video: VideoSummary, toasts: com.greenaltambe.vela.ui.look.UndoToasts, undoWindowMs: Long = MARK_WATCHED_UNDO_MS, onChanged: (() -> Unit)? = null) {
     val undoLocal = services.history.markWatched(video.id, video.channelId, video.title, (video.durationSeconds ?: 0L) * 1000, services.clock.now())
     val actions = services.actions?.takeIf { services.accounts.active.value.isSignedIn }
     val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
-    toasts.show(if (actions != null) "Marked as watched, also on YouTube" else "Marked as watched") { undone.value = true; undoLocal() }
+    onChanged?.invoke()
+    toasts.show(if (actions != null) "Marked as watched, also on YouTube" else "Marked as watched") { undone.value = true; undoLocal(); onChanged?.invoke() }
     if (actions == null) return
     markWatchedScope.launch {
         kotlinx.coroutines.delay(undoWindowMs)
