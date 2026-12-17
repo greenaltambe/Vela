@@ -133,7 +133,8 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
                 visible, Modifier.align(Alignment.CenterEnd),
                 enter = if (motion.reduced) fadeIn() else slideInHorizontally { it } + fadeIn(),
             ) {
-                val panelShape = MaterialTheme.shapes.extraLarge.copy(topEnd = ZeroCornerSize, bottomEnd = ZeroCornerSize)
+                // A fixed radius (the theme's extra-large corner can be much bigger and cut into the title); content keeps that much room above and below.
+                val panelShape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
                 Box(
                     modifier.width(panelWidth).fillMaxHeight()
                         .clip(panelShape)
@@ -145,7 +146,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
                 ) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSheetPanel provides true) {
                         // The rounded start corners clip what is drawn there, so the content keeps a corner's radius of room above and below.
-                        Column(Modifier.fillMaxSize().padding(vertical = 16.dp), content = content)
+                        Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 28.dp), content = content)
                     }
                     IconButton(onDismiss, Modifier.align(Alignment.TopEnd).size(48.dp).testTag("sheet.close")) { Icon(AppIcons.close, "Close") }
                 }
@@ -186,12 +187,12 @@ private fun AnchoredCard(onDismiss: () -> Unit, modifier: Modifier, title: Strin
         AnimatedVisibility(visible, enter = if (motion.reduced) fadeIn() else fadeIn() + scaleIn(initialScale = 0.96f)) {
             androidx.compose.material3.Surface(
                 modifier.width(360.dp).heightIn(max = maxHeight).semantics { if (title != null) paneTitle = title },
-                shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface,
                 shadowElevation = 12.dp, tonalElevation = 0.dp,
             ) {
                 Box {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSheetPanel provides true) {
-                        Column(Modifier.padding(vertical = 16.dp), content = content)
+                        Column(Modifier.padding(vertical = 24.dp), content = content)
                     }
                     IconButton(onDismiss, Modifier.align(Alignment.TopEnd).size(48.dp).testTag("sheet.close")) { Icon(AppIcons.close, "Close") }
                 }

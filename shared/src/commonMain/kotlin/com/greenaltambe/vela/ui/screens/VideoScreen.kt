@@ -14,6 +14,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.requiredWidth
@@ -39,6 +40,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -363,10 +367,58 @@ fun VideoScreen(
     }
     // The cross beside the back arrow: leave fullscreen if in it, stop the video and close the page, with an Undo (the same as Ctrl+X).
     val closeVideo: () -> Unit = {
-        if (window?.isFullscreen == true) window.toggleFullscreen()
+        // The screen is not turned: closing from landscape fullscreen stays in landscape.
+        if (window?.isFullscreen == true) window.exitFullscreenKeepOrientation()
         navigator.playerSheetState?.dismiss { closed -> actionToasts.show("Player closed") { navigator.playerSheetState?.reopen(closed) } }
     }
     PlatformBackHandler(enabled = fullscreenNow) { leaveFullscreen() }
+
+    // The page reads the player state rounded to 2 s: the seek bar and the time have their own live reads, and the rest of this big page
+    // (lists, cards, panels) is not rebuilt twice a second while a video plays.
+    val playerRaw = host?.controllerState?.collectAsState()
+    val player by remember(playerRaw) { androidx.compose.runtime.derivedStateOf { playerRaw?.value?.let { it.copy(positionMs = it.positionMs / 2000 * 2000) } } }
+    val position = player?.positionMs ?: 0
+    // The comments sit in the room under the picture (never over it); the same panel serves the phone layout and the wide one.
+    PlatformBackHandler(enabled = commentsOpen) { commentsOpen = false }
+    val commentsPanel: @Composable (Modifier) -> Unit = { m ->
+        androidx.compose.animation.AnimatedVisibility(commentsOpen, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+            CommentsPanel(
+                comments, commentsState, hasMore = commentsNext != null, loadingMore = commentsLoading, totalCount = commentTotal,
+                canSort = services.extractor.capabilities.supportsCommentSort && offline == null, sort = appliedSort, onSort = { sortNote = null; sort = it }, sortNote = sortNote, loadMoreFailed = moreCommentsFailed,
+                replies = replies, creatorName = info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName, creatorAvatarUrl = video.channelAvatarUrl ?: info?.channelAvatarUrl,
+                onSeek = { seconds -> host?.session?.seekTo(seconds * 1000) },
+                onLoadMore = { loadComments(more = true) }, onDismiss = { commentsOpen = false }, modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    // The description sits in the room under the picture too (never over it), like the comments.
+    PlatformBackHandler(enabled = descriptionOpen) { descriptionOpen = false }
+    // With related videos hidden and nothing queued, a wide window's right column would stand empty: the description rests there (owner's
+    // choice), and comments or chapters opened over it go back to it when closed.
+    val twoColumnNow = LocalWindowWidthDp.current >= 1000f
+    val descriptionResting = twoColumnNow && hideRelated && navigator.queue.isEmpty()
+    val descriptionShown = descriptionOpen || (descriptionResting && !commentsOpen && !chaptersOpen)
+    val descriptionPanel: @Composable (Modifier) -> Unit = { m ->
+        androidx.compose.animation.AnimatedVisibility(descriptionShown, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+            val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
+            DescriptionPanel(
+                title = shownTitle, info = info,
+                viewCount = info?.viewCount ?: video.viewCount, likeCount = info?.likeCount, uploadedAt = info?.uploadDate ?: video.uploadedAt,
+                channelName = info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName,
+                channelAvatarUrl = video.channelAvatarUrl ?: info?.channelAvatarUrl,
+                chapters = chapters, captions = captionTracks, positionMs = position,
+                onSeek = { ms: Long -> host?.session?.seekTo(ms) },
+                onOpenChapters = { chaptersOpen = true; commentsOpen = false; descriptionOpen = false },
+                onOpenChannel = { navigator.push(Route.Channel((info?.channelId?.takeIf { it.isNotBlank() } ?: video.channelId), info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName)) },
+                onSearchTag = { tag: String -> navigator.push(Route.Search(tag)) },
+                onDismiss = { descriptionOpen = false },
+                modifier = Modifier.fillMaxSize(),
+                onOpenLink = navigator::openYoutubeLink,
+                closable = !descriptionResting,
+            )
+        }
+    }
 
     if (host != null && (fullscreenNow || inPip)) {
         // Swipe down on the picture brings the video back to portrait: it follows the finger, then either leaves or springs back.
@@ -376,8 +428,15 @@ fun VideoScreen(
         val gestureLock = com.greenaltambe.vela.ui.components.LocalPlayerGestureLock.current
         var swipeRoot by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         val bandPx = with(density) { com.greenaltambe.vela.ui.components.PlayerGestureLock.BAND_DP.dp.toPx() }
+        // Title or comments button: the description or the comments open in a panel on the right and the picture shrinks beside it (as in YouTube).
+        val sidePanel = descriptionOpen || commentsOpen
+        val sideWidth = (LocalWindowWidthDp.current * 0.38f).coerceIn(320f, 400f).dp
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+        Box(Modifier.weight(1f).fillMaxHeight()) {
         PlayerView(
             host, video, chapters, markers, storyboard = info?.storyboard,
+            onTitleClick = if (inPip) null else ({ descriptionOpen = !descriptionOpen; commentsOpen = false; chaptersOpen = false }),
+            onOpenComments = if (inPip || hideComments) null else ({ commentsOpen = !commentsOpen; descriptionOpen = false; chaptersOpen = false }),
             seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
             captionStyle = captionStyle, onCaptionStyleChange = { captionStyle = it; it.write(services.settings) },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
@@ -396,14 +455,39 @@ fun VideoScreen(
             fullscreen = true, controlsEnabled = !inPip, onBack = if (inPip) null else minimiseVideo,
             onClose = if (inPip) null else closeVideo,
         )
+        }
+        // A horizontal swipe on the panel closes it. The panel shrinks with the finger and the picture grows into the room it leaves; past a short distance it
+        // finishes closing, otherwise it springs back.
+        var panelDx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val panelDismissAt = with(density) { 72.dp.toPx() }
+        val panelFullPx = with(density) { sideWidth.toPx() }
+        if (sidePanel && !inPip) Box(
+            Modifier.width((sideWidth - with(density) { kotlin.math.abs(panelDx).toDp() }).coerceAtLeast(0.dp)).fillMaxHeight().clipToBounds()
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (kotlin.math.abs(panelDx) > panelDismissAt) scope.launch {
+                                androidx.compose.animation.core.animate(panelDx, if (panelDx > 0) panelFullPx else -panelFullPx) { x, _ -> panelDx = x }
+                                commentsOpen = false; descriptionOpen = false; panelDx = 0f
+                            } else scope.launch { androidx.compose.animation.core.animate(panelDx, 0f) { x, _ -> panelDx = x } }
+                        },
+                        onDragCancel = { panelDx = 0f },
+                    ) { _, d -> panelDx = (panelDx + d).coerceIn(-panelFullPx, panelFullPx) }
+                },
+        ) {
+            // The content keeps its full width and is cut off at the right as the panel narrows, so it slides away instead of being squeezed.
+            Box(Modifier.fillMaxHeight().wrapContentWidth(Alignment.Start, unbounded = true)) {
+                Box(
+                    Modifier.width(sideWidth).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Bottom + androidx.compose.foundation.layout.WindowInsetsSides.End))
+                        .testTag("video.sidePanel"),
+                ) { if (commentsOpen) commentsPanel(Modifier.fillMaxSize()) else descriptionPanel(Modifier.fillMaxSize()) }
+            }
+        }
+        }
         return
     }
 
-    // The page reads the player state rounded to 2 s: the seek bar and the time have their own live reads, and the rest of this big page
-    // (lists, cards, panels) is not rebuilt twice a second while a video plays.
-    val playerRaw = host?.controllerState?.collectAsState()
-    val player by remember(playerRaw) { androidx.compose.runtime.derivedStateOf { playerRaw?.value?.let { it.copy(positionMs = it.positionMs / 2000 * 2000) } } }
-    val position = player?.positionMs ?: 0
     val current = currentChapter(chapters, position)
     // An ended stream is recognised by its chat, not by NewPipe's stream type (measured: a real stream replay came back as a normal video).
     // One anonymous request per long non-live video page; live streams show the panel at once.
@@ -666,20 +750,6 @@ fun VideoScreen(
         }
     }
 
-    // The comments sit in the room under the picture (never over it); the same panel serves the phone layout and the wide one.
-    PlatformBackHandler(enabled = commentsOpen) { commentsOpen = false }
-    val commentsPanel: @Composable (Modifier) -> Unit = { m ->
-        androidx.compose.animation.AnimatedVisibility(commentsOpen, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
-            CommentsPanel(
-                comments, commentsState, hasMore = commentsNext != null, loadingMore = commentsLoading, totalCount = commentTotal,
-                canSort = services.extractor.capabilities.supportsCommentSort && offline == null, sort = appliedSort, onSort = { sortNote = null; sort = it }, sortNote = sortNote, loadMoreFailed = moreCommentsFailed,
-                replies = replies, creatorName = info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName, creatorAvatarUrl = video.channelAvatarUrl ?: info?.channelAvatarUrl,
-                onSeek = { seconds -> host?.session?.seekTo(seconds * 1000) },
-                onLoadMore = { loadComments(more = true) }, onDismiss = { commentsOpen = false }, modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
-
     PlatformBackHandler(enabled = chaptersOpen) { chaptersOpen = false }
     val chaptersPanel: @Composable (Modifier) -> Unit = { m ->
         androidx.compose.animation.AnimatedVisibility(chaptersOpen, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
@@ -706,34 +776,6 @@ fun VideoScreen(
         videoId = video.id, title = shownTitle, positionMs = host?.controllerState?.value?.positionMs ?: position,
         onDone = { message -> actionError = null; if (message != null) actionNote = message; shareOpen = false }, onDismiss = { shareOpen = false },
     )
-    // The description sits in the room under the picture too (never over it), like the comments.
-    PlatformBackHandler(enabled = descriptionOpen) { descriptionOpen = false }
-    // With related videos hidden and nothing queued, a wide window's right column would stand empty: the description rests there (owner's
-    // choice), and comments or chapters opened over it go back to it when closed.
-    val twoColumnNow = LocalWindowWidthDp.current >= 1000f
-    val descriptionResting = twoColumnNow && hideRelated && navigator.queue.isEmpty()
-    val descriptionShown = descriptionOpen || (descriptionResting && !commentsOpen && !chaptersOpen)
-    val descriptionPanel: @Composable (Modifier) -> Unit = { m ->
-        androidx.compose.animation.AnimatedVisibility(descriptionShown, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
-            val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
-            DescriptionPanel(
-                title = shownTitle, info = info,
-                viewCount = info?.viewCount ?: video.viewCount, likeCount = info?.likeCount, uploadedAt = info?.uploadDate ?: video.uploadedAt,
-                channelName = info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName,
-                channelAvatarUrl = video.channelAvatarUrl ?: info?.channelAvatarUrl,
-                chapters = chapters, captions = captionTracks, positionMs = position,
-                onSeek = { ms: Long -> host?.session?.seekTo(ms) },
-                onOpenChapters = { chaptersOpen = true; commentsOpen = false; descriptionOpen = false },
-                onOpenChannel = { navigator.push(Route.Channel((info?.channelId?.takeIf { it.isNotBlank() } ?: video.channelId), info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName)) },
-                onSearchTag = { tag: String -> navigator.push(Route.Search(tag)) },
-                onDismiss = { descriptionOpen = false },
-                modifier = Modifier.fillMaxSize(),
-                onOpenLink = navigator::openYoutubeLink,
-                closable = !descriptionResting,
-            )
-        }
-    }
-
     val gap = Arrangement.spacedBy(Spacing.sm)
     // Two columns (related videos beside the player) only in a really wide window; narrower ones, desktop windows included, stack like the phone.
     val twoColumn = LocalWindowWidthDp.current >= 1000f

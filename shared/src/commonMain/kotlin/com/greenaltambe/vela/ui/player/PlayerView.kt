@@ -118,6 +118,10 @@ fun PlayerView(
     onBack: (() -> Unit)? = null,
     /** Closes the video (stops it and leaves the page); shown as a cross beside the back arrow where the player is wide (desktop, fullscreen). Null: no cross. */
     onClose: (() -> Unit)? = null,
+    /** Fullscreen: tapping the title opens the description beside the picture. Null: the title is plain text. */
+    onTitleClick: (() -> Unit)? = null,
+    /** Fullscreen: a button in the bottom row that opens the comments beside the picture. Null: no button. */
+    onOpenComments: (() -> Unit)? = null,
     /** Ends the active account's pause (the caller owns the governor); null when there is nothing to end. PlayerView asks first, then retries. */
     tryAccountNow: (() -> Unit)? = null,
     /** Incognito only: a video that would not play can be opened outside it. Never done without a tap. */
@@ -434,6 +438,7 @@ fun PlayerView(
                             trackColor = onMedia.copy(alpha = 0.3f), style = com.greenaltambe.vela.core.settings.ProgressStyle.BOLD_DOT, lockGestures = false,
                         )
                         if (spaced) Box(Modifier.weight(1f))
+                        if (fullscreen && onOpenComments != null) ControlButton({ touch(); onOpenComments() }, modifier = Modifier.testTag("player.comments")) { Icon(AppIcons.comment, "Comments", tint = onMedia) }
                         captionsButton()
                         castButton()
                         // Only videos with more than one soundtrack (languages, dubs) offer a choice.
@@ -455,7 +460,13 @@ fun PlayerView(
                     if (onClose != null && !compact) ControlButton({ touch(); onClose() }, modifier = Modifier.testTag("player.close")) {
                         Icon(AppIcons.close, "Close video", tint = onMedia)
                     }
-                    if (fullscreen && !compact) Column(Modifier.weight(1f).padding(horizontal = Spacing.sm).testTag("player.fullscreen-title")) {
+                    if (fullscreen && !compact) Column(
+                        Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                            .then(if (onTitleClick != null) Modifier.clickable(onClickLabel = "Open description", role = androidx.compose.ui.semantics.Role.Button) { touch(); onTitleClick() } else Modifier)
+                            // The padding is inside the clip: the rounded corners of the tap area never cut into the text.
+                            .padding(horizontal = Spacing.md, vertical = Spacing.xs)
+                            .testTag("player.fullscreen-title"),
+                    ) {
                         Text(video.title, color = onMedia, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         if (video.channelName.isNotBlank()) Text(video.channelName, color = onMedia.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
