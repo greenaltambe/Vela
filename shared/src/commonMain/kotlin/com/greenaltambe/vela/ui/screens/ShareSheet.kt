@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,17 +58,14 @@ fun ShareSheet(videoId: String, title: String, positionMs: Long, onDone: (String
     val shown = if (withTime && atTime) timed else link
     PlayerMenuSheet("Share", onDismiss, subtitle = title) {
         // Large square tiles: what you can do with the address. Share only where the system has a share sheet.
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            maxItemsInEachRow = 3,
-        ) {
-            if (share != null) ShareTile(AppIcons.share, "Share", Modifier.testTag("video.share.send")) { share(title, shown); onDone(null) }
-            ShareTile(AppIcons.link, "Copy link", Modifier.testTag("video.share.copy")) { copy(shown) }
-            ShareTile(AppIcons.explore, "Browser", Modifier.testTag("video.share.browser")) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (share != null) ShareTile(AppIcons.share, "Share", Modifier.weight(1f).testTag("video.share.send")) { share(title, shown); onDone(null) }
+            ShareTile(AppIcons.link, "Copy link", Modifier.weight(1f).testTag("video.share.copy")) { copy(shown) }
+            ShareTile(AppIcons.explore, "Browser", Modifier.weight(1f).testTag("video.share.browser")) {
                 runCatching { uri.openUri("https://www.youtube.com/watch?v=$videoId" + if (withTime && atTime) "&t=${seconds}s" else "") }; onDone(null)
             }
         }
-        Text(shown, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).testTag("video.share.link"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(shown, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs).testTag("video.share.link"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (atTime) Row(
             Modifier.padding(horizontal = Spacing.gutter).fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = Spacing.md, vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -83,10 +81,11 @@ fun ShareSheet(videoId: String, title: String, positionMs: Long, onDone: (String
 @Composable
 private fun ShareTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier.width(104.dp).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClick).padding(vertical = Spacing.md),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        modifier.heightIn(min = 72.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(vertical = Spacing.sm),
+        // centred vertically so a tile stays 72 dp tall however short its label is
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically),
     ) {
-        Icon(icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
     }
 }

@@ -92,7 +92,7 @@ internal fun ShortsMenus(
             PlayerMenuRow("Caption style", false, { onMenu(ShortsMenu.CAPTION_STYLE) }, tracks.size + 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
         }
         ShortsMenu.CAPTION_STYLE -> PlayerMenuSheet("Caption style", close, onBack = { onMenu(ShortsMenu.CAPTIONS) }) { CaptionStyleContent(captionStyle, onCaptionStyle) }
-        ShortsMenu.SPEED -> PlayerMenuSheet("Playback speed", close, onBack = { onMenu(ShortsMenu.OPTIONS) }) { SpeedMenuContent(speed) { session.setSpeed(it) } }
+        ShortsMenu.SPEED -> PlayerMenuSheet("Playback speed", close, onBack = { onMenu(ShortsMenu.OPTIONS) }, subtitle = com.greenaltambe.vela.ui.player.formatSpeed(speed)) { SpeedMenuContent(speed) { session.setSpeed(it) } }
         ShortsMenu.SAVE -> SaveSheet(services, video, onMessage = { note, error -> (note ?: error)?.let(onNote) }, onChanged = {}, onDismiss = { onMenu(ShortsMenu.OPTIONS) })
     }
 }

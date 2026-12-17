@@ -47,6 +47,8 @@ fun SaveSheet(services: AppServices, video: VideoSummary, onMessage: (note: Stri
 
     PlayerMenuSheet("Save to", onDismiss, subtitle = video.title) {
         // One row per playlist (Watch later included): a check marks the ones that hold the video, a tap adds or takes it out, and a synced one says so.
+        // Making a new playlist is the first row, so it is in reach however long the list is.
+        PlayerMenuRow("New playlist", selected = false, onClick = { creating = true }, index = 0, leading = AppIcons.add, modifier = Modifier.testTag("video.save.new"))
         if (lists.isEmpty()) Text("No playlists yet.", Modifier.padding(horizontal = Spacing.gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         lists.forEachIndexed { i, list ->
             val has = remember(revision, serviceRevision, list.id) { services.playlists.contains(list.id, video.id) }
@@ -57,10 +59,6 @@ fun SaveSheet(services: AppServices, video: VideoSummary, onMessage: (note: Stri
                 modifier = Modifier.testTag(if (list.isWatchLater) "video.saveWatchLater" else "video.save.row"),
             )
         }
-        androidx.compose.material3.FilledTonalButton(
-            onClick = { creating = true }, shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-            modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).testTag("video.save.new"),
-        ) { Text("New playlist", maxLines = 1) }
     }
 }
 

@@ -116,65 +116,37 @@ fun VideoMenuSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = Spacing.md)
+                .padding(bottom = Spacing.sm)
         ) {
-            // Header with thumbnail, title, and channel
+            // Header: a small thumbnail, the title on one line and the channel under it.
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 val thumbUrl = video.thumbnailUrl ?: "https://i.ytimg.com/vi/${video.id}/mqdefault.jpg"
                 coil3.compose.AsyncImage(
-                    model = thumbUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .width(72.dp)
-                        .aspectRatio(16f / 9f)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    model = thumbUrl, contentDescription = null,
+                    modifier = Modifier.width(64.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = video.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (video.channelName.isNotBlank()) {
-                        Text(
-                            text = video.channelName,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                Column(Modifier.weight(1f)) {
+                    Text(video.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                    if (video.channelName.isNotBlank()) Text(video.channelName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = Spacing.sm),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-            )
+            androidx.compose.foundation.layout.Spacer(Modifier.size(Spacing.xs))
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                // Queue: play it right after this one, or at the end. With nothing playing, either starts it.
-                if (navigator != null) {
-                    VideoMenuSheetItem(
-                        icon = AppIcons.skipNext, title = "Play next", modifier = Modifier.testTag("video.menu.playNext"),
-                        onClick = {
+                // The four everyday actions as one row of tiles (one tap each, ~72 dp in all); the rest follow as compact rows.
+                Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    // Queue: play it right after this one, or at the end. With nothing playing, either starts it.
+                    if (navigator != null) {
+                        MenuTile(AppIcons.skipNext, "Play next", Modifier.weight(1f).testTag("video.menu.playNext")) {
                             onDismiss()
                             val before = navigator.queue
                             when (navigator.playNextUp(video)) {
@@ -182,11 +154,8 @@ fun VideoMenuSheet(
                                 com.greenaltambe.vela.ui.nav.Navigator.QueueResult.ALREADY_PLAYING -> toasts.show("Already playing")
                                 com.greenaltambe.vela.ui.nav.Navigator.QueueResult.STARTED -> {}
                             }
-                        },
-                    )
-                    VideoMenuSheetItem(
-                        icon = AppIcons.playlist, title = "Add to queue", modifier = Modifier.testTag("video.menu.addToQueue"),
-                        onClick = {
+                        }
+                        MenuTile(AppIcons.playlist, "Queue", Modifier.weight(1f).testTag("video.menu.addToQueue")) {
                             onDismiss()
                             val before = navigator.queue
                             when (navigator.addToQueue(video)) {
@@ -194,8 +163,15 @@ fun VideoMenuSheet(
                                 com.greenaltambe.vela.ui.nav.Navigator.QueueResult.ALREADY_PLAYING -> toasts.show("Already playing")
                                 com.greenaltambe.vela.ui.nav.Navigator.QueueResult.STARTED -> {}
                             }
-                        },
-                    )
+                        }
+                    }
+                    if (services.downloads != null) MenuTile(if (isDownloaded) AppIcons.downloaded else AppIcons.download, if (isDownloaded) "Downloaded" else "Download", Modifier.weight(1f).testTag("video.menu.download")) { onDismiss(); onDownload() }
+                    MenuTile(AppIcons.share, if (share != null) "Share" else "Copy link", Modifier.weight(1f).testTag("video.menu.share")) {
+                        onDismiss()
+                        val link = "https://youtu.be/${video.id}"
+                        if (share != null) share(video.title, link)
+                        else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
+                    }
                 }
                 if (onRemoveFromContinue != null) VideoMenuSheetItem(
                     icon = AppIcons.close, title = "Remove from Continue watching", onClick = { onDismiss(); onRemoveFromContinue() }, modifier = Modifier.testTag("video.menu.removeContinue"),
@@ -225,30 +201,6 @@ fun VideoMenuSheet(
                         if (services.blocklist.blockChannel(video.channelId, video.channelName)) toasts.show("${video.channelName.ifBlank { "Channel" }} is blocked") { services.blocklist.unblockChannel(video.channelId) }
                     },
                 )
-                if (services.downloads != null) {
-                    VideoMenuSheetItem(
-                        icon = if (isDownloaded) AppIcons.downloaded else AppIcons.download,
-                        title = if (isDownloaded) "Downloaded" else "Download video",
-                        onClick = {
-                            onDismiss()
-                            onDownload()
-                        },
-                        modifier = Modifier.testTag("video.menu.download")
-                    )
-                }
-
-                VideoMenuSheetItem(
-                    icon = AppIcons.share,
-                    title = if (share != null) "Share" else "Copy link",
-                    onClick = {
-                        onDismiss()
-                        val link = "https://youtu.be/${video.id}"
-                        if (share != null) share(video.title, link)
-                        else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
-                    },
-                    modifier = Modifier.testTag("video.menu.share")
-                )
-
                 lists.forEach { list ->
                     val has = remember(revision, list.id) { services.playlists.contains(list.id, video.id) }
                     VideoMenuSheetItem(
@@ -266,6 +218,19 @@ fun VideoMenuSheet(
                 }
             }
         }
+    }
+}
+
+/** One everyday action of the video menu: the icon over its word in a tonal tile, 72 dp high. */
+@Composable
+private fun MenuTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.heightIn(min = 72.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(vertical = Spacing.sm, horizontal = Spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically),
+    ) {
+        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

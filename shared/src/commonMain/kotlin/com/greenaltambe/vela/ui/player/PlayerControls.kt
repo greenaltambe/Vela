@@ -22,6 +22,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -205,28 +209,33 @@ fun SwapIcon(icon: ImageVector, description: String?, tint: Color, modifier: Mod
 // Menus as modal bottom sheets
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-/** The shell every player menu (quality, speed, captions, audio, sleep timer) opens in: a modal bottom sheet with a title; the rows slide in one after another. */
+/**
+ * The shell every player menu (quality, speed, captions, audio, sleep timer, save, share) opens in. The header is one line: the title, and the current
+ * value or the video's name after it. Under a list the sheet scrolls; the sheet itself is as high as its content, never more than the window allows.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerMenuSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     com.greenaltambe.vela.ui.components.VelaSheet(onDismiss, modifier.testTag("player.menu.sheet"), title = title) {
         val panel = com.greenaltambe.vela.ui.components.LocalSheetPanel.current
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Spacing.sm)) {
             // In the side panel the Close button sits at the top end, so the title leaves room for it; a submenu gets a Back arrow to the menu it came from.
-            Row(Modifier.fillMaxWidth().padding(start = if (onBack != null && panel) Spacing.xs else Spacing.gutter, end = if (panel) 52.dp else Spacing.gutter).padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = if (onBack != null && panel) Spacing.xs else Spacing.gutter, end = if (panel) 52.dp else Spacing.gutter).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null && panel) androidx.compose.material3.IconButton(onBack, Modifier.size(48.dp).testTag("sheet.back")) { Icon(AppIcons.back, "Back") }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(title.colorEmoji(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (panel) Spacing.sm else 0.dp))
-                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                Text(title.colorEmoji(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                if (subtitle != null) Text(subtitle, Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else Box(Modifier.weight(1f))
             }
             content()
         }
     }
 }
 
-/** One row of a menu: slides and fades in by [index], tints and shows a check that pops when it is the chosen one, and gives a haptic on tap. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * One row of a menu, 48 dp high (56 with a line of supporting text): tints and shows a check when it is the chosen one, shows [value] at its end
+ * (read out with the label, "Quality, 720p"), and gives a haptic on tap. No entrance animation: a list beside or under the video should simply be there.
+ * [index] is kept for the callers' sake and is not used.
+ */
 @Composable
 fun PlayerMenuRow(
     label: String,
@@ -241,38 +250,30 @@ fun PlayerMenuRow(
     trailing: (@Composable () -> Unit)? = null,
     /** How many lines the supporting text may take (a switch row explains itself, so it gets room). */
     supportingLines: Int = 1,
+    /** The current value shown at the row's end (a menu row that opens a submenu: "720p"). */
+    value: String? = null,
 ) {
-    val motion = LocalMotion.current
     val haptics = rememberPlayerHaptics()
-    // In the side panel the rows are simply there: a list that sits beside the video should not animate every time it opens.
-    val inPanel = com.greenaltambe.vela.ui.components.LocalSheetPanel.current
-    val enter = remember { Animatable(if (motion.reduced || inPanel) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!motion.reduced && !inPanel) { delay(VelaMotion.staggerDelayMs(motion, index).toLong()); enter.animateTo(1f, VelaMotion.tween(motion, VelaMotion.Level.STANDARD)) }
-    }
-    // Material's selectable list item: the chosen row fills with the primary container; entrance stagger and haptic stay.
-    val shape = MaterialTheme.shapes.large
-    androidx.compose.material3.SegmentedListItem(
-        selected = selected,
-        onClick = { haptics.perform(if (selected) HapticKind.TICK else HapticKind.CONFIRM); onClick() },
-        shapes = androidx.compose.material3.ListItemShapes(shape, shape, shape, shape, shape, shape),
-        enabled = enabled,
-        colors = androidx.compose.material3.ListItemDefaults.segmentedColors(
-            containerColor = Color.Transparent, selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedSupportingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        leadingContent = leading?.let { icon -> { Icon(icon, null, Modifier.size(24.dp)) } },
-        supportingContent = supporting?.let { sup -> { Text(sup, maxLines = supportingLines, overflow = TextOverflow.Ellipsis) } },
-        trailingContent = {
-            if (trailing != null) trailing()
-            else AnimatedVisibility(selected, enter = scaleIn(VelaMotion.bouncy(motion), initialScale = 0.3f) + fadeIn(), exit = scaleOut() + fadeOut()) {
-                Icon(AppIcons.check, "Selected", Modifier.size(22.dp))
-            }
-        },
-        modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.sm)
-            .graphicsLayer { alpha = enter.value * (if (enabled) 1f else 0.5f); translationY = (1f - enter.value) * 18.dp.toPx() }
+    val colors = MaterialTheme.colorScheme
+    val content = if (selected) colors.onPrimaryContainer else colors.onSurface
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = Spacing.sm).clip(MaterialTheme.shapes.large)
+            .background(if (selected) colors.primaryContainer else Color.Transparent)
+            .selectable(selected = selected, enabled = enabled, role = if (trailing != null) Role.Button else Role.RadioButton) { haptics.perform(if (selected) HapticKind.TICK else HapticKind.CONFIRM); onClick() }
+            .heightIn(min = if (supporting != null) 56.dp else 48.dp).padding(horizontal = Spacing.md, vertical = Spacing.xs)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
             .testTag("player.menu.row"),
-    ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        if (leading != null) Icon(leading, null, Modifier.size(24.dp), tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(label, color = content, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+            if (supporting != null) Text(supporting, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = supportingLines, overflow = TextOverflow.Ellipsis)
+        }
+        if (value != null) Text(value, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+        if (trailing != null) trailing()
+        else if (selected) Icon(AppIcons.check, "Selected", Modifier.size(22.dp))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -313,22 +314,8 @@ fun SpeedMenuContent(current: Float, onPick: (Float) -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     val sliderColors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary, inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    val caption = when {
-        kotlin.math.abs(shown - 1f) < 0.005f -> "Normal speed"
-        shown < 1f -> "Slower than normal"
-        else -> "Faster than normal"
-    }
-
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Column(Modifier.fillMaxWidth().testTag("player.speed.readout"), horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedContent(
-                targetState = formatSpeed(shown),
-                transitionSpec = { (slideInVertically(VelaMotion.snappy(motion)) { it / 3 } + fadeIn()) togetherWith (slideOutVertically(VelaMotion.snappy(motion)) { -it / 3 } + fadeOut()) },
-                label = "speedReadout",
-            ) { text -> Text(text, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = primary, textAlign = TextAlign.Center) }
-            Text(caption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
+    // The speed itself is in the sheet's header ("Playback speed  1.25x"), so the body is only the controls.
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             StepButton("−", enabled = shown > SPEED_MIN + 0.001f, tag = "player.speed.slower") { haptics.tick(); onPick(snapSpeed(shown - SPEED_STEP)) }
             Slider(
@@ -348,7 +335,7 @@ fun SpeedMenuContent(current: Float, onPick: (Float) -> Unit) {
 
         ChoiceChipGrid(
             options = SpeedChoices, isSelected = { kotlin.math.abs(shown - it) < 0.005f }, label = ::formatSpeed, onSelect = onPick,
-            columns = 4, tag = { "player.speed.chip" },
+            columns = 5, tag = { "player.speed.chip" },
         )
     }
 }
@@ -357,7 +344,7 @@ fun SpeedMenuContent(current: Float, onPick: (Float) -> Unit) {
 @Composable
 private fun StepButton(label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
     PlayerIconButton(
-        onClick, enabled = enabled, size = 44.dp, haptic = HapticKind.TICK, halo = MaterialTheme.colorScheme.primary,
+        onClick, enabled = enabled, size = 48.dp, haptic = HapticKind.TICK, halo = MaterialTheme.colorScheme.primary,
         background = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.testTag(tag),
     ) { Text(label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface) }
 }
@@ -369,10 +356,10 @@ fun <T> ChoiceChipGrid(
     modifier: Modifier = Modifier, columns: Int = 4, tag: (T) -> String = { "" },
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        options.chunked(columns).forEachIndexed { r, row ->
+        options.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                row.forEachIndexed { c, option ->
-                    ChoiceChip(label(option), isSelected(option), r * columns + c, Modifier.weight(1f).testTag(tag(option))) { onSelect(option) }
+                row.forEach { option ->
+                    ChoiceChip(label(option), isSelected(option), Modifier.weight(1f).testTag(tag(option))) { onSelect(option) }
                 }
                 repeat(columns - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
@@ -381,15 +368,10 @@ fun <T> ChoiceChipGrid(
 }
 
 @Composable
-private fun ChoiceChip(text: String, selected: Boolean, index: Int, modifier: Modifier, onClick: () -> Unit) {
-    val motion = LocalMotion.current
+private fun ChoiceChip(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val haptics = rememberPlayerHaptics()
-    val enter = remember { Animatable(if (motion.reduced) 1f else 0f) }
-    LaunchedEffect(Unit) { if (!motion.reduced) { delay(VelaMotion.staggerDelayMs(motion, index / 2).toLong()); enter.animateTo(1f, VelaMotion.bouncy(motion)) } }
-    // The app's expressive toggle button (it morphs between round and square, shows a check), arriving with the sheet's stagger.
-    Box(modifier.graphicsLayer { val sc = 0.6f + 0.4f * enter.value; scaleX = sc; scaleY = sc; alpha = enter.value.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
-        com.greenaltambe.vela.ui.components.ExpressiveChip(selected, text, { haptics.perform(HapticKind.CONFIRM); onClick() }, Modifier.fillMaxWidth())
-    }
+    // The app's expressive toggle button (it morphs between round and square, shows a check); 48 dp high like every other target.
+    com.greenaltambe.vela.ui.components.ExpressiveChip(selected, text, { haptics.perform(HapticKind.CONFIRM); onClick() }, modifier.fillMaxWidth().heightIn(min = 48.dp), grid = true)
 }
 
 /** Slides up and fades in, [index] places after the first, so the parts of a sheet arrive one by one. Instant with Reduce motion. */

@@ -589,18 +589,22 @@ fun PlayerView(
         }
         Menu.QUALITY -> PlayerMenuSheet("Quality", dismissMenu, onBack = backMenu, subtitle = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto") {
             val st = sessionState as? SessionState.Ready
-            PlayerMenuRow("Auto", selected = st?.maxHeight == null, onClick = { session.selectQuality(null); menu = null }, index = 0)
-            st?.heights?.forEachIndexed { i, h -> PlayerMenuRow("${h}p", selected = st.maxHeight == h, onClick = { session.selectQuality(h); menu = null }, index = i + 1) }
-            PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = (st?.heights?.size ?: 0) + 1, leading = AppIcons.info)
+            // Resolutions are short words: a grid of chips shows all of them at once, where a list would scroll.
+            val choices: List<Int?> = listOf<Int?>(null) + (st?.heights.orEmpty())
+            ChoiceChipGrid(
+                options = choices, isSelected = { it == st?.maxHeight }, label = { if (it == null) "Auto" else "${it}p" }, onSelect = { session.selectQuality(it); menu = null },
+                columns = 4, tag = { "player.quality.${it ?: "auto"}" }, modifier = Modifier.padding(horizontal = Spacing.gutter),
+            )
+            PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = 0, leading = AppIcons.info)
         }
         Menu.SETTINGS -> PlayerMenuSheet("Settings", dismissMenu) {
             if (captions.isNotEmpty()) PlayerMenuRow("Captions", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTIONS }, index = 0, leading = AppIcons.captions, supporting = activeCaption?.label ?: "Off", modifier = Modifier.testTag("player.settings.captions"))
-            PlayerMenuRow("Quality", selected = false, onClick = { menuFrom = menu; menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, supporting = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto")
-            PlayerMenuRow("Playback speed", selected = false, onClick = { menuFrom = menu; menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, supporting = formatSpeed(player.speed))
+            PlayerMenuRow("Quality", selected = false, onClick = { menuFrom = menu; menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, value = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto")
+            PlayerMenuRow("Playback speed", selected = false, onClick = { menuFrom = menu; menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, value = formatSpeed(player.speed))
             if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
-            if (boost != null && onBoostChange != null) PlayerMenuRow("Volume boost", selected = false, onClick = { menuFrom = menu; menu = Menu.BOOST }, index = 2, leading = AppIcons.volume, supporting = boost.label)
+            if (boost != null && onBoostChange != null) PlayerMenuRow("Volume boost", selected = false, onClick = { menuFrom = menu; menu = Menu.BOOST }, index = 2, leading = AppIcons.volume, value = boost.label)
             if (audioTracks.isNotEmpty()) PlayerMenuRow("Audio track", selected = false, onClick = { menuFrom = menu; menu = Menu.AUDIO }, index = 2, leading = AppIcons.audioTrack)
-            PlayerMenuRow("Sleep timer", selected = false, onClick = { menuFrom = menu; menu = Menu.SLEEP }, index = 3, leading = AppIcons.timer, supporting = if (sleep != null) "On" else "Off")
+            PlayerMenuRow("Sleep timer", selected = false, onClick = { menuFrom = menu; menu = Menu.SLEEP }, index = 3, leading = AppIcons.timer, value = if (sleep != null) "On" else "Off")
             if (repeat != null && onRepeatChange != null) PlayerMenuRow(
                 "Repeat", selected = false, onClick = { onRepeatChange(!repeat) }, index = 4, leading = AppIcons.refresh, supporting = "Play this video again when it ends",
                 trailing = { androidx.compose.material3.Switch(repeat, { onRepeatChange(it) }, Modifier.testTag("video.repeat")) },
@@ -611,10 +615,10 @@ fun PlayerView(
             )
         }
         Menu.BOOST -> if (boost != null && onBoostChange != null) PlayerMenuSheet("Volume boost", dismissMenu, onBack = backMenu, subtitle = boost.label) {
-            Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 ChoiceChipGrid(
                     options = com.greenaltambe.vela.core.settings.VolumeBoost.entries, isSelected = { it == boost }, label = { it.label }, onSelect = { onBoostChange(it) },
-                    columns = 2, tag = { "boost.${it.name.lowercase()}" },
+                    columns = 4, tag = { "boost.${it.name.lowercase()}" },
                 )
                 Text("Makes quiet videos louder than your phone's maximum.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // The warning only appears where it matters: at +6 dB and above, in the container colour Material uses for caution.
@@ -629,10 +633,13 @@ fun PlayerView(
                 }
             }
         }
-        Menu.SPEED -> PlayerMenuSheet("Playback speed", dismissMenu, onBack = backMenu) { SpeedMenuContent(player.speed) { session.setSpeed(it) } }
+        Menu.SPEED -> PlayerMenuSheet("Playback speed", dismissMenu, onBack = backMenu, subtitle = formatSpeed(player.speed)) { SpeedMenuContent(player.speed) { session.setSpeed(it) } }
         Menu.SLEEP -> PlayerMenuSheet("Sleep timer", dismissMenu, onBack = backMenu, subtitle = if (sleep != null) "On" else "Off") {
-            SleepTimerPresets.forEachIndexed { i, m -> PlayerMenuRow(describeTimer(m), selected = sleep == m, onClick = { session.setSleepTimer(m); menu = null }, index = i, leading = AppIcons.timer) }
-            if (sleep != null) PlayerMenuRow("Turn off", selected = false, onClick = { session.setSleepTimer(null); menu = null }, index = SleepTimerPresets.size)
+            ChoiceChipGrid(
+                options = SleepTimerPresets, isSelected = { sleep == it }, label = ::describeTimer, onSelect = { session.setSleepTimer(it); menu = null },
+                columns = 3, tag = { "player.sleep.${describeTimer(it)}" }, modifier = Modifier.padding(horizontal = Spacing.gutter),
+            )
+            if (sleep != null) PlayerMenuRow("Turn off", selected = false, onClick = { session.setSleepTimer(null); menu = null }, index = 0)
         }
         null -> {}
     }
@@ -717,18 +724,18 @@ internal fun CaptionStyleContent(style: com.greenaltambe.vela.core.settings.Capt
             )),
         )
     }
-    Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Box(
-            Modifier.fillMaxWidth().height(112.dp).clip(MaterialTheme.shapes.large)
+            Modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.large)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.secondary))).testTag("caption.preview"),
             contentAlignment = Alignment.BottomCenter,
         ) { CaptionBubble(sample, style, fullscreen = false, placedInBox = false, Modifier.padding(bottom = Spacing.md)) }
-        Text("Size", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text("Size", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         ChoiceChipGrid(
             options = com.greenaltambe.vela.core.settings.CaptionSize.entries, isSelected = { it == style.size }, label = { it.label }, onSelect = { onChange(style.copy(size = it)) },
-            columns = 2, tag = { "caption.size.${it.name.lowercase()}" },
+            columns = 4, tag = { "caption.size.${it.name.lowercase()}" },
         )
-        Text("Background", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text("Background", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         ChoiceChipGrid(
             options = com.greenaltambe.vela.core.settings.CaptionBackground.entries, isSelected = { it == style.background }, label = { it.label }, onSelect = { onChange(style.copy(background = it)) },
             columns = 3, tag = { "caption.background.${it.name.lowercase()}" },

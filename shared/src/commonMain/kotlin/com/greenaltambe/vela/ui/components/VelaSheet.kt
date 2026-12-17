@@ -114,7 +114,8 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
             shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
+            // A slim handle: Material's own pads 22 dp above and below, which is ~28 dp of height a menu cannot spare.
+            dragHandle = { Box(Modifier.padding(vertical = 8.dp).size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) },
             content = content,
         )
         return

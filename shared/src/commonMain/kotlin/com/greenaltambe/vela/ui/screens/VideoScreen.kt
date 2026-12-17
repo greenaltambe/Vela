@@ -456,23 +456,38 @@ fun VideoScreen(
             onClose = if (inPip) null else closeVideo,
         )
         }
-        // A horizontal swipe on the panel closes it. The panel shrinks with the finger and the picture grows into the room it leaves; past a short distance it
-        // finishes closing, otherwise it springs back.
-        var panelDx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        val panelDismissAt = with(density) { 72.dp.toPx() }
+        // The panel opens and closes with the picture: one progress value (0 closed .. 1 open) sets the panel's width and so the picture's. A swipe on the panel
+        // drives the same value, and on release it finishes closing or springs back. Its width is read at layout time, so no frame recomposes the player.
+        val motion = com.greenaltambe.vela.ui.theme.LocalMotion.current
+        val panelProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+        val lastWasComments = remember { mutableStateOf(false) }
+        if (sidePanel) lastWasComments.value = commentsOpen
+        LaunchedEffect(sidePanel) {
+            panelProgress.animateTo(if (sidePanel) 1f else 0f, com.greenaltambe.vela.ui.look.VelaMotion.tween(motion, com.greenaltambe.vela.ui.look.VelaMotion.Level.STANDARD))
+        }
         val panelFullPx = with(density) { sideWidth.toPx() }
-        if (sidePanel && !inPip) Box(
-            Modifier.width((sideWidth - with(density) { kotlin.math.abs(panelDx).toDp() }).coerceAtLeast(0.dp)).fillMaxHeight().clipToBounds()
-                .pointerInput(Unit) {
+        val panelDismissAt = with(density) { 72.dp.toPx() }
+        var panelDrag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        if (!inPip && (sidePanel || panelProgress.value > 0f)) Box(
+            Modifier
+                .layout { measurable, constraints ->
+                    val w = (panelFullPx * panelProgress.value).toInt().coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                    layout(w, placeable.height) { placeable.place(0, 0) }
+                }
+                .fillMaxHeight().clipToBounds()
+                .pointerInput(panelFullPx) {
                     detectHorizontalDragGestures(
+                        onDragStart = { panelDrag = 0f },
                         onDragEnd = {
-                            if (kotlin.math.abs(panelDx) > panelDismissAt) scope.launch {
-                                androidx.compose.animation.core.animate(panelDx, if (panelDx > 0) panelFullPx else -panelFullPx) { x, _ -> panelDx = x }
-                                commentsOpen = false; descriptionOpen = false; panelDx = 0f
-                            } else scope.launch { androidx.compose.animation.core.animate(panelDx, 0f) { x, _ -> panelDx = x } }
+                            if (kotlin.math.abs(panelDrag) > panelDismissAt) { commentsOpen = false; descriptionOpen = false }
+                            else scope.launch { panelProgress.animateTo(1f, com.greenaltambe.vela.ui.look.VelaMotion.tween(motion, com.greenaltambe.vela.ui.look.VelaMotion.Level.QUICK)) }
                         },
-                        onDragCancel = { panelDx = 0f },
-                    ) { _, d -> panelDx = (panelDx + d).coerceIn(-panelFullPx, panelFullPx) }
+                        onDragCancel = { scope.launch { panelProgress.animateTo(1f) } },
+                    ) { _, d ->
+                        panelDrag += d
+                        scope.launch { panelProgress.snapTo((1f - kotlin.math.abs(panelDrag) / panelFullPx).coerceIn(0f, 1f)) }
+                    }
                 },
         ) {
             // The content keeps its full width and is cut off at the right as the panel narrows, so it slides away instead of being squeezed.
@@ -481,7 +496,7 @@ fun VideoScreen(
                     Modifier.width(sideWidth).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Bottom + androidx.compose.foundation.layout.WindowInsetsSides.End))
                         .testTag("video.sidePanel"),
-                ) { if (commentsOpen) commentsPanel(Modifier.fillMaxSize()) else descriptionPanel(Modifier.fillMaxSize()) }
+                ) { if (lastWasComments.value) commentsPanel(Modifier.fillMaxSize()) else descriptionPanel(Modifier.fillMaxSize()) }
             }
         }
         }

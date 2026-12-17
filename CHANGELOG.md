@@ -5,6 +5,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.6]
+
+### Added
+- Fullscreen: tap the title to open the description beside the picture, and a Comments button in the bottom row opens the comments the same way. The picture shrinks with a transition; swipe the panel sideways to close it. The title and channel are shown in the top bar.
+- Menus open as a side panel in landscape, and as a card next to your click on desktop. Submenus have a Back arrow; right-click the captions button (or use the new Captions row in the player's Settings) to open captions without holding.
+
+### Changed
+- The top-left button of the player is now Minimise (it was Back). From landscape fullscreen it minimises, or closes the video, without turning the phone upright.
+- Menus are more compact: Quality, Sleep timer, Volume boost, Playback speed and Caption style show their options as chips; Share is one row of tiles; Save to starts with New playlist; the video's three-dot menu has a row of four quick actions.
+
+### Fixed
+- Red watched bars were missing on older videos (for example synced from another device) because only the newest 500 history rows were read.
+
 ## [0.8.5]
 
 ### Added
@@ -433,7 +446,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.5...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.6...HEAD
+[0.8.6]: https://github.com/greenaltambe/Vela/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/greenaltambe/Vela/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/greenaltambe/Vela/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/greenaltambe/Vela/compare/v0.8.2...v0.8.3
