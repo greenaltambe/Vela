@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
     private val windowControls = object : WindowControls {
         override val isFullscreen: Boolean get() = fullscreen
         override fun toggleFullscreen() = applyFullscreen(!fullscreen, byUser = true)
+        override fun exitFullscreenKeepOrientation() = applyFullscreen(false, byUser = false)
     }
     /** The fullscreen swipes: this window's brightness (the system setting is left alone) and the music stream's volume, the one the buttons change while video plays. */
     private val playerLevels = object : com.greenaltambe.vela.ui.platform.PlayerLevels {

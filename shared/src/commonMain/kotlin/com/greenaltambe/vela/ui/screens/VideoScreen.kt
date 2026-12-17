@@ -355,6 +355,12 @@ fun VideoScreen(
     val minimised by remember { derivedStateOf { progressNow() < 0.05f } }
     LaunchedEffect(window?.isFullscreen, minimised) { if (window?.isFullscreen == true && minimised && !inPip) window.toggleFullscreen() }
     val leaveFullscreen: () -> Unit = { window?.toggleFullscreen() }
+    // The minimise button: the video goes to the mini player. From fullscreen the screen is not turned (landscape stays landscape, portrait stays portrait).
+    val minimiseVideo: () -> Unit = {
+        if (window?.isFullscreen == true) window.exitFullscreenKeepOrientation()
+        val sheet = navigator.playerSheetState
+        if (sheet != null) sheet.collapse() else if (onBack != null) onBack() else navigator.back()
+    }
     // The cross beside the back arrow: leave fullscreen if in it, stop the video and close the page, with an Undo (the same as Ctrl+X).
     val closeVideo: () -> Unit = {
         if (window?.isFullscreen == true) window.toggleFullscreen()
@@ -387,7 +393,7 @@ fun VideoScreen(
                     },
                 ))
                 .graphicsLayer { translationY = fsDrag; alpha = 1f - (fsDrag / (leaveAt * 4f)).coerceIn(0f, 0.4f) },
-            fullscreen = true, controlsEnabled = !inPip, onBack = if (inPip) null else ({ leaveFullscreen() }),
+            fullscreen = true, controlsEnabled = !inPip, onBack = if (inPip) null else minimiseVideo,
             onClose = if (inPip) null else closeVideo,
         )
         return
@@ -419,7 +425,7 @@ fun VideoScreen(
     val playerBox: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().testTag("video.player")) {
             if (host != null) PlayerView(
-                host, video, chapters, markers, Modifier.fillMaxSize(), onBack = onBack ?: { navigator.back(); Unit }, onClose = closeVideo, seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
+                host, video, chapters, markers, Modifier.fillMaxSize(), onBack = minimiseVideo, onClose = closeVideo, seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
                 onOpenChapters = if (chapters.isNotEmpty()) ({ chaptersOpen = true; commentsOpen = false; descriptionOpen = false }) else null,
                 autoplay = autoplay, onAutoplayChange = { services.settings.set(com.greenaltambe.vela.core.settings.Settings.autoplayNext, it) },
                 repeat = navigator.repeatOne, onRepeatChange = { navigator.repeatOne = it },

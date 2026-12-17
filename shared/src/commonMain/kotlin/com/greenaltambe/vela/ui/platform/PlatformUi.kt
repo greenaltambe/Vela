@@ -18,6 +18,9 @@ expect fun rememberTextFilePicker(onPicked: (String?) -> Unit): () -> Unit
 interface WindowControls {
     val isFullscreen: Boolean
     fun toggleFullscreen()
+
+    /** Leaves fullscreen without turning the screen: a phone held sideways stays in landscape (minimising from fullscreen). Default: the same as [toggleFullscreen]. */
+    fun exitFullscreenKeepOrientation() { if (isFullscreen) toggleFullscreen() }
 }
 
 val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }

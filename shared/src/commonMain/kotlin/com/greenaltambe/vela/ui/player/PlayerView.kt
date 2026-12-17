@@ -444,13 +444,17 @@ fun PlayerView(
             Box(Modifier.fillMaxSize().background(ExtraColors.mediaScrim.copy(alpha = if (failed == null) 0.35f else 0f))) {
                 // In fullscreen the controls keep clear of the screen's edges (a phone's rounded corners and bezel swallow anything flush against them).
                 Box(Modifier.fillMaxSize().then(if (fullscreen) Modifier.padding(horizontal = Spacing.gutter * 1.5f, vertical = Spacing.md) else Modifier)) {
-                // Top: back.
+                // Top: minimise, close, and in fullscreen the title with the channel under it.
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) ControlButton({ touch(); onBack() }, modifier = Modifier.testTag("player.back")) {
-                        Icon(AppIcons.back, "Back", tint = onMedia)
+                        Icon(AppIcons.chevronDown, "Minimise video", tint = onMedia)
                     }
                     if (onClose != null && !compact) ControlButton({ touch(); onClose() }, modifier = Modifier.testTag("player.close")) {
                         Icon(AppIcons.close, "Close video", tint = onMedia)
+                    }
+                    if (fullscreen && !compact) Column(Modifier.weight(1f).padding(horizontal = Spacing.sm).testTag("player.fullscreen-title")) {
+                        Text(video.title, color = onMedia, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        if (video.channelName.isNotBlank()) Text(video.channelName, color = onMedia.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     // The small portrait player keeps its top bar to three things (back, captions, settings); quality, speed, soundtrack and the
                     // sleep timer live one tap away in the settings sheet (the bottom of the picture is for the time, chapter and seek bar).
