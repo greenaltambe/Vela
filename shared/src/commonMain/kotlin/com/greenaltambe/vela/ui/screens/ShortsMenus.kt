@@ -86,13 +86,13 @@ internal fun ShortsMenus(
             val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
             if (incognito != null && !services.isPrivate) PlayerMenuRow(incognito.openLabel, false, { close(); session.stop(); incognito.openInIncognito(video.copy(isShort = true)) }, 7, leading = AppIcons.incognito)
         }
-        ShortsMenu.CAPTIONS -> PlayerMenuSheet("Captions", { onMenu(ShortsMenu.OPTIONS) }, subtitle = active?.label ?: "Off") {
+        ShortsMenu.CAPTIONS -> PlayerMenuSheet("Captions", close, onBack = { onMenu(ShortsMenu.OPTIONS) }, subtitle = active?.label ?: "Off") {
             PlayerMenuRow("Off", active == null, { session.selectCaption(null); onCaptionsOn(false); close() }, 0)
             tracks.forEachIndexed { i, t -> PlayerMenuRow(t.label, active == t, { session.selectCaption(t); onCaptionsOn(true); close() }, i + 1) }
             PlayerMenuRow("Caption style", false, { onMenu(ShortsMenu.CAPTION_STYLE) }, tracks.size + 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
         }
-        ShortsMenu.CAPTION_STYLE -> PlayerMenuSheet("Caption style", { onMenu(ShortsMenu.CAPTIONS) }) { CaptionStyleContent(captionStyle, onCaptionStyle) }
-        ShortsMenu.SPEED -> PlayerMenuSheet("Playback speed", { onMenu(ShortsMenu.OPTIONS) }) { SpeedMenuContent(speed) { session.setSpeed(it) } }
+        ShortsMenu.CAPTION_STYLE -> PlayerMenuSheet("Caption style", close, onBack = { onMenu(ShortsMenu.CAPTIONS) }) { CaptionStyleContent(captionStyle, onCaptionStyle) }
+        ShortsMenu.SPEED -> PlayerMenuSheet("Playback speed", close, onBack = { onMenu(ShortsMenu.OPTIONS) }) { SpeedMenuContent(speed) { session.setSpeed(it) } }
         ShortsMenu.SAVE -> SaveSheet(services, video, onMessage = { note, error -> (note ?: error)?.let(onNote) }, onChanged = {}, onDismiss = { onMenu(ShortsMenu.OPTIONS) })
     }
 }

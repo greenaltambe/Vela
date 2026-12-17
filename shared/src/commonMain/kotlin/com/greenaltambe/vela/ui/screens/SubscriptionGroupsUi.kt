@@ -134,7 +134,7 @@ internal fun GroupEditorSheet(
             )
             if (channels.isEmpty()) Text("You are not subscribed to any channel yet.", style = MaterialTheme.typography.bodyMedium)
             // A long list keeps its height while it is searched, so the sheet does not move under the typing. It gives up room (to the keyboard) before the buttons do.
-            else Box(Modifier.weight(1f, fill = false).then(if (channels.size > 5) Modifier.height(320.dp) else Modifier.heightIn(max = 320.dp)).fillMaxWidth()) {
+            else Box(Modifier.weight(1f, fill = false).then(com.greenaltambe.vela.ui.components.sheetListMaxHeight(320.dp).let { cap -> if (channels.size > 5) Modifier.height(cap) else Modifier.heightIn(max = cap) }).fillMaxWidth()) {
                 if (shown.isEmpty()) Text(if (searching) "No ${if (reviewing != null) "selected " else ""}channel matches \"${query.trim()}\"." else "No channel is selected.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("group.noMatch"))
                 else LazyColumn(Modifier.testTag("group.channels"), state = listState, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     items(shown, key = { it.channelId }) { c ->

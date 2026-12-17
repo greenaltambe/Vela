@@ -189,6 +189,9 @@ fun PlayerView(
     var touches by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<Float?>(null) }
     var menu by remember { mutableStateOf<Menu?>(null) }
+    // The menu a submenu was opened from (Settings -> Quality): its Back arrow returns there. Cleared whenever the menus close.
+    var menuFrom by remember { mutableStateOf<Menu?>(null) }
+    LaunchedEffect(menu) { if (menu == null) menuFrom = null }
     // Tapping the time swaps the elapsed reading for the time left ("-19:26 / 19:28"), as YouTube does; it stays that way across videos.
     var showRemaining by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
@@ -560,31 +563,32 @@ fun PlayerView(
         }
     }
     val dismissMenu = { menu = null }
+    val backMenu: (() -> Unit)? = menuFrom?.let { from -> { menu = from; menuFrom = null } }
     when (menu) {
         Menu.CAST -> host.cast?.let { CastSheet(it, session, dismissMenu) }
         Menu.CAPTIONS -> PlayerMenuSheet("Captions", dismissMenu, subtitle = activeCaption?.label ?: "Off") {
             PlayerMenuRow("Off", selected = activeCaption == null, onClick = { session.selectCaption(null); menu = null }, index = 0)
             captions.forEachIndexed { i, c -> PlayerMenuRow(c.label, selected = activeCaption == c, onClick = { session.selectCaption(c); menu = null }, index = i + 1) }
-            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menu = Menu.CAPTION_STYLE }, index = captions.size + 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
+            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = captions.size + 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
         }
-        Menu.CAPTION_STYLE -> if (onCaptionStyleChange != null) PlayerMenuSheet("Caption style", dismissMenu) { CaptionStyleContent(captionStyle, onCaptionStyleChange) }
-        Menu.AUDIO -> PlayerMenuSheet("Audio track", dismissMenu) {
+        Menu.CAPTION_STYLE -> if (onCaptionStyleChange != null) PlayerMenuSheet("Caption style", dismissMenu, onBack = backMenu) { CaptionStyleContent(captionStyle, onCaptionStyleChange) }
+        Menu.AUDIO -> PlayerMenuSheet("Audio track", dismissMenu, onBack = backMenu) {
             val inUse = audioTrack ?: audioTracks.firstOrNull { it.original }?.key ?: audioTracks.firstOrNull()?.key
             audioTracks.forEachIndexed { i, t -> PlayerMenuRow(t.label, selected = t.key == inUse, onClick = { session.selectAudioTrack(if (t.original) null else t.key); menu = null }, index = i) }
         }
-        Menu.QUALITY -> PlayerMenuSheet("Quality", dismissMenu, subtitle = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto") {
+        Menu.QUALITY -> PlayerMenuSheet("Quality", dismissMenu, onBack = backMenu, subtitle = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto") {
             val st = sessionState as? SessionState.Ready
             PlayerMenuRow("Auto", selected = st?.maxHeight == null, onClick = { session.selectQuality(null); menu = null }, index = 0)
             st?.heights?.forEachIndexed { i, h -> PlayerMenuRow("${h}p", selected = st.maxHeight == h, onClick = { session.selectQuality(h); menu = null }, index = i + 1) }
             PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = (st?.heights?.size ?: 0) + 1, leading = AppIcons.info)
         }
         Menu.SETTINGS -> PlayerMenuSheet("Settings", dismissMenu) {
-            PlayerMenuRow("Quality", selected = false, onClick = { menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, supporting = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto")
-            PlayerMenuRow("Playback speed", selected = false, onClick = { menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, supporting = formatSpeed(player.speed))
-            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menu = Menu.CAPTION_STYLE }, index = 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
-            if (boost != null && onBoostChange != null) PlayerMenuRow("Volume boost", selected = false, onClick = { menu = Menu.BOOST }, index = 2, leading = AppIcons.volume, supporting = boost.label)
-            if (audioTracks.isNotEmpty()) PlayerMenuRow("Audio track", selected = false, onClick = { menu = Menu.AUDIO }, index = 2, leading = AppIcons.audioTrack)
-            PlayerMenuRow("Sleep timer", selected = false, onClick = { menu = Menu.SLEEP }, index = 3, leading = AppIcons.timer, supporting = if (sleep != null) "On" else "Off")
+            PlayerMenuRow("Quality", selected = false, onClick = { menuFrom = menu; menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, supporting = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto")
+            PlayerMenuRow("Playback speed", selected = false, onClick = { menuFrom = menu; menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, supporting = formatSpeed(player.speed))
+            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
+            if (boost != null && onBoostChange != null) PlayerMenuRow("Volume boost", selected = false, onClick = { menuFrom = menu; menu = Menu.BOOST }, index = 2, leading = AppIcons.volume, supporting = boost.label)
+            if (audioTracks.isNotEmpty()) PlayerMenuRow("Audio track", selected = false, onClick = { menuFrom = menu; menu = Menu.AUDIO }, index = 2, leading = AppIcons.audioTrack)
+            PlayerMenuRow("Sleep timer", selected = false, onClick = { menuFrom = menu; menu = Menu.SLEEP }, index = 3, leading = AppIcons.timer, supporting = if (sleep != null) "On" else "Off")
             if (repeat != null && onRepeatChange != null) PlayerMenuRow(
                 "Repeat", selected = false, onClick = { onRepeatChange(!repeat) }, index = 4, leading = AppIcons.refresh, supporting = "Play this video again when it ends",
                 trailing = { androidx.compose.material3.Switch(repeat, { onRepeatChange(it) }, Modifier.testTag("video.repeat")) },
@@ -594,7 +598,7 @@ fun PlayerView(
                 trailing = { androidx.compose.material3.Switch(autoplay, { onAutoplayChange(it) }, Modifier.testTag("video.autoplay")) },
             )
         }
-        Menu.BOOST -> if (boost != null && onBoostChange != null) PlayerMenuSheet("Volume boost", dismissMenu, subtitle = boost.label) {
+        Menu.BOOST -> if (boost != null && onBoostChange != null) PlayerMenuSheet("Volume boost", dismissMenu, onBack = backMenu, subtitle = boost.label) {
             Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 ChoiceChipGrid(
                     options = com.greenaltambe.vela.core.settings.VolumeBoost.entries, isSelected = { it == boost }, label = { it.label }, onSelect = { onBoostChange(it) },
@@ -613,8 +617,8 @@ fun PlayerView(
                 }
             }
         }
-        Menu.SPEED -> PlayerMenuSheet("Playback speed", dismissMenu) { SpeedMenuContent(player.speed) { session.setSpeed(it) } }
-        Menu.SLEEP -> PlayerMenuSheet("Sleep timer", dismissMenu, subtitle = if (sleep != null) "On" else "Off") {
+        Menu.SPEED -> PlayerMenuSheet("Playback speed", dismissMenu, onBack = backMenu) { SpeedMenuContent(player.speed) { session.setSpeed(it) } }
+        Menu.SLEEP -> PlayerMenuSheet("Sleep timer", dismissMenu, onBack = backMenu, subtitle = if (sleep != null) "On" else "Off") {
             SleepTimerPresets.forEachIndexed { i, m -> PlayerMenuRow(describeTimer(m), selected = sleep == m, onClick = { session.setSleepTimer(m); menu = null }, index = i, leading = AppIcons.timer) }
             if (sleep != null) PlayerMenuRow("Turn off", selected = false, onClick = { session.setSleepTimer(null); menu = null }, index = SleepTimerPresets.size)
         }

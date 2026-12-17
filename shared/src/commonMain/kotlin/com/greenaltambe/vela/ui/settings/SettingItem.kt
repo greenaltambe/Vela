@@ -187,7 +187,7 @@ private fun SettingChoiceSheet(setting: Setting<*>, raw: String, overridden: Boo
         Column(Modifier.navigationBarsPadding()) {
             Text(setting.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm))
             if (setting.choices.size > 12) OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Search") }, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).testTag("$tag.search"))
-            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+            LazyColumn(Modifier.heightIn(max = com.greenaltambe.vela.ui.components.sheetListMaxHeight())) {
                 items(shown, key = { it.raw }) { c ->
                     ListItem(
                         headlineContent = { Text(c.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },

@@ -193,12 +193,17 @@ fun SwapIcon(icon: ImageVector, description: String?, tint: Color, modifier: Mod
 /** The shell every player menu (quality, speed, captions, audio, sleep timer) opens in: a modal bottom sheet with a title; the rows slide in one after another. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerMenuSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    com.greenaltambe.vela.ui.components.VelaSheet(onDismiss, modifier.testTag("player.menu.sheet")) {
+fun PlayerMenuSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    com.greenaltambe.vela.ui.components.VelaSheet(onDismiss, modifier.testTag("player.menu.sheet"), title = title) {
+        val panel = com.greenaltambe.vela.ui.components.LocalSheetPanel.current
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Column(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(title.colorEmoji(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // In the side panel the Close button sits at the top end, so the title leaves room for it; a submenu gets a Back arrow to the menu it came from.
+            Row(Modifier.fillMaxWidth().padding(start = if (onBack != null && panel) Spacing.xs else Spacing.gutter, end = if (panel) 52.dp else Spacing.gutter).padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null && panel) androidx.compose.material3.IconButton(onBack, Modifier.size(48.dp).testTag("sheet.back")) { Icon(AppIcons.back, "Back") }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(title.colorEmoji(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (panel) Spacing.sm else 0.dp))
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             content()
         }
@@ -224,9 +229,11 @@ fun PlayerMenuRow(
 ) {
     val motion = LocalMotion.current
     val haptics = rememberPlayerHaptics()
-    val enter = remember { Animatable(if (motion.reduced) 1f else 0f) }
+    // In the side panel the rows are simply there: a list that sits beside the video should not animate every time it opens.
+    val inPanel = com.greenaltambe.vela.ui.components.LocalSheetPanel.current
+    val enter = remember { Animatable(if (motion.reduced || inPanel) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!motion.reduced) { delay(VelaMotion.staggerDelayMs(motion, index).toLong()); enter.animateTo(1f, VelaMotion.tween(motion, VelaMotion.Level.STANDARD)) }
+        if (!motion.reduced && !inPanel) { delay(VelaMotion.staggerDelayMs(motion, index).toLong()); enter.animateTo(1f, VelaMotion.tween(motion, VelaMotion.Level.STANDARD)) }
     }
     // Material's selectable list item: the chosen row fills with the primary container; entrance stagger and haptic stay.
     val shape = MaterialTheme.shapes.large

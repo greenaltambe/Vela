@@ -76,7 +76,7 @@ fun DownloadRulesScreen(services: AppServices, navigator: Navigator, modifier: M
         com.greenaltambe.vela.ui.components.VelaSheet({ adding = false }) {
             Text("Add a rule for…", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm))
             if (options.isEmpty()) Text("Everything already has a rule.", Modifier.padding(Spacing.md))
-            else LazyColumn(Modifier.heightIn(max = 420.dp).navigationBarsPadding()) {
+            else LazyColumn(Modifier.heightIn(max = com.greenaltambe.vela.ui.components.sheetListMaxHeight()).navigationBarsPadding()) {
                 items(options, key = { it.first }) { (t, n) ->
                     ListItem(
                         headlineContent = { Text(n, maxLines = 1, overflow = TextOverflow.Ellipsis) },
