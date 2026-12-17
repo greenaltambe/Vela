@@ -115,7 +115,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
             // A slim handle: Material's own pads 22 dp above and below, which is ~28 dp of height a menu cannot spare.
-            dragHandle = { Box(Modifier.padding(vertical = 8.dp).size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) },
+            dragHandle = { Box(Modifier.padding(vertical = 8.dp).size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), MaterialTheme.shapes.extraSmall)) },
             content = content,
         )
         return
@@ -127,7 +127,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
     val visible = remember { MutableTransitionState(motion.reduced).apply { targetState = true } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
                 .pointerInput(Unit) { detectTapGestures { onDismiss() } },
         ) {
             AnimatedVisibility(
@@ -188,7 +188,7 @@ private fun AnchoredCard(onDismiss: () -> Unit, modifier: Modifier, title: Strin
         AnimatedVisibility(visible, enter = if (motion.reduced) fadeIn() else fadeIn() + scaleIn(initialScale = 0.96f)) {
             androidx.compose.material3.Surface(
                 modifier.width(360.dp).heightIn(max = maxHeight).semantics { if (title != null) paneTitle = title },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface,
                 shadowElevation = 12.dp, tonalElevation = 0.dp,
             ) {
                 Box {

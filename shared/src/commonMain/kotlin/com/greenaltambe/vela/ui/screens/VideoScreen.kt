@@ -431,7 +431,7 @@ fun VideoScreen(
         // Title or comments button: the description or the comments open in a panel on the right and the picture shrinks beside it (as in YouTube).
         val sidePanel = descriptionOpen || commentsOpen
         val sideWidth = (LocalWindowWidthDp.current * 0.38f).coerceIn(320f, 400f).dp
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(com.greenaltambe.vela.ui.theme.ExtraColors.mediaBackground)) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
         PlayerView(
             host, video, chapters, markers, storyboard = info?.storyboard,
