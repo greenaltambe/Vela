@@ -2,6 +2,8 @@ package com.greenaltambe.vela.ui.theme
 
 import androidx.compose.material3.Typography
 import com.greenaltambe.vela.core.settings.ColorPalette
+import com.greenaltambe.vela.core.settings.LayoutDensity
+import com.greenaltambe.vela.core.settings.TextSize
 import com.greenaltambe.vela.ui.platform.VelaPlatform
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,13 +25,20 @@ class VelaStylesTest {
     }
 
     @Test fun everythingIsBigEnoughForAFinger() {
-        val s = VelaStyles.of(VelaPlatform.ANDROID)
-        listOf(s.button.minHeight, s.row.minHeight, s.chip.target, s.field.minHeight, s.menu.rowHeight, s.target).forEach { assertTrue(it >= Spacing.minTouch, "$it") }
+        for (density in LayoutDensity.entries) {
+            val s = VelaStyles.of(VelaPlatform.ANDROID, density = density)
+            listOf(s.button.minHeight, s.row.minHeight, s.chip.target, s.field.minHeight, s.menu.rowHeight, s.target).forEach { assertTrue(it >= Spacing.minTouch, "$density $it") }
+        }
+    }
+
+    @Test fun compactIsTighterOnBothPlatforms() = VelaPlatform.entries.forEach { p ->
+        val normal = VelaStyles.of(p)
+        val compact = VelaStyles.of(p, density = LayoutDensity.COMPACT)
+        assertTrue(compact.row.minHeight < normal.row.minHeight && compact.row.verticalPadding < normal.row.verticalPadding && compact.card.padding < normal.card.padding, "$p")
     }
 
     @Test fun theScaleHasNoTextUnderTwelve() {
-        val t: Typography = DefaultTypography
-        listOf(t.displayLarge, t.headlineLarge, t.headlineMedium, t.headlineSmall, t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall, t.labelLarge, t.labelMedium, t.labelSmall)
+        for (t: Typography in TextSize.entries.map { DefaultTypography.scaled(it.factor) }) listOf(t.displayLarge, t.headlineLarge, t.headlineMedium, t.headlineSmall, t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall, t.labelLarge, t.labelMedium, t.labelSmall)
             .forEach { assertTrue(it.fontSize.value >= 12f, "$it") }
     }
 

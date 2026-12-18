@@ -1,5 +1,8 @@
 package com.greenaltambe.vela.core.settings
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** Resolves video -> channel -> global -> default, skipping layers the setting's scope doesn't allow. */
@@ -21,6 +24,10 @@ class SettingsResolver(private val store: SettingsStore) {
         }
         return setting.default
     }
+
+    /** The value of [setting] now and after every change of it, for code that is not a composable. Composables collect [revision]. */
+    fun <T> flow(setting: Setting<T>, channelId: String? = null, videoId: String? = null): Flow<T> =
+        revision.map { resolve(setting, channelId, videoId) }.distinctUntilChanged()
 
     /** True if [layer] holds its own value for [setting], as opposed to inheriting. */
     fun hasValue(setting: Setting<*>, layer: SettingLayer): Boolean = store.get(setting.key, layer) != null

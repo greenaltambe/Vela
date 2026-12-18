@@ -7,6 +7,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.greenaltambe.vela.core.settings.ProgressStyle
 import com.greenaltambe.vela.core.settings.SettingsResolver
+import com.greenaltambe.vela.core.settings.LayoutDensity
 import com.greenaltambe.vela.core.settings.LookSettings
 import com.greenaltambe.vela.core.settings.ThemeMode
 
@@ -26,6 +27,8 @@ data class Appearance(
     val typography: Typography = DefaultTypography,
     val shapes: Shapes = VelaShapes,
     val spacing: SpacingTokens = SpacingTokens(),
+    /** How tightly the shared components are laid out; [spacing] is the matching scale. */
+    val density: LayoutDensity = LayoutDensity.COMFORTABLE,
     val extras: ExtraColorTokens = ExtraColorTokens.Default,
     val progress: ProgressStyle = ProgressStyle.EXPRESSIVE,
     val motion: MotionTokens = MotionTokens(),
@@ -54,6 +57,9 @@ object DefaultAppearanceSource : AppearanceSource {
         palette = settings.resolve(LookSettings.colorScheme),
         lightColors = Palettes.light(settings.resolve(LookSettings.colorScheme)),
         darkColors = Palettes.dark(settings.resolve(LookSettings.colorScheme)),
+        typography = DefaultTypography.scaled(settings.resolve(LookSettings.textSize).factor),
+        spacing = SpacingTokens.of(settings.resolve(LookSettings.layoutDensity)),
+        density = settings.resolve(LookSettings.layoutDensity),
         progress = settings.resolve(LookSettings.progressStyle),
         icons = IconSets.of(settings.resolve(LookSettings.iconTheme), settings.resolve(LookSettings.phosphorWeight)),
     )

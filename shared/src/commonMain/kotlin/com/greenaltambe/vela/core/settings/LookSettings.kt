@@ -13,6 +13,11 @@ object NavTabs {
     val default = listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SUBSCRIPTIONS, NavTab.EXPLORE, NavTab.LIBRARY)
 }
 
+/** How big the app's text is, on top of the system's own font size. Text never gets smaller than 12 sp, so [SMALL] mostly shrinks titles and body text. */
+enum class TextSize(val factor: Float) { SMALL(0.9f), NORMAL(1f), LARGE(1.15f), LARGER(1.3f) }
+/** How much room rows, buttons and page margins take. [COMPACT] never makes a touch target smaller than 48 dp. */
+enum class LayoutDensity { COMFORTABLE, COMPACT }
+
 /** The sets of icon shapes the app can wear. */
 enum class IconTheme { MATERIAL, MATERIAL_ROUNDED, FLUENT, PHOSPHOR }
 /** How heavy Phosphor's lines are. */
@@ -23,13 +28,13 @@ enum class PhosphorWeight { THIN, LIGHT, REGULAR, BOLD }
  * ([LookKeys]); behaviour (account safety, tier order, downloads, SponsorBlock...) never starts with it, so a Look cannot change it.
  */
 object LookSettings {
-    private fun <E : Enum<E>> pick(key: String, default: E, entries: List<E>, label: String, labels: Map<E, String>, keywords: List<String>, info: String = "") = Setting(
+    private fun <E : Enum<E>> pick(key: String, default: E, entries: List<E>, label: String, labels: Map<E, String>, keywords: List<String>, info: String = "", dependsOn: SettingDependency<*>? = null) = Setting(
         key = key, default = default, scope = SettingScope.GLOBAL, label = label, keywords = keywords, codec = SettingCodecs.enum(entries),
-        section = SettingSection.APPEARANCE, choices = entries.map { SettingChoice(it.name, labels[it] ?: it.name.lowercase().replaceFirstChar(Char::uppercase)) }, info = info,
+        section = SettingSection.APPEARANCE, choices = entries.map { SettingChoice(it.name, labels[it] ?: it.name.lowercase().replaceFirstChar(Char::uppercase)) }, info = info, dependsOn = dependsOn,
     )
 
-    private fun flag(key: String, default: Boolean, label: String, keywords: List<String>, info: String = "") = Setting(
-        key = key, default = default, scope = SettingScope.GLOBAL, label = label, keywords = keywords, codec = SettingCodecs.boolean, section = SettingSection.APPEARANCE, info = info,
+    private fun flag(key: String, default: Boolean, label: String, keywords: List<String>, info: String = "", dependsOn: SettingDependency<*>? = null) = Setting(
+        key = key, default = default, scope = SettingScope.GLOBAL, label = label, keywords = keywords, codec = SettingCodecs.boolean, section = SettingSection.APPEARANCE, info = info, dependsOn = dependsOn,
     )
 
     val theme = pick("look.theme", ThemeMode.SYSTEM, ThemeMode.entries, "Theme", mapOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"), listOf("dark", "light", "mode", "appearance"))
@@ -41,7 +46,8 @@ object LookSettings {
         "The accent and the tint of the surfaces, in both the light and the dark theme.",
     )
 
-    val amoled = flag("look.amoled", false, "Pure black in dark theme", listOf("amoled", "black", "oled", "dark", "battery"), "Backgrounds become true black (cards stay a hair lighter so they still show). Saves battery on OLED screens; only applies while the dark theme is on.")
+    val amoled = flag("look.amoled", false, "Pure black in dark theme", listOf("amoled", "black", "oled", "dark", "battery"), "Backgrounds become true black (cards stay a hair lighter so they still show). Saves battery on OLED screens; only applies while the dark theme is on.",
+        SettingDependency(theme, "Only in the dark theme.") { it != ThemeMode.LIGHT })
 
     val iconTheme = pick(
         "look.iconTheme", IconTheme.MATERIAL, IconTheme.entries, "Icons",
@@ -54,7 +60,7 @@ object LookSettings {
         "look.phosphorWeight", PhosphorWeight.REGULAR, PhosphorWeight.entries, "Phosphor line weight",
         mapOf(PhosphorWeight.THIN to "Thin", PhosphorWeight.LIGHT to "Light", PhosphorWeight.REGULAR to "Regular", PhosphorWeight.BOLD to "Bold"),
         listOf("icon", "icons", "phosphor", "weight", "thin", "light", "regular", "bold", "line"),
-        "How heavy the lines of the Phosphor icons are.",
+        "How heavy the lines of the Phosphor icons are.", SettingDependency(iconTheme, "Only with the Phosphor icons.") { it == IconTheme.PHOSPHOR },
     )
 
     val progressStyle = pick(
@@ -69,7 +75,8 @@ object LookSettings {
     )
     val homeDensity = pick("look.home.density", HomeDensity.NORMAL, HomeDensity.entries, "Shelves between videos", mapOf(HomeDensity.FEW to "Few (every 8 videos)", HomeDensity.NORMAL to "Normal (every 5)", HomeDensity.MANY to "Many (every 3)"), listOf("home", "shelves", "rows", "often", "density", "carousel"), "How often a shelf comes between the videos of Home's list.")
     val homeChips = flag("look.home.chips", true, "Chips on Home", listOf("home", "filter", "chips", "unwatched", "music", "live", "short", "custom feed"), "The row above Home: a Filter button (Unwatched, Under 10 min) and, when signed in, YouTube's own chips for your feed (All, your custom feeds, topics, Live, ...).")
-    val hideChipsOnScroll = flag("look.home.hideChipsOnScroll", true, "Hide the filter chips while scrolling", listOf("home", "chips", "filter", "hide", "scroll", "auto", "immersive"), "Scrolling down slides Home's filter chips away so the videos get the room; scrolling up brings them back.")
+    val hideChipsOnScroll = flag("look.home.hideChipsOnScroll", true, "Hide the filter chips while scrolling", listOf("home", "chips", "filter", "hide", "scroll", "auto", "immersive"), "Scrolling down slides Home's filter chips away so the videos get the room; scrolling up brings them back.",
+        SettingDependency(homeChips, "Only while Home shows its chips.") { it })
     val hideBarOnScroll = flag("look.nav.hideBarOnScroll", false, "Hide the bottom bar while scrolling", listOf("bottom", "bar", "navigation", "nav", "hide", "scroll", "auto", "immersive"), "Scrolling down slides the bottom navigation bar away; scrolling up brings it back. Phones and narrow windows.")
     val hideChannelTabsOnScroll = flag("look.nav.hideChannelTabsOnScroll", false, "Hide channel tabs while scrolling", listOf("channel", "tabs", "videos", "shorts", "playlists", "hide", "scroll", "auto", "immersive"), "On a channel page, scrolling down slides the tab row (Home, Videos, Shorts...) away; scrolling up brings it back.")
     val showHome = flag("look.nav.showHome", true, "Home in the navigation", listOf("home", "feed", "tab", "navigation", "nav", "bar", "rail", "hide", "show", "recommendations", "start"), "Shows Home as a tab in the bottom bar and the side bar. Off: Vela opens on Subscriptions and Home's feed is not loaded.")
@@ -82,7 +89,11 @@ object LookSettings {
     val cardSize = pick("look.cardSize", CardSize.MEDIUM, CardSize.entries, "Card size", CardSize.entries.associateWith { it.label }, listOf("card", "size", "grid", "columns", "thumbnail", "bigger", "larger", "smaller", "videos", "zoom"), "How big videos are in grids and rows on wide screens (desktop, tablets, phones turned sideways). A phone held upright always shows one column.")
     val uiScale = pick("look.uiScale", UiScale.P100, UiScale.entries, "Interface size", UiScale.entries.associateWith { it.label }, listOf("interface", "ui", "scale", "zoom", "text", "size", "dpi", "bigger", "larger", "small", "desktop"), "Scales text, buttons and pictures together. Desktop only; on a phone use the system's font and display size.")
 
-    val all: List<Setting<*>> = listOf(cardSize, uiScale, theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
+    // Not "look.textScale" and "look.density": those are keys of removed settings with other values, which old databases may still hold (see LegacySettingKeys).
+    val textSize = pick("look.textSize", TextSize.NORMAL, TextSize.entries, "Text size", mapOf(TextSize.LARGER to "Very large"), listOf("text", "font", "size", "scale", "bigger", "larger", "smaller", "read", "letters", "accessibility"), "Added to the font size of your system. Captions have their own size.")
+    val layoutDensity = pick("look.spacing", LayoutDensity.COMFORTABLE, LayoutDensity.entries, "Density", emptyMap(), listOf("density", "compact", "comfortable", "dense", "spacing", "rows", "margins", "tight", "room"), "Compact fits more on the screen: lower rows and narrower margins. Everything stays big enough to tap.")
+
+    val all: List<Setting<*>> = listOf(textSize, layoutDensity, cardSize, uiScale, theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
 }
 
 /**

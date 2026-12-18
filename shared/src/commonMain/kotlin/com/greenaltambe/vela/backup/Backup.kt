@@ -1,6 +1,7 @@
 package com.greenaltambe.vela.backup
 
 import com.greenaltambe.vela.core.settings.SettingLayer
+import com.greenaltambe.vela.core.settings.problemWith
 import com.greenaltambe.vela.core.settings.SettingScope
 import com.greenaltambe.vela.data.*
 import com.greenaltambe.vela.data.db.VelaDatabase
@@ -123,13 +124,15 @@ class BackupService(private val db: VelaDatabase, private val clock: Clock = Clo
         val s = store
         // settings
         val changed = mutableListOf<String>(); var same = 0
-        val known = com.greenaltambe.vela.core.settings.Settings.all.map { it.key }.toSet()
-        var unknownKeys = 0
+        val known = com.greenaltambe.vela.core.settings.Settings.all.associateBy { it.key }
+        var unknownKeys = 0; var unusable = 0
         for (b in file.settings) {
             if (!backedUp(b.key)) continue
             val layer = runCatching { if (b.scope == SettingScope.GLOBAL.name) SettingLayer.Global else SettingLayer(SettingScope.valueOf(b.scope), b.id) }.getOrNull() ?: continue
             if (b.key !in known && !b.key.startsWith("account.") && !com.greenaltambe.vela.core.settings.LegacySettingKeys.isLegacy(b.key)) unknownKeys++
             if (s.get(b.key, layer) == b.value) { same++; continue }
+            // A value this version cannot use (a damaged file, a choice from a newer Vela) would replace a good one with the default.
+            if (known[b.key]?.problemWith(b.value) != null) { unusable++; continue }
             changed += b.key + (if (layer.id != null) " [${layer.scope.name.lowercase()} ${layer.id}]" else "")
             if (apply && includeSettings) s.put(b.key, layer, b.value)
         }
@@ -170,6 +173,7 @@ class BackupService(private val db: VelaDatabase, private val clock: Clock = Clo
         // search history
         val searches = SearchHistoryRepository(db, accountId); val haveQ = searches.recent(100_000).toHashSet(); var newQ = 0
         for (q in file.searchHistory) if (haveQ.add(q.query)) { newQ++; if (apply) searches.add(q.query, Instant.fromEpochMilliseconds(q.at)) }
+        if (unusable > 0) warnings += "$unusable setting(s) have a value this version cannot use. They stay as they are here."
         if (unknownKeys > 0) warnings += "$unknownKeys setting(s) this version does not know are restored as they are."
         return RestorePreview(changed, same, newSubs, haveSubs, newLists, merged, newHist, newQ, fromVersion, warnings)
     }

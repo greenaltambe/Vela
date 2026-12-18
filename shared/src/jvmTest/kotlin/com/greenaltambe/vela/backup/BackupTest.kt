@@ -111,4 +111,20 @@ class BackupTest {
         val older = createDatabase(JvmDatabaseDriverFactory()); BackupService(older).restore(old)
         assertEquals(PlaylistVideoSort.PLAYLIST, PlaylistRepository(older).all().single { it.name == "Road trip" }.sort)
     }
+
+    @Test fun aValueThisVersionCannotUseLeavesTheSettingAsItIs() {
+        val from = createDatabase(JvmDatabaseDriverFactory())
+        SqlDelightSettingsStore(from).apply { put("look.theme", SettingLayer.Global, "PURPLE"); put("playback.speed", SettingLayer.Global, "99.0"); put("look.textSize", SettingLayer.Global, "LARGE") }
+        val here = createDatabase(JvmDatabaseDriverFactory())
+        val store = SqlDelightSettingsStore(here).apply { put("look.theme", SettingLayer.Global, "DARK") }
+        val result = BackupService(here).restore(BackupService(from).create())
+        assertEquals("DARK", store.get("look.theme", SettingLayer.Global)); assertNull(store.get("playback.speed", SettingLayer.Global)); assertEquals("LARGE", store.get("look.textSize", SettingLayer.Global))
+        assertTrue(result.warnings.any { it.startsWith("2 setting(s) have a value") }, "${result.warnings}")
+    }
+
+    @Test fun textSizeAndDensityStayOnTheDevice() {
+        val db = createDatabase(JvmDatabaseDriverFactory())
+        SqlDelightSettingsStore(db).apply { put("look.textSize", SettingLayer.Global, "LARGE"); put("look.spacing", SettingLayer.Global, "COMPACT"); put("look.theme", SettingLayer.Global, "DARK") }
+        assertEquals(listOf("look.theme"), com.greenaltambe.vela.sync.SettingsDomain(db).read().keys.map { it.substringAfterLast('/') })
+    }
 }

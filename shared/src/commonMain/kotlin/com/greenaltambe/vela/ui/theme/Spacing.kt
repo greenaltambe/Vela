@@ -6,10 +6,11 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.core.settings.LayoutDensity
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.gutterFor
 
-/** The numbers the window classes and the page margins come from (dp). Fixed: Material has no spacing tokens, so this is the one place they live. */
+/** The numbers the window classes and the page margins come from (dp). Material has no spacing tokens, so this is the one place they live. */
 data class SpacingTokens(
     val xsDp: Float = 4f,
     val smDp: Float = 8f,
@@ -38,12 +39,23 @@ data class SpacingTokens(
     val md: Dp get() = mdDp.dp
     val lg: Dp get() = lgDp.dp
     val xl: Dp get() = xlDp.dp
+
+    companion object {
+        /** The scale for a density: compact takes a step off the page margins and the larger gaps, and leaves touch and text sizes alone. */
+        fun of(density: LayoutDensity) = when (density) {
+            LayoutDensity.COMFORTABLE -> SpacingTokens()
+            LayoutDensity.COMPACT -> SpacingTokens(smDp = 6f, smdDp = 8f, mdDp = 12f, lgDp = 16f, xlDp = 24f, gutterCompactDp = 12f, gutterMediumDp = 16f, gutterExpandedDp = 24f)
+        }
+    }
 }
 
 /** The scale as [AppTheme] provides it: what `VelaTheme.spacing` reads, so the shared components follow a theme that sets other numbers. */
 val LocalSpacing = staticCompositionLocalOf { SpacingTokens() }
 
-/** `Spacing.sm`, `Spacing.gutter`: the one spacing scale of the app (4, 8, 12, 16, 24, 32 dp). */
+/**
+ * `Spacing.sm`, `Spacing.gutter`: the one spacing scale of the app (4, 8, 12, 16, 24, 32 dp). The page margins ([gutter], [contentPadding]) follow the
+ * density setting; the plain steps are fixed, and a screen gets the setting's by reading `VelaTheme.spacing` instead, as the shared components do.
+ */
 object Spacing {
     private val t = SpacingTokens()
     val xs: Dp = t.xsDp.dp
@@ -59,7 +71,7 @@ object Spacing {
     val pagePadding: PaddingValues = PaddingValues(md)
 
     /** The content margin for the current window class: use this for every screen's horizontal edge. */
-    val gutter: Dp @Composable @ReadOnlyComposable get() = t.gutterFor(LocalWindowSize.current).dp
+    val gutter: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.gutterFor(LocalWindowSize.current).dp
 
     /** Padding for every scrolling screen: the window class's gutter at the sides, a little air above and below . */
     val contentPadding: PaddingValues

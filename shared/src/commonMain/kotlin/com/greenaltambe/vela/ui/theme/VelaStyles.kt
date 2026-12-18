@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.core.settings.LayoutDensity
 import com.greenaltambe.vela.ui.platform.VelaPlatform
 
 /**
@@ -87,15 +88,18 @@ data class VelaStyles(
     val target: Dp,
 ) {
     companion object {
-        fun of(platform: VelaPlatform, shapes: Shapes = VelaShapes): VelaStyles {
+        fun of(platform: VelaPlatform, shapes: Shapes = VelaShapes, density: LayoutDensity = LayoutDensity.COMFORTABLE): VelaStyles {
             val mouse = platform.pointer
+            val compact = density == LayoutDensity.COMPACT
+            /** The size for touch and for a mouse, each comfortable and compact. */
+            fun pick(touch: Dp, touchCompact: Dp, mouseSize: Dp, mouseCompact: Dp) = if (mouse) (if (compact) mouseCompact else mouseSize) else (if (compact) touchCompact else touch)
             val target = if (mouse) 36.dp else Spacing.minTouch
             return VelaStyles(
-                button = ButtonStyle(minHeight = if (mouse) 40.dp else 48.dp, padding = if (mouse) 18.dp else 22.dp, shape = CircleShape, icon = if (mouse) 18.dp else 20.dp),
-                row = RowStyle(minHeight = if (mouse) 44.dp else 56.dp, padding = 16.dp, verticalPadding = if (mouse) 6.dp else 10.dp, icon = if (mouse) 20.dp else 24.dp),
+                button = ButtonStyle(minHeight = pick(48.dp, 48.dp, 40.dp, 36.dp), padding = pick(22.dp, 18.dp, 18.dp, 14.dp), shape = CircleShape, icon = if (mouse) 18.dp else 20.dp),
+                row = RowStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 36.dp), padding = if (compact) 12.dp else 16.dp, verticalPadding = pick(10.dp, 6.dp, 6.dp, 4.dp), icon = if (mouse) 20.dp else 24.dp),
                 chip = ChipStyle(height = 32.dp, target = target, padding = 12.dp, shape = CircleShape, icon = 16.dp),
-                card = CardStyle(shape = shapes.large, padding = 16.dp, outline = 1.dp),
-                field = FieldStyle(minHeight = if (mouse) 44.dp else 56.dp, shape = shapes.small),
+                card = CardStyle(shape = shapes.large, padding = if (compact) 12.dp else 16.dp, outline = 1.dp),
+                field = FieldStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 40.dp), shape = shapes.small),
                 menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp),
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),

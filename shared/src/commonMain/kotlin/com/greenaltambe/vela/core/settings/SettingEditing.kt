@@ -19,16 +19,29 @@ fun SettingsResolver.rawValue(setting: Setting<*>): String = setting.untyped().l
 fun SettingsResolver.isOverridden(setting: Setting<*>, layer: SettingLayer = SettingLayer.Global): Boolean = hasValue(setting, layer)
 
 /**
- * Sets the global value from its string form. False, and nothing written, if [raw] does not decode, is not one of
- * the setting's choices, or falls outside its range.
+ * What is wrong with [raw] as a value of this setting, in words for the viewer, or null when it fits: it has to decode, be one of the choices, lie
+ * in the range and pass the setting's own check. Editing and restoring a backup both ask here.
  */
+fun Setting<*>.problemWith(raw: String): String? {
+    val s = untyped()
+    val value = s.codec.decode(raw) ?: return "This is not a value Vela understands."
+    if (s.choices.isNotEmpty() && s.choices.none { it.raw == raw }) return "This is not one of the choices."
+    s.range?.let { r -> val n = raw.toDoubleOrNull(); if (n == null || n < r.min || n > r.max) return "This has to be a number from ${r.min} to ${r.max}." }
+    return s.problem(value)
+}
+
+/** Sets the global value from its string form. False, and nothing written, if [problemWith] objects to it. */
 fun SettingsResolver.setRaw(setting: Setting<*>, raw: String): Boolean {
     val s = setting.untyped()
-    val value = s.codec.decode(raw) ?: return false
-    if (s.choices.isNotEmpty() && s.choices.none { it.raw == raw }) return false
-    s.range?.let { r -> val n = raw.toDoubleOrNull() ?: return false; if (n < r.min || n > r.max) return false }
-    set(s, value)
+    if (s.problemWith(raw) != null) return false
+    set(s, s.codec.decode(raw))
     return true
+}
+
+/** Why [setting] does nothing right now (what it depends on is not set), or null when it applies. A dependency can itself depend on something. */
+fun SettingsResolver.unavailableReason(setting: Setting<*>): String? {
+    @Suppress("UNCHECKED_CAST") val d = setting.dependsOn as SettingDependency<Any?>? ?: return null
+    return unavailableReason(d.on) ?: d.reason.takeUnless { d.met(resolve(d.on)) }
 }
 
 fun SettingsResolver.resetToDefault(setting: Setting<*>) = clear(setting, SettingLayer.Global)

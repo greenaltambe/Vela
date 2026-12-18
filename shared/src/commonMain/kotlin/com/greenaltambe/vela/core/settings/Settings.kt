@@ -185,6 +185,7 @@ object Settings {
         key = "feed.shortsDailyLimit", default = ShortsLimit.OFF, scope = SettingScope.GLOBAL, label = "Daily Shorts limit",
         keywords = listOf("shorts", "limit", "daily", "time", "break", "scroll", "doomscroll", "wellbeing"),
         codec = SettingCodecs.enum(ShortsLimit.entries), section = SettingSection.FEED, choices = ShortsLimit.entries.map { SettingChoice(it.name, it.label) },
+        dependsOn = SettingDependency(shortsMode, "Only while Shorts are shown.") { it != ShortsMode.HIDE },
     )
 
     // ---- Digital wellbeing (docs/GUIDE.md; the page is "Digital wellbeing") ----
@@ -213,6 +214,7 @@ object Settings {
         keywords = listOf("break", "strict", "strictness", "remind", "delay", "lock", "rest", "wellbeing"),
         codec = SettingCodecs.enum(Strictness.entries), section = SettingSection.PLAYBACK, choices = Strictness.entries.map { SettingChoice(it.name, it.label) },
         info = "Remind asks and lets you carry on. Delay pauses, and \"Keep watching\" comes back after a wait (1 minute, then longer each time that day). Lock pauses for the 5 minute break. With Delay or Lock, making it looser takes effect tomorrow.",
+        dependsOn = SettingDependency(breakReminder, "Only with a break reminder.") { it != BreakReminder.OFF },
     )
     /** W12: how strict the daily Shorts limit is. */
     val shortsStrictness = Setting(
@@ -220,6 +222,7 @@ object Settings {
         keywords = listOf("shorts", "limit", "strict", "strictness", "remind", "delay", "lock", "wellbeing"),
         codec = SettingCodecs.enum(Strictness.entries), section = SettingSection.PLAYBACK, choices = Strictness.entries.map { SettingChoice(it.name, it.label) },
         info = "Remind offers 5 more minutes at once. Delay offers them after a wait, longer each time that day. Lock closes Shorts until tomorrow. With Delay or Lock, making it looser takes effect tomorrow.",
+        dependsOn = SettingDependency(shortsDailyLimit, "Only with a daily Shorts limit.") { it != ShortsLimit.OFF },
     )
 
     /** W4: Home without recommendations. */
@@ -241,11 +244,13 @@ object Settings {
         key = "wellbeing.focusFrom", default = DayHour.H09, scope = SettingScope.GLOBAL, label = "Focus mode from",
         keywords = listOf("focus", "schedule", "from", "start", "hour"),
         codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+        dependsOn = SettingDependency(focusMode, "Only while Focus mode follows a schedule.") { it == FocusMode.SCHEDULED },
     )
     val focusUntil = Setting(
         key = "wellbeing.focusUntil", default = DayHour.H17, scope = SettingScope.GLOBAL, label = "Focus mode until",
         keywords = listOf("focus", "schedule", "until", "end", "hour"),
         codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+        dependsOn = SettingDependency(focusMode, "Only while Focus mode follows a schedule.") { it == FocusMode.SCHEDULED },
     )
     val focusHidesRelated = Setting(
         key = "wellbeing.focusHidesRelated", default = true, scope = SettingScope.GLOBAL, label = "Focus mode hides related videos",
@@ -271,27 +276,32 @@ object Settings {
         key = "wellbeing.bedtimeFrom", default = DayHour.H23, scope = SettingScope.GLOBAL, label = "Bedtime from",
         keywords = listOf("bedtime", "from", "start", "hour"),
         codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+        dependsOn = SettingDependency(bedtime, "Only while Bedtime is on.") { it },
     )
     val bedtimeUntil = Setting(
         key = "wellbeing.bedtimeUntil", default = DayHour.H06, scope = SettingScope.GLOBAL, label = "Bedtime until",
         keywords = listOf("bedtime", "until", "end", "morning", "hour"),
         codec = SettingCodecs.enum(DayHour.entries), section = SettingSection.PLAYBACK, choices = DayHour.entries.map { SettingChoice(it.name, it.label) },
+        dependsOn = SettingDependency(bedtime, "Only while Bedtime is on.") { it },
     )
     val bedtimeStrictness = Setting(
         key = "wellbeing.bedtimeStrictness", default = Strictness.REMIND, scope = SettingScope.GLOBAL, label = "When bedtime starts",
         keywords = listOf("bedtime", "strict", "strictness", "remind", "delay", "lock"),
         codec = SettingCodecs.enum(Strictness.entries), section = SettingSection.PLAYBACK, choices = Strictness.entries.map { SettingChoice(it.name, it.label) },
         info = "Remind asks again every 30 minutes. Delay pauses, with a wait before carrying on. Lock stops playback until bedtime ends. With Delay or Lock, changing bedtime takes effect after tonight.",
+        dependsOn = SettingDependency(bedtime, "Only while Bedtime is on.") { it },
     )
     val bedtimeFocus = Setting(
         key = "wellbeing.bedtimeFocus", default = false, scope = SettingScope.GLOBAL, label = "Focus mode at bedtime",
         keywords = listOf("bedtime", "focus"), codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
+        dependsOn = SettingDependency(bedtime, "Only while Bedtime is on.") { it },
     )
     val bedtimeSleepTimer = Setting(
         key = "wellbeing.bedtimeSleepTimer", default = BedtimeTimer.OFF, scope = SettingScope.GLOBAL, label = "Sleep timer at bedtime",
         keywords = listOf("bedtime", "sleep", "timer"),
         codec = SettingCodecs.enum(BedtimeTimer.entries), section = SettingSection.PLAYBACK, choices = BedtimeTimer.entries.map { SettingChoice(it.name, it.label) },
         info = "When bedtime starts while something plays, it stops after this long (unless a sleep timer is already set).",
+        dependsOn = SettingDependency(bedtime, "Only while Bedtime is on.") { it },
     )
 
     val volumeBoost = Setting(
@@ -463,6 +473,7 @@ object Settings {
         keywords = listOf("sponsorblock", "segment", "minimum", "short", "duration"),
         codec = SettingCodecs.float, section = SettingSection.MODULES,
         range = SettingRange(min = 0.0, max = 30.0, step = 0.5),
+        dependsOn = SettingDependency(sponsorBlockEnabled, "Only while SponsorBlock is on.") { it },
     )
 
     val sponsorBlockNotifications = Setting(
@@ -470,6 +481,7 @@ object Settings {
         label = "Show a notice with Undo when a segment is skipped",
         keywords = listOf("sponsorblock", "notification", "toast", "undo", "snackbar"),
         codec = SettingCodecs.boolean, section = SettingSection.MODULES,
+        dependsOn = SettingDependency(sponsorBlockEnabled, "Only while SponsorBlock is on.") { it },
     )
 
     val showContribute = Setting(
@@ -485,6 +497,7 @@ object Settings {
         label = "SponsorBlock server",
         keywords = listOf("sponsorblock", "server", "url", "mirror", "dearrow"),
         codec = SettingCodecs.string, section = SettingSection.ADVANCED,
+        problem = ::webAddressProblem,
     )
 
     /** A random id that identifies this install to the SponsorBlock server when submitting; created on first use. */
@@ -511,6 +524,7 @@ object Settings {
                 SettingChoice(SegmentActionSetting.PROMPT.name, "Ask (show a Skip button)"),
                 SettingChoice(SegmentActionSetting.IGNORE.name, "Do nothing"),
             ),
+            dependsOn = SettingDependency(sponsorBlockEnabled, "Only while SponsorBlock is on.") { it },
         )
     }
 
@@ -521,6 +535,7 @@ object Settings {
         label = "Show likes and dislikes on video cards",
         keywords = listOf("dislike", "ryd", "likes", "feed", "cards", "rating"),
         codec = SettingCodecs.boolean, section = SettingSection.MODULES,
+        dependsOn = SettingDependency(returnYouTubeDislikeEnabled, "Only while Return YouTube Dislike is on.") { it },
     )
 
     val rydServer = Setting(
@@ -528,6 +543,8 @@ object Settings {
         label = "Return YouTube Dislike server",
         keywords = listOf("dislike", "ryd", "server", "url"),
         codec = SettingCodecs.string, section = SettingSection.ADVANCED,
+        dependsOn = SettingDependency(returnYouTubeDislikeEnabled, "Only while Return YouTube Dislike is on.") { it },
+        problem = ::webAddressProblem,
     )
 
     // ---- DeArrow ----
@@ -547,6 +564,7 @@ object Settings {
             SettingChoice(TitleCasing.SENTENCE_CASE.name, "Sentence case"),
             SettingChoice(TitleCasing.TITLE_CASE.name, "Title Case"),
         ),
+        dependsOn = SettingDependency(deArrowEnabled, "Only while DeArrow is on.") { it },
     )
 
     val deArrowMinVotes = Setting(
@@ -555,6 +573,7 @@ object Settings {
         keywords = listOf("dearrow", "votes", "confidence", "trust", "threshold"),
         codec = SettingCodecs.float, section = SettingSection.MODULES,
         range = SettingRange(min = -2.0, max = 10.0, step = 1.0),
+        dependsOn = SettingDependency(deArrowEnabled, "Only while DeArrow is on.") { it },
     )
 
     val deArrowGeneratedThumbnails = Setting(
@@ -562,6 +581,7 @@ object Settings {
         label = "DeArrow: use a generated frame when there is no submitted thumbnail",
         keywords = listOf("dearrow", "thumbnail", "generated", "frame", "random"),
         codec = SettingCodecs.boolean, section = SettingSection.MODULES,
+        dependsOn = SettingDependency(deArrowEnabled, "Only while DeArrow is on.") { it },
     )
 
     val deArrowThumbnailServer = Setting(
@@ -569,6 +589,8 @@ object Settings {
         label = "DeArrow thumbnail server",
         keywords = listOf("dearrow", "thumbnail", "server", "url"),
         codec = SettingCodecs.string, section = SettingSection.ADVANCED,
+        dependsOn = SettingDependency(deArrowEnabled, "Only while DeArrow is on.") { it },
+        problem = ::webAddressProblem,
     )
 
     private fun defaultActionFor(c: com.greenaltambe.vela.modules.sponsorblock.SegmentCategory) = when (c) {
@@ -584,6 +606,7 @@ object Settings {
         label = "DeArrow titles and thumbnails in $where",
         keywords = listOf("dearrow", "title", "thumbnail", "clickbait", key.lowercase()),
         codec = SettingCodecs.boolean, section = SettingSection.MODULES,
+        dependsOn = SettingDependency(deArrowEnabled, "Only while DeArrow is on.") { it },
     )
 
     // ---- Downloads ----
@@ -852,6 +875,7 @@ object Settings {
         label = "Order sources are tried in",
         keywords = listOf("account", "order", "tier", "fallback", "sources"),
         codec = SettingCodecs.string, section = SettingSection.ACCOUNT,
+        problem = ::tierOrderProblem,
     )
 
     /** Empty = bundled configuration only. Must be https; the file is only accepted with a valid Ed25519 signature (docs/GUIDE.md). */
@@ -860,6 +884,7 @@ object Settings {
         label = "Remote configuration URL",
         keywords = listOf("remote", "config", "update", "profiles", "kill switch", "signed"),
         codec = SettingCodecs.string, section = SettingSection.ADVANCED,
+        problem = { if (it.isBlank() || it.startsWith("https://")) null else "The address has to start with https://, or leave this empty." },
     )
 
     val accountPlaybackPerHour = Setting(
@@ -933,6 +958,16 @@ object Settings {
         codec = SettingCodecs.boolean,
         section = SettingSection.MODULES,
     )
+}
+
+/** A server somebody typed in: a web address with a host. Plain http is allowed, for a server at home. */
+internal fun webAddressProblem(address: String): String? =
+    if (Regex("""https?://[^\s/?#]+(/\S*)?""").matches(address)) null else "This has to be a web address, such as https://example.org."
+
+private fun tierOrderProblem(order: String): String? {
+    val known = com.greenaltambe.vela.extractor.chain.TierOrder.Default.map { it.name }
+    val unknown = order.split(',').map { it.trim() }.filter { it.isNotEmpty() && it.uppercase() !in known }
+    return if (unknown.isEmpty()) null else "Vela does not know ${unknown.joinToString()}. Use ${known.joinToString()}."
 }
 
 /** Shorts are on unless the (global) Shorts setting says Hide: then no Shorts tab, no Shorts filter in search. */

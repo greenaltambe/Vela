@@ -2,6 +2,11 @@ package com.greenaltambe.vela.data
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import com.greenaltambe.vela.core.settings.LayoutDensity
+import com.greenaltambe.vela.core.settings.LookSettings
+import com.greenaltambe.vela.core.settings.Settings
+import com.greenaltambe.vela.core.settings.SettingsResolver
+import com.greenaltambe.vela.core.settings.ThemeMode
 import com.greenaltambe.vela.data.db.VelaDatabase
 import java.io.File
 import java.nio.file.Files
@@ -198,6 +203,25 @@ class JvmDatabaseFactoryTest {
         playlists.add(id, listOf(com.greenaltambe.vela.extractor.VideoSummary("v", "t", "c", "n")), kotlin.time.Instant.fromEpochSeconds(6))
         assertEquals(1, playlists.items(id).size)
         assertEquals(VelaDatabase.Schema.version, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA user_version"))
+    }
+
+    /** Every setting somebody chose in an old version is still chosen after the upgrade, per channel too. */
+    @Test
+    fun settingsOfAVersionTwoDatabaseComeThroughTheUpgrade() {
+        val v2 = JvmDatabaseDriverFactory(file).create()
+        v2.dropVersion3Tables()
+        v2.execute(null, "PRAGMA user_version = 2", 0)
+        for ((key, value) in listOf("look.theme" to "DARK", "playback.speed" to "1.5", "feed.blockKeywords" to "asmr", "look.density" to "0.9"))
+            v2.execute(null, "INSERT INTO Setting VALUES ('$key', 'GLOBAL', '', '$value')", 0)
+        v2.execute(null, "INSERT INTO Setting VALUES ('playback.speed', 'CHANNEL', 'UC1', '2.0')", 0)
+        v2.close()
+
+        val settings = SettingsResolver(SqlDelightSettingsStore(createDatabase(JvmDatabaseDriverFactory(file))))
+        assertEquals(ThemeMode.DARK, settings.resolve(LookSettings.theme))
+        assertEquals(1.5f, settings.resolve(Settings.defaultPlaybackSpeed))
+        assertEquals(2f, settings.resolve(Settings.defaultPlaybackSpeed, channelId = "UC1"))
+        assertEquals("asmr", settings.resolve(Settings.blockKeywords))
+        assertEquals(LayoutDensity.COMFORTABLE, settings.resolve(LookSettings.layoutDensity), "the removed density setting had other values")
     }
 
     @Test

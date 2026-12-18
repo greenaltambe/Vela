@@ -45,9 +45,18 @@ fun velaFontFamily(): FontFamily {
     return remember(regular, medium, semibold, bold) { FontFamily(regular, medium, semibold, bold) }
 }
 
-/** Every style of the scale in [family], Material's emphasized ones included. */
-fun Typography.withFamily(family: FontFamily): Typography {
-    fun TextStyle.f() = copy(fontFamily = family)
+/** Every style of the scale in [family]. */
+fun Typography.withFamily(family: FontFamily): Typography = mapStyles { it.copy(fontFamily = family) }
+
+/** Every style [factor] times as big, the line height with it. Nothing goes under 12 sp, the smallest text of the app. */
+fun Typography.scaled(factor: Float): Typography = if (factor == 1f) this else mapStyles { s ->
+    val size = (s.fontSize.value * factor).coerceAtLeast(SpacingTokens().minTextSp)
+    s.copy(fontSize = size.sp, lineHeight = s.lineHeight * (size / s.fontSize.value))
+}
+
+/** [change] applied to every style, Material's emphasized ones included. */
+private fun Typography.mapStyles(change: (TextStyle) -> TextStyle): Typography {
+    fun TextStyle.f() = change(this)
     return Typography(
         displayLarge.f(), displayMedium.f(), displaySmall.f(), headlineLarge.f(), headlineMedium.f(), headlineSmall.f(),
         titleLarge.f(), titleMedium.f(), titleSmall.f(), bodyLarge.f(), bodyMedium.f(), bodySmall.f(), labelLarge.f(), labelMedium.f(), labelSmall.f(),

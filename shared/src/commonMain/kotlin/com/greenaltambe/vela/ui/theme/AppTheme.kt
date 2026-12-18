@@ -54,7 +54,7 @@ fun AppTheme(appearance: Appearance, systemDark: Boolean, content: @Composable (
     CompositionLocalProvider(
         LocalExtraColors provides appearance.extras, LocalMediaAccent provides Palettes.mediaAccent(palette), LocalProgressStyle provides appearance.progress, LocalSeekColor provides Palettes.seek(palette), LocalProgressColor provides Palettes.progress(palette), LocalMotion provides appearance.motion, LocalIconSet provides appearance.icons,
         LocalMinimumInteractiveComponentSize provides Spacing.minTouch, LocalSpacing provides appearance.spacing,
-        LocalVelaStyles provides remember(platform, appearance.shapes) { VelaStyles.of(platform, appearance.shapes) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
+        LocalVelaStyles provides remember(platform, appearance.shapes, appearance.density) { VelaStyles.of(platform, appearance.shapes, appearance.density) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
     ) {
         MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), shapes = appearance.shapes, typography = typography) {
             // Text with no colour of its own takes the content colour, which is black unless a Surface says otherwise.

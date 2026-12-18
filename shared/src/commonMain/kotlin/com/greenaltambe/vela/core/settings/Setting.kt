@@ -47,6 +47,12 @@ class SettingRange(val min: Double, val max: Double, val step: Double? = null) {
     init { require(min < max) { "Empty range $min..$max" } }
 }
 
+/**
+ * A setting that only does something while [on] has a fitting value: pure black needs a dark theme. The row is then greyed out and shows [reason];
+ * the value itself is kept, so switching [on] back restores the choice. [on] has to be declared above the setting that names it.
+ */
+class SettingDependency<T>(val on: Setting<T>, val reason: String, val met: (T) -> Boolean)
+
 /** One option, declared once. UI, backup/restore, validation and search all read from this. */
 class Setting<T>(
     val key: String,
@@ -62,4 +68,8 @@ class Setting<T>(
     val range: SettingRange? = null,
     /** One or two sentences for the (i) tooltip where the setting is not obvious; empty when the label says it all. */
     val info: String = "",
+    /** What has to be set for this one to matter; null when it always does. */
+    val dependsOn: SettingDependency<*>? = null,
+    /** For typed text: what is wrong with a value, in words for the viewer, or null when it is fine. Choices and [range] are checked anyway. */
+    val problem: (T) -> String? = { null },
 )

@@ -11,7 +11,7 @@ class LookSettingsTest {
     }
 
     @Test fun onlyTheThemeTheProgressBarAndHomeAreLeftToCustomize() {
-        assertEquals(setOf("look.cardSize", "look.uiScale", "look.theme", "look.colorScheme", "look.amoled", "look.iconTheme", "look.phosphorWeight", "look.progressStyle", "look.home.shelves", "look.home.density", "look.home.chips", "look.home.hideChipsOnScroll", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.showHome", "look.nav.showExplore", "look.nav.showLabels", "look.nav.translucent", "look.nav.animateIcons", "look.nav.railCollapsed"), LookSettings.all.map { it.key }.toSet())
+        assertEquals(setOf("look.textSize", "look.spacing", "look.cardSize", "look.uiScale", "look.theme", "look.colorScheme", "look.amoled", "look.iconTheme", "look.phosphorWeight", "look.progressStyle", "look.home.shelves", "look.home.density", "look.home.chips", "look.home.hideChipsOnScroll", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.showHome", "look.nav.showExplore", "look.nav.showLabels", "look.nav.translucent", "look.nav.animateIcons", "look.nav.railCollapsed"), LookSettings.all.map { it.key }.toSet())
     }
 
     @Test fun theRemovedSettingsAreKnownAsLegacySoOldBackupsRestoreQuietly() {
@@ -27,5 +27,23 @@ class LookSettingsTest {
         val a = DefaultAppearanceSource.resolve(s)
         assertEquals(ThemeMode.DARK, a.themeMode); assertEquals(ProgressStyle.WAVE, a.progress)
         assertEquals(OpenWaterColorSchemes.Dark, a.colors(dark = true)); assertEquals(OpenWaterColorSchemes.Light, a.colors(dark = false))
+    }
+
+    @Test fun textSizeAndDensityReachTheTheme() {
+        val s = SettingsResolver(InMemorySettingsStore())
+        assertEquals(DefaultTypography, DefaultAppearanceSource.resolve(s).typography); assertEquals(SpacingTokens(), DefaultAppearanceSource.resolve(s).spacing)
+        s.set(LookSettings.textSize, TextSize.LARGER); s.set(LookSettings.layoutDensity, LayoutDensity.COMPACT)
+        val a = DefaultAppearanceSource.resolve(s)
+        assertEquals(DefaultTypography.bodyLarge.fontSize.value * 1.3f, a.typography.bodyLarge.fontSize.value, 0.01f)
+        assertTrue(a.typography.titleLargeEmphasized.fontSize > DefaultTypography.titleLargeEmphasized.fontSize, "the emphasized styles too")
+        assertEquals(LayoutDensity.COMPACT, a.density); assertTrue(a.spacing.gutterCompactDp < SpacingTokens().gutterCompactDp)
+    }
+
+    /** Keys of removed settings had other values; one left in an old database must not turn into a text size or a density. */
+    @Test fun valuesOfTheRemovedTextScaleAndDensityAreNotPickedUp() {
+        val store = InMemorySettingsStore()
+        for (k in listOf("look.textScale", "look.textScale.title", "look.density")) { store.put(k, SettingLayer.Global, "COMPACT"); assertTrue(LegacySettingKeys.isLegacy(k)) }
+        val s = SettingsResolver(store)
+        assertEquals(TextSize.NORMAL, s.resolve(LookSettings.textSize)); assertEquals(LayoutDensity.COMFORTABLE, s.resolve(LookSettings.layoutDensity))
     }
 }
