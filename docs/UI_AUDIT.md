@@ -233,15 +233,17 @@ Not every `dp` value is wrong. Drawing code such as the seek bar needs its own n
 
 There is **one flat back stack and no nested graphs, no drawer and no Navigation library**. `Navigator` holds a list of `Route` values, and `topLevel()` decides which tab a page belongs to.
 
+**Rebuilt on `ui-revamp`.** Two shared components now draw all of it:
+
 | Window | Navigation |
 |---|---|
-| Phone, upright | Bottom bar (`ShortNavigationBar`), with the mini player above it |
-| Phone, sideways (under 500 dp high) | Slim side strip |
-| Tablet or wide window | `WideNavigationRail` |
-| Desktop | Side bar, 232 dp open or 76 dp collapsed, with a top bar and window tabs |
+| Phone, upright | `VelaBottomBar`, full width or floating, with the mini player's card above it |
+| Phone, sideways (under 500 dp high) | `VelaSideBar`, always folded |
+| Tablet or wide window | `VelaSideBar`, 232 dp open or 76 dp folded |
+| Desktop | The same side bar with lower rows, a top bar and window tabs |
 
 - **Tabs:** Home, Shorts, Subscriptions, Explore, Library. Home and Explore can be hidden, and Shorts follows its own setting.
-- **Settings** is not a tab. It opens from the profile menu.
+- **Settings** is not a tab. It opens from the profile menu, and from the foot of the side bar.
 - **The video page** is not a normal destination. `PlayerSheet` sits above all pages and shrinks into a docked or floating mini player.
 - **All page changes** use one transition, `VelaMotion.pageTransition`.
 
@@ -269,7 +271,7 @@ Dialogs, dropdown menus, text buttons and icon buttons have no shared version th
 
 ### Medium
 
-**M1. Page titles come in two sizes.**
+**M1. Page titles come in two sizes.** **Fixed on `ui-revamp`:** one top bar height and one title size, in line with the page.
 Settings, Notifications and Channels use the large top bar (`Components.kt:379`). Downloads, History and Watch later use the medium one with a subtitle (`LibraryScaffold.kt:86`). On desktop, the title sits at the far left while the content below is centred, so the two do not line up.
 
 **M2. Single rows in a group lose their rounded corners.**

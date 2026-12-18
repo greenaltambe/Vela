@@ -21,5 +21,7 @@ Chosen on 18 December 2026. Quiet and open: plain pages, few containers, and the
 
 - The other palettes and Material You (Android 12 and later) replace only the colours. Type, shape and surface rules stay.
 - Text contrast is at least 4.5:1 in every palette, light, dark and pure black. A test checks it.
-- The current bottom bar stays. A bar with a detached search button is an option.
+- The full-width bottom bar is the default. A floating pill with a detached round button (Search, Downloads or none) is an option.
+- The open page is marked by a near-black pill in the bottom bar and by a white row in the side bar. Every page has one top bar height.
+- The minimised video is a card of its own with the page visible around it, not a part of the bar.
 - Mock-ups: <https://claude.ai/artifact/FVP7H7jwutfFvZLMTrCfJt>

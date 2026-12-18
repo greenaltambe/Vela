@@ -87,6 +87,15 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   An item's menu has up to four quick actions (tiles on a phone), then groups of at most five rows and about seven rows in all. A list that can grow, such as playlists, gets its own step: give the action a `VelaActionPage`. A step takes the place of the first list on a phone and opens beside it on a desktop; a sheet never opens on top of a sheet. The harsh action is last and the only red one. What can be undone happens at once and offers Undo. Leave out what does not apply.
 
   Room is the same on every side: `SheetStyle` and `MenuStyle` hold one margin, one inner padding and one gap, and `HomeLookUiTest` measures them at three widths, in light and dark, and at twice the text size. A new sheet or menu reads these values and does not add its own. `SheetHandle` is the one pull bar, for sheets and for the panels on the video page, with the same room above and below it.
+
+  **Navigation.** `AppShell` decides what is shown, and `ui/designsystem` draws it:
+  - `VelaBottomBar` for narrow windows, full width or floating with a detached button; `VelaSideBar` for everything wider. Both are given the same `NavEntry` list. Names that do not fit at the current text size give way: first to the chosen tab's name only, then to icons.
+  - A solid full-width bar has the page end above it. A floating or see-through bar, and the mini player's card, lie over the page, which gets the room back at the end of its list through `LocalBarInset`. A page with its own list must add that inset.
+  - `VelaTopBar` has one height on every page. Do not add a taller or collapsing one.
+  - The minimised video is `VelaMiniPlayerContent` in a card, or `FloatingPipOverlay` in the desktop's floating window. `MiniSlot` tells `PlayerSheet` where the card goes. Skipping goes through `PlayerSheetState.skipNext()`, which keeps the video minimised.
+  - The sizes are in `TopBarStyle`, `BottomBarSizes`, `SideBarStyle`, `MiniBarStyle` and `FloatingVideoStyle`, and `NavigationLookUiTest` measures them.
+  - `NavigationPreview` on the settings page uses the real components, so a new option shows there without more work.
+  - A blur must not be added to a bar that is already on screen: the Haze library then never returns. `VelaBottomBar` and the page are made anew with `key` when the see-through setting changes.
 - **Motion is short and can be switched off.** Every animation takes its numbers from `VelaMotion` and `LocalMotion`; nothing loops except loading placeholders. `LocalMotion.current.reduced` is true with the Reduce motion setting or Android's "Remove animations": then nothing slides and placeholders stay still. `Modifier.easeSize()` does this for a block that changes its height.
 - **Platform and window are two questions.** `LocalVelaPlatform` says touch or mouse (menus at the pointer, denser controls); `LocalWindowSize` says how much room there is. A tablet is wide and still touch.
 - **Named components** with stable IDs, so screens can be customised by tapping and reordered later.
