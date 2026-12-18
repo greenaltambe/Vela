@@ -148,7 +148,7 @@ private fun VideoMenuActions(
         lists.firstOrNull { it.first.isWatchLater }?.let { (list, has) ->
             VelaAction(if (has) "In Watch later" else "Save to Watch later", AppIcons.of(com.greenaltambe.vela.ui.theme.IconSlot.WATCH_LATER, has), short = "Watch later", selected = has, tag = "video.menu.watchLater") { toggle(list, has) }
         },
-        if (services.downloads != null) VelaAction(if (downloaded) "Downloaded" else "Download", if (downloaded) AppIcons.downloaded else AppIcons.download, tag = "video.menu.download") { onDownload() } else null,
+        if (services.downloads != null) VelaAction(if (downloaded) "Downloaded" else "Download", if (downloaded) AppIcons.downloaded else AppIcons.download, short = "Download", selected = downloaded, tag = "video.menu.download") { onDownload() } else null,
     )
     val playlists = VelaActionPage("Save to playlist", listOf(
         lists.map { (list, has) ->

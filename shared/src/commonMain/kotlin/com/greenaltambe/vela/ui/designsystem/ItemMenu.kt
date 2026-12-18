@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -77,6 +78,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -194,23 +196,30 @@ internal fun ItemSheetBody(
     }
 }
 
-/** The actions used most, as tiles of one height: in one line, or two by two with large text. */
+/** The actions used most, as tiles of one height: in one line, or two by two where a word would not fit its tile (large text, a narrow phone). */
 @Composable
 private fun QuickActions(actions: List<VelaAction>, onDismiss: () -> Unit) {
     val s = VelaTheme.styles.sheet
     val c = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(s.gap)) {
-        actions.chunked(if (LocalDensity.current.fontScale >= LARGE_TEXT) 2 else 4).forEach { line ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(s.gap)) {
-                line.forEach { a ->
-                    Column(
-                        a.tagged().weight(1f).fillMaxHeight().clip(s.groupShape).background(if (a.selected) c.primary else VelaTheme.surfaces.sheetGroup).semantics { if (a.selected) selected = true }
-                            .clickable(enabled = a.enabled, role = Role.Button) { onDismiss(); a.onClick() }.heightIn(min = s.tileHeight).padding(horizontal = 2.dp, vertical = s.gap),
-                        verticalArrangement = Arrangement.spacedBy(VelaTheme.spacing.xs, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        val ink = if (a.selected) c.onPrimary else c.onSurface
-                        if (a.icon != null) Icon(a.icon, null, Modifier.size(s.icon), tint = ink)
-                        Text(a.short ?: a.label, style = MaterialTheme.typography.labelMedium, color = ink, textAlign = TextAlign.Center)
+    val word = MaterialTheme.typography.labelMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val longest = remember(actions.map { it.short ?: it.label }, word, density) { actions.flatMap { (it.short ?: it.label).split(' ') }.maxOf { measurer.measure(it, word, density = density).size.width } }
+    BoxWithConstraints(Modifier.testTag("menu.tiles")) {
+        val room = with(density) { ((maxWidth - s.gap * (actions.size - 1)) / actions.size - TILE_SIDE * 2).roundToPx() }
+        Column(verticalArrangement = Arrangement.spacedBy(s.gap)) {
+            actions.chunked(if (longest > room) 2 else actions.size).forEach { line ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(s.gap)) {
+                    line.forEach { a ->
+                        Column(
+                            a.tagged().weight(1f).fillMaxHeight().clip(s.groupShape).background(if (a.selected) c.primary else VelaTheme.surfaces.sheetGroup).semantics { if (a.selected) selected = true }
+                                .clickable(enabled = a.enabled, role = Role.Button) { onDismiss(); a.onClick() }.heightIn(min = s.tileHeight).padding(horizontal = TILE_SIDE, vertical = s.gap),
+                            verticalArrangement = Arrangement.spacedBy(VelaTheme.spacing.xs, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            val ink = if (a.selected) c.onPrimary else c.onSurface
+                            if (a.icon != null) Icon(a.icon, null, Modifier.size(s.icon), tint = ink)
+                            Text(a.short ?: a.label, style = word, color = ink, textAlign = TextAlign.Center)
+                        }
                     }
                 }
             }
@@ -218,7 +227,7 @@ private fun QuickActions(actions: List<VelaAction>, onDismiss: () -> Unit) {
     }
 }
 
-private const val LARGE_TEXT = 1.5f
+private val TILE_SIDE = 2.dp
 
 /** The chevron fills only the middle of its box. It is moved out by this share of the box, so that it ends as far from the edge as the icon at the start begins. */
 private const val CHEVRON_REST = 5f / 24f

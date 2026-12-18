@@ -79,8 +79,8 @@ class HomeLookUiTest {
     private val phone = Look("phone-light", 360, 760, VelaPlatform.ANDROID)
     private val desktop = Look("desktop-light", 1200, 760, VelaPlatform.DESKTOP)
 
-    private fun home(look: Look, reads: AccountReads, signedIn: Boolean = true, prepare: (Fixture) -> Unit = {}, then: DesktopComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(look.width, look.height) {
-        val f = buildFixture(withDownloads = false, reads = reads)
+    private fun home(look: Look, reads: AccountReads, signedIn: Boolean = true, downloads: Boolean = false, prepare: (Fixture) -> Unit = {}, then: DesktopComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(look.width, look.height) {
+        val f = buildFixture(withDownloads = downloads, reads = reads)
         if (signedIn) f.services.accounts.addGoogle(GoogleIdentity("P", "p@example.com", null, "UC1"), jar)
         f.settings.set(LookSettings.theme, if (look.dark) ThemeMode.DARK else ThemeMode.LIGHT); f.settings.set(LookSettings.layoutDensity, look.density)
         prepare(f)
@@ -241,17 +241,30 @@ class HomeLookUiTest {
     } }
     private fun DesktopComposeUiTest.all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { androidx.compose.ui.geometry.Rect(it.positionInWindow, it.size.let { z -> androidx.compose.ui.geometry.Size(z.width.toFloat(), z.height.toFloat()) }) }
     private fun DesktopComposeUiTest.press(tag: String) { onNodeWithTag(tag, useUnmergedTree = true).performScrollTo().performClick(); settle() }
+    /** The first video of the feed, so that its menu has a selected tile. */
+    private fun downloaded(f: Fixture) {
+        val repo = com.greenaltambe.vela.downloads.DownloadRepository(f.services.database)
+        val id = repo.insert(com.greenaltambe.vela.downloads.DownloadRequest(video("f", 0)), com.greenaltambe.vela.downloads.StoredPlan(), "1080p")
+        repo.setPaths(id, null, null, "a.mp4"); repo.setState(id, com.greenaltambe.vela.data.DownloadState.COMPLETED, null)
+    }
     private val tiles = listOf("playNext", "addToQueue", "watchLater", "download").map { "video.menu.$it" }
 
     /** The sheet floats the same 8 dp from three edges; what is in it is 12 dp from the sides, the top and the bottom, and 8 dp apart both ways. */
     @Test fun theMenusSheetHasTheSameRoomOnEverySide() {
-        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) for (width in listOf(320, 360, 412)) home(Look("menu", width, 900, VelaPlatform.ANDROID, dark, font), Reads(feed)) {
+        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) for (width in listOf(320, 360, 412)) home(Look("menu", width, 900, VelaPlatform.ANDROID, dark, font), Reads(feed), downloads = true, prepare = ::downloaded) {
             settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
             val at = "$width dp, text x$font"
             fun same(expected: Float, what: String, vararg values: Float) = values.forEach { assertEquals(expected, it, 1f, "$at: $what ${values.toList()}") }
             val sheet = all("video.menu.sheet").single(); val groups = all("menu.group"); val quick = tiles.flatMap { all(it) }
             same(8f, "around the sheet", sheet.left, width - sheet.right, 900 - sheet.bottom)
             same(12f, "inside the sheet", quick.first().left - sheet.left, sheet.right - quick.last().right, groups[0].left - sheet.left, sheet.right - groups[0].right, groups[1].left - sheet.left, sheet.right - groups[1].right, all("menu.subject").single().top - sheet.top, sheet.bottom - groups[1].bottom)
+            assertEquals(4, quick.size, at); onNodeWithTag("video.menu.download", useUnmergedTree = true).assertIsSelected()
+            for (n in onAllNodes(hasAnyAncestor(hasTestTag("menu.tiles")) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
+                val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.single()
+                val text = t.layoutInput.text.text
+                for (l in 0 until t.lineCount - 1) assertTrue(text[t.getLineEnd(l) - 1] == ' ', "$at: \"$text\" is broken inside a word")
+                assertTrue(t.multiParagraph.height <= t.size.height + 1, "$at: \"$text\" is cut off")
+            }
             val lines = quick.groupBy { it.top }.values.toList()
             assertEquals(if (font == 2f) 2 else 1, lines.size, at)
             for (line in lines) { for ((a, b) in line.zipWithNext()) same(8f, "between tiles", b.left - a.right); assertEquals(1, line.map { it.height }.toSet().size, "tiles of one height"); assertTrue(line.maxOf { it.width } - line.minOf { it.width } <= 1f) }
@@ -293,7 +306,7 @@ class HomeLookUiTest {
 
     /** With a mouse: a menu beside the dots, whose rows keep one distance from its edges, a list that opens to the side, and the same menu on a right click. */
     @Test fun theMenuOnADesktop() {
-        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) home(Look("menu", 1200, 800, VelaPlatform.DESKTOP, dark, font), Reads(feed)) {
+        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) home(Look("menu", 1200, 800, VelaPlatform.DESKTOP, dark, font), Reads(feed), downloads = true, prepare = ::downloaded) {
             settle(); val dots = all("video.menu")[1]
             onAllNodesWithTag("video.menu", useUnmergedTree = true)[1].performClick(); settle()
             val card = all("video.menu.sheet").single(); val first = all("video.menu.playNext").single(); val last = all("video.menu.less").single()
