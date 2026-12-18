@@ -48,15 +48,17 @@ fun AppTheme(appearance: Appearance, systemDark: Boolean, content: @Composable (
     // Without wallpaper colours Material You is Open water, its red accents included.
     val palette = if (appearance.palette == ColorPalette.MATERIAL_YOU && dynamic == null) ColorPalette.OPEN_WATER else appearance.palette
     val platform = LocalVelaPlatform.current
+    val systemReduced = LocalSystemReducedMotion.current
+    val motion = remember(appearance.motion, systemReduced) { if (systemReduced) appearance.motion.copy(reduced = true) else appearance.motion }
     val family = velaFontFamily()
     val typography = remember(appearance.typography, family) { appearance.typography.withFamily(family) }
     // Compose Desktop does not enforce Material's 48 dp minimum for touch (Android does): it is the rule on both.
     CompositionLocalProvider(
-        LocalExtraColors provides appearance.extras, LocalMediaAccent provides Palettes.mediaAccent(palette), LocalProgressStyle provides appearance.progress, LocalSeekColor provides Palettes.seek(palette), LocalProgressColor provides Palettes.progress(palette), LocalMotion provides appearance.motion, LocalIconSet provides appearance.icons,
+        LocalExtraColors provides appearance.extras, LocalMediaAccent provides Palettes.mediaAccent(palette), LocalProgressStyle provides appearance.progress, LocalSeekColor provides Palettes.seek(palette), LocalProgressColor provides Palettes.progress(palette), LocalMotion provides motion, LocalIconSet provides appearance.icons,
         LocalMinimumInteractiveComponentSize provides Spacing.minTouch, LocalSpacing provides appearance.spacing,
         LocalVelaStyles provides remember(platform, appearance.shapes, appearance.density) { VelaStyles.of(platform, appearance.shapes, appearance.density) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
     ) {
-        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), shapes = appearance.shapes, typography = typography) {
+        MaterialExpressiveTheme(colorScheme = colors, motionScheme = if (motion.reduced) MotionScheme.standard() else MotionScheme.expressive(), shapes = appearance.shapes, typography = typography) {
             // Text with no colour of its own takes the content colour, which is black unless a Surface says otherwise.
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, content = content)
         }

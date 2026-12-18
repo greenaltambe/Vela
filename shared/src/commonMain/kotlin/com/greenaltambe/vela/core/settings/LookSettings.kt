@@ -93,7 +93,10 @@ object LookSettings {
     val textSize = pick("look.textSize", TextSize.NORMAL, TextSize.entries, "Text size", mapOf(TextSize.LARGER to "Very large"), listOf("text", "font", "size", "scale", "bigger", "larger", "smaller", "read", "letters", "accessibility"), "Added to the font size of your system. Captions have their own size.")
     val layoutDensity = pick("look.spacing", LayoutDensity.COMFORTABLE, LayoutDensity.entries, "Density", emptyMap(), listOf("density", "compact", "comfortable", "dense", "spacing", "rows", "margins", "tight", "room"), "Compact fits more on the screen: lower rows and narrower margins. Everything stays big enough to tap.")
 
-    val all: List<Setting<*>> = listOf(textSize, layoutDensity, cardSize, uiScale, theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
+    // Not "look.reduceMotion": the key of a removed setting (see LegacySettingKeys).
+    val reduceMotion = flag("look.motion.reduced", false, "Reduce motion", listOf("motion", "animation", "animations", "reduce", "effects", "accessibility", "dizzy", "performance"), "Pages and lists change without sliding, and placeholders stay still. Also on when Android's own \"Remove animations\" is.")
+
+    val all: List<Setting<*>> = listOf(textSize, layoutDensity, cardSize, uiScale, reduceMotion, theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
 }
 
 /**

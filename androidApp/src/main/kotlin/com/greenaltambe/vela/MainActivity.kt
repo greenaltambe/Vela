@@ -277,7 +277,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.SideEffect { hideFromRecents(incognito) }
             // Material You: the colours the system makes from the wallpaper. A new wallpaper recreates the activity, and with it these.
             val dynamic = androidx.compose.runtime.remember { com.greenaltambe.vela.ui.theme.systemColors(this) }
-            CompositionLocalProvider(com.greenaltambe.vela.ui.theme.LocalDynamicColors provides dynamic, LocalInPictureInPicture provides inPip, LocalWindowControls provides windowControls, com.greenaltambe.vela.ui.platform.LocalPlayerLevels provides playerLevels, com.greenaltambe.vela.ui.platform.LocalShare provides { title, url ->
+            CompositionLocalProvider(com.greenaltambe.vela.ui.theme.LocalDynamicColors provides dynamic, com.greenaltambe.vela.ui.theme.LocalSystemReducedMotion provides systemReducedMotion, LocalInPictureInPicture provides inPip, LocalWindowControls provides windowControls, com.greenaltambe.vela.ui.platform.LocalPlayerLevels provides playerLevels, com.greenaltambe.vela.ui.platform.LocalShare provides { title, url ->
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_SUBJECT, title)
@@ -317,8 +317,12 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /** Android's "Remove animations" (Accessibility), read again whenever the app comes back: it may have been changed meanwhile. */
+    private var systemReducedMotion by androidx.compose.runtime.mutableStateOf(false)
+
     override fun onStart() {
         super.onStart()
+        systemReducedMotion = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         runtime.appVisible = true
         if (listeningInBackground) { listeningInBackground = false; updatePipParams() }
         // Back after a long while with incognito still on and nothing playing: the app asks whether to stay in it (it never switches by itself).

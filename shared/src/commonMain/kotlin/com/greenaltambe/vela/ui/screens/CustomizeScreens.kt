@@ -83,7 +83,7 @@ object CustomizePages {
     fun settingsOn(page: String): List<Setting<*>> = LookSettings.all.filter { pageFor(it) == page }
 
     /** Every look setting has a visible row on the hub or on one of the pages: used by a test. */
-    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.railCollapsed", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing")
+    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.railCollapsed", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.motion.reduced")
 }
 
 /** The top bar's menu of a Customize screen: "Reset this page" for the settings [settings] on it, with one Undo. */
@@ -116,7 +116,7 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
                 onClick = { navigator.push(Route.CustomizePage(id)) }, trailing = { Icon(AppIcons.chevronRight, null) },
             )
         }
-        settingsSection("layout", "Layout", listOf(LookSettings.hideBarOnScroll, LookSettings.hideChannelTabsOnScroll, LookSettings.railCollapsed), { it.key }) { st -> SettingItem(s, st, revision) }
+        settingsSection("layout", "Layout", listOf(LookSettings.hideBarOnScroll, LookSettings.hideChannelTabsOnScroll, LookSettings.railCollapsed, LookSettings.reduceMotion), { it.key }) { st -> SettingItem(s, st, revision) }
     }
 }
 

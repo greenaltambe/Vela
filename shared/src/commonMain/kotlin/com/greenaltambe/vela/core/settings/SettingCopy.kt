@@ -94,6 +94,7 @@ object SettingCopy {
         "look.colorScheme" to Copy("Color scheme", "Choose the accent colour and the tint of the surfaces."),
         "look.theme" to Copy("Theme", "Follow the system, or choose light or dark."),
         "look.textSize" to Copy("Text size", "Added to the font size of your system."),
+        "look.motion.reduced" to Copy("Reduce motion", "Pages and lists change without sliding."),
         "look.spacing" to Copy("Density", "Compact fits more on the screen. Everything stays big enough to tap."),
         "look.phosphorWeight" to Copy("Phosphor line weight", "How heavy the lines of the Phosphor icons are."),
         "look.nav.showHome" to Copy("Home in the navigation", "Shows Home as a tab. Off: Vela opens on Subscriptions and Home's feed is not loaded."),

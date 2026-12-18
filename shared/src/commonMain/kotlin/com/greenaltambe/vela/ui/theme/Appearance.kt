@@ -61,6 +61,7 @@ object DefaultAppearanceSource : AppearanceSource {
         spacing = SpacingTokens.of(settings.resolve(LookSettings.layoutDensity)),
         density = settings.resolve(LookSettings.layoutDensity),
         progress = settings.resolve(LookSettings.progressStyle),
+        motion = MotionTokens(reduced = settings.resolve(LookSettings.reduceMotion)),
         icons = IconSets.of(settings.resolve(LookSettings.iconTheme), settings.resolve(LookSettings.phosphorWeight)),
     )
 }
@@ -81,6 +82,9 @@ data class MotionTokens(
 )
 
 val LocalMotion = staticCompositionLocalOf { MotionTokens() }
+
+/** The system asks apps for less motion (Android's "Remove animations"); provided by the platform, and followed whatever the app's own setting says. */
+val LocalSystemReducedMotion = staticCompositionLocalOf { false }
 
 /**
  * The dark scheme on true black: the page and the plain surfaces are black; the tonal containers stay a few steps lighter (darker than the normal

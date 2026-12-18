@@ -282,7 +282,7 @@ class SettingsDomain(private val db: VelaDatabase, private val onApplied: () -> 
     companion object {
         private val never = listOf("account.", "downloads.", "ytdlp.", "debug.", "remoteConfig.", "session.", "health.", "release.", "battery.", "captcha.", "governor.", "profile.",
             "sync.", "device.", "sponsorblock.userId", "blocklist.", "subscriptions.groups.", "feeds.local.", "notify.", "history.accountSync", "library.accountSync", "library.newPlaylistSyncDefault", "content.region",
-            "look.textSize", "look.spacing")
+            "look.textSize", "look.spacing", "look.motion.")
         private val appearance = setOf("look.theme", "look.colorMode", "look.colorScheme", "look.palette", "look.amoled", "look.customColor", "look.font", "look.corners", "look.glass",
             "look.iconStyle", "look.iconWeight", "look.iconRounded", "look.titleWeight", "look.progressStyle", "look.reduceMotion")
         private val schema: Set<String> by lazy { Settings.all.map { it.key }.toSet() }
