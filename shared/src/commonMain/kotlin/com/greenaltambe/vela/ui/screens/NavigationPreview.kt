@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -109,7 +110,7 @@ private fun PreviewCard(modifier: Modifier) {
     val s = VelaTheme.styles.miniBar
     val size = rememberMiniPlayerSize()
     Box(modifier.padding(horizontal = s.margin).fillMaxWidth().floatingShadow(s.shadow, s.shape).background(VelaTheme.surfaces.floating, s.shape).border(VelaTheme.cardBorder, s.shape)) {
-        Box(Modifier.align(Alignment.CenterStart).padding(start = s.padding).size(size.picture).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer))
+        Box(Modifier.align(Alignment.CenterStart).padding(start = s.padding).size(size.picture).clip(RoundedCornerShape(s.pictureRadius)).background(MaterialTheme.colorScheme.primaryContainer))
         VelaMiniPlayerContent("Minimised video", "Channel", playing = true, progress = { 0.4f }, {}, {}, {}, size = size)
     }
 }

@@ -23,5 +23,5 @@ Chosen on 18 December 2026. Quiet and open: plain pages, few containers, and the
 - Text contrast is at least 4.5:1 in every palette, light, dark and pure black. A test checks it.
 - On a phone the bottom bar is a floating pill with four icons without names (Home, Shorts, Subscriptions, Library) and a detached round Search button on the right. Search opens Explore with a search field above it. The full-width bar, names, and Downloads or nothing as the detached button are options.
 - The open page is marked by a soft tint in the floating bar, a near-black pill in the full-width bar and a white row in the side bar. Every page has one top bar height.
-- The minimised video is a card of its own with the page visible around it, not a part of the bar.
+- The minimised video is a card of its own with the page visible around it, not a part of the bar. Its corners are 24 dp, so that it goes with the round bar under it, and the picture's follow them 8 dp further in (16 dp).
 - Mock-ups: <https://claude.ai/artifact/FVP7H7jwutfFvZLMTrCfJt>

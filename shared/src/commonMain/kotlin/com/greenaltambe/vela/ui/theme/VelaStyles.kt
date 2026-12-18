@@ -107,7 +107,7 @@ data class VelaSurfaces(
 /** The side bar of a wide window: [width] open, [foldedWidth] as icons. */
 @Immutable data class SideBarStyle(val width: Dp, val maxWidth: Dp, val foldedWidth: Dp, val rowHeight: Dp, val foldedRowHeight: Dp, val padding: Dp, val rowPadding: Dp, val gap: Dp, val shape: Shape, val icon: Dp)
 /**
- * The mini player as a card over the page. Its picture keeps [padding] on three sides, and [pictureShape] follows the card's corners. It stands [gap] above the
+ * The mini player as a card over the page. Its picture keeps [padding] on three sides, and [pictureRadius] follows the card's corners. It stands [gap] above the
  * bottom bar, or [margin] above the edge where there is none. From [roomy] wide it also has previous, next and the time.
  */
 @Immutable data class MiniBarStyle(
@@ -174,7 +174,7 @@ data class VelaStyles(
                     target = Spacing.minTouch, marker = DpSize(48.dp, 30.dp), icon = 24.dp, namedIcon = 22.dp, largeIcon = 28.dp, shape = CircleShape, shadow = 8.dp, outline = 0.5.dp,
                 ),
                 sideBar = SideBarStyle(width = 232.dp, maxWidth = 320.dp, foldedWidth = 76.dp, rowHeight = pick(56.dp, 48.dp, 40.dp, 36.dp), foldedRowHeight = 56.dp, padding = 8.dp, rowPadding = 12.dp, gap = 2.dp, shape = shapes.small, icon = if (mouse) 20.dp else 24.dp),
-                miniBar = MiniBarStyle(height = if (mouse) 64.dp else 56.dp, margin = 16.dp, gap = 8.dp, padding = 8.dp, shape = RoundedCornerShape(18.dp), pictureRadius = 10.dp, shadow = 8.dp, progress = 3.dp, roomy = 640.dp),
+                miniBar = MiniBarStyle(height = if (mouse) 64.dp else 56.dp, margin = 16.dp, gap = 8.dp, padding = 8.dp, shape = RoundedCornerShape(24.dp), pictureRadius = 16.dp, shadow = 8.dp, progress = 3.dp, roomy = 640.dp),
                 floatingVideo = FloatingVideoStyle(
                     button = 36.dp, target = target, play = 52.dp, inset = 8.dp, gap = 16.dp, margin = 16.dp, shape = RoundedCornerShape(14.dp), shadow = 8.dp,
                     minWidth = 240.dp, width = 360.dp, maxWidth = 720.dp, roomy = 300.dp, edge = if (mouse) 8.dp else 16.dp, corner = if (mouse) 24.dp else 40.dp,

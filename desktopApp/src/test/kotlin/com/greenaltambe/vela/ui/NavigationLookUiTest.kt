@@ -203,6 +203,12 @@ class NavigationLookUiTest {
         for (p in listOf(Route.Home, Route.Explore, Route.Subscriptions, Route.Library)) { f.navigator.selectTab(p); waitForIdle(); screenshot("nav-full-${p::class.simpleName}") }
     }
 
+    @Test fun theMiniPlayersPictureFollowsItsCorners() {
+        val s = com.greenaltambe.vela.ui.theme.VelaStyles.of(VelaPlatform.ANDROID).miniBar
+        val density = Density(1f); val card = s.shape.topStart.toPx(androidx.compose.ui.geometry.Size(328f, 56f), density)
+        near(card - s.padding.value, s.pictureRadius.value, "the two curves run side by side")
+    }
+
     @Test fun whenTheBarSlidesAwayTheMiniPlayerStaysClearOfTheEdge() {
         for (floating in listOf(false, true)) runDesktopComposeUiTest(360, 780) {
             val f = buildFixture(withDownloads = false).mini(); f.settings.set(LookSettings.hideBarOnScroll, true); if (!floating) f.fullBar()
