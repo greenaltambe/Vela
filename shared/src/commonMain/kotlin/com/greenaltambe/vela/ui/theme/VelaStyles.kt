@@ -69,9 +69,9 @@ data class VelaSurfaces(
 
 /**
  * A video: its picture's [shape], the room between picture and text, and how far the highlight of a press reaches past both ([pressPadding], with corners that
- * follow the picture's). [progress] is the height of the watched line.
+ * follow the picture's). [progress] is the height of the watched line. [menu] is the round highlight of the three dots, [menuDots] the size of their icon.
  */
-@Immutable data class VideoStyle(val shape: Shape, val textGap: Dp, val pressPadding: Dp, val pressShape: Shape, val progress: Dp, val badgeMargin: Dp, val badgeIcon: Dp)
+@Immutable data class VideoStyle(val shape: Shape, val textGap: Dp, val pressPadding: Dp, val pressShape: Shape, val progress: Dp, val badgeMargin: Dp, val badgeIcon: Dp, val menu: Dp, val menuDots: Dp)
 
 /**
  * How every shared component looks, as one value: worked out from the appearance (the user's settings) and the platform, read by the components in
@@ -111,7 +111,7 @@ data class VelaStyles(
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
                 tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),
-                video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp),
+                video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp, menu = if (compact) 26.dp else 32.dp, menuDots = 20.dp),
                 target = target,
             )
         }

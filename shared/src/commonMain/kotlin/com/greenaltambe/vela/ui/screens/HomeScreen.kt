@@ -473,7 +473,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
         com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; announceHidden = true; shelfTick++; load(more = false) }, modifier = box) {
             VideoCollection(
                 services, navigator, shown, listState, Modifier, testTag = "home.list", scroll = if (chipLabel == null) store?.scroll else null,
-                trailing = { v -> VideoMenu(services, v, showChannel = true, onNotInterested = { notInterested(v) }, onHideChannel = { hideChannel(v) }) },
+                trailing = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { notInterested(v) }, onHideChannel = { hideChannel(v) }) },
                 injections = injections,
                 sharedCards = true,
                 errorAction = if (feedFailed && feed.isEmpty) VelaAction("Browse Explore", tag = "home.explore") { navigator.selectTab(Route.Explore) } else null,
@@ -562,7 +562,7 @@ private fun ShelfContent(
         title, shown, subtitle = subtitle, onSeeAll = seeAll, tag = tag, extras = marked,
         onOpen = { v -> navigator.push(Route.Video(v)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
-        menu = { v -> VideoMenu(services, v, showChannel = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
+        menu = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
 }
 
@@ -583,7 +583,7 @@ private fun YouTubeGroup(
         group.title, videos, subtitle = group.subtitle, tag = tag, extras = extras,
         onOpen = { v -> navigator.push(Route.Video(v)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
-        menu = { v -> VideoMenu(services, v, showChannel = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
+        menu = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
 }
 
@@ -595,7 +595,7 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
         records, navigator, tag = "home.continueWatching", channelNames = channelNames,
         menu = { v ->
             VideoMenu(
-                services, v, showChannel = true,
+                services, v, sharedCard = true,
                 onRemoveFromContinue = {
                     if (services.history.dismissContinue(v.id)) {
                         onRemoved()
@@ -666,5 +666,5 @@ fun HomeShelfScreen(services: AppServices, navigator: Navigator, shelfId: String
         state = if (loaded == null) ListState.Empty("Nothing to show here right now.") else ListState.Ready
     }
     val videos = rememberFiltered(services, data?.videos.orEmpty(), DeArrowSurface.FEED)
-    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId", trailing = { v -> VideoMenu(services, v, showChannel = true) }, sharedCards = true)
+    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId", trailing = { v -> VideoMenu(services, v, sharedCard = true) }, sharedCards = true)
 }

@@ -2,6 +2,9 @@
 
 package com.greenaltambe.vela.ui
 
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
@@ -192,6 +195,42 @@ class HomeLookUiTest {
                 assertTrue(kotlin.math.abs(above - below) <= 1.5f, "$width dp, text x$font: $above above, $below below")
                 if (font == 1f && width >= 360) assertTrue(above <= 8f, "$width dp: as tall as the text, $above above")
             }
+        }
+    }
+
+    /** The dots end as far from the right edge as the picture starts from the left, in a row and in a shelf's card, and their highlight stays on the screen. */
+    @Test fun theThreeDotsStandInLineWithThePicture() {
+        for (platform in VelaPlatform.entries) for (font in listOf(1f, 2f)) home(Look("dots", 360, 900, platform, font = font), Reads(feed), prepare = ::watched) {
+            settle()
+            fun check(where: String) {
+                fun all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+                // Whole cards only: one that is cut by the window has no right edge to measure.
+                val whole = all("component.video_card").filter { it.right < 359f && it.bottom < 800f }
+                var seen = 0
+                for (card in whole) {
+                    val picture = all("card.thumbnail").firstOrNull { card.contains(it.center) } ?: continue; val menu = all("video.menu").firstOrNull { card.contains(it.centerLeft + Offset(4f, 0f)) } ?: continue
+                    val dots = menu.right - 16f + 20f * 4f / 24f / 2f // a 32 dp circle at the target's end, a 20 dp icon
+                    assertEquals(picture.left - card.left, card.right - dots, 1f, "$where, $platform, text x$font")
+                    assertTrue(menu.right <= 360f, "the highlight ends at ${menu.right}"); seen++
+                }
+                assertTrue(seen > 0, where)
+            }
+            check("shelf and rows")
+            onNodeWithTag("home.list").performScrollToIndex(6); settle()
+            check("rows")
+        }
+    }
+
+    /** For looking at: the highlight of a held row, and of its three dots. */
+    @Test fun heldRowScreenshots() {
+        for (font in listOf(1f, 2f)) for (name in listOf("row", "dots")) home(Look("held", 360, 900, VelaPlatform.ANDROID, font = font), Reads(feed), prepare = ::watched) {
+            settle(); onNodeWithTag("home.list").performScrollToIndex(6); settle()
+            fun all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            val row = all("component.video_card").first { it.top > 150f }
+            val menu = all("video.menu").first { row.contains(it.centerLeft + Offset(4f, 0f)) }
+            val list = onNodeWithTag("home.list"); val origin = list.fetchSemanticsNode().boundsInRoot.topLeft
+            list.performTouchInput { down((if (name == "row") row.center else menu.center) - origin) }
+            mainClock.advanceTimeBy(300); screenshot("home/held-$name-${font.toInt()}")
         }
     }
 

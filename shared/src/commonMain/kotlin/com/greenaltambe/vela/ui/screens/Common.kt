@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.ZeroCornerSize
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -58,12 +59,13 @@ import kotlinx.coroutines.withContext
 
 /** The "⋮" on a video row: Watch later and the user's playlists in a bottom sheet. */
 @Composable
-fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null, showChannel: Boolean = false, onMarkedWatched: (() -> Unit)? = null) {
+fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null, /** On the shared cards, which have no channel picture: the dots keep to the card's edge, and the menu has "Go to channel". */ sharedCard: Boolean = false, onMarkedWatched: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf(false) }
     if (download) DownloadDialog(services, listOf(video), onDismiss = { download = false })
     Box(modifier) {
-        IconButton(onClick = { open = true }, modifier = Modifier.testTag("video.menu")) {
+        if (sharedCard) VelaMoreButton("More options for ${video.title}", { open = true }, Modifier.testTag("video.menu"))
+        else IconButton(onClick = { open = true }, modifier = Modifier.testTag("video.menu")) {
             // Three horizontal dots, drawn a little smaller and in the quieter text colour so they read thin beside the title.
             Icon(AppIcons.more, "More options for ${video.title}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -78,7 +80,7 @@ fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = M
                 onRemoveFromContinue = onRemoveFromContinue,
                 onRemoveFromHistory = onRemoveFromHistory,
                 onMarkedWatched = onMarkedWatched,
-                showChannel = showChannel,
+                showChannel = sharedCard,
             )
         }
     }

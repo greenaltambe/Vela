@@ -4,9 +4,12 @@ package com.greenaltambe.vela.ui.designsystem
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -99,9 +102,9 @@ fun VelaVideoCard(
     /** For a started video: what is left of it, such as "12 min left". It takes the place of the numbers. */
     left: String? = null,
     menu: (@Composable () -> Unit)? = null,
-) = Pressable(video, onClick, modifier) { shown, press ->
+) = Pressable(video, onClick, modifier) { shown, inner ->
     val s = VelaTheme.styles.video
-    Column(press.padding(s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
+    Column(inner, verticalArrangement = Arrangement.spacedBy(s.textGap)) {
         VelaThumbnail(shown.video, shown.thumbnail, extras, Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             VideoText(shown, extras, left, onChannelClick, numberLines = if (largeText) 2 else 1, Modifier.weight(1f))
@@ -118,11 +121,11 @@ fun VelaVideoCard(
 fun VelaVideoRow(
     video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier, extras: CardExtras = CardExtras(),
     onChannelClick: (() -> Unit)? = null, left: String? = null, menu: (@Composable () -> Unit)? = null,
-) = Pressable(video, onClick, modifier) { shown, press ->
+) = Pressable(video, onClick, modifier) { shown, inner ->
     val s = VelaTheme.styles.video
-    Row(press.padding(s.pressPadding), verticalAlignment = Alignment.Top) {
+    Row(inner, verticalAlignment = Alignment.Top) {
         VelaThumbnail(shown.video, shown.thumbnail, extras, Modifier.align(Alignment.CenterVertically).rowPicture())
-        VideoText(shown, extras, left, onChannelClick, numberLines = 2, Modifier.weight(1f).padding(start = VelaTheme.spacing.smd), lineGap = 0.dp, numbersReach = if (menu != null) MENU_WIDTH else 0.dp)
+        VideoText(shown, extras, left, onChannelClick, numberLines = 2, Modifier.weight(1f).padding(start = VelaTheme.spacing.smd), lineGap = 0.dp, numbersReach = if (menu != null) menuWidth else 0.dp)
         if (menu != null) MenuSlot(menu)
     }
 }
@@ -140,17 +143,39 @@ private fun Modifier.rowPicture(): Modifier {
 
 private const val ROW_PICTURE_SHARE = 0.38f
 
-private val MENU_OVERHANG = 6.dp
-/** What [MenuSlot] takes from a row. */
-private val MENU_WIDTH = Spacing.minTouch - MENU_OVERHANG
+/** The share of the icon's box that the three dots themselves are wide. */
+private const val DOTS_SHARE = 4f / 24f
 
-/** The three dots. Their 48 dp reach a little above the title's line and into the margin, so the dots themselves stand level with it and near the edge. */
+/** How far the round highlight of the three dots reaches past the content, so that the dots themselves, not their box, end in line with the picture. */
+private val menuOverhang: Dp @Composable @ReadOnlyComposable get() = VelaTheme.styles.video.let { (it.menu - it.menuDots * DOTS_SHARE) / 2 }
+
+/** What [MenuSlot] takes from a row. */
+private val menuWidth: Dp @Composable @ReadOnlyComposable get() = VelaTheme.styles.target - menuOverhang
+
+/** The place of a card's [VelaMoreButton]: the dots level with the title's first line and in line with the picture's end, the room to press reaching past both. */
 @Composable
-private fun MenuSlot(menu: @Composable () -> Unit) = Box(Modifier.layout { measurable, constraints ->
-    val p = measurable.measure(constraints)
-    val up = 12.dp.roundToPx()
-    layout(p.width - MENU_OVERHANG.roundToPx(), (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
-}) { menu() }
+private fun MenuSlot(menu: @Composable () -> Unit) {
+    val over = menuOverhang
+    Box(Modifier.layout { measurable, constraints ->
+        val p = measurable.measure(constraints)
+        val up = (p.height / 2 - TITLE_MIDDLE.roundToPx()).coerceAtLeast(0)
+        layout(p.width - over.roundToPx(), (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
+    }) { menu() }
+}
+
+private val TITLE_MIDDLE = 12.dp
+
+/** The three dots of a video card. All of the target can be pressed; the highlight is a smaller circle around the dots, at the target's end. */
+@Composable
+fun VelaMoreButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val s = VelaTheme.styles.video
+    val source = remember { MutableInteractionSource() }
+    Box(modifier.size(VelaTheme.styles.target).clickable(source, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.size(s.menu).clip(VelaTheme.styles.button.shape).indication(source, LocalIndication.current), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.more, label, Modifier.size(s.menuDots), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 
 /** What a card shows of a video: DeArrow's title and picture, or the original ones after a long press. */
 private class ShownVideo(val video: VideoSummary, val title: String, val thumbnail: String?, val original: Boolean)
@@ -166,9 +191,17 @@ private fun Pressable(video: VideoSummary, onClick: () -> Unit, modifier: Modifi
     val replaced = video.originalTitle != null || video.originalThumbnailUrl != null
     val shown = if (original) ShownVideo(video, video.originalTitle ?: video.title, video.originalThumbnailUrl ?: video.thumbnailUrl, true) else ShownVideo(video, video.title, video.thumbnailUrl, false)
     val s = VelaTheme.styles.video
-    val press = Modifier.bleed(s.pressPadding).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(s.pressShape)
-        .combinedClickable(role = Role.Button, onClick = onClick, onLongClickLabel = if (replaced) "Show the original title" else null, onLongClick = if (replaced) ({ original = !original }) else null)
-    if (LocalVelaPlatform.current.pointer) VelaTooltip(shown.title, modifier) { card(shown, press) } else Box(modifier) { card(shown, press) }
+    val source = remember { MutableInteractionSource() }
+    // The card itself does not clip: the three dots' highlight reaches past it. Only the card's own highlight is cut to shape, over the content.
+    val pressable = @Composable { m: Modifier ->
+        Box(m.bleed(s.pressPadding).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).combinedClickable(
+            source, indication = null, role = Role.Button, onClick = onClick, onLongClickLabel = if (replaced) "Show the original title" else null, onLongClick = if (replaced) ({ original = !original }) else null,
+        )) {
+            card(shown, Modifier.padding(s.pressPadding))
+            Box(Modifier.matchParentSize().clip(s.pressShape).indication(source, LocalIndication.current))
+        }
+    }
+    if (LocalVelaPlatform.current.pointer) VelaTooltip(shown.title, modifier) { pressable(Modifier) } else pressable(modifier)
 }
 
 @Composable

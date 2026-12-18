@@ -146,7 +146,7 @@ internal val sampleVideos = listOf(
 ).mapIndexed { i, v -> v.copy(id = "sample$i") }
 
 @Composable
-internal fun SampleMenu() = androidx.compose.material3.IconButton({}) { androidx.compose.material3.Icon(AppIcons.more, "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+internal fun SampleMenu() = VelaMoreButton("More options", {})
 
 @Composable
 private fun VideoSamples() = Stack {
