@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,6 +44,7 @@ import com.greenaltambe.vela.ui.nav.holdsClicks
 import com.greenaltambe.vela.ui.player.rememberFloatingMini
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.floatingShadow
 
 /**
  * The navigation as the settings have it now, made of the real parts over an empty page: the bottom bar, or the side bar on a wide window, and the
@@ -108,7 +108,7 @@ private fun EmptyPage() {
 private fun PreviewCard(modifier: Modifier) {
     val s = VelaTheme.styles.miniBar
     val size = rememberMiniPlayerSize()
-    Box(modifier.padding(horizontal = s.margin).fillMaxWidth().shadow(s.shadow, s.shape).background(VelaTheme.surfaces.floating, s.shape).border(VelaTheme.cardBorder, s.shape)) {
+    Box(modifier.padding(horizontal = s.margin).fillMaxWidth().floatingShadow(s.shadow, s.shape).background(VelaTheme.surfaces.floating, s.shape).border(VelaTheme.cardBorder, s.shape)) {
         Box(Modifier.align(Alignment.CenterStart).padding(start = s.padding).size(size.picture).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer))
         VelaMiniPlayerContent("Minimised video", "Channel", playing = true, progress = { 0.4f }, {}, {}, {}, size = size)
     }
@@ -117,7 +117,7 @@ private fun PreviewCard(modifier: Modifier) {
 @Composable
 private fun BoxScope.PreviewWindow(modifier: Modifier = Modifier) {
     val s = VelaTheme.styles.floatingVideo
-    Box(modifier.align(Alignment.BottomEnd).padding(s.margin).width(144.dp).aspectRatio(16f / 9f).shadow(s.shadow, s.shape).background(MaterialTheme.colorScheme.primaryContainer)) {
+    Box(modifier.align(Alignment.BottomEnd).padding(s.margin).width(144.dp).aspectRatio(16f / 9f).floatingShadow(s.shadow, s.shape).background(MaterialTheme.colorScheme.primaryContainer)) {
         PlayedLine({ 0.4f }, MaterialTheme.colorScheme.outlineVariant, Modifier.align(Alignment.BottomStart))
     }
 }

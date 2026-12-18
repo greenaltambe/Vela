@@ -349,6 +349,7 @@ fun PlayerSheet(
                     shape = RoundedCornerShape(restShape.topStart.toPx(size, this) * q)
                     // A see-through card has none: it would show through as a dark edge.
                     shadowElevation = if (translucentMini) 0f else restShadow.toPx() * q
+                    ambientShadowColor = com.greenaltambe.vela.ui.theme.FloatingShadowColor; spotShadowColor = com.greenaltambe.vela.ui.theme.FloatingShadowColor
                 }
                 .drawBehind { if (progressNow() > 0.4f) drawRect(backgroundExpanded) else if (!translucentMini || progressNow() > FROSTED_UNTIL) drawRect(backgroundCollapsed) }
                 .then(gestureModifier)

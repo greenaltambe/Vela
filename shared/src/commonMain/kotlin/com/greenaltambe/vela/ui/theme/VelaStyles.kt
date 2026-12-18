@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.ui.theme
 
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +55,7 @@ data class VelaSurfaces(
             val light = c.background.luminance() > 0.5f
             return VelaSurfaces(
                 page = c.background, sideBar = c.surfaceContainerHigh, sideBarSelected = if (light) c.surfaceContainerLowest else c.surfaceContainerHighest,
-                card = c.surfaceContainerLow, cardOutline = c.outlineVariant, bottomBar = c.surfaceContainer, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
+                card = c.surfaceContainerLow, cardOutline = c.outlineVariant, bottomBar = if (light) c.surfaceContainerHigh else c.surfaceContainer, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
                 sheetGroup = if (light) c.surfaceContainer else c.surfaceContainerHighest,
             )
         }
@@ -96,7 +98,7 @@ data class VelaSurfaces(
  * every tab keeps its [target]. [marker] is the pill behind the chosen icon, [largeIcon] the icon of a bar that shows no names because the text is too large.
  */
 @Immutable data class BottomBarSizes(
-    val height: Dp, val pillHeight: Dp, val pillPadding: Dp, val margin: Dp, val gap: Dp, val narrow: Dp, val narrowMargin: Dp, val narrowGap: Dp,
+    val height: Dp, val sidePadding: Dp, val pillHeight: Dp, val pillPadding: Dp, val margin: Dp, val gap: Dp, val narrow: Dp, val narrowMargin: Dp, val narrowGap: Dp,
     val target: Dp, val marker: DpSize, val icon: Dp, val largeIcon: Dp, val shape: Shape, val shadow: Dp,
 )
 /** The side bar of a wide window: [width] open, [foldedWidth] as icons. */
@@ -165,7 +167,7 @@ data class VelaStyles(
                 video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp, menu = if (compact) 26.dp else 32.dp, menuDots = 20.dp),
                 topBar = TopBarStyle(height = if (mouse) 56.dp else 64.dp, avatar = 32.dp, endMargin = 16.dp),
                 bottomBar = BottomBarSizes(
-                    height = 64.dp, pillHeight = 60.dp, pillPadding = 5.dp, margin = 16.dp, gap = 8.dp, narrow = 340.dp, narrowMargin = 8.dp, narrowGap = 4.dp,
+                    height = 64.dp, sidePadding = 8.dp, pillHeight = 60.dp, pillPadding = 5.dp, margin = 16.dp, gap = 8.dp, narrow = 340.dp, narrowMargin = 8.dp, narrowGap = 4.dp,
                     target = Spacing.minTouch, marker = DpSize(48.dp, 30.dp), icon = 24.dp, largeIcon = 28.dp, shape = CircleShape, shadow = 8.dp,
                 ),
                 sideBar = SideBarStyle(width = 232.dp, maxWidth = 320.dp, foldedWidth = 76.dp, rowHeight = pick(56.dp, 48.dp, 40.dp, 36.dp), foldedRowHeight = 56.dp, padding = 8.dp, rowPadding = 12.dp, gap = 2.dp, shape = shapes.small, icon = if (mouse) 20.dp else 24.dp),
@@ -191,3 +193,8 @@ object VelaTheme {
     val surfaces: VelaSurfaces @Composable @ReadOnlyComposable get() = LocalVelaSurfaces.current
     val cardBorder: BorderStroke @Composable @ReadOnlyComposable get() = BorderStroke(styles.card.outline, surfaces.cardOutline)
 }
+
+/** The soft shadow of a bar or card over the page. The system's own is twice as dark, and the mini player's would then dull the bar under it. */
+val FloatingShadowColor = Color.Black.copy(alpha = 0.5f)
+
+fun Modifier.floatingShadow(elevation: Dp, shape: Shape): Modifier = shadow(elevation, shape, ambientColor = FloatingShadowColor, spotColor = FloatingShadowColor)

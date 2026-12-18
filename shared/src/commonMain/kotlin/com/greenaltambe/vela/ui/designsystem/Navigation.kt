@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -43,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.ui.components.NavEntry
@@ -69,6 +70,7 @@ import com.greenaltambe.vela.ui.nav.frostedArea
 import com.greenaltambe.vela.ui.nav.holdsClicks
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.floatingShadow
 
 /** How a bar's names are shown: a name is always whole or not there at all. */
 private enum class Names { ALL, CHOSEN, NONE }
@@ -109,28 +111,28 @@ private fun BoxWithConstraintsScope.Bar(
     val nameHeight = with(density) { (sizes.maxOfOrNull { it.height } ?: 0).toDp() }
     val withNames = s.marker.height + NAME_GAP + nameHeight
 
-    val item: @Composable RowScope.(NavEntry, Names, Boolean) -> Unit = { e, names, roomForNames ->
+    val item: @Composable RowScope.(NavEntry, Names, Boolean, Dp) -> Unit = { e, names, roomForNames, lean ->
         val chosen = e.tab == selected
         val named = names == Names.ALL || (names == Names.CHOSEN && chosen)
         BarItem(
-            e, chosen, named, beside = names == Names.CHOSEN, large = !roomForNames, animate = animateIcons, onClick = { onSelect(e.tab) }, action = if (chosen) chosenAction(e.tab) else null,
+            e, chosen, named, beside = names == Names.CHOSEN, large = !roomForNames, animate = animateIcons, onClick = { onSelect(e.tab) }, action = if (chosen) chosenAction(e.tab) else null, lean = lean,
             modifier = (if (names == Names.CHOSEN && !chosen) Modifier.width(s.target) else Modifier.weight(1f)).testTag("nav.tab.${e.tab.name}"),
         )
     }
 
     if (!floating) {
-        val tabWidth = maxWidth / entries.size.coerceAtLeast(1)
+        val tabWidth = (maxWidth - s.sidePadding * 2) / entries.size.coerceAtLeast(1)
         // Beside its icon a name has what the other tabs leave.
-        val besideRoom = maxWidth - s.target * (entries.size - 1) - MARGIN_BESIDE * 2 - s.largeIcon - ICON_GAP - MARGIN_BESIDE * 2
+        val besideRoom = maxWidth - s.sidePadding * 2 - s.target * (entries.size - 1) - s.largeIcon - ICON_GAP - MARGIN_BESIDE * 2
         val fits = widest <= tabWidth - NAME_MARGIN
         val names = when { !showLabels -> Names.NONE; fits -> Names.ALL; selected != null && widest <= besideRoom -> Names.CHOSEN; else -> Names.NONE }
         val look = if (translucent) Modifier.frostedArea(backdrop, surfaces.bottomBar, edge = surfaces.cardOutline, edgeAtBottom = false)
             else Modifier.background(surfaces.bottomBar).drawWithContent { drawContent(); drawRect(surfaces.cardOutline, size = Size(size.width, 1.dp.toPx())) }
         Row(
             Modifier.fillMaxWidth().then(look).holdsClicks().windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
-                .height(if (names == Names.ALL) maxOf(s.height, withNames + NAME_MARGIN * 2) else s.height).padding(horizontal = if (names == Names.CHOSEN) MARGIN_BESIDE else 0.dp),
+                .height(if (names == Names.ALL) maxOf(s.height, withNames + NAME_MARGIN * 2) else s.height).padding(horizontal = s.sidePadding),
             verticalAlignment = Alignment.CenterVertically,
-        ) { entries.forEach { item(it, names, !showLabels || fits) } }
+        ) { entries.forEach { item(it, names, !showLabels || fits, 0.dp) } }
         return
     }
 
@@ -142,17 +144,20 @@ private fun BoxWithConstraintsScope.Bar(
     val names = if (showLabels && fits) Names.ALL else Names.NONE
     // A little room at the pill's two ends, where the tabs do not need it themselves.
     val ends = ((tabWidth - s.target) * entries.size / 2).coerceIn(0.dp, s.pillPadding)
+    // On the narrowest phones there is none: what the outer tabs show then leans inwards, out of the pill's round ends, while the place to press stays whole.
+    val missing = s.pillPadding - ends
+    val lean = { i: Int -> if (entries.size < 2) 0.dp else missing * (1f - 2f * i / (entries.size - 1)) }
     val height = if (names == Names.ALL) maxOf(s.pillHeight, withNames + NAME_MARGIN) else s.pillHeight
     val look: @Composable () -> Modifier = {
         val outline = Modifier.border(VelaTheme.cardBorder, s.shape)
-        if (translucent) Modifier.clip(s.shape).frostedArea(backdrop, surfaces.floating).then(outline) else Modifier.shadow(s.shadow, s.shape).background(surfaces.floating, s.shape).then(outline)
+        if (translucent) Modifier.clip(s.shape).frostedArea(backdrop, surfaces.floating).then(outline) else Modifier.floatingShadow(s.shadow, s.shape).background(surfaces.floating, s.shape).then(outline)
     }
     // Over the page, so only the system's own buttons push it up; the line of gesture navigation fits in the margin below it.
     Row(
         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)).padding(start = margin, end = margin, bottom = s.margin).height(height),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
-        Row(Modifier.weight(1f).fillMaxHeight().then(look()).holdsClicks().testTag("nav.pill").padding(horizontal = ends), verticalAlignment = Alignment.CenterVertically) { entries.forEach { item(it, names, !showLabels || fits) } }
+        Row(Modifier.weight(1f).fillMaxHeight().then(look()).holdsClicks().testTag("nav.pill").padding(horizontal = ends), verticalAlignment = Alignment.CenterVertically) { entries.forEachIndexed { i, e -> item(e, names, !showLabels || fits, lean(i)) } }
         if (detached != null) {
             val chosen = detached.tab == selected
             Row(Modifier.width(height).fillMaxHeight().then(look()).testTag("nav.detached"), verticalAlignment = Alignment.CenterVertically) {
@@ -164,7 +169,7 @@ private fun BoxWithConstraintsScope.Bar(
 
 /** One tab: its icon on a filled pill when it is chosen, the name under it, or [beside] it within the pill. */
 @Composable
-private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Boolean, large: Boolean, animate: Boolean, onClick: () -> Unit, action: String?, modifier: Modifier, round: Boolean = false) {
+private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Boolean, large: Boolean, animate: Boolean, onClick: () -> Unit, action: String?, modifier: Modifier, round: Boolean = false, lean: Dp = 0.dp) {
     val s = VelaTheme.styles.bottomBar
     val c = MaterialTheme.colorScheme
     val presses = remember { MutableInteractionSource() }
@@ -178,7 +183,7 @@ private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Bo
         if (beside) Row(marker.height(s.target).then(if (chosen) Modifier.fillMaxWidth() else Modifier.width(s.target)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
             if (named) { Spacer(Modifier.width(ICON_GAP)); BarName(entry.label, true, c.onPrimary) }
-        } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_GAP)) {
+        } else Column(Modifier.offset(x = lean), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_GAP)) {
             Box(marker.then(if (large || round) Modifier.size(s.target) else Modifier.size(s.marker)), contentAlignment = Alignment.Center) {
                 AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
             }

@@ -101,7 +101,7 @@ fun VelaMiniPlayerContent(
             }
         } else IconButton(onClose, Modifier.testTag("mini.close")) { Icon(AppIcons.close, "Close player") }
     }
-    PlayedLine(progress, c.outlineVariant, Modifier.align(Alignment.BottomStart))
+    PlayedLine(progress, Color.Transparent, Modifier.align(Alignment.BottomStart))
 }
 
 private val BUTTON = 48.dp

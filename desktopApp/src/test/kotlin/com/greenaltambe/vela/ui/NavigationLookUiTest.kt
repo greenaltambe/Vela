@@ -48,6 +48,22 @@ class NavigationLookUiTest {
         }
     }
 
+    @Test fun theNamesKeepClearOfTheEdgesInBothForms() {
+        for (width in listOf(320, 360, 412)) runDesktopComposeUiTest(width, 780) {
+            val f = buildFixture(withDownloads = false)
+            setContent { AppUnderTest(f) }; waitForIdle()
+            fun names() = onAllNodesWithTag("nav.label", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.left }
+            near(8f, at("nav.tab.HOME").left, "the tabs start inside the bar"); near(width - 8f, at("nav.tab.LIBRARY").right, "and end inside it")
+            assertTrue(names().let { it.first().left >= 16f && it.last().right <= width - 16f }, "full bar at $width: ${names()}")
+            f.floatingBar(); waitForIdle()
+            val pill = at("nav.pill"); val row = names()
+            // The pill's ends are round: near its lower edge the first 8 dp are not bar any more.
+            assertTrue(row.first().left >= pill.left + 10f && row.last().right <= pill.right - 9f, "floating bar at $width: $pill $row")
+            row.zipWithNext { a, b -> assertTrue(b.left - a.right >= 4f, "two names run together at $width: $row") }
+            f.dir.deleteRecursively()
+        }
+    }
+
     @Test fun searchIsEitherInTheTopBarOrBesideTheFloatingBar() = runDesktopComposeUiTest(360, 780) {
         val f = buildFixture(withDownloads = true)
         setContent { AppUnderTest(f) }; waitForIdle()
