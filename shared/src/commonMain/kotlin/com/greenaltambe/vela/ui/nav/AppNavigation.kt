@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +38,7 @@ import com.greenaltambe.vela.ui.components.icon
 import com.greenaltambe.vela.ui.look.ComponentIds
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
+import com.greenaltambe.vela.ui.theme.VelaTheme
 
 /** The bottom bar on a narrow window: Material's navigation bar, the selected tab's icon filled. The system's bottom inset is its own. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -80,8 +82,11 @@ fun AppNavigationRail(entries: List<NavEntry>, selected: NavTab?, collapsed: Boo
     val state = rememberWideNavigationRailState(if (collapsed) WideNavigationRailValue.Collapsed else WideNavigationRailValue.Expanded)
     LaunchedEffect(collapsed) { if (collapsed) state.collapse() else state.expand() }
     val expanded = !collapsed
+    val surfaces = VelaTheme.surfaces
+    val onRail = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
     WideNavigationRail(
-        modifier.testTag(ComponentIds.SIDE_RAIL), state = state,
+        modifier.testTag(ComponentIds.SIDE_RAIL).sideBarEdge(), state = state,
+        colors = androidx.compose.material3.WideNavigationRailDefaults.colors(containerColor = surfaces.sideBar, contentColor = onRail),
         header = { IconButton(onClick = onToggleCollapsed, modifier = Modifier.padding(start = Spacing.sm).testTag("rail.toggle")) { Icon(AppIcons.menu, if (collapsed) "Expand the navigation" else "Collapse the navigation") } },
     ) {
         entries.forEach { e ->
@@ -92,6 +97,7 @@ fun AppNavigationRail(entries: List<NavEntry>, selected: NavTab?, collapsed: Boo
                 // The expanded rail is the "with names" form: it keeps its names, as the desktop side bar does.
                 label = if (showLabels || expanded) ({ Text(e.label, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.testTag("nav.label")) }) else null,
                 railExpanded = expanded,
+                colors = androidx.compose.material3.WideNavigationRailItemDefaults.colors(selectedIconColor = onRail, selectedIndicatorColor = surfaces.sideBarSelected),
                 modifier = Modifier.testTag("rail.tab.${e.tab.name}"),
             )
         }
@@ -107,6 +113,17 @@ fun MiniPlayerSlotSpacer(slot: MiniSlot, modifier: Modifier = Modifier, floating
     )
 }
 
+/** The thin line where the side bar ends and the page begins, next to their two shades. */
+@Composable
+private fun Modifier.sideBarEdge(): Modifier {
+    val line = VelaTheme.surfaces.cardOutline
+    return drawWithContent {
+        drawContent()
+        val w = 1.dp.toPx()
+        drawRect(line, androidx.compose.ui.geometry.Offset(if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) size.width - w else 0f, 0f), androidx.compose.ui.geometry.Size(w, size.height))
+    }
+}
+
 /**
  * The desktop's side bar, laid out like a website's: expanded, one row per page (icon and name, 44 dp tall); folded, a narrow strip with the
  * name under each icon. The menu button that folds it is in the top bar. Evenly spaced, starting right under the top bar.
@@ -118,17 +135,18 @@ fun DesktopSideBar(
     phone: Boolean = false,
 ) {
     val cs = androidx.compose.material3.MaterialTheme.colorScheme
+    val surfaces = VelaTheme.surfaces
     androidx.compose.foundation.layout.Column(
-        modifier.testTag(ComponentIds.SIDE_RAIL).fillMaxHeight()
+        modifier.testTag(ComponentIds.SIDE_RAIL).fillMaxHeight().background(surfaces.sideBar).sideBarEdge()
             .then(if (phone) Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.Companion.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical)).verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
             .width(if (collapsed) 76.dp else 232.dp).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
     ) {
         entries.forEach { e ->
             val isSelected = e.tab == selected
-            val tint = if (isSelected) cs.onSecondaryContainer else cs.onSurface
+            val tint = cs.onSurface
             val shape = androidx.compose.material3.MaterialTheme.shapes.medium
-            val base = Modifier.fillMaxWidth().clip(shape).background(if (isSelected) cs.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+            val base = Modifier.fillMaxWidth().clip(shape).background(if (isSelected) surfaces.sideBarSelected else androidx.compose.ui.graphics.Color.Transparent)
                 .selectable(isSelected, role = androidx.compose.ui.semantics.Role.Tab, onClick = { onSelect(e.tab) }).testTag("rail.tab.${e.tab.name}")
             if (collapsed) androidx.compose.foundation.layout.Column(base.padding(vertical = 10.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                 AnimatedNavIcon(isSelected, animateIcons, if (showLabels) null else e.label, tint) { on -> e.icon(on) }
