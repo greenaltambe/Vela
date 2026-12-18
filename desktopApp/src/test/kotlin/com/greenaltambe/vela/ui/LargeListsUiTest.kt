@@ -38,6 +38,7 @@ class LargeListsUiTest {
         f.navigator.selectTab(Route.Library); f.navigator.push(Route.History)
         val t0 = System.nanoTime()
         setContent { AppUnderTest(f) }; waitForIdle()
+        waitUntil(timeoutMillis = 15_000) { composedRows("card.title") > 0 }   // the list is read off the main thread
         val firstFrameMs = (System.nanoTime() - t0) / 1_000_000
         println("LARGE history first frame ${firstFrameMs} ms, composed rows=${composedRows("card.title")}")
         assertTrue(composedRows("card.title") in 1..60, "only visible rows are composed, not 2000")
