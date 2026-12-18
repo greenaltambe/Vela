@@ -3,9 +3,11 @@
 package com.greenaltambe.vela.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.greenaltambe.vela.auth.*
@@ -28,7 +30,7 @@ class LibrarySyncUiTest {
         f.navigator.selectTab(Route.Library)
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("library.syncAccount").performClick(); waitForIdle()
-        waitUntil(timeoutMillis = 3_000) { runCatching { onNodeWithText("Mine").assertIsDisplayed() }.isSuccess }
+        waitUntil(timeoutMillis = 3_000) { runCatching { onNode(hasText("Mine") and !hasAnyAncestor(hasTestTag("component.side_rail"))).assertIsDisplayed() }.isSuccess }
         onNodeWithContentDescription("Synced with YouTube").assertIsDisplayed()
         assertTrue(f.services.playlists.all().any { it.isSynced && it.name == "Mine" })
         assertTrue(f.services.playlists.all().single { it.isWatchLater }.let { !it.isSynced }, "Watch later stays local until the box is ticked on it")

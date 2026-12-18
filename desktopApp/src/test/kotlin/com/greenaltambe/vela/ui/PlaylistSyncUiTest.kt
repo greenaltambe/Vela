@@ -3,6 +3,9 @@
 package com.greenaltambe.vela.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -52,7 +55,7 @@ class PlaylistSyncUiTest {
         f.navigator.selectTab(Route.Library)
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithContentDescription("Synced with YouTube").assertIsDisplayed()
-        onNodeWithText("Synced list").assertIsDisplayed()
+        onNode(hasText("Synced list") and !hasAnyAncestor(hasTestTag("component.side_rail"))).assertIsDisplayed()
         onAllNodesWithContentDescription("Playlist options").onLast().performClick(); waitForIdle()
         onNodeWithText("Delete").performClick(); waitForIdle()
         onNodeWithTag("library.deleteText").assertIsDisplayed()

@@ -1,49 +1,38 @@
 package com.greenaltambe.vela.ui.components
 
 import com.greenaltambe.vela.ui.theme.IconSlot
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FilterChip
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.ExtraColors
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.Accent
-import com.greenaltambe.vela.ui.theme.LocalMotion
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.drawWithContent
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,10 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -64,35 +49,18 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import com.greenaltambe.vela.core.settings.NavTab
-import com.greenaltambe.vela.ui.look.pressable
-import com.greenaltambe.vela.ui.look.VelaMotion
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.unit.lerp
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.onClick
-import com.greenaltambe.vela.ui.player.playerVerticalSwipe
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -109,7 +77,6 @@ import com.greenaltambe.vela.extractor.Comment
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.library.formatTimestamp
 import com.greenaltambe.vela.ui.look.ComponentIds
-import com.greenaltambe.vela.ui.nav.Route
 import kotlin.time.Clock
 
 enum class VideoCardStyle {
@@ -263,7 +230,11 @@ fun Avatar(name: String, onClick: (() -> Unit)? = null, size: Dp = 36.dp, url: S
         contentAlignment = Alignment.Center,
     ) {
         if (url != null) AsyncImage(url, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        else Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        else {
+            // The letter belongs to the circle: larger text must not push it out.
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density)) { Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+        }
     }
 }
 
@@ -327,7 +298,10 @@ fun ChapterRow(chapter: Chapter, current: Boolean, onClick: () -> Unit, modifier
 }
 
 /** What a tab shows in the bar and the rail. Labels are short enough for a 320 dp bar. */
-data class NavEntry(val tab: NavTab, val label: String)
+data class NavEntry(val tab: NavTab, val label: String) {
+    /** The name where there is room for it: the open side bar. */
+    val fullLabel: String get() = if (tab == NavTab.SUBSCRIPTIONS) "Subscriptions" else label
+}
 
 fun navEntries(tabs: List<NavTab>) = tabs.map { NavEntry(it, when (it) {
     NavTab.HOME -> "Home"; NavTab.SHORTS -> "Shorts"; NavTab.SUBSCRIPTIONS -> "Subs"; NavTab.LIBRARY -> "Library"; NavTab.SEARCH -> "Search"; NavTab.DOWNLOADS -> "Downloads"; NavTab.EXPLORE -> "Explore"
@@ -351,9 +325,9 @@ class MenuAction(val label: String, val onClick: () -> Unit)
 val LocalEmbeddedInPane = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
- * The bar at the top of every screen, the standard Material top app bar: back (when there is somewhere to go back to) or the app's mark,
+ * The bar at the top of every screen, the standard Material top app bar: back (when there is somewhere to go back to),
  * the title on one line, search, an overflow menu and the profile button. It takes the status-bar and display-cutout insets itself.
- * [large] is Material's large flexible bar for pages that are lists (Settings); give it a [scrollBehavior] and the big title collapses as the list scrolls.
+ * It has the same height on every page, and its title starts in line with the page under it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -367,41 +341,23 @@ fun VelaTopBar(
     unread: Boolean = false,
     menu: List<MenuAction> = emptyList(),
     actions: @Composable () -> Unit = {},
-    /** The profile button (avatar), at the right end; shown only where there is no Back button, where the app's mark takes the left. */
+    /** The profile button (avatar), at the right end; shown only where there is no Back button. */
     profile: (@Composable () -> Unit)? = null,
-    large: Boolean = false,
-    scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior? = null,
     /** See-through: the bar paints no background of its own, its parent frosts the area behind it (the bar and what hangs under it are one surface). */
     translucent: Boolean = false,
     /** The "Region for content" code, shown small after the title: given where the title is the app's name. */
     region: String? = null,
-    /** False where the title starts at the page's margin with no mark of the app before it. */
-    mark: Boolean = true,
 ) {
     val back = if (LocalEmbeddedInPane.current) null else onBack
     val colors = if (!translucent) androidx.compose.material3.TopAppBarDefaults.topAppBarColors()
         else androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent)
-    if (large) {
-        LargeFlexibleTopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = modifier.testTag("topbar"),
-            navigationIcon = { if (back != null) IconButton(onClick = back, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
-            actions = { actions() },
-            colors = colors,
-            scrollBehavior = scrollBehavior,
-        )
-        return
-    }
     TopAppBar(
-        // Material starts the title 16 dp in; without the mark it stands in line with the page under it.
-        title = { Box(if (mark) Modifier else Modifier.offset(x = Spacing.gutter - Spacing.md)) { TitleWithRegion(title, region) } },
+        // Material starts the title 16 dp in; here it stands in line with the page under it.
+        title = { Box(if (back != null) Modifier else Modifier.offset(x = Spacing.gutter - Spacing.md)) { TitleWithRegion(title, region) } },
+        expandedHeight = VelaTheme.styles.topBar.height,
         modifier = modifier.testTag("topbar"),
         colors = colors,
-        scrollBehavior = scrollBehavior,
-        navigationIcon = {
-            if (back != null) IconButton(onClick = back, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
-            else if (profile != null && mark) com.greenaltambe.vela.ui.look.VelaMark(Modifier.padding(start = Spacing.md).testTag("topbar.logo"), size = 32.dp)
-        },
+        navigationIcon = { if (back != null) IconButton(onClick = back, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
         actions = {
             actions()
             if (onSearch != null) {
@@ -422,7 +378,8 @@ fun VelaTopBar(
                     }
                 }
             }
-            if (back == null && profile != null) profile()
+            // Material ends its bar 4 dp from the edge; the button brings the rest of the margin.
+            if (back == null && profile != null) Box(Modifier.padding(end = profileMargin() - Spacing.xs)) { profile() }
         },
     )
 }
@@ -523,8 +480,12 @@ private fun TopBarSearchField(onOpen: () -> Unit, text: String, modifier: Modifi
 }
 
 
-/** The height of the desktop top bar (the video page and the other overlays start below it). */
-val DesktopTopBarHeight = 56.dp
+/** The room after the profile button that puts its picture, smaller than what can be pressed, at the page's margin. */
+@Composable
+private fun profileMargin(): Dp = VelaTheme.styles.topBar.let { it.endMargin - (Spacing.minTouch - it.avatar) / 2 }
+
+/** The thin line a bar that is not see-through ends with. */
+private fun Modifier.bottomLine(color: androidx.compose.ui.graphics.Color): Modifier = drawWithContent { drawContent(); val h = 1.dp.toPx(); drawRect(color, androidx.compose.ui.geometry.Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h)) }
 
 /**
  * The desktop's top bar, on every page like a website's: the menu button (folds the side bar), the app's mark and name (to the Home page), the
@@ -539,7 +500,7 @@ fun DesktopTopBar(
 ) {
     val cs = MaterialTheme.colorScheme
     // Three places in one box (weights left gaps when the pill is capped): the menu and mark at the left edge, the pill in the middle of the bar, the bell and profile at the right edge.
-    Box(modifier.fillMaxWidth().height(DesktopTopBarHeight).then(if (translucent) Modifier else Modifier.background(cs.background)).padding(horizontal = Spacing.sm).testTag("topbar")) {
+    Box(modifier.fillMaxWidth().height(VelaTheme.styles.topBar.height).then(if (translucent) Modifier else Modifier.background(cs.background).bottomLine(VelaTheme.surfaces.cardOutline)).padding(start = Spacing.sm).testTag("topbar")) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
             IconButton(onClick = onToggleSideBar, modifier = Modifier.testTag("rail.toggle")) { Icon(AppIcons.menu, "Show or hide the navigation") }
@@ -558,8 +519,7 @@ fun DesktopTopBar(
                     Icon(AppIcons.of(IconSlot.NOTIFICATIONS, unread), if (unread) "Notifications, unread" else "Notifications")
                 }
             }
-            Spacer(Modifier.width(Spacing.sm))
-            profile()
+            Box(Modifier.padding(end = profileMargin())) { profile() }
         }
     }
 }

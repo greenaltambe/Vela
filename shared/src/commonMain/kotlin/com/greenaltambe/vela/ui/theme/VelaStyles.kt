@@ -36,6 +36,8 @@ data class VelaSurfaces(
     /** The desktop side bar: darker than the page in light, lighter in dark. */
     val sideBar: Color,
     val sideBarSelected: Color,
+    /** The full-width bottom bar. */
+    val bottomBar: Color,
     /** A settings group or any other card lying on the page, with [cardOutline] around it. */
     val card: Color,
     val cardOutline: Color,
@@ -51,7 +53,7 @@ data class VelaSurfaces(
             val light = c.background.luminance() > 0.5f
             return VelaSurfaces(
                 page = c.background, sideBar = c.surfaceContainerHigh, sideBarSelected = if (light) c.surfaceContainerLowest else c.surfaceContainerHighest,
-                card = c.surfaceContainerLow, cardOutline = c.outlineVariant, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
+                card = c.surfaceContainerLow, cardOutline = c.outlineVariant, bottomBar = c.surfaceContainer, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
                 sheetGroup = if (light) c.surfaceContainer else c.surfaceContainerHighest,
             )
         }
@@ -85,6 +87,36 @@ data class VelaSurfaces(
  */
 @Immutable data class VideoStyle(val shape: Shape, val textGap: Dp, val pressPadding: Dp, val pressShape: Shape, val progress: Dp, val badgeMargin: Dp, val badgeIcon: Dp, val menu: Dp, val menuDots: Dp)
 
+/** The bar at the top of a page, or of the whole window on a desktop. The profile picture ([avatar]) ends [endMargin] from the edge, in line with the page. */
+@Immutable data class TopBarStyle(val height: Dp, val avatar: Dp, val endMargin: Dp)
+
+/**
+ * The bottom bar. [height] is the full-width bar's, [pillHeight] the floating one's; both grow with the names under the icons. The floating bar keeps
+ * [margin] to the edges of the screen and [gap] to its detached button; on a screen under [narrow] wide those at its sides are [narrowMargin] and [narrowGap], so that
+ * every tab keeps its [target]. [marker] is the pill behind the chosen icon, [largeIcon] the icon of a bar that shows no names because the text is too large.
+ */
+@Immutable data class BottomBarSizes(
+    val height: Dp, val pillHeight: Dp, val pillPadding: Dp, val margin: Dp, val gap: Dp, val narrow: Dp, val narrowMargin: Dp, val narrowGap: Dp,
+    val target: Dp, val marker: DpSize, val icon: Dp, val largeIcon: Dp, val shape: Shape, val shadow: Dp,
+)
+/** The side bar of a wide window: [width] open, [foldedWidth] as icons. */
+@Immutable data class SideBarStyle(val width: Dp, val maxWidth: Dp, val foldedWidth: Dp, val rowHeight: Dp, val foldedRowHeight: Dp, val padding: Dp, val rowPadding: Dp, val gap: Dp, val shape: Shape, val icon: Dp)
+/**
+ * The mini player as a card over the page. Its picture keeps [padding] on three sides, and [pictureShape] follows the card's corners. It stands [gap] above the
+ * bottom bar, or [margin] above the edge where there is none. From [roomy] wide it also has previous, next and the time.
+ */
+@Immutable data class MiniBarStyle(
+    val height: Dp, val margin: Dp, val gap: Dp, val padding: Dp, val shape: RoundedCornerShape, val pictureRadius: Dp, val shadow: Dp, val progress: Dp, val roomy: Dp,
+)
+/**
+ * The floating video window (the minimised video on a desktop). Buttons are drawn [button] wide, [inset] from the edge; with touch they can be pressed on
+ * [target]. It rests [margin] from the edges of the page. Previous and next need a window [roomy] wide.
+ */
+@Immutable data class FloatingVideoStyle(
+    val button: Dp, val target: Dp, val play: Dp, val inset: Dp, val gap: Dp, val margin: Dp, val shape: RoundedCornerShape, val shadow: Dp,
+    val minWidth: Dp, val width: Dp, val maxWidth: Dp, val roomy: Dp, val edge: Dp, val corner: Dp,
+)
+
 /**
  * How every shared component looks, as one value: worked out from the appearance (the user's settings) and the platform, read by the components in
  * `ui/designsystem`, and never passed by a screen. A new choice for the user is one typed setting and one line in [of]; no component changes.
@@ -104,6 +136,11 @@ data class VelaStyles(
     val toast: ToastStyle,
     val tooltip: TooltipStyle,
     val video: VideoStyle,
+    val topBar: TopBarStyle,
+    val bottomBar: BottomBarSizes,
+    val sideBar: SideBarStyle,
+    val miniBar: MiniBarStyle,
+    val floatingVideo: FloatingVideoStyle,
     /** The smallest side of anything that can be pressed. */
     val target: Dp,
 ) {
@@ -126,6 +163,17 @@ data class VelaStyles(
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
                 tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),
                 video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp, menu = if (compact) 26.dp else 32.dp, menuDots = 20.dp),
+                topBar = TopBarStyle(height = if (mouse) 56.dp else 64.dp, avatar = 32.dp, endMargin = 16.dp),
+                bottomBar = BottomBarSizes(
+                    height = 64.dp, pillHeight = 60.dp, pillPadding = 5.dp, margin = 16.dp, gap = 8.dp, narrow = 340.dp, narrowMargin = 8.dp, narrowGap = 4.dp,
+                    target = Spacing.minTouch, marker = DpSize(48.dp, 30.dp), icon = 24.dp, largeIcon = 28.dp, shape = CircleShape, shadow = 8.dp,
+                ),
+                sideBar = SideBarStyle(width = 232.dp, maxWidth = 320.dp, foldedWidth = 76.dp, rowHeight = pick(56.dp, 48.dp, 40.dp, 36.dp), foldedRowHeight = 56.dp, padding = 8.dp, rowPadding = 12.dp, gap = 2.dp, shape = shapes.small, icon = if (mouse) 20.dp else 24.dp),
+                miniBar = MiniBarStyle(height = if (mouse) 64.dp else 56.dp, margin = 16.dp, gap = 8.dp, padding = 8.dp, shape = RoundedCornerShape(18.dp), pictureRadius = 10.dp, shadow = 8.dp, progress = 3.dp, roomy = 640.dp),
+                floatingVideo = FloatingVideoStyle(
+                    button = 36.dp, target = target, play = 52.dp, inset = 8.dp, gap = 16.dp, margin = 16.dp, shape = RoundedCornerShape(14.dp), shadow = 8.dp,
+                    minWidth = 240.dp, width = 360.dp, maxWidth = 720.dp, roomy = 300.dp, edge = if (mouse) 8.dp else 16.dp, corner = if (mouse) 24.dp else 40.dp,
+                ),
                 target = target,
             )
         }

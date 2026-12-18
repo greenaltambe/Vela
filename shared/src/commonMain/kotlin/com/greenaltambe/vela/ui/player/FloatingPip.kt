@@ -2,12 +2,26 @@ package com.greenaltambe.vela.ui.player
 
 import com.greenaltambe.vela.ui.components.colorEmoji
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ripple
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import com.greenaltambe.vela.ui.designsystem.PlayedLine
+import com.greenaltambe.vela.ui.platform.LocalResizePointers
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +31,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,15 +38,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,10 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import com.greenaltambe.vela.ui.theme.ExtraColors
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +62,6 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.MiniPlayerStyle
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.player.PlayerState
 import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -71,20 +76,21 @@ enum class PipCorner(val right: Boolean, val bottom: Boolean) {
 
 /**
  * Where the floating video window is and how big. It rests in one [corner] (its anchor); while it is dragged it is [offX]/[offY] away from that
- * anchor, and when released it settles into the nearest corner with a spring. The width is the viewer's choice (resize handle); the height follows (16:9).
- * Everything here is in pixels of the area the player sheet fills; the sheet's layout reads it, so a drag never recomposes anything.
+ * anchor, and when released it settles into the nearest corner with a spring. The width is the viewer's choice (its edges resize it), in dp; the height follows (16:9).
+ * Places are in pixels of the area the player sheet fills; the sheet's layout reads them, so a drag never recomposes anything. [saved] is where and how
+ * big it was last time, as [save] was given it.
  */
 @Stable
-class FloatingPip(private val scope: CoroutineScope) {
-    var corner by mutableStateOf(PipCorner.BOTTOM_RIGHT)
+class FloatingPip(private val scope: CoroutineScope, saved: String = "", private val save: (String) -> Unit = {}) {
+    var corner by mutableStateOf(PipCorner.entries.firstOrNull { it.name == saved.substringBefore(':') } ?: PipCorner.BOTTOM_RIGHT)
         private set
-    private var widthPx by mutableFloatStateOf(0f)
+    private var widthDp by mutableFloatStateOf(saved.substringAfter(':', "").toFloatOrNull()?.takeIf { it.isFinite() && it > 0f } ?: 0f)
     private var offX by mutableFloatStateOf(0f)
     private var offY by mutableFloatStateOf(0f)
     private var settle: Job? = null
 
-    /** The window's width: the viewer's, else [defaultPx], always within [minPx]..[maxPx]. */
-    fun width(minPx: Float, maxPx: Float, defaultPx: Float): Float = (if (widthPx > 0f) widthPx else defaultPx).coerceIn(minPx, maxOf(minPx, maxPx))
+    /** The window's width in dp: the viewer's, else [default], always within [min]..[max]. */
+    fun width(min: Float, max: Float, default: Float): Float = (if (widthDp > 0f) widthDp else default).coerceIn(min, maxOf(min, max))
 
     private fun anchor(c: PipCorner, w: Float, h: Float, bounds: Rect) =
         Offset(if (c.right) bounds.right - w else bounds.left, if (c.bottom) bounds.bottom - h else bounds.top)
@@ -115,6 +121,7 @@ class FloatingPip(private val scope: CoroutineScope) {
         }
         val a = anchor(c, w, h, bounds)
         corner = c
+        save("${c.name}:${widthDp.roundToInt()}")
         val sx = cur.x - a.x; val sy = cur.y - a.y
         offX = sx; offY = sy
         settle?.cancel()
@@ -124,7 +131,19 @@ class FloatingPip(private val scope: CoroutineScope) {
         }
     }
 
-    fun resizeTo(w: Float) { settle?.cancel(); widthPx = w }
+    fun resizeTo(dp: Float) { settle?.cancel(); widthDp = dp }
+}
+
+/** Which edges of the floating window a finger or the mouse has taken hold of; none of them inside it. */
+class PipGrip(val left: Boolean, val top: Boolean, val right: Boolean, val bottom: Boolean) {
+    val none: Boolean get() = !left && !top && !right && !bottom
+}
+
+/** The edges within [edge] of [at] in a window [w] by [h]; a corner reaches [corner] far, as it is harder to hit. */
+internal fun pipGrip(at: Offset, w: Float, h: Float, edge: Float, corner: Float): PipGrip {
+    val l = at.x; val t = at.y; val r = w - at.x; val b = h - at.y
+    val reach = if (minOf(l, r) < corner && minOf(t, b) < corner) corner else edge
+    return PipGrip(left = l < reach, top = t < reach, right = r < reach, bottom = b < reach)
 }
 
 /**
@@ -145,75 +164,72 @@ fun rememberFloatingMini(services: AppServices): Boolean {
 }
 
 /**
- * What is drawn over the floating window's picture: an outline, and on hover (or always on a touch screen, or while paused) its title, play / pause,
- * the full-page and close buttons, and the resize grip. A tap anywhere else opens the video page. The thin progress line is always there.
- * Dragging and resizing are handled by the sheet's own gesture (it needs the moving window's coordinates); this only draws.
+ * What is drawn over the floating window's picture. At rest only the thin progress line; on hover (always on a touch screen, or while paused) also the
+ * buttons and the title. A tap anywhere else opens the video page. Moving and resizing are the sheet's own gesture (it needs the moving window's
+ * coordinates); here the edges only change the mouse pointer.
  */
 @Composable
 fun FloatingPipOverlay(
-    video: VideoSummary,
-    corner: PipCorner,
-    playing: Boolean,
-    controller: State<PlayerState>,
-    alphaNow: () -> Float,
-    onExpand: () -> Unit,
-    onToggle: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
+    video: VideoSummary, playing: Boolean, progress: () -> Float, hasNext: Boolean,
+    onExpand: () -> Unit, onToggle: () -> Unit, onClose: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier,
 ) {
+    val s = VelaTheme.styles.floatingVideo
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     val touchScreen = !LocalVelaPlatform.current.pointer
-    val showControls = hovered || !playing || touchScreen
     val white = ExtraColors.onMedia
     val scrim = ExtraColors.mediaScrim
-    Box(modifier.fillMaxSize().hoverable(hover).graphicsLayer { alpha = alphaNow() }) {
-        // A tap on the picture opens the page.
+    // What is pressed is at least [FloatingVideoStyle.target] wide; what that adds around the drawn button comes off the distances.
+    val extra = (s.target - s.button).coerceAtLeast(0.dp) / 2
+    BoxWithConstraints(modifier.fillMaxSize().hoverable(hover)) {
+        val roomy = maxWidth >= s.roomy
+        val tall = maxHeight >= s.play + s.target * 2 + s.gap
         Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onExpand() }.testTag("pip.surface"))
-        AnimatedVisibility(showControls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scrim.copy(alpha = 0.55f), Color.Transparent, scrim.copy(alpha = 0.35f))))) {
-                Row(Modifier.fillMaxWidth().padding(start = Spacing.sm).align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically) {
-                    Text(video.title.colorEmoji(), Modifier.weight(1f).testTag("pip.title"), style = MaterialTheme.typography.labelLarge, color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = onExpand, modifier = Modifier.size(36.dp).testTag("pip.expand")) { Icon(AppIcons.fullscreen, "Open the video page", Modifier.size(20.dp), tint = white) }
-                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp).testTag("pip.close")) { Icon(AppIcons.close, "Close player", Modifier.size(20.dp), tint = white) }
+        ResizeEdges()
+        AnimatedVisibility(hovered || !playing || touchScreen, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim.copy(alpha = 0.4f), 0.35f to scrim.copy(alpha = 0.15f), 0.6f to scrim.copy(alpha = 0.15f), 1f to scrim.copy(alpha = 0.65f)))) {
+                Row(Modifier.align(Alignment.TopEnd).padding(s.inset - extra), horizontalArrangement = Arrangement.spacedBy((Spacing.xs - extra * 2).coerceAtLeast(0.dp))) {
+                    PipButton(AppIcons.expand, "Open the video page", onExpand, "pip.expand")
+                    PipButton(AppIcons.close, "Close player", onClose, "pip.close")
                 }
-                IconButton(
-                    onClick = onToggle,
-                    modifier = Modifier.align(Alignment.Center).size(52.dp).clip(CircleShape).background(scrim.copy(alpha = 0.5f)).testTag("pip.toggle"),
-                ) { SwapIcon(if (playing) AppIcons.pause else AppIcons.play, if (playing) "Pause" else "Play", white) }
-                ResizeGrip(corner, white, Modifier.align(gripAlignment(corner)).padding(4.dp))
+                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy((s.gap - extra).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+                    if (roomy) PipButton(AppIcons.skipPrevious, "Previous video", onPrevious, "pip.previous")
+                    Box(Modifier.size(s.play).clip(CircleShape).background(scrim.copy(alpha = 0.5f)).clickable(onClick = onToggle, role = Role.Button).testTag("pip.toggle"), contentAlignment = Alignment.Center) {
+                        SwapIcon(if (playing) AppIcons.pause else AppIcons.play, if (playing) "Pause" else "Play", white)
+                    }
+                    if (roomy) PipButton(AppIcons.skipNext, "Next video", onNext, "pip.next", enabled = hasNext)
+                }
+                if (tall) Column(Modifier.align(Alignment.BottomStart).padding(start = Spacing.smd, end = Spacing.smd, bottom = Spacing.smd)) {
+                    Text(video.title.colorEmoji(), Modifier.testTag("pip.title"), style = MaterialTheme.typography.labelLarge, color = white, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (video.channelName.isNotBlank()) Text(video.channelName.colorEmoji(), style = MaterialTheme.typography.bodySmall, color = white.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
-        LinearProgressIndicator(
-            progress = { controller.value.let { c -> if (c.durationMs > 0) (c.positionMs.toFloat() / c.durationMs).coerceIn(0f, 1f) else 0f } },
-            modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomStart),
-            color = com.greenaltambe.vela.ui.theme.Accent.seek, trackColor = white.copy(alpha = 0.25f),
-        )
-        Box(Modifier.fillMaxSize().border(1.dp, white.copy(alpha = 0.18f), MaterialTheme.shapes.medium))
+        PlayedLine(progress, white.copy(alpha = 0.25f), Modifier.align(Alignment.BottomStart))
+        Box(Modifier.fillMaxSize().border(1.dp, white.copy(alpha = 0.18f), s.shape))
     }
 }
 
-/** The grip sits in the corner opposite the one the window rests in, where dragging outwards makes it bigger. */
-private fun gripAlignment(c: PipCorner): Alignment = when {
-    c.right && c.bottom -> Alignment.TopStart
-    c.right -> Alignment.BottomStart
-    c.bottom -> Alignment.TopEnd
-    else -> Alignment.BottomEnd
-}
-
+/** A round button on the picture, dark enough to be seen on any frame of it. */
 @Composable
-private fun ResizeGrip(corner: PipCorner, tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(18.dp).testTag("pip.grip")) {
-        val s = size.width
-        val w = 1.6.dp.toPx()
-        // The grip is in the corner opposite the one the window rests in; strokes run across that corner.
-        val gx = if (corner.right) 0f else 1f
-        val gy = if (corner.bottom) 0f else 1f
-        fun line(f: Float) {
-            val a = Offset(kotlin.math.abs(gx - (1f - f)) * s, gy * s)
-            val b = Offset(gx * s, kotlin.math.abs(gy - (1f - f)) * s)
-            drawLine(tint.copy(alpha = 0.9f), a, b, w, StrokeCap.Round)
+private fun PipButton(icon: ImageVector, label: String, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
+    val s = VelaTheme.styles.floatingVideo
+    val presses = remember { MutableInteractionSource() }
+    Box(Modifier.size(maxOf(s.target, s.button)).clickable(presses, null, enabled, label, Role.Button, onClick).testTag(tag), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(s.button).clip(CircleShape).background(ExtraColors.mediaScrim.copy(alpha = 0.5f)).indication(presses, ripple()), contentAlignment = Alignment.Center) {
+            Icon(icon, label, Modifier.size(VelaTheme.styles.button.icon), tint = ExtraColors.onMedia.copy(alpha = if (enabled) 1f else 0.4f))
         }
-        line(0.45f); line(0.85f)
     }
+}
+
+/** The mouse pointer over the edges says that they resize. */
+@Composable
+private fun BoxScope.ResizeEdges() {
+    val pointers = LocalResizePointers.current ?: return
+    val s = VelaTheme.styles.floatingVideo
+    @Composable fun edge(at: Alignment, size: Modifier, icon: PointerIcon) = Box(size.align(at).pointerHoverIcon(icon))
+    edge(Alignment.CenterStart, Modifier.fillMaxHeight().width(s.edge), pointers.horizontal); edge(Alignment.CenterEnd, Modifier.fillMaxHeight().width(s.edge), pointers.horizontal)
+    edge(Alignment.TopCenter, Modifier.fillMaxWidth().height(s.edge), pointers.vertical); edge(Alignment.BottomCenter, Modifier.fillMaxWidth().height(s.edge), pointers.vertical)
+    edge(Alignment.TopStart, Modifier.size(s.corner), pointers.falling); edge(Alignment.BottomEnd, Modifier.size(s.corner), pointers.falling)
+    edge(Alignment.TopEnd, Modifier.size(s.corner), pointers.rising); edge(Alignment.BottomStart, Modifier.size(s.corner), pointers.rising)
 }

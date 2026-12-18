@@ -1,0 +1,289 @@
+package com.greenaltambe.vela.ui.designsystem
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.core.settings.NavTab
+import com.greenaltambe.vela.ui.components.NavEntry
+import com.greenaltambe.vela.ui.components.icon
+import com.greenaltambe.vela.ui.look.ComponentIds
+import com.greenaltambe.vela.ui.nav.AnimatedNavIcon
+import com.greenaltambe.vela.ui.nav.BarBackdrop
+import com.greenaltambe.vela.ui.nav.frostedArea
+import com.greenaltambe.vela.ui.nav.holdsClicks
+import com.greenaltambe.vela.ui.theme.AppIcons
+import com.greenaltambe.vela.ui.theme.VelaTheme
+
+/** How a bar's names are shown: a name is always whole or not there at all. */
+private enum class Names { ALL, CHOSEN, NONE }
+
+@Composable
+private fun barLabelStyle(chosen: Boolean): TextStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.SemiBold)
+
+/**
+ * The navigation of a phone or a narrow window, with at most five tabs. Along the edge of the screen, or [floating] over the page with one [detached] button
+ * beside it. When the names do not fit under the icons, as with very large text, the full bar names the chosen tab only and the floating bar none; screen
+ * readers always get them. The bar keeps clear of the system's own buttons by itself.
+ */
+@Composable
+fun VelaBottomBar(
+    entries: List<NavEntry>, selected: NavTab?, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier, showLabels: Boolean = true, animateIcons: Boolean = true,
+    floating: Boolean = false, detached: NavEntry? = null,
+    /** See-through, with the page behind it blurred where there is a [backdrop] to take it from. */
+    translucent: Boolean = false, backdrop: BarBackdrop? = null,
+    /** What a tap on the chosen tab does, for screen readers; null when it only goes to the top of the page. */
+    chosenAction: (NavTab) -> String? = { null },
+) = BoxWithConstraints(modifier.fillMaxWidth().testTag(ComponentIds.BOTTOM_NAV)) {
+    // A blur that is added to a bar already on screen hangs the Haze library, so the bar is made anew when that changes.
+    key(translucent, floating) { Bar(entries, selected, onSelect, showLabels, animateIcons, floating, detached, translucent, backdrop, chosenAction) }
+}
+
+@Composable
+private fun BoxWithConstraintsScope.Bar(
+    entries: List<NavEntry>, selected: NavTab?, onSelect: (NavTab) -> Unit, showLabels: Boolean, animateIcons: Boolean, floating: Boolean, detached: NavEntry?,
+    translucent: Boolean, backdrop: BarBackdrop?, chosenAction: (NavTab) -> String?,
+) {
+    val s = VelaTheme.styles.bottomBar
+    val surfaces = VelaTheme.surfaces
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val label = barLabelStyle(true)
+    val sizes = remember(entries, label, density) { entries.map { measurer.measure(it.label, label, maxLines = 1).size } }
+    val widest = with(density) { (sizes.maxOfOrNull { it.width } ?: 0).toDp() }
+    val nameHeight = with(density) { (sizes.maxOfOrNull { it.height } ?: 0).toDp() }
+    val withNames = s.marker.height + NAME_GAP + nameHeight
+
+    val item: @Composable RowScope.(NavEntry, Names, Boolean) -> Unit = { e, names, roomForNames ->
+        val chosen = e.tab == selected
+        val named = names == Names.ALL || (names == Names.CHOSEN && chosen)
+        BarItem(
+            e, chosen, named, beside = names == Names.CHOSEN, large = !roomForNames, animate = animateIcons, onClick = { onSelect(e.tab) }, action = if (chosen) chosenAction(e.tab) else null,
+            modifier = (if (names == Names.CHOSEN && !chosen) Modifier.width(s.target) else Modifier.weight(1f)).testTag("nav.tab.${e.tab.name}"),
+        )
+    }
+
+    if (!floating) {
+        val tabWidth = maxWidth / entries.size.coerceAtLeast(1)
+        // Beside its icon a name has what the other tabs leave.
+        val besideRoom = maxWidth - s.target * (entries.size - 1) - MARGIN_BESIDE * 2 - s.largeIcon - ICON_GAP - MARGIN_BESIDE * 2
+        val fits = widest <= tabWidth - NAME_MARGIN
+        val names = when { !showLabels -> Names.NONE; fits -> Names.ALL; selected != null && widest <= besideRoom -> Names.CHOSEN; else -> Names.NONE }
+        val look = if (translucent) Modifier.frostedArea(backdrop, surfaces.bottomBar, edge = surfaces.cardOutline, edgeAtBottom = false)
+            else Modifier.background(surfaces.bottomBar).drawWithContent { drawContent(); drawRect(surfaces.cardOutline, size = Size(size.width, 1.dp.toPx())) }
+        Row(
+            Modifier.fillMaxWidth().then(look).holdsClicks().windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
+                .height(if (names == Names.ALL) maxOf(s.height, withNames + NAME_MARGIN * 2) else s.height).padding(horizontal = if (names == Names.CHOSEN) MARGIN_BESIDE else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { entries.forEach { item(it, names, !showLabels || fits) } }
+        return
+    }
+
+    val narrow = maxWidth < s.narrow
+    val margin = if (narrow) s.narrowMargin else s.margin
+    val gap = if (narrow) s.narrowGap else s.gap
+    val tabWidth = (maxWidth - margin * 2 - (if (detached != null) gap + s.pillHeight else 0.dp)) / entries.size.coerceAtLeast(1)
+    val fits = widest <= tabWidth - 2.dp
+    val names = if (showLabels && fits) Names.ALL else Names.NONE
+    // A little room at the pill's two ends, where the tabs do not need it themselves.
+    val ends = ((tabWidth - s.target) * entries.size / 2).coerceIn(0.dp, s.pillPadding)
+    val height = if (names == Names.ALL) maxOf(s.pillHeight, withNames + NAME_MARGIN) else s.pillHeight
+    val look: @Composable () -> Modifier = {
+        val outline = Modifier.border(VelaTheme.cardBorder, s.shape)
+        if (translucent) Modifier.clip(s.shape).frostedArea(backdrop, surfaces.floating).then(outline) else Modifier.shadow(s.shadow, s.shape).background(surfaces.floating, s.shape).then(outline)
+    }
+    // Over the page, so only the system's own buttons push it up; the line of gesture navigation fits in the margin below it.
+    Row(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)).padding(start = margin, end = margin, bottom = s.margin).height(height),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        Row(Modifier.weight(1f).fillMaxHeight().then(look()).holdsClicks().testTag("nav.pill").padding(horizontal = ends), verticalAlignment = Alignment.CenterVertically) { entries.forEach { item(it, names, !showLabels || fits) } }
+        if (detached != null) {
+            val chosen = detached.tab == selected
+            Row(Modifier.width(height).fillMaxHeight().then(look()).testTag("nav.detached"), verticalAlignment = Alignment.CenterVertically) {
+                BarItem(detached, chosen, named = false, beside = false, large = !fits && showLabels, animate = animateIcons, onClick = { onSelect(detached.tab) }, action = null, modifier = Modifier.weight(1f).testTag("nav.tab.${detached.tab.name}"), round = true)
+            }
+        }
+    }
+}
+
+/** One tab: its icon on a filled pill when it is chosen, the name under it, or [beside] it within the pill. */
+@Composable
+private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Boolean, large: Boolean, animate: Boolean, onClick: () -> Unit, action: String?, modifier: Modifier, round: Boolean = false) {
+    val s = VelaTheme.styles.bottomBar
+    val c = MaterialTheme.colorScheme
+    val presses = remember { MutableInteractionSource() }
+    val fill = if (chosen) c.primary else Color.Transparent
+    val icon = if (large) s.largeIcon else s.icon
+    val tint = if (chosen) c.onPrimary else if (round) c.onSurface else c.onSurfaceVariant
+    val marker = Modifier.clip(CircleShape).background(fill).indication(presses, ripple())
+    val press = modifier.fillMaxHeight().selectable(chosen, presses, null, role = Role.Tab, onClick = onClick)
+        .then(if (action == null) Modifier else Modifier.semantics { onClick(label = action) { onClick(); true } })
+    Box(press, contentAlignment = Alignment.Center) {
+        if (beside) Row(marker.height(s.target).then(if (chosen) Modifier.fillMaxWidth() else Modifier.width(s.target)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
+            if (named) { Spacer(Modifier.width(ICON_GAP)); BarName(entry.label, true, c.onPrimary) }
+        } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_GAP)) {
+            Box(marker.then(if (large || round) Modifier.size(s.target) else Modifier.size(s.marker)), contentAlignment = Alignment.Center) {
+                AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
+            }
+            if (named) BarName(entry.label, chosen, if (chosen) c.onSurface else c.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun BarName(text: String, chosen: Boolean, color: Color) = Text(text, Modifier.testTag("nav.label"), color = color, style = barLabelStyle(chosen), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+
+private val NAME_GAP = 3.dp
+private val NAME_MARGIN = 4.dp
+private val ICON_GAP = 8.dp
+private val MARGIN_BESIDE = 8.dp
+
+/** A row of the side bar that is not a tab: a page of the library, a playlist, the settings. */
+class SideBarLink(val id: String, val label: String, val icon: ImageVector, val selected: Boolean = false, val onClick: () -> Unit)
+
+/**
+ * The navigation of a wide window, the same on a desktop, a tablet and a phone held sideways; only the height of its rows follows the device. Open, it has the
+ * tabs with their names, then the viewer's [library]; folded, the tabs with small names, or icons alone when those do not fit. [footer] stays at the bottom, and
+ * the rows above it scroll when the window is low. [onToggle] adds the button that folds it, where no bar above has one.
+ */
+@Composable
+fun VelaSideBar(
+    entries: List<NavEntry>, selected: NavTab?, collapsed: Boolean, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier, showLabels: Boolean = true, animateIcons: Boolean = true,
+    library: List<SideBarLink> = emptyList(), footer: SideBarLink? = null, onToggle: (() -> Unit)? = null,
+) {
+    val s = VelaTheme.styles.sideBar
+    val surfaces = VelaTheme.surfaces
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val small = barLabelStyle(true)
+    val namesFit = remember(entries, footer?.label, small, density) {
+        val room = with(density) { (s.foldedWidth - s.padding * 2).toPx() }
+        (entries.map { it.label } + listOfNotNull(footer?.label)).all { measurer.measure(it, small, maxLines = 1).size.width <= room }
+    }
+    val smallNames = showLabels && namesFit
+    // With large text the open bar grows until its own names fit. A playlist's name may still be cut off.
+    val full = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+    val besideName = (s.padding + s.rowPadding) * 2 + s.icon + VelaTheme.spacing.md
+    val openWidth = remember(entries, footer?.label, full, density, besideName, s) {
+        val name = (entries.map { it.fullLabel } + listOfNotNull(footer?.label)).maxOfOrNull { measurer.measure(it, full, maxLines = 1).size.width } ?: 0
+        (with(density) { name.toDp() } + besideName + 1.dp).coerceIn(s.width, s.maxWidth)
+    }
+    val row: @Composable (String, Boolean, String, () -> Unit, @Composable (Color, String?) -> Unit) -> Unit = { tag, chosen, name, onClick, icon ->
+        if (collapsed) FoldedRow(tag, chosen, name.takeIf { smallNames }, onClick) { icon(it, if (smallNames) null else name) }
+        else OpenRow(tag, chosen, name, onClick) { icon(it, null) }
+    }
+    Column(
+        modifier.testTag(ComponentIds.SIDE_RAIL).fillMaxHeight().background(surfaces.sideBar).sideBarEdge()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).width(if (collapsed) s.foldedWidth else openWidth).padding(s.padding),
+        verticalArrangement = Arrangement.spacedBy(s.gap),
+    ) {
+        if (onToggle != null) IconButton(onToggle, Modifier.padding(start = if (collapsed) (s.foldedWidth - s.padding * 2 - VelaTheme.styles.target) / 2 else 0.dp).testTag("rail.toggle")) {
+            Icon(AppIcons.menu, if (collapsed) "Open the side bar" else "Fold the side bar")
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(s.gap)) {
+            entries.forEach { e ->
+                val chosen = e.tab == selected
+                row("rail.tab.${e.tab.name}", chosen, if (collapsed) e.label else e.fullLabel, { onSelect(e.tab) }) { tint, described -> AnimatedNavIcon(chosen, animateIcons, described, tint, Modifier.size(s.icon)) { on -> e.icon(on) } }
+            }
+            if (!collapsed && library.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(horizontal = s.rowPadding, vertical = VelaTheme.spacing.sm), color = surfaces.cardOutline)
+                library.forEach { l -> row("rail.link.${l.id}", l.selected, l.label, l.onClick) { tint, _ -> Icon(l.icon, null, Modifier.size(s.icon), tint) } }
+            }
+        }
+        footer?.let { l -> row("rail.link.${l.id}", l.selected, l.label, l.onClick) { tint, described -> Icon(l.icon, described, Modifier.size(s.icon), tint) } }
+    }
+}
+
+@Composable
+private fun sideRow(tag: String, chosen: Boolean, onClick: () -> Unit): Modifier =
+    Modifier.fillMaxWidth().clip(VelaTheme.styles.sideBar.shape).background(if (chosen) VelaTheme.surfaces.sideBarSelected else Color.Transparent).selectable(chosen, role = Role.Tab, onClick = onClick).testTag(tag)
+
+@Composable
+private fun OpenRow(tag: String, chosen: Boolean, name: String, onClick: () -> Unit, icon: @Composable (Color) -> Unit) {
+    val s = VelaTheme.styles.sideBar
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(sideRow(tag, chosen, onClick).heightIn(min = s.rowHeight).padding(horizontal = s.rowPadding), horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
+        icon(ink)
+        Text(name, Modifier.testTag("nav.label"), ink, style = MaterialTheme.typography.bodyMedium, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun FoldedRow(tag: String, chosen: Boolean, name: String?, onClick: () -> Unit, icon: @Composable (Color) -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Column(
+        sideRow(tag, chosen, onClick).heightIn(min = VelaTheme.styles.sideBar.foldedRowHeight).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_MARGIN, Alignment.CenterVertically),
+    ) {
+        icon(ink)
+        if (name != null) BarName(name, chosen, ink)
+    }
+}
+
+/** The thin line where the side bar ends and the page begins, next to their two shades. */
+@Composable
+private fun Modifier.sideBarEdge(): Modifier {
+    val line = VelaTheme.surfaces.cardOutline
+    return drawWithContent {
+        drawContent()
+        val w = 1.dp.toPx()
+        drawRect(line, Offset(if (layoutDirection == LayoutDirection.Ltr) size.width - w else 0f, 0f), Size(w, size.height))
+    }
+}

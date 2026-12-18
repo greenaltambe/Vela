@@ -1,31 +1,17 @@
 package com.greenaltambe.vela.ui.player
 
-import com.greenaltambe.vela.ui.theme.AppIcons
-import com.greenaltambe.vela.ui.theme.ExtraColors
-import com.greenaltambe.vela.ui.theme.Spacing
-import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,13 +26,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import com.greenaltambe.vela.ui.components.LocalPlayerGestureLock
 import com.greenaltambe.vela.ui.components.PlayerGestureLock
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.layout
@@ -58,13 +42,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.ui.look.ComponentIds
-import com.greenaltambe.vela.ui.nav.MiniPlayerHeight
+import com.greenaltambe.vela.ui.nav.frostedArea
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.library.formatTimestamp
+import androidx.compose.foundation.border
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import com.greenaltambe.vela.ui.platform.PlatformBackHandler
@@ -88,8 +74,9 @@ fun PlayerSheet(
     modifier: Modifier = Modifier,
     /** Where the bar has set aside room for the card; the card sits there, so it follows the bar (shrinking, placement, gap). */
     miniSlot: com.greenaltambe.vela.ui.nav.MiniSlot? = null,
-    /** Translucent bars on a phone: the collapsed mini player draws no background; the shell frosts the strip it sits in together with the bottom bar. */
-    frostedBelow: Boolean = false,
+    /** Translucent bars: the mini player's card shows the page under it, blurred where there is a [backdrop] to take it from. */
+    frosted: Boolean = false,
+    backdrop: com.greenaltambe.vela.ui.nav.BarBackdrop? = null,
 ) {
     val video = sheetState.currentVideo ?: return
     val host = com.greenaltambe.vela.ui.nav.LocalTabPlayer.current?.host ?: services.player ?: return
@@ -102,7 +89,11 @@ fun PlayerSheet(
     // The viewer's choice (per device) of how the video looks minimised: the bar on the navigation, or a floating window they can drag and resize.
     val floating = rememberFloatingMini(services)
     val pip = sheetState.pip
-    val pipShape = MaterialTheme.shapes.medium
+    val pipStyle = VelaTheme.styles.floatingVideo
+    val cardStyle = VelaTheme.styles.miniBar
+    val cardSize = com.greenaltambe.vela.ui.designsystem.rememberMiniPlayerSize()
+    val restShape = if (floating) pipStyle.shape else cardStyle.shape
+    val restShadow = if (floating) pipStyle.shadow else cardStyle.shadow
     val windowControls = LocalWindowControls.current
     val windowInfo = LocalWindowInfo.current
     val isFullscreen = windowControls?.isFullscreen == true
@@ -136,11 +127,11 @@ fun PlayerSheet(
 
     // Progress is NOT read here: reading it in composition recomposed this sheet and the whole video page on every animation frame. It is read
     // in the layout / draw lambdas below (and through the coarse flags), so a frame only re-measures and redraws.
-    val cardHeightPx = with(density) { MiniPlayerHeight.toPx() }
-    val thumbWidthDp = 64.dp
+    val cardHeightPx = with(density) { cardSize.height.toPx() }
+    val cardMarginPx = with(density) { cardStyle.margin.toPx() }
 
-    // The mini player is a standard bar on the navigation bar: the shell sets aside its room (a strip between the page and the bar) and tells us
-    // where it is, so the sheet needs no sizes of its own, with a rail or without. Before the first layout it lies along the bottom edge.
+    // The mini player is a card above the navigation bar: the shell sets aside its room (a strip over the page) and tells us where it is, so the
+    // sheet needs to know nothing of the bar, with a side bar or without. Before the first layout it lies along the bottom edge.
     val sizeClass = com.greenaltambe.vela.ui.layout.LocalWindowSize.current
     // On a wide window the open page sits beside the rail (the same strip's left and width); in fullscreen, or on a phone, it covers the window.
     val beside = sizeClass != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT && !isFullscreen
@@ -150,19 +141,17 @@ fun PlayerSheet(
     // The strip the shell keeps beside the rail (or the whole window on a phone): where the open page sits, and where the floating window may roam.
     val slotLeftNow = { if (slot != null && slot.isSet) slot.left - rootLeftPx else 0f }
     val slotWidthNow = { if (slot != null && slot.isSet) slot.width else winW }
-    // Floating window: its size and place come from [pip]; at least 240 dp wide, at most 60% of the strip, 360 dp to start with.
-    val pipMarginPx = with(density) { 16.dp.toPx() }
-    val pipMinPx = with(density) { 240.dp.toPx() }
-    val pipDefaultPx = with(density) { 360.dp.toPx() }
-    val pipWNow = { pip.width(pipMinPx, minOf(slotWidthNow() * 0.6f, with(density) { 720.dp.toPx() }), pipDefaultPx) }
+    // Floating window: its size and place come from [pip]; at most 60% of the strip wide.
+    val pipMarginPx = with(density) { pipStyle.margin.toPx() }
+    val pipWNow = { with(density) { pip.width(pipStyle.minWidth.value, minOf((slotWidthNow() * 0.6f).toDp(), pipStyle.maxWidth).value, pipStyle.width.value).dp.toPx() } }
     val pipHNow = { pipWNow() * 9f / 16f }
     val pipArea = { Rect(slotLeftNow(), 0f, slotLeftNow() + slotWidthNow(), winH) }
     val pipBounds = { Rect(slotLeftNow() + pipMarginPx, topInsetPx + pipMarginPx, slotLeftNow() + slotWidthNow() - pipMarginPx, winH - bottomInsetPx - pipMarginPx) }
     val pipPosNow = { pip.position(pipWNow(), pipHNow(), pipBounds(), pipArea()) }
 
-    val cardLeftNow = { if (floating) pipPosNow().x else if (slot != null && slot.isSet) slot.left - rootLeftPx else 0f }
-    val cardTopNow = { if (floating) pipPosNow().y else if (slot != null && slot.isSet) slot.top - rootTopPx else winH - bottomInsetPx - cardHeightPx }
-    val cardWidthNow = { if (floating) pipWNow() else if (slot != null && slot.isSet) slot.width else winW }
+    val cardLeftNow = { if (floating) pipPosNow().x else slotLeftNow() + cardMarginPx }
+    val cardTopNow = { if (floating) pipPosNow().y else if (slot != null && slot.isSet) slot.top - rootTopPx else winH - bottomInsetPx - cardHeightPx - cardMarginPx }
+    val cardWidthNow = { if (floating) pipWNow() else slotWidthNow() - cardMarginPx * 2 }
     val cardHeightNow = { if (floating) pipHNow() else cardHeightPx }
     val expandedXNow = { if (beside) slotLeftNow() else 0f }
     val expandedWNow = { if (beside) slotWidthNow() else winW }
@@ -174,9 +163,11 @@ fun PlayerSheet(
     val sheetHAt = { p: Float -> cardHeightNow() + (winH - cardHeightNow()) * p }
     val progressNow = { sheetState.progress.coerceIn(0f, 1f) }
     val backgroundExpanded = MaterialTheme.colorScheme.background
-    val backgroundCollapsed = MaterialTheme.colorScheme.surfaceContainer
-    // The floating window is a picture, not a bar: only the docked mini player sits on the frosted strip.
-    val translucentMini = frostedBelow && !floating
+    val backgroundCollapsed = VelaTheme.surfaces.floating
+    val translucentMini = frosted && !floating
+    val cardPicture = with(density) { val w = cardSize.picture.width.toPx(); val h = cardSize.picture.height.toPx(); val x = cardStyle.padding.toPx(); val y = (cardHeightPx - h) / 2; Rect(x, y, x + w, y + h) }
+    val playedNow = { controllerFlow.value.let { c -> if (c.durationMs > 0) (c.positionMs.toFloat() / c.durationMs).coerceIn(0f, 1f) else 0f } }
+    val togglePlay = { if (miniPlaying) host.session.pause() else host.session.play() }
     // Coarse flag: composition only changes when it flips, not on every frame in between.
     val showCardControls by remember(sheetState) { derivedStateOf { sheetState.progress < 0.6f } }
 
@@ -204,12 +195,14 @@ fun PlayerSheet(
             if (floating && currentP < 0.15f && !isFullscreen) {
                 if (sheetState.slideY > 50f) return@awaitEachGesture
                 val w = pipWNow(); val h = pipHNow()
-                val gripPx = with(density) { 40.dp.toPx() }
                 val grab = down.position
-                val inGrip = (if (pip.corner.right) grab.x < gripPx else grab.x > w - gripPx) && (if (pip.corner.bottom) grab.y < gripPx else grab.y > h - gripPx)
+                // Dragging an edge or a corner makes it bigger or smaller (the sides opposite stay put), dragging anywhere else moves it.
+                val grip = with(density) { pipGrip(grab, w, h, pipStyle.edge.toPx(), pipStyle.corner.toPx()) }
                 val origin = { sheetRoot - areaRoot }
-                // The corner that stays put while resizing, in the sheet area's coordinates.
-                val fixed = origin() + Offset(if (pip.corner.right) w else 0f, if (pip.corner.bottom) h else 0f)
+                val start = origin()
+                val keepsRight = grip.left || (!grip.right && pip.corner.right)
+                val keepsBottom = grip.top || (!grip.bottom && pip.corner.bottom)
+                val fixed = start + Offset(if (keepsRight) w else 0f, if (keepsBottom) h else 0f)
                 val pipTracker = VelocityTracker()
                 var started = false
                 val slop = with(density) { 6.dp.toPx() }
@@ -219,14 +212,24 @@ fun PlayerSheet(
                     if (!started && change.isConsumed) break
                     val pointer = origin() + change.position
                     if (!change.pressed) {
-                        if (started && !inGrip) { val v = pipTracker.calculateVelocity(); pip.release(v.x, v.y, pipWNow(), pipHNow(), pipBounds(), pipArea()) }
+                        if (started) {
+                            val v = if (grip.none) pipTracker.calculateVelocity() else androidx.compose.ui.unit.Velocity.Zero
+                            pip.release(v.x, v.y, pipWNow(), pipHNow(), pipBounds(), pipArea())
+                        }
                         break
                     }
                     if (!started && (change.position - grab).getDistance() > slop) started = true
                     if (started) {
                         change.consume()
-                        if (inGrip) pip.resizeTo((abs(pointer.x - fixed.x) + abs(pointer.y - fixed.y) * 16f / 9f) / 2f)
-                        else { pipTracker.addPosition(change.uptimeMillis, pointer); pip.moveTo(pointer - grab, pipWNow(), pipHNow(), pipBounds()) }
+                        if (grip.none) { pipTracker.addPosition(change.uptimeMillis, pointer); pip.moveTo(pointer - grab, pipWNow(), pipHNow(), pipBounds()) }
+                        else {
+                            // The edge keeps the distance to the pointer it was taken hold of at.
+                            val atX = pointer.x + (if (grip.right) w - grab.x else -grab.x); val atY = pointer.y + (if (grip.bottom) h - grab.y else -grab.y)
+                            val byX = abs(atX - fixed.x); val byY = abs(atY - fixed.y) * 16f / 9f
+                            pip.resizeTo(with(density) { (if (!grip.top && !grip.bottom) byX else if (!grip.left && !grip.right) byY else (byX + byY) / 2f).toDp().value })
+                            val nw = pipWNow(); val nh = pipHNow()
+                            pip.moveTo(Offset(if (keepsRight) fixed.x - nw else fixed.x, if (keepsBottom) fixed.y - nh else fixed.y), nw, nh, pipBounds())
+                        }
                     }
                 }
                 return@awaitEachGesture
@@ -341,19 +344,19 @@ fun PlayerSheet(
                 }
                 .graphicsLayer {
                     clip = true; alpha = sheetState.swipeAlpha()
-                    // The floating window has rounded corners and a shadow that fade as it opens into the page.
-                    if (floating) {
-                        val q = 1f - progressNow()
-                        // The corner radius of the look's medium shape, fading out as the window opens into the page.
-                        shape = RoundedCornerShape(((pipShape as? androidx.compose.foundation.shape.CornerBasedShape)?.topStart?.toPx(size, this) ?: 0f) * q)
-                        shadowElevation = Spacing.sm.toPx() * q
-                    }
+                    // The card and the floating window have rounded corners and a shadow that fade as they open into the page.
+                    val q = 1f - progressNow()
+                    shape = RoundedCornerShape(restShape.topStart.toPx(size, this) * q)
+                    // A see-through card has none: it would show through as a dark edge.
+                    shadowElevation = if (translucentMini) 0f else restShadow.toPx() * q
                 }
-                .drawBehind { if (progressNow() > 0.4f) drawRect(backgroundExpanded) else if (!translucentMini) drawRect(backgroundCollapsed) }
+                .drawBehind { if (progressNow() > 0.4f) drawRect(backgroundExpanded) else if (!translucentMini || progressNow() > FROSTED_UNTIL) drawRect(backgroundCollapsed) }
                 .then(gestureModifier)
                 // Collapsed, the sheet is the mini player: named as such for the tests and for accessibility tooling.
                 .then(if (sheetState.isCollapsed) Modifier.testTag(com.greenaltambe.vela.ui.look.ComponentIds.MINI_PLAYER) else Modifier)
         ) {
+            // The card's own background while the bars are see-through. Once it starts to open it is solid: blurring something that grows is slow.
+            if (translucentMini && showCardControls) Box(Modifier.matchParentSize().graphicsLayer { alpha = if (progressNow() <= FROSTED_UNTIL) 1f else 0f }.frostedArea(backdrop, backgroundCollapsed))
             // LAYER 0: The persistent VideoScreen with the live video surface
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerGestureLock provides gestureLock) {
                 androidx.compose.runtime.key(navigator.pageRefresh) { VideoScreen(
@@ -367,75 +370,34 @@ fun PlayerSheet(
                     modifier = Modifier.fillMaxSize(),
                     pageWidthPx = expandedWNow(),
                     pageHeightPx = winH,
-                    miniPicture = if (floating) ({ Rect(0f, 0f, pipWNow(), pipHNow()) }) else null,
+                    miniPicture = { if (floating) Rect(0f, 0f, pipWNow(), pipHNow()) else cardPicture },
+                    miniCorner = if (floating) 0.dp else cardStyle.pictureRadius, skips = sheetState.skips,
                 ) }
             }
 
-            // LAYER 1 (floating window): outline, buttons on hover, progress line.
-            if (floating && showCardControls) FloatingPipOverlay(
-                video = video, corner = pip.corner, playing = miniPlaying, controller = controllerFlow,
-                alphaNow = { ((0.6f - progressNow()) / 0.6f).coerceIn(0f, 1f) },
-                onExpand = { sheetState.expand() },
-                onToggle = { if (miniPlaying) host.session.pause() else host.session.play() },
-                onClose = { sheetState.dismiss() },
-            )
-
-            // LAYER 1 (mini bar): Controls & Progress bar (only in card mode when near collapsed)
-            if (!floating && showCardControls) {
-                val cardAlphaNow = { ((0.6f - progressNow()) / 0.6f).coerceIn(0f, 1f) }
-                val controlsLeftDp = thumbWidthDp + 24.dp   // the picture sits 12 dp in; its text starts 12 dp after it
-
-                // Action controls to the right of thumbnail
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(with(density) { cardHeightPx.toDp() })
-                        .padding(start = controlsLeftDp)
-                        .graphicsLayer { alpha = cardAlphaNow() }
-                        .clickable { sheetState.expand() }
-                ) {
-                    Row(
-                        Modifier.fillMaxSize().padding(end = Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                    ) {
-                        Text(
-                            video.title,
-                            Modifier.weight(1f).testTag("mini.title"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        IconButton(
-                            onClick = {
-                                if (miniPlaying) host.session.pause()
-                                else host.session.play()
-                            },
-                            modifier = Modifier.testTag("mini.toggle")
-                        ) {
-                            // The icon swaps with a short pop (play becomes pause) instead of cutting.
-                            SwapIcon(if (miniPlaying) AppIcons.pause else AppIcons.play, if (miniPlaying) "Pause" else "Play", androidx.compose.material3.LocalContentColor.current)
-                        }
-                        IconButton(
-                            onClick = { sheetState.dismiss() },
-                            modifier = Modifier.testTag("mini.close")
-                        ) {
-                            Icon(AppIcons.close, "Close player")
-                        }
-                    }
+            if (showCardControls) Box(Modifier.matchParentSize().graphicsLayer { alpha = ((0.6f - progressNow()) / 0.6f).coerceIn(0f, 1f) }) {
+                if (floating) FloatingPipOverlay(
+                    video = video, playing = miniPlaying, progress = playedNow, hasNext = sheetState.skips.hasNext,
+                    onExpand = { sheetState.expand() }, onToggle = togglePlay, onClose = { sheetState.dismiss() }, onPrevious = sheetState::skipPrevious, onNext = sheetState::skipNext,
+                ) else {
+                    com.greenaltambe.vela.ui.designsystem.VelaMiniPlayerContent(
+                        video.title, video.channelName, miniPlaying, playedNow, onOpen = { sheetState.expand() }, onToggle = togglePlay, onClose = { sheetState.dismiss() }, size = cardSize,
+                        more = com.greenaltambe.vela.ui.designsystem.MiniPlayerMore(sheetState::skipPrevious, if (sheetState.skips.hasNext) sheetState::skipNext else null, { sheetState.expand() }) { MiniTime(controllerFlow) },
+                    )
+                    // In a dark theme the shadow does not show, and over a light page the edge helps too.
+                    Box(Modifier.matchParentSize().border(VelaTheme.cardBorder, cardStyle.shape))
                 }
-
-                // Miniplayer progress line at the bottom
-                androidx.compose.material3.LinearWavyProgressIndicator(
-                    progress = { controllerFlow.value.let { c -> if (c.durationMs > 0) (c.positionMs.toFloat() / c.durationMs).coerceIn(0f, 1f) else 0f } },
-                    // Paused: a flat bar, no wave running in the background.
-                    amplitude = { if (miniPlaying) 1f else 0f }, waveSpeed = if (miniPlaying) 40.dp else 0.dp,
-                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomStart).graphicsLayer { alpha = cardAlphaNow() },
-                    color = com.greenaltambe.vela.ui.theme.Accent.seek, trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-                // The bar's top edge, so it reads as a bar between the page and the navigation.
-                HorizontalDivider(Modifier.align(Alignment.TopStart).graphicsLayer { alpha = cardAlphaNow() }, color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }
+}
+
+/** How far the card may have opened and still be see-through. */
+private const val FROSTED_UNTIL = 0.02f
+
+/** The position and the length, on a wide mini player. Its own composable, so that a tick recomposes nothing else. */
+@Composable
+private fun MiniTime(controller: androidx.compose.runtime.State<com.greenaltambe.vela.player.PlayerState>) {
+    val text by remember(controller) { derivedStateOf { controller.value.let { c -> if (c.durationMs <= 0) "" else "${formatTimestamp(c.positionMs / 1000)} / ${formatTimestamp(c.durationMs / 1000)}" } } }
+    Text(text, Modifier.testTag("mini.time"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
 }

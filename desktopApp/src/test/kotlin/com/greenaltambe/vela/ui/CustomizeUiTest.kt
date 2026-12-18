@@ -10,13 +10,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CustomizeUiTest {
-    @Test fun theHubShowsThemeSummariesAndTheRailToggleAndEveryLookSettingHasARow() = runDesktopComposeUiTest(400, 1000) {
+    @Test fun theHubShowsTheThemeAndARowForEachPageAndFoldingTheSideBarIsWithTheNavigation() = runDesktopComposeUiTest(400, 1000) {
         val f = buildFixture(withDownloads = false)
         f.navigator.selectTab(Route.Settings); f.navigator.push(Route.Customize)
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("setting.look.theme.pills.1").assertExists()
         for (row in listOf("progress", "home")) { onNodeWithTag("customize.list").performScrollToNode(hasTestTag("customize.row.$row")); onNodeWithTag("customize.row.$row").assertExists() }
-        onNodeWithTag("customize.list").performScrollToNode(hasTestTag("setting.look.nav.railCollapsed"))
+        f.navigator.push(Route.CustomizePage("navigation")); waitForIdle()
+        onNodeWithTag("customize.page.navigation").performScrollToNode(hasTestTag("setting.look.nav.railCollapsed"))
         onNodeWithTag("setting.look.nav.railCollapsed.switch").performClick(); waitForIdle()
         assertTrue(f.settings.resolve(LookSettings.railCollapsed))
     }

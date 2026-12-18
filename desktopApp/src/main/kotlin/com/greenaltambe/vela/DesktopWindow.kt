@@ -15,7 +15,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
 import com.greenaltambe.vela.core.settings.SettingsStore
 import com.greenaltambe.vela.ui.IncognitoActions
@@ -29,6 +28,11 @@ import kotlinx.coroutines.flow.debounce
 
 /** One native window of the workspace: the tab strip over the app of the selected tab. */
 @OptIn(kotlinx.coroutines.FlowPreview::class)
+private val resizePointers by lazy {
+    fun pointer(type: Int) = androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor.getPredefinedCursor(type))
+    com.greenaltambe.vela.ui.platform.ResizePointers(pointer(java.awt.Cursor.E_RESIZE_CURSOR), pointer(java.awt.Cursor.N_RESIZE_CURSOR), pointer(java.awt.Cursor.NW_RESIZE_CURSOR), pointer(java.awt.Cursor.NE_RESIZE_CURSOR))
+}
+
 @Composable
 fun DesktopWindow(
     model: WindowModel, workspace: Workspace, services: AppServices, store: SettingsStore, systemDark: Boolean?, playerNote: @Composable () -> Unit,
@@ -92,7 +96,7 @@ fun DesktopWindow(
             window.addWindowListener(listener)
             onDispose { if (model.videoFullscreen) { model.videoFullscreen = false; window.graphicsConfiguration?.device?.let { d -> if (d.fullScreenWindow === window) d.fullScreenWindow = null } }; window.removeWindowListener(listener); if (model.awt === window) model.awt = null }
         }
-        CompositionLocalProvider(com.greenaltambe.vela.ui.nav.LocalTabPlayer provides model.selected.player, LocalSystemDark provides systemDark, LocalWindowControls provides controls, LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP, com.greenaltambe.vela.ui.platform.LocalBlankPointer provides blankPointer) {
+        CompositionLocalProvider(com.greenaltambe.vela.ui.nav.LocalTabPlayer provides model.selected.player, LocalSystemDark provides systemDark, LocalWindowControls provides controls, LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP, com.greenaltambe.vela.ui.platform.LocalBlankPointer provides blankPointer, com.greenaltambe.vela.ui.platform.LocalResizePointers provides resizePointers) {
             AppTheme(services.settings) {
                 Column(Modifier.fillMaxSize()) {
                     // A video in fullscreen has the whole window: no tabs then.

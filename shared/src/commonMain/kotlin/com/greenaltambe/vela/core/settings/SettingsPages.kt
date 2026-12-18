@@ -34,8 +34,8 @@ object SettingsPages {
     )
 
     val all: List<SettingsPage> = listOf(
-        SettingsPage("customize", "Customize Vela", SettingsGroup.MAKE_IT_YOURS, 0, SettingsLink.CUSTOMIZE) { LookKeys.isLookKey(it.key) },
-        SettingsPage("playback", "Playback & quality", SettingsGroup.WATCHING, 1) { (it.key.startsWith("playback.") && it.key !in safetyKeys) || it.key == "device.miniPlayerStyle" },
+        SettingsPage("customize", "Customize Vela", SettingsGroup.MAKE_IT_YOURS, 0, SettingsLink.CUSTOMIZE) { LookKeys.isLookKey(it.key) || it.key == "device.miniPlayerStyle" },
+        SettingsPage("playback", "Playback & quality", SettingsGroup.WATCHING, 1) { it.key.startsWith("playback.") && it.key !in safetyKeys },
         SettingsPage("extras", "SponsorBlock & extras", SettingsGroup.WATCHING, 2, owns = prefix("sponsorblock.", "ryd.", "dearrow.", "modules.")),
         SettingsPage("wellbeing", "Digital wellbeing", SettingsGroup.WATCHING, 19, SettingsLink.WATCH_STATS, owns = prefix("wellbeing."), alsoShows = keys(*wellbeingAlso.toTypedArray()), linkLabel = "Watch statistics"),
         SettingsPage("home", "Home", SettingsGroup.YOUR_FEED, 3, owns = keys("home.youtubeChips", "home.youtubeGroups", "content.region")),
@@ -78,7 +78,7 @@ object SettingsPages {
             else -> "Modules"
         }
         "playback" -> when (s.key) {
-            "playback.speed", "playback.autoplayNext", "playback.seekSeconds", "playback.holdSpeed", "playback.swipeBrightness", "playback.swipeVolume", "device.miniPlayerStyle" -> "Playing"
+            "playback.speed", "playback.autoplayNext", "playback.seekSeconds", "playback.holdSpeed", "playback.swipeBrightness", "playback.swipeVolume" -> "Playing"
             "playback.maxQualityWifi", "playback.maxQualityCellular", "playback.preferredCodec", "playback.audioOnly" -> "Quality and data"
             else -> "Reliability"
         }

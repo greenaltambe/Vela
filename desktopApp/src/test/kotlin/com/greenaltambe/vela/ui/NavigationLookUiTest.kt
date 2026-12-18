@@ -1,0 +1,207 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package com.greenaltambe.vela.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.Density
+import com.greenaltambe.vela.core.settings.*
+import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.platform.VelaPlatform
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The bars, the side bar and the minimised video: their two forms, their margins, and what happens to them with large text. */
+class NavigationLookUiTest {
+    private val five = listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "EXPLORE", "LIBRARY")
+
+    private fun Fixture.mini() = apply { navigator.push(Route.Video(FakeData.videos[0])); navigator.back() }
+    private fun Fixture.floatingBar(button: DetachedButton = DetachedButton.SEARCH) = apply { settings.set(LookSettings.bottomBar, BottomBarStyle.FLOATING); settings.set(LookSettings.detachedButton, button) }
+    private fun ComposeUiTest.at(tag: String): Rect = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private fun ComposeUiTest.count(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+    private fun near(expected: Float, actual: Float, what: String) = assertTrue(abs(expected - actual) < 1.5f, "$what: expected $expected, was $actual")
+
+    @Composable private fun TextSize(scale: Float, content: @Composable () -> Unit) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale), content = content)
+    @Composable private fun Desktop(content: @Composable () -> Unit) = CompositionLocalProvider(LocalVelaPlatform provides VelaPlatform.DESKTOP, content = content)
+
+    @Test fun theFloatingBarKeepsItsMarginsAndEveryTabIsAFingertipWide() {
+        for ((width, margin, gap) in listOf(Triple(320, 8f, 4f), Triple(360, 16f, 8f), Triple(412, 16f, 8f))) runDesktopComposeUiTest(width, 780) {
+            val f = buildFixture(withDownloads = false).floatingBar().mini()
+            setContent { AppUnderTest(f) }; waitForIdle()
+            val pill = at("nav.pill"); val button = at("nav.detached"); val card = at("component.mini_player")
+            near(margin, pill.left, "left of the pill at $width"); near(width - margin, button.right, "right of the button at $width"); near(gap, button.left - pill.right, "between the two at $width")
+            near(780f - 16f, pill.bottom, "above the edge of the screen"); near(button.width, button.height, "a round button")
+            near(16f, card.left, "left of the mini player"); near(8f, pill.top - card.bottom, "between the mini player and the bar")
+            for (t in five) at("nav.tab.$t").let { assertTrue(it.width >= 47.9f && it.height >= 48f, "$t is ${it.width} x ${it.height} at $width") }
+            screenshot("nav-floating-$width")
+            f.dir.deleteRecursively()
+        }
+    }
+
+    @Test fun searchIsEitherInTheTopBarOrBesideTheFloatingBar() = runDesktopComposeUiTest(360, 780) {
+        val f = buildFixture(withDownloads = true)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        onNodeWithTag("nav.search").assertExists(); assertEquals(0, count("nav.detached"))
+        f.floatingBar(); waitForIdle()
+        onNodeWithTag("nav.search").assertDoesNotExist()
+        f.floatingBar(DetachedButton.DOWNLOADS); waitForIdle()
+        onNodeWithTag("nav.search").assertExists()
+        onNodeWithTag("nav.tab.DOWNLOADS").performClick(); waitForIdle()
+        assertEquals(Route.Downloads, f.navigator.current); onNodeWithTag("nav.tab.DOWNLOADS").assertIsSelected()
+        screenshot("nav-floating-downloads")
+        f.floatingBar(DetachedButton.NONE); waitForIdle()
+        assertEquals(0, count("nav.detached")); near(360f - 16f, at("nav.pill").right, "the pill takes the whole row")
+        f.floatingBar(); waitForIdle()
+        onNodeWithTag("nav.tab.SEARCH").performClick(); waitForIdle()
+        assertTrue(f.navigator.current is Route.Search)
+    }
+
+    @Test fun choosingExploreAgainOpensTheSearch() = runDesktopComposeUiTest(360, 780) {
+        val f = buildFixture(withDownloads = false)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        onNodeWithTag("nav.tab.EXPLORE").performClick(); waitForIdle()
+        assertEquals(Route.Explore, f.navigator.current)
+        assertEquals("Search", onNodeWithTag("nav.tab.EXPLORE").fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label, "a screen reader says what it does")
+        onNodeWithTag("nav.tab.EXPLORE").performClick(); waitForIdle()
+        assertTrue(f.navigator.current is Route.Search); f.navigator.back(); waitForIdle()
+        assertEquals(Route.Explore, f.navigator.current)
+    }
+
+    @Test fun withVeryLargeTextTheFullBarNamesTheChosenTabAndTheFloatingOneNone() = runDesktopComposeUiTest(360, 780) {
+        val f = buildFixture(withDownloads = false).mini()
+        setContent { TextSize(2f) { AppUnderTest(f) } }; waitForIdle()
+        val names = onAllNodesWithTag("nav.label", useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals(1, names.size, "only the chosen tab has its name")
+        val home = at("nav.tab.HOME"); val bar = at("component.bottom_nav")
+        assertTrue(names[0].boundsInRoot.let { it.left >= home.left && it.right <= home.right }, "whole, inside its tab")
+        for (t in five) { assertTrue(at("nav.tab.$t").let { it.width >= 47.9f && it.right <= bar.right }, t); if (t != "HOME") assertTrue(onNodeWithTag("nav.tab.$t").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().isNotEmpty(), "$t is announced") }
+        assertEquals(0, count("mini.channel"), "the mini player has the title only")
+        screenshot("nav-full-200")
+        f.floatingBar(); waitForIdle()
+        assertEquals(0, count("nav.label")); screenshot("nav-floating-200")
+    }
+
+    @Test fun everyPagesTopBarHasTheSameHeightAndItsTitleInLineWithThePage() = runDesktopComposeUiTest(360, 780) {
+        val f = buildFixture(withDownloads = true)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        val height = at("topbar").height
+        fun title(text: String) = onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("topbar")), useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
+        for ((route, name) in listOf(Route.Home to "Home", Route.Explore to "Explore", Route.Subscriptions to "Subscriptions", Route.Library to "Library")) {
+            f.navigator.selectTab(route); waitForIdle()
+            near(height, at("topbar").height, "$name's bar"); near(16f, title(name).left, "$name's title")
+            assertEquals(0, count("topbar.logo"), "no mark on a phone"); near(360f - 16f + 8f, at("profile.button").right, "the profile button, whose picture ends 8 dp before it")
+        }
+        for (route in listOf(Route.Settings, Route.History, Route.Downloads, Route.SettingsPage("playback"), Route.Customize)) {
+            f.navigator.push(route); waitForIdle(); near(height, at("topbar").height, "$route's bar")
+        }
+        f.navigator.push(Route.Settings); waitForIdle(); screenshot("nav-top-settings")
+        f.navigator.push(Route.History); waitForIdle(); screenshot("nav-top-history")
+    }
+
+    @Test fun theMiniPlayerIsACardWithItsPictureAndTwoButtons() = runDesktopComposeUiTest(360, 780) {
+        val f = buildFixture(withDownloads = false).mini()
+        setContent { AppUnderTest(f) }; waitForIdle()
+        val card = at("component.mini_player"); val bar = at("component.bottom_nav")
+        near(16f, card.left, "left"); near(344f, card.right, "right"); near(56f, card.height, "height"); near(8f, bar.top - card.bottom, "gap")
+        for (t in listOf("mini.toggle", "mini.close")) assertTrue(onNodeWithTag(t, useUnmergedTree = true).fetchSemanticsNode().touchBoundsInRoot.let { it.width >= 47.9f && it.height >= 47.9f }, t)
+        assertEquals(1, count("mini.channel")); assertEquals(0, count("mini.next"), "no room for more on a phone")
+        for (p in listOf(Route.Home, Route.Explore, Route.Subscriptions, Route.Library)) { f.navigator.selectTab(p); waitForIdle(); screenshot("nav-full-${p::class.simpleName}") }
+    }
+
+    @Test fun whenTheBarSlidesAwayTheMiniPlayerStaysClearOfTheEdge() {
+        for (floating in listOf(false, true)) runDesktopComposeUiTest(360, 780) {
+            val f = buildFixture(withDownloads = false).mini(); f.settings.set(LookSettings.hideBarOnScroll, true); if (floating) f.floatingBar()
+            f.navigator.selectTab(Route.Explore)
+            setContent { AppUnderTest(f) }; waitForIdle(); waitUntil(timeoutMillis = 3_000) { count("card.title") > 0 }
+            onNodeWithTag("explore.list", useUnmergedTree = true).performTouchInput { swipeUp(durationMillis = 300) }; mainClock.advanceTimeBy(1500); waitForIdle()
+            near(780f - 16f, at("component.mini_player").bottom, "floating=$floating"); screenshot("nav-hidden-$floating")
+            f.dir.deleteRecursively()
+        }
+    }
+
+    @Test fun theOpenSideBarHasTheLibraryAndTheSettingsAndMarksOneRow() = runDesktopComposeUiTest(1280, 800) {
+        val f = buildFixture(withDownloads = true); f.services.playlists.create("Evening talks", f.services.clock.now())
+        setContent { Desktop { AppUnderTest(f) } }; waitForIdle()
+        for (t in listOf("history", "downloads", "settings")) onNodeWithTag("rail.link.$t").assertExists()
+        onNodeWithText("Evening talks").assertExists(); screenshot("nav-desktop")
+        onNodeWithTag("rail.link.history").performClick(); waitForIdle()
+        assertEquals(Route.History, f.navigator.current); onNodeWithTag("rail.link.history").assertIsSelected(); onNodeWithTag("rail.tab.LIBRARY").assertIsNotSelected()
+        assertTrue(f.navigator.back()); waitForIdle(); assertEquals(Route.Library, f.navigator.current)
+        f.settings.set(LookSettings.sideLibrary, false); waitForIdle(); onNodeWithTag("rail.link.history").assertDoesNotExist()
+        onNodeWithTag("rail.toggle").performClick(); waitForIdle()
+        near(800f - 8f, at("rail.link.settings").bottom, "settings at the bottom"); screenshot("nav-desktop-folded")
+        onNodeWithTag("rail.link.settings").performClick(); waitForIdle(); assertEquals(Route.Settings, f.navigator.current)
+    }
+
+    @Test fun aTabletHasTheSameSideBarWithAButtonToFoldIt() = runDesktopComposeUiTest(1000, 1200) {
+        val f = buildFixture(withDownloads = false).mini()
+        setContent { AppUnderTest(f) }; waitForIdle()
+        assertTrue(at("rail.tab.HOME").height >= 48f); screenshot("nav-tablet")
+        near(1200f - 16f, at("component.mini_player").bottom, "the mini player stands on no bar")
+        onNodeWithTag("rail.toggle").performClick(); waitForIdle(); screenshot("nav-tablet-folded")
+    }
+
+    @Test fun aWideMiniPlayerHasItsPlayButtonInTheMiddleAndChangesTheVideoWhereItIs() = runDesktopComposeUiTest(1280, 800) {
+        val f = buildFixture(withDownloads = false).mini(); f.settings.set(Settings.miniPlayerStyle, MiniPlayerStyle.BAR)
+        setContent { Desktop { AppUnderTest(f) } }; waitForIdle(); mainClock.advanceTimeBy(1000); waitForIdle()
+        val card = at("component.mini_player"); near(card.center.x, at("mini.toggle").center.x, "the play button"); near(64f, card.height, "height")
+        screenshot("nav-desktop-minibar")
+        val before = f.navigator.nowPlaying?.id
+        onNodeWithTag("mini.next", useUnmergedTree = true).performClick(); mainClock.advanceTimeBy(1000); waitForIdle()
+        assertTrue(f.navigator.nowPlaying?.id != before, "another video"); assertTrue(f.navigator.playerSheetState!!.isCollapsed, "still minimised")
+        onNodeWithTag("mini.previous", useUnmergedTree = true).performClick(); mainClock.advanceTimeBy(1000); waitForIdle()
+        assertEquals(before, f.navigator.nowPlaying?.id); assertTrue(f.navigator.playerSheetState!!.isCollapsed)
+        onNodeWithTag("mini.expand", useUnmergedTree = true).performClick(); mainClock.advanceTimeBy(1500); waitForIdle()
+        assertTrue(f.navigator.playerSheetState!!.isExpanded)
+    }
+
+    @Test fun theFloatingVideoIsOnlyAPictureUntilTheMouseIsOnItAndRemembersItsPlace() = runDesktopComposeUiTest(1280, 800) {
+        val f = buildFixture(withDownloads = false).mini()
+        setContent { Desktop { AppUnderTest(f) } }; waitForIdle(); mainClock.advanceTimeBy(1000)
+        f.services.player!!.session.play(); waitForIdle(); mainClock.advanceTimeBy(1000); waitForIdle()
+        assertEquals(0, count("pip.toggle"), "at rest only the picture"); screenshot("nav-pip-rest")
+        val window = at("component.mini_player"); near(1280f - 16f, window.right, "right"); near(800f - 16f, window.bottom, "bottom")
+        onNodeWithTag("component.mini_player").performMouseInput { moveTo(center + Offset(0f, 60f)) }; mainClock.advanceTimeBy(1000); waitForIdle()
+        for (t in listOf("pip.expand", "pip.close", "pip.previous", "pip.toggle", "pip.next", "pip.title")) onNodeWithTag(t, useUnmergedTree = true).assertExists()
+        near(8f, window.right - at("pip.close").right, "close from the edge"); near(4f, at("pip.close").left - at("pip.expand").right, "between the two")
+        near(16f, at("pip.toggle").left - at("pip.previous").right, "previous and play"); near(16f, at("pip.next").left - at("pip.toggle").right, "play and next"); screenshot("nav-pip-hover")
+        // The right edge, though the window rests on the right.
+        onNodeWithTag("component.mini_player").performMouseInput { moveTo(Offset(width - 3f, height / 2f)); press(); moveBy(Offset(-40f, 0f)); moveBy(Offset(-40f, 0f)); release() }; mainClock.advanceTimeBy(1500); waitForIdle()
+        val smaller = at("component.mini_player"); near(window.width - 80f, smaller.width, "the width follows the mouse"); near(1280f - 16f, smaller.right, "and it goes back to its corner")
+        onNodeWithTag("component.mini_player").performMouseInput { moveTo(Offset(60f, 60f)); press(); moveBy(Offset(-500f, -200f)); moveBy(Offset(-300f, -300f)); release() }; mainClock.advanceTimeBy(1500); waitForIdle()
+        val saved = f.settings.resolve(Settings.floatingVideoPlace); assertEquals("TOP_LEFT:280", saved)
+        val again = com.greenaltambe.vela.ui.player.FloatingPip(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), saved)
+        assertEquals("TOP_LEFT", again.corner.name); assertEquals(280f, again.width(240f, 720f, 360f))
+        assertTrue(!com.greenaltambe.vela.sync.SettingsDomain.syncable(Settings.floatingVideoPlace.key) && !com.greenaltambe.vela.backup.BackupService.backedUp(Settings.floatingVideoPlace.key), "this device only")
+    }
+
+    @Test fun theSettingsPageShowsThePreviewAndGreysOutWhatNeedsTheFloatingBar() = runDesktopComposeUiTest(400, 2200) {
+        val f = buildFixture(withDownloads = false); f.navigator.push(Route.CustomizePage("navigation"))
+        setContent { AppUnderTest(f) }; waitForIdle()
+        onNodeWithTag("customize.nav.preview").assertExists()
+        onNodeWithText("Only with the floating bar.", useUnmergedTree = true).assertExists(); screenshot("nav-settings-full")
+        f.floatingBar(); waitForIdle()
+        onNodeWithText("Only with the floating bar.", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("setting.device.miniPlayerStyle", useUnmergedTree = true).assertExists(); screenshot("nav-settings-floating")
+    }
+
+    @Test fun picturesInTheDark() {
+        for ((w, h) in listOf(360 to 780, 1280 to 800)) runDesktopComposeUiTest(w, h) {
+            val f = buildFixture(dark = true, withDownloads = false).floatingBar().mini(); f.settings.set(Settings.miniPlayerStyle, MiniPlayerStyle.BAR)
+            setContent { if (w > 1000) Desktop { AppUnderTest(f) } else AppUnderTest(f) }; waitForIdle(); screenshot("nav-dark-$w")
+            f.settings.set(LookSettings.translucentNavBar, true); waitForIdle(); screenshot("nav-dark-translucent-$w")
+            if (w < 1000) { f.settings.set(LookSettings.bottomBar, BottomBarStyle.FULL); waitForIdle(); screenshot("nav-dark-full-translucent-$w") }
+            f.dir.deleteRecursively()
+        }
+    }
+}

@@ -15,12 +15,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Dp
@@ -34,7 +32,7 @@ import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.ui.components.VelaTopBar
 
 /**
- * The frame of every settings screen: Material's large flexible top bar whose big title collapses as the list scrolls, then one centred column
+ * The frame of every settings screen: the top bar every page has, then one centred column
  * (at most 720 dp) with the same side margins everywhere: the compact ones, also in a pane of a wide window, so the cards line up with the title. [content] builds the lazy list; [listTag] names it for tests.
  */
 @Composable
@@ -49,10 +47,9 @@ fun SettingsScaffold(
     gap: Dp = 0.dp,
     content: LazyListScope.() -> Unit,
 ) {
-    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     com.greenaltambe.vela.ui.components.OwnBarPage(
-        modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
-        bar = { translucent -> VelaTopBar(title, onBack = onBack, actions = actions, large = true, scrollBehavior = behavior, translucent = translucent) },
+        modifier.fillMaxSize(),
+        bar = { translucent -> VelaTopBar(title, onBack = onBack, actions = actions, translucent = translucent) },
     ) { place ->
         Box(place, contentAlignment = Alignment.TopCenter) {
             LazyColumn(

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,19 +27,16 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,8 +49,8 @@ import com.greenaltambe.vela.ui.theme.Spacing
 class PageAction(val label: String, val tag: String, val onClick: () -> Unit)
 
 /**
- * The frame of a library list (History, Downloads, a playlist): a medium collapsing top bar with a back arrow, the title (two lines are fine), an
- * optional subtitle and an overflow menu; when rows are selected the bar becomes a "N selected" bar with [selectionActions] and Back clears the
+ * The frame of a library list (History, Downloads, a playlist): the top bar every page has with a back arrow, the title, an
+ * optional subtitle (left out when very large text leaves the bar no room for it) and an overflow menu; when rows are selected the bar becomes a "N selected" bar with [selectionActions] and Back clears the
  * selection. The list is centred and capped in width, so it looks the same on a phone and on a wide desktop window.
  */
 @Composable
@@ -76,22 +72,24 @@ fun LibraryScaffold(
     headingOf: ((Any) -> String?)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     PlatformBackHandler(enabled = selectionCount > 0, onBack = onClearSelection)
     val bar: @Composable (Boolean) -> Unit = { translucent ->
         // One bar for both states, so choosing a row does not change the bar's height and nothing under it jumps: the title, the back button and the
         // actions cross-fade between "History" and "2 selected".
         val selecting = selectionCount > 0
         val clear = androidx.compose.ui.graphics.Color.Transparent
-        MediumFlexibleTopAppBar(
+        TopAppBar(
             colors = if (translucent) TopAppBarDefaults.topAppBarColors(containerColor = clear, scrolledContainerColor = clear) else TopAppBarDefaults.topAppBarColors(),
             title = {
                 androidx.compose.animation.AnimatedContent(selecting, transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "barTitle") { sel ->
-                    Text(if (sel) "$selectionCount selected" else title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(if (sel) "library.selectionTitle" else "library.title"))
+                    Text(if (sel) "$selectionCount selected" else title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(if (sel) "library.selectionTitle" else "library.title"))
                 }
             },
             // The subtitle line stays while selecting (a hint in its place), so the bar keeps its height and the list does not move.
-            subtitle = if (selecting) ({ Text("Tap videos to select more", maxLines = 1) }) else subtitle?.let { sub -> { Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            subtitle = {
+                val sub = if (selecting) "Tap videos to select more" else subtitle
+                if (sub != null && LocalDensity.current.fontScale <= 1.3f) Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             modifier = Modifier.testTag(if (selecting) "library.selectionBar" else "topbar"),
             navigationIcon = {
                 androidx.compose.animation.AnimatedContent(selecting, transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "barNav") { sel ->
@@ -117,10 +115,10 @@ fun LibraryScaffold(
                     }
                 }
             },
-            scrollBehavior = behavior,
+            expandedHeight = com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.height,
         )
     }
-    OwnBarPage(modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection), bar = { bar(it) }) { place ->
+    OwnBarPage(modifier.fillMaxSize(), bar = { bar(it) }) { place ->
         val list: @Composable (Modifier) -> Unit = { listModifier ->
             LazyColumn(
                 listModifier.testTag(listTag), state = state,

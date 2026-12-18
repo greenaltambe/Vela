@@ -41,13 +41,12 @@ class NavigationUiTest {
         assertTrue(f.navigator.canGoBack, "Back returns to the page the menu was opened from")
     }
 
-    @Test fun theAppMarkIsOnTheLeftAndTheProfileButtonOnTheRight() = runDesktopComposeUiTest(400, 800) {
+    @Test fun theAppMarkIsOnTheLeftAndTheProfileButtonOnTheRight() = runDesktopComposeUiTest(1280, 800) {
         val f = buildFixture(withDownloads = false)
-        f.navigator.selectTab(Route.Library)   // Home's bar starts with the page's name instead
-        setContent { AppUnderTest(f) }; waitForIdle()
+        setContent { androidx.compose.runtime.CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) { AppUnderTest(f) } }; waitForIdle()
         val logo = onNodeWithTag("topbar.logo").fetchSemanticsNode().boundsInRoot.center.x
         val profile = onNodeWithTag("profile.button").fetchSemanticsNode().boundsInRoot.center.x
-        assertTrue(logo < 100 && profile > 300, "logo=$logo profile=$profile")
+        assertTrue(logo < 140 && profile > 1200, "logo=$logo profile=$profile")
     }
 
     @Test fun theChosenRegionStandsBesideTheNameOnHomeAndFollowsTheSetting() = runDesktopComposeUiTest(400, 800) {
@@ -98,12 +97,12 @@ class NavigationUiTest {
         onNodeWithTag("component.mini_player").assertDoesNotExist()
     }
 
-    @Test fun theRegularMiniPlayerIsAsWideAsTheBarAndAttachedWhenAsked() = runDesktopComposeUiTest(400, 800) {
+    @Test fun theRegularMiniPlayerIsACardThatStandsJustAboveTheBar() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false); f.withMini()
         setContent { AppUnderTest(f) }; waitForIdle()
         val b = bar(); val m = mini()
-        assertTrue(kotlin.math.abs(m.width - b.width) < 2f, "mini ${m.width} wide, bar ${b.width}")
-        assertTrue(kotlin.math.abs(m.bottom - b.top) < 2f, "attached: mini bottom ${m.bottom}, bar top ${b.top}")
+        assertTrue(kotlin.math.abs(m.width - (b.width - 32f)) < 2f, "mini ${m.width} wide, bar ${b.width}")
+        assertTrue(kotlin.math.abs(b.top - 8f - m.bottom) < 2f, "mini bottom ${m.bottom}, bar top ${b.top}")
     }
 
     @Test fun wideWindowsGetACollapsibleRailWithTheSameTabs() = runDesktopComposeUiTest(1200, 800) {

@@ -8,6 +8,11 @@ enum class ColorPalette { OPEN_WATER, MATERIAL_YOU, VELA_RED, CLASSIC, SAKURA, O
 enum class ProgressStyle { EXPRESSIVE, HAIRLINE, HAIRLINE_DOT, BOLD, BOLD_DOT, RIBBON, WAVE, LIGHTNING }
 enum class NavTab { HOME, SHORTS, SUBSCRIPTIONS, LIBRARY, SEARCH, DOWNLOADS, EXPLORE }
 
+/** The bottom bar of a phone or a narrow window: [FULL] lies along the edge of the screen, [FLOATING] is a pill over the page with, at most, one button beside it. */
+enum class BottomBarStyle { FULL, FLOATING }
+/** What the round button beside the floating bar opens. */
+enum class DetachedButton(val tab: NavTab?) { SEARCH(NavTab.SEARCH), DOWNLOADS(NavTab.DOWNLOADS), NONE(null) }
+
 /** The tabs of the navigation, in order. Shorts only while Shorts are on, see [com.greenaltambe.vela.ui.nav.NavConfig]. Home and Explore while their switches are on; Subs and Library are always there. */
 object NavTabs {
     val default = listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SUBSCRIPTIONS, NavTab.EXPLORE, NavTab.LIBRARY)
@@ -84,6 +89,11 @@ object LookSettings {
     val showNavLabels = flag("look.nav.showLabels", true, "Names under the icons", listOf("labels", "names", "text", "navigation", "nav", "bar", "icons", "hide", "minimal"), "Shows each tab's name under its icon in the bottom bar and the folded side bar. Off: icons only (screen readers still announce the names). The unfolded desktop side bar always shows names.")
     val translucentNavBar = flag("look.nav.translucent", false, "Translucent bars", listOf("translucent", "transparent", "blur", "blurred", "frosted", "glass", "see-through", "bottom", "top", "bar", "navigation", "nav", "chips", "mini player"), "The page scrolls under the top bar, Home's chip row, the bottom bar and the mini player and shows through them, blurred, like YouTube's. Phones and narrow windows. On Android 11 and older they are only tinted (no blur).")
     val animateNavIcons = flag("look.nav.animateIcons", true, "Animate the tab icons", listOf("animation", "animate", "icons", "bounce", "pop", "navigation", "nav", "bar", "motion"), "The tab you tap pops and settles, and the one you leave shrinks back. Off: the icons just change.")
+    // Not "look.nav.barStyle": the key of a removed setting (see LegacySettingKeys).
+    val bottomBar = pick("look.nav.bottomBar", BottomBarStyle.FULL, BottomBarStyle.entries, "Bottom bar", mapOf(BottomBarStyle.FULL to "Full width"), listOf("bottom", "bar", "navigation", "nav", "floating", "pill", "detached", "one hand", "thumb", "style"), "The bar on phones and in narrow windows. Floating is a pill over the page, with room for one more button beside it.")
+    val detachedButton = pick("look.nav.detachedButton", DetachedButton.SEARCH, DetachedButton.entries, "Detached button", emptyMap(), listOf("detached", "button", "search", "downloads", "floating", "bar", "one hand", "thumb", "round"), "The round button beside the floating bar. With Search there, the top bar no longer needs its own.",
+        SettingDependency(bottomBar, "Only with the floating bar.") { it == BottomBarStyle.FLOATING })
+    val sideLibrary = flag("look.nav.sideLibrary", true, "Library in the side bar", listOf("side", "sidebar", "rail", "library", "history", "downloads", "watch later", "playlists", "navigation", "desktop", "tablet"), "Shows History, Downloads, Watch later and your playlists in the open side bar. Wide windows.")
     val railCollapsed = flag("look.nav.railCollapsed", false, "Collapse the side rail to icons", listOf("rail", "sidebar", "collapse", "icons"), "Wide windows and Linux: the left rail shows icons only.")
 
     val cardSize = pick("look.cardSize", CardSize.MEDIUM, CardSize.entries, "Card size", CardSize.entries.associateWith { it.label }, listOf("card", "size", "grid", "columns", "thumbnail", "bigger", "larger", "smaller", "videos", "zoom"), "How big videos are in grids and rows on wide screens (desktop, tablets, phones turned sideways). A phone held upright always shows one column.")
@@ -96,7 +106,7 @@ object LookSettings {
     // Not "look.reduceMotion": the key of a removed setting (see LegacySettingKeys).
     val reduceMotion = flag("look.motion.reduced", false, "Reduce motion", listOf("motion", "animation", "animations", "reduce", "effects", "accessibility", "dizzy", "performance"), "Pages and lists change without sliding, and placeholders stay still. Also on when Android's own \"Remove animations\" is.")
 
-    val all: List<Setting<*>> = listOf(textSize, layoutDensity, cardSize, uiScale, reduceMotion, theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
+    val all: List<Setting<*>> = listOf(textSize, layoutDensity, cardSize, uiScale, reduceMotion, theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, bottomBar, detachedButton, sideLibrary, railCollapsed)
 }
 
 /**

@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +23,19 @@ enum class SheetValue {
     COLLAPSED,
     EXPANDED,
     DISMISSED,
+}
+
+/** What "previous" and "next" are for the playing video. The video page says so, also while it is minimised; see [PlayerSheetState.skips]. */
+@Stable
+class PlayerSkips {
+    var previous: () -> Unit = {}
+        private set
+    var next: () -> Unit = {}
+        private set
+    var hasNext by mutableStateOf(false)
+        private set
+
+    fun set(previous: () -> Unit, next: (() -> Unit)?) { this.previous = previous; this.next = next ?: {}; hasNext = next != null }
 }
 
 /**
@@ -41,7 +53,16 @@ class PlayerSheetState(
     val animatable = Animatable(0f)
 
     /** Where the minimised video floats, when the viewer chose the floating window over the bar. */
-    val pip = FloatingPip(scope)
+    val pip = FloatingPip(scope, services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.floatingVideoPlace)) { services.settings.set(com.greenaltambe.vela.core.settings.Settings.floatingVideoPlace, it) }
+
+    /** Previous and next, for the minimised player's own buttons. They change the video where it is instead of opening its page. */
+    val skips = PlayerSkips()
+    private var staysMinimised = false
+
+    fun skipPrevious() = minimised { skips.previous() }
+    fun skipNext() = minimised { skips.next() }
+    private fun minimised(change: () -> Unit) { staysMinimised = isCollapsed; try { change() } finally { staysMinimised = false } }
+
     val slideAnimatable = Animatable(0f)
 
     var windowHeightPx: Float = 2000f
@@ -177,6 +198,7 @@ class PlayerSheetState(
         currentVideo = video
         startSeconds = start
         navigator.setNowPlayingDirect(video)
+        if (staysMinimised) return
         scope.launch {
             if (wasAlreadyExpanded) {
                 // If already open in full screen, stay expanded without slide

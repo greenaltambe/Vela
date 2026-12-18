@@ -13,6 +13,12 @@ data class NavConfig(
     val translucentBar: Boolean = false,
     /** The tapped tab's icon pops and settles. */
     val animateIcons: Boolean = true,
+    /** The bottom bar is a pill over the page (phones and narrow windows). */
+    val floatingBar: Boolean = false,
+    /** What the round button beside the floating bar opens; null with the full-width bar or when the viewer wants none. */
+    val detached: NavTab? = null,
+    /** History, Downloads and the playlists are in the open side bar (wide windows). */
+    val sideLibrary: Boolean = true,
 ) {
     /** The tab that shows as selected on [route], or null (Settings and its pages have none). Downloads is its own tab only when the list has it. */
     fun selected(route: Route): NavTab? {
@@ -29,6 +35,13 @@ data class NavConfig(
         return tab.takeIf { it in tabs }
     }
 
+    /** The same for the bottom bar, whose detached button may be the one that is selected. */
+    fun selectedInBottomBar(route: Route): NavTab? = when {
+        detached == NavTab.DOWNLOADS && route == Route.Downloads -> detached
+        detached == NavTab.SEARCH && route is Route.Search -> detached
+        else -> selected(route)
+    }
+
     companion object {
         fun of(s: SettingsResolver) = NavConfig(
             tabs = NavTabs.default.filter {
@@ -39,6 +52,9 @@ data class NavConfig(
             showLabels = s.resolve(LookSettings.showNavLabels),
             translucentBar = s.resolve(LookSettings.translucentNavBar),
             animateIcons = s.resolve(LookSettings.animateNavIcons),
+            floatingBar = s.resolve(LookSettings.bottomBar) == BottomBarStyle.FLOATING,
+            detached = s.resolve(LookSettings.detachedButton).tab.takeIf { s.resolve(LookSettings.bottomBar) == BottomBarStyle.FLOATING },
+            sideLibrary = s.resolve(LookSettings.sideLibrary),
         )
     }
 }

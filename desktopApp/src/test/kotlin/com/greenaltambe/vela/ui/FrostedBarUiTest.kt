@@ -19,7 +19,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.greenaltambe.vela.ui.nav.frostedArea
 import com.greenaltambe.vela.ui.nav.frostedBackdrop
 import com.greenaltambe.vela.ui.nav.recordsBackdrop
 import com.greenaltambe.vela.ui.nav.rememberBarBackdrop
@@ -52,34 +51,5 @@ class FrostedBarUiTest {
         // Under the bar: blurred, so the same kind of row is grey (the stripes blended).
         val under = (20 until img.width - 20).map { gray(img[it, h - 30]) }
         assertTrue(under.count { it in 0.25f..0.75f } > under.size * 0.8, "behind the bar the stripes are blurred to grey: ${under.take(12).map { "%.2f".format(it) }}")
-    }
-
-    /** The strip a swiped-away mini player leaves behind fades with it: the faded part of the area shows the page sharp again, the rest stays frosted. */
-    @Test fun theFadedPartOfAFrostedAreaShowsThePageAgainAndTheRestStaysBlurred() = runDesktopComposeUiTest(200, 200) {
-        val fade = androidx.compose.runtime.mutableFloatStateOf(1f)   // snapshot state, like the real swipe
-        setContent {
-            val backdrop = rememberBarBackdrop()
-            Box(Modifier.size(200.dp)) {
-                Box(Modifier.fillMaxSize().recordsBackdrop(backdrop).testTag("page")) {
-                    Canvas(Modifier.fillMaxSize()) { for (i in 0 until (size.width / 6).toInt()) drawRect(if (i % 2 == 0) Color.Black else Color.White, Offset(i * 6f, 0f), Size(6f, size.height)) }
-                }
-                // A 100 dp area at the bottom whose top half (the "mini player strip") fades with `fade`.
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(100.dp).frostedArea(backdrop, Color(0.5f, 0.5f, 0.5f, 0f), edge = null, edgeAtBottom = false, fade = { fade.floatValue }, fadeFraction = { 0.5f }))
-            }
-        }
-        waitForIdle()
-        fun rows(): Pair<List<Float>, List<Float>> {
-            val img = onNodeWithTag("page").captureToImage().toPixelMap()
-            val h = img.height
-            return (20 until img.width - 20).map { gray(img[it, h - 90]) } to (20 until img.width - 20).map { gray(img[it, h - 20]) }
-        }
-        fun sharp(v: List<Float>) = v.count { it < 0.15f || it > 0.85f } > v.size * 0.9
-        fun blurred(v: List<Float>) = v.count { it in 0.25f..0.75f } > v.size * 0.8
-        val (topFull, bottomFull) = rows()
-        assertTrue(blurred(topFull) && blurred(bottomFull), "not fading: both halves are frosted")
-        fade.floatValue = 0f; waitForIdle()
-        val (topGone, bottomStill) = rows()
-        assertTrue(sharp(topGone), "the faded top half shows the page's stripes again: ${topGone.take(10).map { "%.2f".format(it) }}")
-        assertTrue(blurred(bottomStill), "the other half stays frosted")
     }
 }

@@ -181,6 +181,12 @@ object Settings {
         choices = listOf(SettingChoice("AUTOMATIC", "Automatic"), SettingChoice("BAR", "Mini bar"), SettingChoice("FLOATING", "Floating window")),
     )
 
+    /** The corner and the width of the floating video window, kept on this device (not user-facing, so not in [all]). See `FloatingPip`. */
+    val floatingVideoPlace = Setting(
+        key = "device.floatingVideoPlace", default = "", scope = SettingScope.GLOBAL, label = "Place of the floating video",
+        keywords = emptyList(), codec = SettingCodecs.string, section = SettingSection.ADVANCED,
+    )
+
     val shortsDailyLimit = Setting(
         key = "feed.shortsDailyLimit", default = ShortsLimit.OFF, scope = SettingScope.GLOBAL, label = "Daily Shorts limit",
         keywords = listOf("shorts", "limit", "daily", "time", "break", "scroll", "doomscroll", "wellbeing"),

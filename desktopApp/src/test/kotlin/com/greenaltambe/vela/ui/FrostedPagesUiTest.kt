@@ -28,7 +28,7 @@ class FrostedPagesUiTest {
             ExtractorResult.Success(PlaylistContents(PlaylistDetails(playlistId, "The Rust Lang Book", "A channel", "UCowner"), FakeData.videos, null))
     }
 
-    private fun ComposeUiTest.bounds(tag: String): Rect = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private fun ComposeUiTest.bounds(tag: String): Rect = onNode(hasTestTag(tag) and !hasAnyAncestor(hasTestTag("customize.nav.preview")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     /** What shows in [list]; a row with nothing in it (an empty line of text) has no place of its own and is left out. */
     private fun ComposeUiTest.rows(list: String) = onNodeWithTag(list, useUnmergedTree = true).onChildren().fetchSemanticsNodes().map { it.boundsInRoot }.filterNot { it.isEmpty }
     private fun ComposeUiTest.present(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

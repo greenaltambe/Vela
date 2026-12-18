@@ -23,7 +23,7 @@ class FrostedHeadersUiTest {
     private fun ComposeUiTest.up(list: String) { onNodeWithTag(list, useUnmergedTree = true).performTouchInput { swipe(Offset(centerX, height * 0.8f), Offset(centerX, height * 0.4f), 600) }; waitForIdle() }
     private fun ComposeUiTest.down(list: String) { onNodeWithTag(list, useUnmergedTree = true).performTouchInput { swipe(Offset(centerX, height * 0.3f), Offset(centerX, height * 0.9f), 600) }; waitForIdle() }
 
-    private fun DesktopComposeUiTest.checkHeader(f: Fixture, route: Route, list: String, name: String, collapses: Boolean = true) {
+    private fun DesktopComposeUiTest.checkHeader(f: Fixture, route: Route, list: String, name: String, scrolls: Boolean = true) {
         f.settings.set(LookSettings.translucentNavBar, false)
         f.navigator.selectTab(Route.Library); f.navigator.push(route); waitForIdle()
         waitUntil(timeoutMillis = 5_000) { count(list) == 1 }
@@ -38,13 +38,12 @@ class FrostedHeadersUiTest {
         assertTrue(first >= header.bottom - 3f, "$name: the first row starts at $first, below the header at ${header.bottom}")
         assertTrue(kotlin.math.abs(first - solidFirst) <= 2f, "$name: and where it does with solid bars ($first against $solidFirst)")
         screenshot("header-$name")
-        if (!collapses) return
+        if (!scrolls) return
         up(list); up(list)
-        val small = bounds("page.top")
-        assertTrue(small.bottom < header.bottom - 20f, "$name: the title collapsed (${small.bottom} from ${header.bottom})")
+        assertTrue(kotlin.math.abs(bounds("page.top").bottom - header.bottom) <= 1f, "$name: the bar keeps its one height while the page scrolls")
         screenshot("header-$name-scrolled")
         repeat(5) { down(list) }
-        assertTrue(kotlin.math.abs(bounds("page.top").bottom - header.bottom) <= 1f, "$name: and opens again")
+        assertTrue(kotlin.math.abs(bounds("page.top").bottom - header.bottom) <= 1f, "$name: and on the way back")
         assertTrue(kotlin.math.abs(rows(list).minOf { it.top } - first) <= 2f, "$name: back where it started")
     }
 
@@ -63,8 +62,8 @@ class FrostedHeadersUiTest {
         val f = buildFixture(withDownloads = false)
         setContent { AppUnderTest(f) }; waitForIdle()
         checkHeader(f, Route.Settings, "settings.list", "settings")
-        checkHeader(f, Route.CustomizePage("navigation"), "customize.page.navigation", "customize-navigation", collapses = false)
-        checkHeader(f, Route.Customize, "customize.list", "customize", collapses = false)
+        checkHeader(f, Route.CustomizePage("navigation"), "customize.page.navigation", "customize-navigation", scrolls = false)
+        checkHeader(f, Route.Customize, "customize.list", "customize", scrolls = false)
     }
 
     @Test fun historyAPlaylistAndDownloads() = runDesktopComposeUiTest(400, 800) {
@@ -79,15 +78,15 @@ class FrostedHeadersUiTest {
         setContent { AppUnderTest(f) }; waitForIdle()
         checkHeader(f, Route.History, "history.list", "history")
         checkHeader(f, Route.Playlist(playlist), "playlist.list", "playlist")
-        checkHeader(f, Route.Downloads, "downloads.list", "downloads", collapses = false)
+        checkHeader(f, Route.Downloads, "downloads.list", "downloads", scrolls = false)
     }
 
     @Test fun searchKeepsItsFieldAndKindsOverTheResults() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false)
         repeat(20) { f.services.searchHistory.add("something $it", kotlin.time.Instant.fromEpochMilliseconds(it.toLong())) }
         setContent { AppUnderTest(f) }; waitForIdle()
-        checkHeader(f, Route.Search(), "search.list", "search-start", collapses = false)
-        checkHeader(f, Route.Search("kotlin"), "search.list", "search-results", collapses = false)
+        checkHeader(f, Route.Search(), "search.list", "search-start", scrolls = false)
+        checkHeader(f, Route.Search("kotlin"), "search.list", "search-results", scrolls = false)
         up("search.list")
         screenshot("header-search-results-scrolled")
     }

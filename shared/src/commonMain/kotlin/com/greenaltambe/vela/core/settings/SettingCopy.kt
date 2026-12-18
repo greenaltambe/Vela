@@ -109,7 +109,10 @@ object SettingCopy {
         "look.nav.showLabels" to Copy("Names under the icons", "Shows each tab's name under its icon. Off: icons only."),
         "look.nav.translucent" to Copy("Translucent bars", "The page scrolls under the top bar, Home's chips, the bottom bar and the mini player and shows through them, blurred."),
         "look.nav.animateIcons" to Copy("Animate the tab icons", "The tab you tap pops and settles. Off: the icons just change."),
-        "look.nav.railCollapsed" to Copy("Collapse the navigation rail", "On wide windows, show the rail as icons only."),
+        "look.nav.bottomBar" to Copy("Style", "Full width lies along the edge of the screen. Floating is a pill over the page, with room for one more button. Phones and narrow windows."),
+        "look.nav.detachedButton" to Copy("Detached button", "The round button beside the floating bar. With Search there, it leaves the top bar."),
+        "look.nav.sideLibrary" to Copy("Library in the side bar", "Shows History, Downloads, Watch later and your playlists in the open side bar. Wide windows."),
+        "look.nav.railCollapsed" to Copy("Fold the side bar", "Shows the side bar of wide windows as icons only."),
     )
 
     fun title(s: Setting<*>): String = table[s.key]?.title ?: s.label.removePrefix("SponsorBlock: ")

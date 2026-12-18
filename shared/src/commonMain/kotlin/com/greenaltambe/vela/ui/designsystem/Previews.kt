@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -28,9 +29,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.ui.components.SheetHandle
 import com.greenaltambe.vela.ui.components.VelaSearchField
 import com.greenaltambe.vela.ui.components.VelaTopBar
+import com.greenaltambe.vela.ui.components.navEntries
 import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.platform.VelaPlatform
 import com.greenaltambe.vela.ui.theme.AppIcons
@@ -95,6 +98,9 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Chips") { ChipSamples() }
     Section("Text fields") { TextFieldSamples() }
     Section("Top bar") { TopBarSamples() }
+    Section("Bottom bar") { BottomBarSamples() }
+    Section("Side bar") { SideBarSamples() }
+    Section("Mini player") { MiniPlayerSample() }
     Section("Cards") { CardSamples() }
     Section("List items") { ListItemSamples() }
     Section("Switch rows") { SwitchRowSamples() }
@@ -181,6 +187,27 @@ private fun TextFieldSamples() = Stack {
 private fun TopBarSamples() = Stack {
     VelaTopBar("Subscriptions", actions = { VelaIconButton(AppIcons.search, "Search", {}) })
     VelaTopBar("Playback", onBack = {}, actions = { VelaIconButton(AppIcons.more, "More", {}) })
+}
+
+private val sampleTabs = navEntries(listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SUBSCRIPTIONS, NavTab.EXPLORE, NavTab.LIBRARY))
+
+@Composable
+private fun BottomBarSamples() = Stack {
+    VelaBottomBar(sampleTabs, NavTab.HOME, {})
+    VelaBottomBar(sampleTabs, NavTab.HOME, {}, floating = true, detached = navEntries(listOf(NavTab.SEARCH)).single())
+}
+
+@Composable
+private fun SideBarSamples() = Wrap {
+    val history = listOf(SideBarLink("history", "History", AppIcons.history) {})
+    val settings = SideBarLink("settings", "Settings", AppIcons.settings) {}
+    VelaSideBar(sampleTabs, NavTab.HOME, collapsed = false, {}, Modifier.height(480.dp), library = history, footer = settings)
+    VelaSideBar(sampleTabs, NavTab.HOME, collapsed = true, {}, Modifier.height(480.dp), library = history, footer = settings)
+}
+
+@Composable
+private fun MiniPlayerSample() = Surface(shape = VelaTheme.styles.miniBar.shape, color = VelaTheme.surfaces.floating, border = VelaTheme.cardBorder, shadowElevation = VelaTheme.styles.miniBar.shadow) {
+    VelaMiniPlayerContent("Harbour at dawn", "Slow mornings", playing = true, progress = { 0.4f }, {}, {}, {})
 }
 
 @Composable

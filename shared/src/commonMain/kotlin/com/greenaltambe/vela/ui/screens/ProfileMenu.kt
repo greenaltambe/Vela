@@ -1,15 +1,12 @@
 package com.greenaltambe.vela.ui.screens
 
-import androidx.compose.material3.toShape
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
-import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,7 +54,6 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.auth.Account
 import com.greenaltambe.vela.auth.AccountKind
 import com.greenaltambe.vela.ui.components.Avatar
-import com.greenaltambe.vela.ui.look.pressable
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 
@@ -74,10 +70,9 @@ import com.greenaltambe.vela.ui.nav.Route
 fun ProfileButton(services: AppServices, onClick: () -> Unit) {
     val account by services.accounts.active.collectAsState()
     val all by services.accounts.all.collectAsState()
-    // The picture round, on a tonal ring of the same shape, so none of it is cut away.
-    val cookie = androidx.compose.foundation.shape.CircleShape
+    val picture = com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.avatar
+    val round = androidx.compose.foundation.shape.CircleShape
     val incognito = services.isPrivate
-    val ring = if (incognito) com.greenaltambe.vela.ui.theme.ExtraColors.incognito else MaterialTheme.colorScheme.primaryContainer
     val canSwitch = !incognito && all.size > 1
     var quickOpen by remember { mutableStateOf(false) }
     var highlighted by remember { mutableStateOf<String?>(null) }
@@ -126,9 +121,10 @@ fun ProfileButton(services: AppServices, onClick: () -> Unit) {
             )
         }
     androidx.compose.foundation.layout.Box {
-        androidx.compose.foundation.layout.Box(Modifier.size(44.dp).clip(cookie).background(ring).border(1.dp, MaterialTheme.colorScheme.outlineVariant, cookie).then(gestures).padding(4.dp).testTag("profile.button"), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.Box(Modifier.size(Spacing.minTouch).clip(round).then(gestures).testTag("profile.button"), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.layout.Box(Modifier.size(picture).clip(round).background(if (incognito) com.greenaltambe.vela.ui.theme.ExtraColors.incognito else MaterialTheme.colorScheme.surfaceContainerHigh).border(1.dp, MaterialTheme.colorScheme.outlineVariant, round), contentAlignment = Alignment.Center) {
             // Incognito takes the account's picture away: nobody is watching.
-            if (incognito) androidx.compose.material3.Icon(AppIcons.incognito, "Incognito", Modifier.size(24.dp).testTag("profile.incognitoIcon"), tint = com.greenaltambe.vela.ui.theme.ExtraColors.onIncognito)
+            if (incognito) androidx.compose.material3.Icon(AppIcons.incognito, "Incognito", Modifier.size(20.dp).testTag("profile.incognitoIcon"), tint = com.greenaltambe.vela.ui.theme.ExtraColors.onIncognito)
             else androidx.compose.animation.AnimatedContent(
                 account, Modifier.graphicsLayer { translationY = drag.value }, contentKey = { it.id }, label = "profile.avatar",
                 transitionSpec = {
@@ -138,9 +134,10 @@ fun ProfileButton(services: AppServices, onClick: () -> Unit) {
                         .togetherWith(androidx.compose.animation.slideOutVertically(slide) { h -> -way * h } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)))
                         .using(androidx.compose.animation.SizeTransform(clip = true))
                 },
-            ) { a -> Avatar(accountName(a), size = 36.dp, url = a.avatarUrl.takeIf { a.kind != AccountKind.LOCAL }, shape = cookie) }
+            ) { a -> Avatar(accountName(a), size = picture, url = a.avatarUrl.takeIf { a.kind != AccountKind.LOCAL }, shape = round) }
+            }
         }
-        val below = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.IntOffset(0, (44.dp + Spacing.xs).roundToPx()) }
+        val below = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.IntOffset(0, (Spacing.minTouch).roundToPx()) }
         if (quickOpen && canSwitch) QuickSwitcher(all, account.id, highlighted, below, rows, onPick = { quickOpen = false; switchTo(it, announce = false) }, onDismiss = { quickOpen = false; highlighted = null })
         switchedTo?.let { a ->
             androidx.compose.runtime.LaunchedEffect(a) { kotlinx.coroutines.delay(1600); switchedTo = null }

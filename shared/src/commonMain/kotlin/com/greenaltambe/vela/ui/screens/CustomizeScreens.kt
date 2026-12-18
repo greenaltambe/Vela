@@ -68,22 +68,22 @@ import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Accent
 import com.greenaltambe.vela.ui.theme.Spacing
 
-/** Which Customize page shows which setting. The hub shows the theme and the rail; icons, navigation, Home and the progress bar have their own pages. */
+/** Which Customize page shows which setting. The hub shows the theme; icons, navigation, Home and the progress bar have their own pages. */
 object CustomizePages {
-    val titles = mapOf("icons" to "Icons", "navigation" to "Navigation bar", "home" to "Home", "progress" to "Progress bar")
+    val titles = mapOf("icons" to "Icons", "navigation" to "Navigation", "home" to "Home", "progress" to "Progress bar")
 
     fun pageFor(s: Setting<*>): String = when {
         s.key == "look.progressStyle" -> "progress"
         s.key == "look.iconTheme" || s.key == "look.phosphorWeight" -> "icons"
         s.key.startsWith("look.home.") -> "home"
-        s.key == "look.nav.showHome" || s.key == "look.nav.showExplore" || s.key == "look.nav.showLabels" || s.key == "look.nav.translucent" || s.key == "look.nav.animateIcons" -> "navigation"
+        (s.key.startsWith("look.nav.") && s.key != "look.nav.hideChannelTabsOnScroll") || s.key == "device.miniPlayerStyle" -> "navigation"
         else -> "hub"
     }
 
-    fun settingsOn(page: String): List<Setting<*>> = LookSettings.all.filter { pageFor(it) == page }
+    fun settingsOn(page: String): List<Setting<*>> = SettingsPages.settingsOf(SettingsPages.byId("customize")!!).filter { pageFor(it) == page }
 
     /** Every look setting has a visible row on the hub or on one of the pages: used by a test. */
-    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.railCollapsed", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.motion.reduced")
+    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideChannelTabsOnScroll", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.motion.reduced")
 }
 
 /** The top bar's menu of a Customize screen: "Reset this page" for the settings [settings] on it, with one Undo. */
@@ -96,7 +96,7 @@ private fun CustomizeMenu(resolver: SettingsResolver, settings: List<Setting<*>>
     }
 }
 
-/** The Customize hub: the theme, one row per page (each with a live summary), and the rail. */
+/** The Customize hub: the theme, and one row per page (each with a live summary). */
 @Composable
 fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     val revision by services.settings.revision.collectAsState()
@@ -116,7 +116,7 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
                 onClick = { navigator.push(Route.CustomizePage(id)) }, trailing = { Icon(AppIcons.chevronRight, null) },
             )
         }
-        settingsSection("layout", "Layout", listOf(LookSettings.hideBarOnScroll, LookSettings.hideChannelTabsOnScroll, LookSettings.railCollapsed, LookSettings.reduceMotion), { it.key }) { st -> SettingItem(s, st, revision) }
+        settingsSection("layout", "Layout", listOf(LookSettings.hideChannelTabsOnScroll, LookSettings.reduceMotion), { it.key }) { st -> SettingItem(s, st, revision) }
     }
 }
 
@@ -124,7 +124,7 @@ private fun customizeSummary(id: String, s: SettingsResolver): String = when (id
     "progress" -> LookSettings.progressStyle.choices.first { it.raw == s.rawValue(LookSettings.progressStyle) }.label
     "icons" -> LookSettings.iconTheme.choices.first { it.raw == s.rawValue(LookSettings.iconTheme) }.label +
         if (s.resolve(LookSettings.iconTheme) == IconTheme.PHOSPHOR) " \u00B7 " + LookSettings.phosphorWeight.choices.first { it.raw == s.rawValue(LookSettings.phosphorWeight) }.label else ""
-    "navigation" -> NavConfig.of(s).let { n -> "${n.tabs.size} tabs · names ${if (n.showLabels) "shown" else "hidden"}${if (n.translucentBar) " · translucent" else ""}" }
+    "navigation" -> NavConfig.of(s).let { n -> "${if (n.floatingBar) "floating bar · " else ""}${n.tabs.size} tabs · names ${if (n.showLabels) "shown" else "hidden"}${if (n.translucentBar) " · translucent" else ""}" }
     else -> "${HomeShelves.parse(s.resolve(LookSettings.homeShelves)).size} shelves · ${LookSettings.homeDensity.choices.first { it.raw == s.rawValue(LookSettings.homeDensity) }.label.substringBefore(" (")}"
 }
 
@@ -150,13 +150,15 @@ fun CustomizePageScreen(services: AppServices, navigator: Navigator, page: Strin
 }
 
 /**
- * Navigation bar: the tabs in their order (Subs and Library are always there and say so; Shorts has its own setting and opens it; Home and Explore
- * have a switch here), and the names under the icons. Everything changes the real bar at once, with an Undo.
+ * Navigation: a picture of it, then the bottom bar, the tabs in their order (Subs and Library are always there and say so; Shorts has its own setting
+ * and opens it; Home and Explore have a switch here), the side bar and the minimised video. Everything changes the real bars at once, with an Undo.
  */
 private fun LazyListScope.navigationItems(services: AppServices, navigator: Navigator, revision: Int, toasts: UndoToasts) {
     val s = services.settings
     val nav = NavConfig.of(s)
     val rows = NavTabs.default
+    item(key = "preview") { NavigationPreview(nav, services) }
+    settingsSection("bar", "Bottom bar", listOf(LookSettings.bottomBar, LookSettings.detachedButton, LookSettings.showNavLabels, LookSettings.hideBarOnScroll), { it.key }) { st -> SettingItem(s, st, revision) }
     settingsSection("tabs", "Tabs", rows, { it.name }) { tab ->
         val entry = com.greenaltambe.vela.ui.components.navEntries(listOf(tab)).single()
         Box(Modifier.fillMaxWidth().testTag("customize.nav.row.${tab.name}")) {
@@ -178,8 +180,9 @@ private fun LazyListScope.navigationItems(services: AppServices, navigator: Navi
             }
         }
     }
+    settingsSection("side", "Side bar", listOf(LookSettings.railCollapsed, LookSettings.sideLibrary), { it.key }) { st -> SettingItem(s, st, revision) }
+    settingsSection("mini", "Minimised video", listOf(com.greenaltambe.vela.core.settings.Settings.miniPlayerStyle), { it.key }) { st -> SettingItem(s, st, revision) }
     settingsSection("look", "Look", listOf(LookSettings.translucentNavBar, LookSettings.animateNavIcons), { it.key }) { st -> SettingItem(s, st, revision) }
-    settingsSection("names", "Names", listOf(LookSettings.showNavLabels), { it.key }) { st -> SettingItem(s, st, revision) }
 }
 
 /** The icon themes as a radio list, each shown by a row of its own icons. */
@@ -239,7 +242,7 @@ private fun ProgressPreview(style: ProgressStyle, animate: Boolean) {
 private fun LazyListScope.homeItems(services: AppServices, revision: Int, toasts: UndoToasts) {
     val s = services.settings
     if (!s.resolve(LookSettings.showHome)) item(key = "home-hidden") {
-        Text("Home is hidden (Customize > Navigation bar), so nothing here shows until it is switched on.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("customize.home.hidden"))
+        Text("Home is hidden (Customize > Navigation), so nothing here shows until it is switched on.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("customize.home.hidden"))
     }
     val on = HomeShelves.parse(s.resolve(LookSettings.homeShelves))
     val ordered = HomeShelves.ordered(on)

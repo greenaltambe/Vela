@@ -58,6 +58,11 @@ val LocalTextFetcher = staticCompositionLocalOf<(suspend (String) -> String?)?> 
 /** An invisible mouse pointer (desktop), shown over the picture in fullscreen once the controls have hidden; null where there is no pointer. */
 val LocalBlankPointer = staticCompositionLocalOf<androidx.compose.ui.input.pointer.PointerIcon?> { null }
 
+/** The mouse pointers over what can be resized: sideways, up and down, and the two diagonals ([falling] from the top left). Null where there is no mouse. */
+class ResizePointers(val horizontal: androidx.compose.ui.input.pointer.PointerIcon, val vertical: androidx.compose.ui.input.pointer.PointerIcon, val falling: androidx.compose.ui.input.pointer.PointerIcon, val rising: androidx.compose.ui.input.pointer.PointerIcon)
+
+val LocalResizePointers = staticCompositionLocalOf<ResizePointers?> { null }
+
 /** Whether a blur of what is behind a bar can be drawn: Android 12 and newer, and desktop. Older Android gets a more opaque bar instead. */
 expect fun backdropBlurSupported(): Boolean
 

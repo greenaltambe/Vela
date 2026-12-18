@@ -14,7 +14,8 @@ import kotlin.test.assertTrue
 /** The navigation bar's own settings: Explore as a tab with a switch, names under the icons, and everything around them (Shorts, shortcuts, rails). */
 class NavCustomizationUiTest {
     private fun ComposeUiTest.tabs(prefix: String = "nav.tab.") = listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "EXPLORE", "LIBRARY").filter { onAllNodesWithTag("$prefix$it").fetchSemanticsNodes().isNotEmpty() }
-    private fun ComposeUiTest.labelCount() = onAllNodesWithTag("nav.label", useUnmergedTree = true).fetchSemanticsNodes().size
+    /** The names in the real bars, not those in the settings' picture of them. */
+    private fun ComposeUiTest.labelCount() = onAllNodes(hasTestTag("nav.label") and !hasAnyAncestor(hasTestTag("customize.nav.preview")), useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test fun fiveTabsFitANarrowPhoneEachWithItsNameInsideTheBarAndNotOverlapping() = runDesktopComposeUiTest(320, 700) {
         val f = buildFixture(withDownloads = false)
@@ -28,16 +29,16 @@ class NavCustomizationUiTest {
         for (n in onAllNodesWithTag("nav.label", useUnmergedTree = true).fetchSemanticsNodes()) assertTrue(n.boundsInRoot.right <= bar.right + 1f && n.boundsInRoot.left >= bar.left - 1f, "a name is cut by the bar edge")
     }
 
-    @Test fun theNavigationPageShowsTheTabsAndTheSwitches() = runDesktopComposeUiTest(400, 1500) {
+    @Test fun theNavigationPageShowsTheTabsAndTheSwitches() = runDesktopComposeUiTest(400, 2200) {
         val f = buildFixture(withDownloads = false); f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
-        assertEquals(0, onAllNodesWithTag("customize.nav.preview", useUnmergedTree = true).fetchSemanticsNodes().size, "no preview any more: the real bar is the preview")
+        onNodeWithTag("customize.nav.preview").assertExists()
         for (t in listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "EXPLORE", "LIBRARY")) onNodeWithTag("customize.nav.row.$t", useUnmergedTree = true).assertExists()
         onNodeWithTag("customize.nav.explore", useUnmergedTree = true).assertExists()
         onNodeWithTag("setting.look.nav.showLabels", useUnmergedTree = true).assertExists()
     }
 
-    @Test fun theSwitchHidesExploreFromTheBarAtOnceAndBringsItBack() = runDesktopComposeUiTest(400, 900) {
+    @Test fun theSwitchHidesExploreFromTheBarAtOnceAndBringsItBack() = runDesktopComposeUiTest(400, 2200) {
         val f = buildFixture(withDownloads = false); f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("customize.nav.explore", useUnmergedTree = true).performClick(); waitForIdle()
@@ -73,7 +74,7 @@ class NavCustomizationUiTest {
         assertTrue(f.navigator.back() || true)
     }
 
-    @Test fun theShortsRowOpensTheShortsSettingsAndSaysWhetherShortsAreShown() = runDesktopComposeUiTest(400, 900) {
+    @Test fun theShortsRowOpensTheShortsSettingsAndSaysWhetherShortsAreShown() = runDesktopComposeUiTest(400, 2200) {
         val f = buildFixture(withDownloads = false)
         f.settings.set(Settings.shortsMode, ShortsMode.HIDE); f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
@@ -172,13 +173,13 @@ class NavCustomizationUiTest {
         assertTrue(bounds("home.list").top >= bounds("home.chips").bottom - 1f, "solid: the list starts below the chips")
     }
 
-    @Test fun theMiniPlayerStaysAttachedToATranslucentBar() = runDesktopComposeUiTest(400, 800) {
+    @Test fun theMiniPlayerStandsJustAboveATranslucentBar() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false)
         f.settings.set(LookSettings.translucentNavBar, true)
         f.navigator.push(Route.Video(FakeData.videos[0])); f.navigator.back()
         setContent { AppUnderTest(f) }; waitForIdle()
         val m = onNodeWithTag("component.mini_player").fetchSemanticsNode().boundsInRoot
-        assertTrue(kotlin.math.abs(m.bottom - barBounds().top) < 2f, "mini bottom ${m.bottom}, bar top ${barBounds().top}")
+        assertTrue(kotlin.math.abs(barBounds().top - 8f - m.bottom) < 2f, "mini bottom ${m.bottom}, bar top ${barBounds().top}")
     }
 
     @Test fun theIconAnimationRunsToACleanEndOnEveryTapAndCanBeSwitchedOff() = runDesktopComposeUiTest(400, 800) {
@@ -193,7 +194,7 @@ class NavCustomizationUiTest {
         onNodeWithTag("nav.tab.HOME").assertIsSelected()
     }
 
-    @Test fun theNavigationPageOffersTheTranslucentAndAnimationSwitchesAndTheSummaryNamesTheBackground() = runDesktopComposeUiTest(400, 1000) {
+    @Test fun theNavigationPageOffersTheTranslucentAndAnimationSwitchesAndTheSummaryNamesTheBackground() = runDesktopComposeUiTest(400, 2200) {
         val f = buildFixture(withDownloads = false); f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("setting.look.nav.translucent.switch", useUnmergedTree = true).assertExists()

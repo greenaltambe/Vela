@@ -12,9 +12,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The room at the bottom of a page that a see-through bottom bar (and the mini player on it) covers. The shell lets the page run underneath such a bar;
- * a scrolling list adds this to its bottom padding so its last item can be scrolled clear of the bar. Zero when the bar is solid (the page then ends
- * above it) and on pages the shell pads itself.
+ * The room at the bottom of a page that is covered by the mini player's card and by a see-through or floating bottom bar. The shell lets the page run
+ * underneath them; a scrolling list adds this to its bottom padding so its last item can be scrolled clear. Zero when nothing lies over the page (it ends
+ * above a solid bar) and on pages the shell pads itself.
  */
 val LocalBarInset = compositionLocalOf<Dp> { 0.dp }
 

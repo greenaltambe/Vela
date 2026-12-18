@@ -7,28 +7,20 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.lazy.itemsIndexed
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -46,13 +38,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,26 +51,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.verticalScroll
 import com.greenaltambe.vela.auth.ActionResult
 import com.greenaltambe.vela.auth.VideoRating
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.downloads.OfflineVideo
@@ -92,34 +69,25 @@ import com.greenaltambe.vela.extractor.CommentSort
 import com.greenaltambe.vela.extractor.ExtractorResult
 import com.greenaltambe.vela.extractor.VideoInfo
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.library.DescriptionPart
 import com.greenaltambe.vela.library.currentChapter
 import com.greenaltambe.vela.library.effectiveChapters
-import com.greenaltambe.vela.library.parseDescription
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
 import com.greenaltambe.vela.modules.ryd.compact
 import com.greenaltambe.vela.modules.sponsorblock.SkipNotice
-import com.greenaltambe.vela.player.PlaybackPlan
 import com.greenaltambe.vela.player.PlaybackSession
 import com.greenaltambe.vela.player.SessionState
 import com.greenaltambe.vela.player.videoIdOrNull
 import com.greenaltambe.vela.ui.components.ActionChip
 import com.greenaltambe.vela.ui.components.HScrollableRow
 import com.greenaltambe.vela.ui.components.Avatar
-import com.greenaltambe.vela.ui.components.ChapterRow
-import com.greenaltambe.vela.ui.components.CommentItem
-import com.greenaltambe.vela.ui.components.ErrorRow
 import com.greenaltambe.vela.ui.components.LinkButton
-import com.greenaltambe.vela.ui.components.PrimaryButton
 import com.greenaltambe.vela.ui.components.SectionHeader
-import com.greenaltambe.vela.ui.components.SkeletonCard
 import com.greenaltambe.vela.ui.components.VideoCard
 import com.greenaltambe.vela.ui.components.VideoCardStyle
 import com.greenaltambe.vela.ui.components.formatViews
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.LocalWindowWidthDp
 import com.greenaltambe.vela.ui.layout.WindowSizeClass
-import com.greenaltambe.vela.ui.components.bleed
 import com.greenaltambe.vela.ui.components.SubscribeButton
 import com.greenaltambe.vela.ui.components.formatAge
 import com.greenaltambe.vela.ui.components.formatCount
@@ -132,7 +100,6 @@ import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import com.greenaltambe.vela.ui.platform.PlatformBackHandler
 import com.greenaltambe.vela.ui.player.PlayerView
 import com.greenaltambe.vela.ui.player.playerVerticalSwipe
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import kotlin.math.roundToInt
@@ -141,11 +108,9 @@ import com.greenaltambe.vela.ui.player.SeekMarker
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.positionInWindow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -168,8 +133,11 @@ fun VideoScreen(
     pageWidthPx: Float? = null,
     /** The height the page has (the sheet's), when that is less than the window's. */
     pageHeightPx: Float? = null,
-    /** Where the picture sits while minimised, in the sheet's pixels (read at layout time): the floating window's whole size. Null: the thumbnail of the mini bar. */
+    /** Where the picture sits while minimised, in the sheet's pixels (read at layout time), and its corners there. Null: the page is never minimised. */
     miniPicture: (() -> androidx.compose.ui.geometry.Rect)? = null,
+    miniCorner: androidx.compose.ui.unit.Dp = 0.dp,
+    /** Told what the page's previous and next are, for the buttons of the minimised player. */
+    skips: com.greenaltambe.vela.ui.player.PlayerSkips? = null,
 ) {
     val scope = rememberCoroutineScope()
     val tabPlayer = com.greenaltambe.vela.ui.nav.LocalTabPlayer.current
@@ -349,6 +317,7 @@ fun VideoScreen(
     val nextRelated = relatedShown.firstOrNull { it.id != video.id && !it.isShort }
     val onNextVideo: (() -> Unit)? = if (navigator.queue.isNotEmpty() || nextRelated != null) ({ if (navigator.playNext() == null) nextRelated?.let { navigator.replaceWithVideo(it) } }) else null
     val onPreviousVideo: () -> Unit = { if (navigator.playPrevious() == null) host?.session?.seekTo(0) }
+    androidx.compose.runtime.SideEffect { skips?.set(onPreviousVideo, onNextVideo) }
     var submitting by remember(video.id) { mutableStateOf<String?>(null) }
 
     // Fullscreen belongs to the expanded page. Turning the phone sideways while the video plays in the mini player used to switch the window to
@@ -838,28 +807,12 @@ fun VideoScreen(
         val fullWidthDp = with(density) { columnW.toDp() }
         val fullHeightDp = with(density) { (columnW * 9f / 16f).toDp() }
 
-        val targetLeftDp: androidx.compose.ui.unit.Dp
-        val targetTopDp: androidx.compose.ui.unit.Dp
-        val targetWidthDp: androidx.compose.ui.unit.Dp
-        val targetHeightDp: androidx.compose.ui.unit.Dp
-
-        // In the mini player the picture is a small thumbnail at the left of the 64 dp bar.
-        targetLeftDp = 12.dp
-        targetTopDp = 14.dp
-        targetWidthDp = 64.dp
-        targetHeightDp = 36.dp
-
-        val cornerBaseDp = if (miniPicture != null) 0f else 8f
         // Position and size of the video box as functions of the progress, evaluated in the layout/draw lambdas below.
         val fullWidthPx = with(density) { fullWidthDp.roundToPx() }
         val fullHeightPx = with(density) { fullHeightDp.roundToPx() }
-        val barWidthPx = with(density) { targetWidthDp.roundToPx() }.toFloat()
-        val barHeightPx = with(density) { targetHeightDp.roundToPx() }.toFloat()
-        val barLeftPx = with(density) { targetLeftDp.roundToPx() }.toFloat()
-        val barTopPx = with(density) { targetTopDp.roundToPx() }.toFloat()
         val fullTopPx = with(density) { topInsetDp.roundToPx() }
-        // Where the picture is at rest in the minimised player: the bar's thumbnail, or the whole floating window.
-        val miniRect = { miniPicture?.invoke() ?: androidx.compose.ui.geometry.Rect(barLeftPx, barTopPx, barLeftPx + barWidthPx, barTopPx + barHeightPx) }
+        // Where the picture is at rest in the minimised player: a thumbnail on its card, or the whole floating window.
+        val miniRect = { miniPicture?.invoke() ?: androidx.compose.ui.geometry.Rect(0f, 0f, fullWidthPx.toFloat(), fullHeightPx.toFloat()) }
 
         Box(
             modifier.fillMaxSize()
@@ -937,7 +890,7 @@ fun VideoScreen(
                                 val scale = (mini.width + (fullWidthPx - mini.width) * q) / fullWidthPx
                                 scaleX = scale; scaleY = scale
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-                                shape = RoundedCornerShape((cornerBaseDp * (1f - q)).dp.toPx() / scale)
+                                shape = RoundedCornerShape(miniCorner.toPx() * (1f - q) / scale)
                                 clip = true
                             }
                         }

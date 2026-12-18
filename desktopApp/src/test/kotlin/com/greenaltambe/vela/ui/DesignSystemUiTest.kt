@@ -85,7 +85,7 @@ class DesignSystemUiTest {
         // What is typed in a field scrolls sideways, a placeholder is only an example and the top bar has one line: none of them has to fit.
         val bad = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { n ->
             // A video's title and channel are cut after their lines: the title is whole in the tooltip and in the video's menu.
-            if (n.config.getOrNull(SemanticsProperties.TestTag) in setOf("card.title", "card.channel") || inShelf(n)) return@mapNotNull null
+            if (n.config.getOrNull(SemanticsProperties.TestTag) in setOf("card.title", "card.channel", "mini.title", "mini.channel") || inShelf(n)) return@mapNotNull null
             if (generateSequence(n) { it.parent }.any { it.config.getOrNull(SemanticsProperties.EditableText) != null || it.config.getOrNull(SemanticsProperties.TestTag) == "topbar" }) return@mapNotNull null
             val out = mutableListOf<TextLayoutResult>()
             n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)

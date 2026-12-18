@@ -2,18 +2,18 @@ package com.greenaltambe.vela.ui
 
 import com.greenaltambe.vela.ui.nav.holdsClicks
 import androidx.compose.foundation.layout.height
-import com.greenaltambe.vela.ui.theme.Accent
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.tappableElement
+import com.greenaltambe.vela.ui.nav.MiniPlayerSlotSpacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.MaterialTheme
 import com.greenaltambe.vela.ui.theme.LocalMotion
 import kotlinx.coroutines.launch
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import com.greenaltambe.vela.ui.components.navEntries
 import com.greenaltambe.vela.ui.nav.NavConfig
 import com.greenaltambe.vela.ui.nav.openTab
@@ -23,7 +23,6 @@ import com.greenaltambe.vela.ui.screens.ProfileButton
 import com.greenaltambe.vela.ui.screens.ProfileMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onSizeChanged
 import com.greenaltambe.vela.ui.nav.drawsUnderBar
@@ -43,7 +42,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import com.greenaltambe.vela.ui.components.trackSheetAnchor
-import com.greenaltambe.vela.ui.components.MenuAction
 import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.LocalWindowWidthDp
@@ -55,9 +53,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,15 +63,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.detectDragGestures
-import kotlin.math.roundToInt
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -98,7 +84,6 @@ import com.greenaltambe.vela.ui.nav.TopLevelRoutes
 import com.greenaltambe.vela.ui.nav.topLevel
 import com.greenaltambe.vela.ui.platform.LocalInPictureInPicture
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
-import com.greenaltambe.vela.player.SessionState
 import com.greenaltambe.vela.ui.platform.PlatformBackHandler
 import com.greenaltambe.vela.ui.player.ShortcutAction
 import com.greenaltambe.vela.ui.player.applyShortcut
@@ -107,8 +92,6 @@ import com.greenaltambe.vela.ui.player.seekToTenth
 import com.greenaltambe.vela.ui.player.shortcutFor
 import com.greenaltambe.vela.ui.screens.AccountActivityScreen
 import com.greenaltambe.vela.ui.screens.AccountBanner
-import com.greenaltambe.vela.ui.screens.AccountsScreen
-import com.greenaltambe.vela.ui.screens.HealthScreen
 import com.greenaltambe.vela.ui.screens.HealthStartEffect
 import com.greenaltambe.vela.ui.screens.SessionCheckEffect
 import com.greenaltambe.vela.ui.screens.ChannelScreen
@@ -118,9 +101,7 @@ import com.greenaltambe.vela.ui.screens.HomeScreen
 import com.greenaltambe.vela.ui.screens.LibraryScreen
 import com.greenaltambe.vela.ui.screens.PlaylistScreen
 import com.greenaltambe.vela.ui.screens.SearchScreen
-import com.greenaltambe.vela.ui.screens.SettingsHost
 import com.greenaltambe.vela.ui.screens.SubscriptionsScreen
-import com.greenaltambe.vela.ui.screens.VideoScreen
 
 /**
  * The frame around every screen. The window's real width picks the size class (provided to everything below): a bottom
@@ -470,7 +451,11 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             // Desktop: one top bar over everything (mark, search, bell, profile) and the side bar under it, like a website; the pages' own bars sit below.
             val desktopBar = rail && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
             val shellBarRoute = uiRoute != Route.Shorts && uiRoute !is Route.ShortsPlayer && uiRoute !is Route.Video && uiRoute !is Route.Search && uiRoute != Route.Settings && uiRoute !is Route.Channel && uiRoute != Route.Accounts && uiRoute != Route.AccountActivity && uiRoute != Route.Health && uiRoute != Route.Backup && uiRoute != Route.Sync && uiRoute != Route.DownloadRules && uiRoute != Route.Blocklist && uiRoute != Route.WatchStats && uiRoute != Route.Customize && uiRoute != Route.Notifications && uiRoute != Route.History && uiRoute != Route.Downloads && uiRoute != Route.ManageSubscriptions && uiRoute !is Route.Playlist && uiRoute !is Route.CustomizePage && uiRoute !is Route.SettingsPage
-            val toggleSideBar = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) }
+            // Explore is where looking for something starts, so choosing it again goes on to the search.
+            val openTab: (com.greenaltambe.vela.core.settings.NavTab) -> Unit = { tab ->
+                if (tab == com.greenaltambe.vela.core.settings.NavTab.EXPLORE && navigator.current == Route.Explore && !sheetState.isExpanded) navigator.push(Route.Search()) else navigator.openTab(tab)
+            }
+            val toggleSideBar: () -> Unit = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) }
             // The page behind see-through bars is shown blurred where the platform can (Android 12+, desktop); elsewhere the bars are just more opaque.
             val blurOk = remember { com.greenaltambe.vela.ui.platform.backdropBlurSupported() }
             val backdrop = com.greenaltambe.vela.ui.nav.rememberBarBackdrop()
@@ -491,41 +476,46 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             Column(Modifier.fillMaxSize()) {
             if (chrome && desktopBar && !underDesktopBar) desktopTop(false)
             Row(Modifier.weight(1f).fillMaxWidth().then(if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier)) {
-                if (chrome && rail && desktopBar) com.greenaltambe.vela.ui.nav.DesktopSideBar(navEntries(nav.tabs), nav.selected(uiRoute), nav.railCollapsed, onSelect = navigator::openTab, showLabels = nav.showLabels, modifier = Modifier.padding(top = if (underDesktopBar) com.greenaltambe.vela.ui.components.DesktopTopBarHeight else 0.dp))
-                // A phone turned sideways is short: Material's wide rail (with its fold button and tall spacing) cuts the last tabs off. A slim strip, scrollable, keeps every tab in reach.
-                else if (chrome && rail && this@BoxWithConstraints.maxHeight < 500.dp) com.greenaltambe.vela.ui.nav.DesktopSideBar(navEntries(nav.tabs), nav.selected(uiRoute), collapsed = true, onSelect = navigator::openTab, showLabels = nav.showLabels, phone = true)
-                else if (chrome && rail) com.greenaltambe.vela.ui.nav.AppNavigationRail(
-                    navEntries(nav.tabs), nav.selected(uiRoute), nav.railCollapsed,
-                    onToggleCollapsed = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) },
-                    onSelect = navigator::openTab, showLabels = nav.showLabels,
-                )
+                if (chrome && rail) {
+                    // A phone turned sideways is short and narrow: it has the folded bar only.
+                    val sideways = !desktopBar && this@BoxWithConstraints.maxHeight < 500.dp
+                    val folded = nav.railCollapsed || sideways
+                    val links = if (nav.sideLibrary && !folded) com.greenaltambe.vela.ui.nav.rememberSideLinks(services, navigator, uiRoute) else emptyList()
+                    com.greenaltambe.vela.ui.designsystem.VelaSideBar(
+                        navEntries(nav.tabs), nav.selected(uiRoute).takeIf { links.none { l -> l.selected } }, folded, onSelect = openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons, library = links,
+                        footer = com.greenaltambe.vela.ui.designsystem.SideBarLink("settings", "Settings", com.greenaltambe.vela.ui.theme.AppIcons.settings, uiRoute.isSettingsPaneRoute()) { if (uiRoute.isSettingsPaneRoute()) navigator.push(uiRoute) else navigator.push(Route.Settings) },
+                        // On a desktop the button is in the bar above.
+                        onToggle = if (desktopBar || sideways) null else toggleSideBar,
+                        modifier = Modifier.padding(top = if (underDesktopBar) com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.height else 0.dp),
+                    )
+                }
                 // A page that does not run under the desktop's bar starts below it.
-                Column(Modifier.weight(1f).fillMaxHeight().padding(top = if (underDesktopBar && !shellBarRoute) com.greenaltambe.vela.ui.components.DesktopTopBarHeight else 0.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().padding(top = if (underDesktopBar && !shellBarRoute) com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.height else 0.dp)) {
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     val topBarShown = chrome && !desktopBar && shellBarRoute
                     val barShown = chrome && uiRoute !is Route.ShortsPlayer && !rail
                     // See-through bars: the page runs underneath and the bars are laid over its edges. Top and bottom are independent (a wide window without a bottom bar still has a top bar).
                     val overlayTop = nav.translucentBar && (topBarShown || (underDesktopBar && shellBarRoute))
-                    val overlayBar = nav.translucentBar && barShown
+                    val floatingMini = com.greenaltambe.vela.ui.player.rememberFloatingMini(services)
+                    val miniDocked = chrome && sheetState.isVisible && !floatingMini
+                    // A see-through bar and a floating one lie over the page, and so does the mini player's card. A solid bar has the page end above it.
+                    val overlayBar = barShown && (nav.translucentBar || nav.floatingBar)
+                    val overlayBottom = overlayBar || miniDocked
                     // What a page hangs under the top bar (Home's chip strip) is shown inside the same frosted top area, so the two are one surface.
                     val topExtras = remember(overlayTop) { com.greenaltambe.vela.ui.nav.TopExtras(overlayTop) }
                     var topChrome by remember { mutableStateOf(0.dp) }
                     var bottomChrome by remember { mutableStateOf(0.dp) }
-                    // The strip the mini player sits in fades with it while it is swiped away; it is MiniPlayerHeight tall when a docked mini player is open.
-                    var bottomChromePx by remember { mutableStateOf(0f) }
-                    val floatingMini = com.greenaltambe.vela.ui.player.rememberFloatingMini(services)
-                    val miniStripPx = with(density) { com.greenaltambe.vela.ui.nav.MiniPlayerHeight.toPx() }
                     val hiddenByScroll = nav.hideBarOnScroll && scrollChrome.hidden
                     // Everything above the page: the top bar, the profile menu, the banners.
                     val topArea: @Composable (Boolean) -> Unit = { frosted ->
                         if (topBarShown) {
                             VelaTopBar(
                                 routeTitle(uiRoute), onBack = if (navigator.baseCanGoBack) ({ navigator.back() }) else null,
-                                onSearch = ({ navigator.push(Route.Search()) }),
+                                onSearch = if (barShown && nav.detached == com.greenaltambe.vela.core.settings.NavTab.SEARCH) null else ({ navigator.push(Route.Search()) }),
                                 onNotifications = ({ navigator.push(Route.Notifications) }), unread = notifUnread,
                                 profile = { ProfileButton(services) { profileOpen = true } },
                                 translucent = frosted,
-                                region = regionCode.takeIf { uiRoute == Route.Home }, mark = uiRoute != Route.Home,
+                                region = regionCode.takeIf { uiRoute == Route.Home },
                             )
                         }
                         if (profileOpen) ProfileMenu(services, navigator) { profileOpen = false }
@@ -540,7 +530,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     val activeAccount by services.accounts.active.collectAsState()
                     val pageContent: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
                         // The insets hold while the bar slides away on scroll, so the lists do not jump; pages the shell pads itself are padded here.
-                        val bottomInset = if (overlayBar) bottomChrome else 0.dp
+                        val bottomInset = if (overlayBottom) bottomChrome else 0.dp
                         val topInset = if (overlayTop) topChrome else 0.dp
                         val selfPadded = uiRoute.drawsUnderBar()
                         CompositionLocalProvider(
@@ -558,18 +548,34 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                         if (!sheetState.isExpanded) com.greenaltambe.vela.ui.look.UndoSnackbarHost(com.greenaltambe.vela.ui.look.LocalUndoToasts.current, Modifier.align(Alignment.BottomCenter).padding(Spacing.sm).padding(bottom = bottomInset))
                     }
                     val bottomBar: @Composable () -> Unit = {
-                        // While a video is open its mini player sits on the bar: this strip is its room, and it tells the player sheet where it is.
-                        if (chrome && sheetState.isVisible) com.greenaltambe.vela.ui.nav.MiniPlayerSlotSpacer(miniSlot, floating = floatingMini)
-                        // The video page owns the whole screen: no bar under the Shorts player.
-                        if (barShown) androidx.compose.animation.AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = !hiddenByScroll,
                             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Top) + androidx.compose.animation.slideInVertically { it / 2 } + androidx.compose.animation.fadeIn(),
                             exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom) + androidx.compose.animation.slideOutVertically { it / 2 } + androidx.compose.animation.fadeOut(),
-                        ) { com.greenaltambe.vela.ui.nav.AppNavigationBar(navEntries(nav.tabs), nav.selected(uiRoute), navigator::openTab, showLabels = nav.showLabels, translucent = nav.translucentBar, animateIcons = nav.animateIcons) }
-                        else if (chrome && rail) Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+                        ) {
+                            com.greenaltambe.vela.ui.designsystem.VelaBottomBar(
+                                navEntries(nav.tabs), nav.selectedInBottomBar(uiRoute), openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons,
+                                floating = nav.floatingBar, detached = nav.detached?.let { navEntries(listOf(it)).single() },
+                                translucent = nav.translucentBar, backdrop = if (blurOk) backdrop else null,
+                                chosenAction = { if (it == com.greenaltambe.vela.core.settings.NavTab.EXPLORE) "Search" else null },
+                            )
+                        }
                     }
-                    if (overlayTop || overlayBar) Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(scrollChrome.connection)) {
-                        Box(Modifier.fillMaxSize().then(if (blurOk) Modifier.recordsBackdrop(backdrop) else Modifier)) { pageContent() }
+                    // What lies over the bottom of the page: the mini player's room (it tells the player sheet where it is) and the bar, when that is not solid.
+                    val bottomArea: @Composable () -> Unit = {
+                        val card = com.greenaltambe.vela.ui.theme.VelaTheme.styles.miniBar
+                        if (chrome && sheetState.isVisible) MiniPlayerSlotSpacer(miniSlot, floating = floatingMini)
+                        // Where there is no bar, or it has slid away, the mini player keeps clear of the edge of the screen. The gap under the card is part of its room.
+                        val rest = if (miniDocked) WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding() + card.margin - card.gap else 0.dp
+                        when {
+                            overlayBar -> Box(Modifier.fillMaxWidth().heightIn(min = rest)) { bottomBar() }
+                            barShown -> androidx.compose.animation.AnimatedVisibility(miniDocked && hiddenByScroll, enter = androidx.compose.animation.expandVertically(), exit = androidx.compose.animation.shrinkVertically()) { Spacer(Modifier.height(rest)) }
+                            else -> Spacer(Modifier.height(rest))
+                        }
+                    }
+                    if (overlayTop || overlayBottom) Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(scrollChrome.connection)) {
+                        // Made anew when the bars become see-through or solid: see VelaBottomBar.
+                        androidx.compose.runtime.key(nav.translucentBar) { Box(Modifier.fillMaxSize().then(if (blurOk && nav.translucentBar) Modifier.recordsBackdrop(backdrop) else Modifier)) { pageContent() } }
                         val cs = MaterialTheme.colorScheme
                         val frostSource = if (blurOk) backdrop else null
                         if (overlayTop) Column(
@@ -582,22 +588,18 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                                 .onSizeChanged { if (!topExtras.held) topChrome = with(density) { it.height.toDp() } },
                         ) {
                             // The desktop's bar is drawn over this room, so that it, what hangs under it and Home's chips are one blurred strip.
-                            if (underDesktopBar) Spacer(Modifier.height(com.greenaltambe.vela.ui.components.DesktopTopBarHeight))
+                            if (underDesktopBar) Spacer(Modifier.height(com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.height))
                             topArea(true); topExtras.content?.invoke()
                         }
-                        if (overlayBar) Column(
-                            Modifier.align(Alignment.BottomCenter)
-                                .frostedArea(
-                                    frostSource, cs.surfaceContainer, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = false,
-                                    fade = { if (sheetState.isVisible && !floatingMini) sheetState.swipeAlpha() else 1f },
-                                    fadeFraction = { if (bottomChromePx > 0f) miniStripPx / bottomChromePx else 0f },
-                                )
-                                .onSizeChanged { bottomChromePx = it.height.toFloat(); if (!hiddenByScroll) bottomChrome = with(density) { it.height.toDp() } },
-                        ) { bottomBar() }
+                        if (overlayBottom) Column(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { if (!hiddenByScroll) bottomChrome = with(density) { it.height.toDp() } },
+                        ) { bottomArea() }
                     } else {
                         Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(scrollChrome.connection)) { pageContent() }
                     }
-                    if (!overlayBar) bottomBar()
+                    if (!overlayBottom) bottomArea()
+                    if (barShown && !overlayBar) bottomBar()
+                    if (chrome && rail && !miniDocked) Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
                 }
             }
             }
@@ -609,9 +611,9 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                 navigator = navigator,
                 sheetState = sheetState,
                 miniSlot = miniSlot,
-                frostedBelow = nav.translucentBar && !rail,
+                frosted = nav.translucentBar, backdrop = if (blurOk) backdrop else null,
                 // The open video page starts under the desktop top bar, which stays on screen.
-                modifier = Modifier.fillMaxSize().then(if (chrome && desktopBar) Modifier.padding(top = com.greenaltambe.vela.ui.components.DesktopTopBarHeight) else Modifier),
+                modifier = Modifier.fillMaxSize().then(if (chrome && desktopBar) Modifier.padding(top = com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.height) else Modifier),
             )
             // With the video page open it covers the page area, so the toast is drawn above it (it was hidden underneath).
             if (sheetState.isExpanded) com.greenaltambe.vela.ui.look.UndoSnackbarHost(
