@@ -1,5 +1,5 @@
 # Flatpak manifest for Vela. It packs what the Linux release job already built (the portable app image with its own Java runtime) plus libmpv, ffmpeg and
-# notify-send with their libraries, taken from Ubuntu 24.04 by bundle-libs.sh. Nothing is compiled here; `stage/` is made by stage.sh (see docs/BUILDING.md).
+# notify-send with their libraries, taken from Ubuntu 24.04 by bundle-libs.sh. Nothing is compiled here; `stage/` is made by stage.sh (see docs/GUIDE.md).
 app-id: io.github.greenaltambe.Vela
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'

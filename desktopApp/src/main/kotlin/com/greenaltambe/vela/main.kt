@@ -282,7 +282,7 @@ private val blankPointer = androidx.compose.ui.input.pointer.PointerIcon(
     java.awt.Toolkit.getDefaultToolkit().createCustomCursor(java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB), java.awt.Point(0, 0), "vela-blank"),
 )
 
-/** The window / taskbar icon: the launcher art (docs/icon), a few sizes so the shell picks a sharp one. */
+/** The window / taskbar icon: the launcher art (packaging/icon), a few sizes so the shell picks a sharp one. */
 private val velaWindowIcon: androidx.compose.ui.graphics.painter.Painter by lazy {
     val loader = Thread.currentThread().contextClassLoader
     val image = listOf(256, 128, 64, 48).firstNotNullOfOrNull { loader.getResourceAsStream("icons/vela-$it.png") }?.use { javax.imageio.ImageIO.read(it) }

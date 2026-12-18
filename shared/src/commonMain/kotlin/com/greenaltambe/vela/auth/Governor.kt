@@ -17,7 +17,7 @@ import kotlin.time.Instant
 /** [REPORT]: the pings that tell YouTube what is being watched (see the activity reporter); a budget of their own so they never use up the writes. */
 enum class CallKind { PLAYBACK, BROWSE, WRITE, SESSION_CHECK, REPORT }
 
-/** Why the breaker opens. [observed] marks what this project has actually seen from the services (see docs/reports/14-reliability.md). */
+/** Why the breaker opens. [observed] marks what this project has actually seen from the services. */
 enum class BlockSignal(val label: String, val observed: Boolean) {
     HTTP_429("HTTP 429", false),
     CAPTCHA("captcha or /sorry page", false),

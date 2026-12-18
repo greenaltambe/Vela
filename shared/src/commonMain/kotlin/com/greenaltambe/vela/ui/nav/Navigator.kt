@@ -192,7 +192,7 @@ class Navigator(start: Route = Route.Home) {
     /** What "Stop after videos in a row" held back: how many had played, and what would have played next. */
     class HeldBack(val inARow: Int, internal val play: () -> Unit)
 
-    /** Videos that played back to back by themselves (the queue, autoplay), counting the one the viewer chose as 1 (W7 in docs/WELLBEING.md). */
+    /** Videos that played back to back by themselves (the queue, autoplay), counting the one the viewer chose as 1 (W7 in docs/GUIDE.md). */
     var inARow: Int = 1
         private set
     private var advancingByItself = false

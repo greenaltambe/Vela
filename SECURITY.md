@@ -12,7 +12,7 @@ Reports about any of these are welcome and treated as security issues:
 - **Credential leakage**: cookies, tokens, `Authorization` values, e-mail addresses or account names reaching logs, the Diagnostics/Health report, crash output, backups, the clipboard or the network where they should not.
 - **The secret store** (`SecretStore` implementations: libsecret, the encrypted file, Windows DPAPI): anything that lets another user or app read stored credentials, or that stores them unprotected.
 - **The updater**: bypassing the signature or checksum checks of the managed yt-dlp update (the SHA2-256SUMS verification and the rollback), or making the app run a binary it did not verify.
-- **Signed remote configuration**: accepting an unsigned or wrongly signed file, or a file that changes anything beyond what `docs/remote-config.md` allows.
+- **Signed remote configuration**: accepting an unsigned or wrongly signed file, or a file that changes anything beyond what `docs/GUIDE.md` allows.
 - **The release pipeline**: a way to get a modified build published under the project's name.
 
 ## What does not count

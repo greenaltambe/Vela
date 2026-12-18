@@ -59,7 +59,7 @@ __pycache__/
 *.pyc
 .venv/
 
-# ---- Claude Code local state (CLAUDE.md IS tracked) ----------------------------------------------
+# ---- Claude Code local state ----------------------------------------------
 .claude/
 
 # ---- Test output outside docs --------------------------------------------------------------------

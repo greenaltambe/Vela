@@ -23,7 +23,7 @@ robolectric-android-all = "14-robolectric-10818077-i7"
 newpipe-extractor = "v0.27.1"
 # Release date of the NewPipeExtractor above (scripts/bump-newpipe.sh keeps it in step); drives the staleness warning.
 newpipe-released = "2026-11-10"
-# Newest yt-dlp whose age-restricted anonymous playback was measured here (docs/reports/15-reliability-2.md).
+# Newest yt-dlp whose age-restricted anonymous playback was measured here.
 ytdlp-verified = "2026.11.23"
 okhttp = "5.5.1"
 desugar-jdkLibs = "2.1.5"

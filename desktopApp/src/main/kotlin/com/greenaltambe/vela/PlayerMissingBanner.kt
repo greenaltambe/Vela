@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 
 /** What to run to get libmpv on this system, from /etc/os-release. */
 fun libmpvInstallHint(osRelease: String? = runCatching { java.io.File("/etc/os-release").readText() }.getOrNull(), os: String = System.getProperty("os.name").orEmpty()): String {
-    if (os.startsWith("Windows")) return "Put libmpv-2.dll next to Vela.exe (see docs/BUILDING.md)."
+    if (os.startsWith("Windows")) return "Put libmpv-2.dll next to Vela.exe (see docs/GUIDE.md)."
     val ids = osRelease.orEmpty().lineSequence().filter { it.startsWith("ID=") || it.startsWith("ID_LIKE=") }.joinToString(" ").lowercase()
     return when {
         "fedora" in ids || "rhel" in ids -> "sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-\$(rpm -E %fedora).noarch.rpm && sudo dnf install mpv-libs"

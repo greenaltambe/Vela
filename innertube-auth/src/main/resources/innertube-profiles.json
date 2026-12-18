@@ -1,5 +1,5 @@
 {
-  "_comment": "Alternate player clients, tried in order. 'enabled' reflects docs/reports/13-accounts.md (measured 2026-10-27, no PO token). Override with a file of the same shape.",
+  "_comment": "Alternate player clients, tried in order. 'enabled' reflects what was measured ( 2026-10-27, no PO token). Override with a file of the same shape.",
   "profiles": [
     {"name": "IOS", "clientNameId": 5, "enabled": true, "userAgent": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
      "client": {"clientName": "IOS", "clientVersion": "20.10.4", "deviceMake": "Apple", "deviceModel": "iPhone16,2", "osName": "iPhone", "osVersion": "18.3.2.22D82"}},

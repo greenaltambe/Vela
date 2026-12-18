@@ -22,11 +22,11 @@ class AccountCookies(val accountId: String, val label: String, val jar: CookieJa
  * are handed to [onCookiesUpdated] so the stored credentials stay fresh. Calls are serialised because the file path is
  * passed through the shared argument provider.
  *
- * Measured (docs/reports/13-accounts.md): with cookies and a JS runtime, an age-restricted video that is unplayable
+ * Measured: with cookies and a JS runtime, an age-restricted video that is unplayable
  * anonymously returns its formats; without a JS runtime yt-dlp returns storyboards only, which this reports as Unplayable.
  *
  * @param noFormatsArgs flags used instead of [extraArgs] for one more try when a video's request found no format at all
- * (a YouTube client that is given images only for that video, docs/reports/174). Null: no second try.
+ * (a YouTube client that is given images only for that video). Null: no second try.
  */
 class AuthenticatedYtDlpExtractor(
     private val account: () -> AccountCookies?,
@@ -122,7 +122,7 @@ private const val NO_FORMATS = "Requested format is not available"
 
 /**
  * For a signed-in account, plain URLs of the embedded player answer 403 past about 1 MiB without a PO token
- * (docs/reports/65), so they are dropped and the HLS manifest plays instead. Without a manifest they are all there is, and stay.
+ * (measured on a phone), so they are dropped and the HLS manifest plays instead. Without a manifest they are all there is, and stay.
  */
 internal fun StreamSet.withoutEmbeddedPlayerUrls(): StreamSet {
     if (hlsUrl == null) return this

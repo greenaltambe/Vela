@@ -107,7 +107,7 @@ class PlaybackRuntime private constructor(context: Context) {
     /** Signed remote configuration (profiles, kill switches, canary videos). Android 13+ verifies Ed25519 natively; older devices keep the bundled data. */
     val remote by lazy { com.greenaltambe.vela.config.createRemoteConfig({ settings.resolve(Settings.remoteConfigUrl) }, SqlDelightSettingsStore(database)) }
 
-    // Tiers on Android: NewPipe (anonymous), the alt client, embedded yt-dlp (Python + QuickJS inside the APK, see docs/reports/22) and,
+    // Tiers on Android: NewPipe (anonymous), the alt client, embedded yt-dlp (Python + QuickJS inside the APK) and,
     // last by default order, yt-dlp with the active account's cookies. Account use goes through the AccountGovernor like everywhere else.
     val embeddedYtDlp by lazy { com.greenaltambe.vela.ytdlp.EmbeddedYtDlp(appContext) }
     private val ytDlpRunner by lazy { com.greenaltambe.vela.ytdlp.EmbeddedProcessRunner(embeddedYtDlp) }
@@ -157,10 +157,10 @@ class PlaybackRuntime private constructor(context: Context) {
                 account = { accounts.active.value.takeIf { it.isSignedIn }?.let { a -> accounts.cookies(a.id)?.let { jar -> com.greenaltambe.vela.extractor.ytdlp.AccountCookies(a.id, a.label, jar) } } },
                 onCookiesUpdated = { id, jar -> accounts.saveCookies(id, jar) },
                 tempDir = embeddedYtDlp.cookieDir, runner = ytDlpRunner,
-                // Measured on the phone (docs/reports/65): yt-dlp's own pick for a signed-in account is WEB_EMBEDDED_PLAYER, whose
+                // Measured on the phone: yt-dlp's own pick for a signed-in account is WEB_EMBEDDED_PLAYER, whose
                 // googlevideo URLs answer 403 for any byte range past ~1 MiB without a PO token, so nothing plays. web_safari plays.
                 extraArgs = { listOf("--extractor-args", "youtube:player_client=web_safari") },
-                // Some videos give web_safari images only (docs/reports/174): ask once more with yt-dlp's own clients and the embedded one.
+                // Some videos give web_safari images only: ask once more with yt-dlp's own clients and the embedded one.
                 noFormatsArgs = { listOf("--extractor-args", "youtube:player_client=default,web_embedded") },
             ), ytDlpLabel),
             ExtractorTier(TierId.YT_DLP, PacedExtractor(com.greenaltambe.vela.extractor.ytdlp.YtDlpExtractor(ytDlpRunner, timeout = kotlin.time.Duration.parse("90s"))), ytDlpLabel),

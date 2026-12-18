@@ -5,6 +5,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.7]
+
+### Added
+- Settings > Customize > Layout: Card size (Small to Extra large) and Interface size (90 to 150 %, desktop). Home, carousels, channel shelves and the channel page follow the card size; playlists in channel shelves are tall cards.
+- The player's Settings (gear) is in every mode and holds every option in one order: Quality, Speed, Autoplay, Repeat, Sleep timer, Captions, Caption style, Audio track, Volume boost, Cast, Stats for nerds. The bottom row keeps the most used buttons, including an Autoplay switch.
+- Fullscreen on a phone: Chapters open beside the picture like the description and comments; the description has Save and Share.
+- Desktop: a sideways wheel or Shift + wheel scrolls rows, and video cards show the full title as a tooltip.
+
+### Changed
+- Phone landscape has a slim, scrollable navigation strip, and a video opened while the phone is sideways goes straight to fullscreen.
+- The three-dot video menu is roomier, with shape-changing quick buttons; every bottom sheet has a round drag handle.
+- The documentation is now one guide, `docs/GUIDE.md`.
+
 ## [0.8.6]
 
 ### Added
@@ -380,7 +393,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Switching tabs is a quick cross-fade; the player sheet and the mini player redraw far less while playing, dragging or paused.
 - Opening Shorts clears the mini player instead of leaving it docked.
 - Video descriptions from sources that return HTML now show plain text with real links.
-- Release builds from CI are always signed (see docs/RELEASING.md) and the release is published, not left as a draft.
+- Release builds from CI are always signed (see docs/GUIDE.md) and the release is published, not left as a draft.
 
 ### Fixed
 - Playback failed with a 403 for signed-in users because yt-dlp picked a client whose links need a PO token; Vela now asks for the web_safari client.
@@ -446,7 +459,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.6...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.7...HEAD
+[0.8.7]: https://github.com/greenaltambe/Vela/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/greenaltambe/Vela/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/greenaltambe/Vela/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/greenaltambe/Vela/compare/v0.8.3...v0.8.4

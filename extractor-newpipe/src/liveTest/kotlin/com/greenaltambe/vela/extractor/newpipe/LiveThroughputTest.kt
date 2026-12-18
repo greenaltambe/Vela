@@ -15,7 +15,7 @@ import kotlin.test.fail
 /**
  * Measures how googlevideo serves one real stream three ways, over the same HTTP stack ExoPlayer uses
  * (HttpURLConnection, HTTP/1.1): open-ended, bounded `Range` header chunks, and the `&range=` URL parameter chunks.
- * It asserts nothing about speed; the numbers it prints are the result (see docs/reports/07-*.md).
+ * It asserts nothing about speed; the numbers it prints are the result.
  */
 class LiveThroughputTest {
     private val total = 20 * 1024 * 1024

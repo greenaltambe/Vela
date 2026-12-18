@@ -9,7 +9,7 @@ import com.greenaltambe.vela.player.StreamSelector
 import org.junit.Test
 
 /**
- * Measurements for docs/reports/08-desktop-player.md. They assert nothing about speed: the printed numbers are the
+ * Measurements of the desktop player. They assert nothing about speed: the printed numbers are the
  * result. Select one with `--tests '*cacheFill*'` etc.
  */
 class LiveMpvMeasureTest {

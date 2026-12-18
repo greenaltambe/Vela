@@ -10,7 +10,7 @@ class DayTotal(val day: Long, val label: String, val watchedMs: Long)
 class ChannelTotal(val channelId: String, val watchedMs: Long, val videos: Int)
 
 /**
- * The statistics page (W15 in docs/WELLBEING.md), all from this device's watch history. A week is the last 7 local days, today included;
+ * The statistics page (W15 in docs/GUIDE.md), all from this device's watch history. A week is the last 7 local days, today included;
  * [previousWeekMs] is the 7 days before it. [lateNightMs] and [lateNights] are the watching between [LATE_START_HOUR]:00 and [LATE_END_HOUR]:00 in
  * that week, and on how many nights. The history keeps one row per viewing, dated by its last update, so a viewing counts wholly on the day and hour
  * it ended (an approximation the page says).

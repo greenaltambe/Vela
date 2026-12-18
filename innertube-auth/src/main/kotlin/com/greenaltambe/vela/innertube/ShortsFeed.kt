@@ -11,8 +11,8 @@ import kotlinx.serialization.json.put
  * YouTube's Shorts feed, the same two requests signed in or not: `reel/reel_item_watch` with no video begins a sequence (naming its first Short and
  * a token), and `reel/reel_watch_sequence` gives the Shorts after a token, with the next one. A Short of a listing carries such a token too.
  *
- * Each request asks for the few fields used (a field mask): an answer is then a few thousand characters instead of up to two million (measured,
- * docs/reports/152). Should YouTube refuse the mask, or the trimmed answer hold nothing, the request is made once more without it, and the same
+ * Each request asks for the few fields used (a field mask): an answer is then a few thousand characters instead of up to two million (measured).
+ * Should YouTube refuse the mask, or the trimmed answer hold nothing, the request is made once more without it, and the same
  * parser reads the full answer. The answers name no title and no channel; playback looks those up.
  */
 internal object ShortsFeed {

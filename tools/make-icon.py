@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Builds every Vela icon file from one mark: sails on a mast over a wave (white), on the brand red.
 
-  docs/icon/vela-icon.svg, vela-icon-round.svg, vela-adaptive-foreground.svg   the sources, written here
-  docs/icon/vela-icon-1024.png, vela-icon.ico, docs/vela-icon-512.png         rendered from them
+  packaging/icon/vela-icon.svg, vela-icon-round.svg, vela-adaptive-foreground.svg   the sources, written here
+  packaging/icon/vela-icon-1024.png, vela-icon.ico, packaging/icon/vela-icon-512.png         rendered from them
   androidApp/src/main/res: adaptive background / foreground / monochrome vectors, the notification mark, the legacy mipmap PNGs
   desktopApp/src/main/resources/icons/vela-{256,128,64,48}.png
 The red is the Material primary of the app's light scheme (ui/theme/RedColorSchemes.kt). ui/look/VelaMark.kt draws the same sail.
@@ -31,7 +31,7 @@ def svg_mark(scale, color="#FFFFFF"):
     return f'<g transform="translate(256 256) scale({scale}) translate({-CX} {-CY})">{inner}</g>'
 
 def write_svgs():
-    d = ROOT / "docs/icon"; d.mkdir(exist_ok=True)
+    d = ROOT / "packaging/icon"; d.mkdir(exist_ok=True)
     (d / "vela-icon.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="128" fill="{RED}"/>{svg_mark(0.8)}</svg>\n')
     (d / "vela-icon-round.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="256" r="256" fill="{RED}"/>{svg_mark(0.72)}</svg>\n')
     (d / "vela-adaptive-foreground.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">{svg_mark(0.72)}</svg>\n')
@@ -74,9 +74,9 @@ if __name__ == "__main__":
     (RES / "drawable-v24/ic_launcher_foreground.xml").write_text(vector(108, 108, 0.17, "#FFFFFFFF"))
     (RES / "drawable/ic_launcher_monochrome.xml").write_text(vector(108, 108, 0.17, "#FFFFFFFF"))
     (RES / "drawable/ic_stat_vela.xml").write_text(vector(24, 24, 0.07, "#FFFFFFFF"))
-    d = ROOT / "docs/icon"
+    d = ROOT / "packaging/icon"
     render(d / "vela-icon.svg", 1024, d / "vela-icon-1024.png")
-    render(d / "vela-icon.svg", 512, ROOT / "docs/vela-icon-512.png")
+    render(d / "vela-icon.svg", 512, d / "vela-icon-512.png")
     for dens, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
         render(d / "vela-icon.svg", px, RES / f"mipmap-{dens}/ic_launcher.png")
         render(d / "vela-icon-round.svg", px, RES / f"mipmap-{dens}/ic_launcher_round.png")

@@ -187,7 +187,7 @@ object Settings {
         codec = SettingCodecs.enum(ShortsLimit.entries), section = SettingSection.FEED, choices = ShortsLimit.entries.map { SettingChoice(it.name, it.label) },
     )
 
-    // ---- Digital wellbeing (docs/WELLBEING.md; the page is "Digital wellbeing") ----
+    // ---- Digital wellbeing (docs/GUIDE.md; the page is "Digital wellbeing") ----
     val hideRelated = Setting(
         key = "wellbeing.hideRelated", default = false, scope = SettingScope.GLOBAL, label = "Hide related videos",
         keywords = listOf("related", "recommended", "recommendations", "up next", "suggestions", "rabbit hole", "wellbeing", "focus", "hide"),
@@ -854,7 +854,7 @@ object Settings {
         codec = SettingCodecs.string, section = SettingSection.ACCOUNT,
     )
 
-    /** Empty = bundled configuration only. Must be https; the file is only accepted with a valid Ed25519 signature (docs/remote-config.md). */
+    /** Empty = bundled configuration only. Must be https; the file is only accepted with a valid Ed25519 signature (docs/GUIDE.md). */
     val remoteConfigUrl = Setting(
         key = "remoteConfig.url", default = "", scope = SettingScope.GLOBAL,
         label = "Remote configuration URL",

@@ -50,7 +50,7 @@ git clone <this repository> && cd Vela
 ./gradlew :desktopApp:run
 ```
 
-The first command builds the Android app (needs the Android SDK), the second runs the desktop app (needs libmpv). More in [docs/BUILDING.md](docs/BUILDING.md).
+The first command builds the Android app (needs the Android SDK), the second runs the desktop app (needs libmpv). More in [docs/GUIDE.md](docs/GUIDE.md).
 
 ## A word of caution
 
@@ -59,6 +59,6 @@ and if you sign in, use a throwaway account. Incognito does not hide your IP add
 
 ## More
 
-[Documentation](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Guide](docs/GUIDE.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 Vela is free software under the **GPL v3 or later** ([LICENSE](LICENSE)). It builds on NewPipeExtractor and youtubedl-android.

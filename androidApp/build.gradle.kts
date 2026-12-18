@@ -57,7 +57,7 @@ dependencies {
     implementation(project(":cast-dlna"))
     implementation(project(":sync-lan"))
     implementation(project(":sync-webdav"))
-    // yt-dlp tier on Android: Python 3.12 + yt-dlp + QuickJS (GPL-3.0 library, see docs/reports/22). No ffmpeg artifact: only metadata is read.
+    // yt-dlp tier on Android: Python 3.12 + yt-dlp + QuickJS (GPL-3.0 library). No ffmpeg artifact: only metadata is read.
     implementation(project(":extractor-ytdlp"))
     implementation(libs.youtubedl.android)
     implementation(libs.okhttp)

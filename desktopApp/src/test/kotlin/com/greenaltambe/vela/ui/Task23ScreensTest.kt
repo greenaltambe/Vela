@@ -11,7 +11,7 @@ import com.greenaltambe.vela.ui.nav.Route
 import org.junit.Test
 import java.io.File
 
-/** Screenshots of the new pages (task 23) at phone and desktop size, into docs/reports/23-screens/ (nothing is written unless the property below resolves). */
+/** Screenshots of the new pages (task 23) at phone and desktop size, into build/screens/23-screens/. */
 class Task23ScreensTest {
     private val dir = screensDir("23-screens")
     private val sizes = listOf(Screen("360x800", 360, 800), Screen("1280x800", 1280, 800))

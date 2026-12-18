@@ -11,6 +11,6 @@ tar xzf "$tarball" -C "$stage/app" --strip-components=1
 cp -a "$libs/lib/." "$stage/libs/"
 cp -a "$libs/bin/." "$stage/bin/"
 cp "$here/vela-flatpak" "$here/io.github.greenaltambe.Vela.desktop" "$stage/"
-cp "$here/../../docs/vela-icon-512.png" "$stage/"
+cp "$here/../../packaging/icon/vela-icon-512.png" "$stage/"
 sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%Y-%m-%d)/" "$here/io.github.greenaltambe.Vela.metainfo.xml.in" > "$stage/io.github.greenaltambe.Vela.metainfo.xml"
 echo "staged for $version"

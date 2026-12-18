@@ -27,7 +27,7 @@ import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.Spacing
 
 /**
- * Home without the pull (docs/WELLBEING.md W4): only what the viewer chose to come back to. Continue watching, Watch later and the newest videos
+ * Home without the pull (docs/GUIDE.md W4): only what the viewer chose to come back to. Continue watching, Watch later and the newest videos
  * from subscriptions; no recommendations, shelves, chips or YouTube's groups, and nothing is asked of YouTube for it.
  */
 @Composable

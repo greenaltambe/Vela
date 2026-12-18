@@ -45,7 +45,7 @@ import com.greenaltambe.vela.wellbeing.watchStats
 private class StatsView(val stats: WatchStats, val channelNames: Map<String, String>)
 
 /**
- * Watch statistics (W15 in docs/WELLBEING.md): this week's time per day, today, the week against the one before, late nights and the channels
+ * Watch statistics (W15 in docs/GUIDE.md): this week's time per day, today, the week against the one before, late nights and the channels
  * watched most. Everything comes from this device's watch history and stays here; channel names come from what Vela already holds (subscriptions,
  * the subscription feed), never from a request.
  */

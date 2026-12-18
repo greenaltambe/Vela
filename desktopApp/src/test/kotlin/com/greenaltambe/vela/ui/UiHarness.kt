@@ -220,12 +220,8 @@ val Screens = listOf(
     Screen("800x1280", 800, 1280), Screen("1280x800", 1280, 800), Screen("800x360", 800, 360),
 )
 
-/**
- * Where a test's screenshots go: `docs/reports/<sub>` when run locally (the reports link them), or `build/screens/<sub>` when the environment
- * variable CI is set, so a CI run never dirties the working tree nor depends on the docs folder. Null when neither can be used.
- */
-fun screensDir(sub: String): File? =
-    (if (System.getProperty("vela.screens.toDocs") == "true") File("../docs/reports/$sub").takeIf { File("../docs/reports").isDirectory } else File("build/screens/$sub"))?.also { it.mkdirs() }
+/** Where a test's screenshots go: `build/screens/<sub>` (never inside the working tree's tracked files). */
+fun screensDir(sub: String): File? = File("build/screens/$sub").also { it.mkdirs() }
 
 /** Writes the current window as a PNG under the screens directory (only when the build set it), and returns the file. */
 fun DesktopComposeUiTest.screenshot(name: String): File? {

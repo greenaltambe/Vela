@@ -1,0 +1,353 @@
+# Vela guide
+
+The one document about Vela: what it is, how it is built, how to build and release it, the bigger features, and the open work.
+Features for users are in the [README](../README.md), what changed in each version is in the [changelog](../CHANGELOG.md).
+
+**Contents**
+1. [What Vela is](#1-what-vela-is)
+2. [How it is built](#2-how-it-is-built)
+3. [Build, run and test](#3-build-run-and-test)
+4. [Release](#4-release)
+5. [Features in detail](#5-features-in-detail)
+6. [Open work](#6-open-work)
+
+---
+
+## 1. What Vela is
+
+A YouTube client for **Android** (the main platform) and **Linux**. Windows is experimental. It is a beta: every version below 1.0.0.
+
+Three promises shape every decision:
+- **It keeps working.** If YouTube changes something or blocks an address, Vela tries another way to get the video.
+- **Local first.** Subscriptions, history, playlists, downloads and settings live on the device and work without signing in. A Google account is optional.
+- **Private.** Nothing about you leaves the device unless you switch it on.
+
+Third-party clients may go against YouTube's terms. Vela is not affiliated with YouTube or Google; use it at your own risk, and sign in only with a throwaway account.
+
+---
+
+## 2. How it is built
+
+### 2.1 Modules
+
+| Module | What is in it |
+|---|---|
+| `shared` | Kotlin Multiplatform: models, database (SQLDelight), feeds, playback session, downloads, sync, backup, accounts, and the Compose Multiplatform screens |
+| `androidApp` | Android: Media3/ExoPlayer, background work, downloads, embedded yt-dlp |
+| `desktopApp` | Desktop (JVM): windows and tabs, media keys (MPRIS), packaging |
+| `extractor-newpipe` | Anonymous YouTube access through NewPipeExtractor |
+| `extractor-ytdlp` | The yt-dlp source |
+| `innertube-auth` | Vela's own YouTube client: account reads and writes, other app clients |
+| `player-mpv` | Desktop playback through libmpv |
+| `net-okhttp` | HTTP |
+| `sync-lan`, `sync-webdav` | Ways for Sync to reach other devices (a shared folder is the third) |
+| `cast-dlna` | Casting to a TV |
+| `buildSrc` | The version number |
+
+Platforms: Android 7.0 or later (the release APK is 64-bit ARM). Linux needs libmpv (the Flatpak has it) and uses ffmpeg for downloads.
+
+### 2.2 How playback stays reliable
+
+Sources are tried in this order until one plays (the order is a setting; the account can never be moved earlier by it):
+
+1. NewPipeExtractor, anonymous
+2. Other YouTube app clients, anonymous (a source whose addresses YouTube would cut off is skipped)
+3. yt-dlp
+4. The signed-in account
+
+- **Remember what worked.** A source that keeps failing is skipped for a while, then tried again.
+- **The account is a setting:** only when the others fail (default), always, or never. Downloads use it only if allowed.
+- **Pacing.** Every account request goes through one governor: hourly and per-minute limits, a cool-down when YouTube asks to slow down, and a switch that stops everything. Nothing may talk to an account around it.
+- **One interface.** All YouTube access sits behind the `Extractor` interface (account actions behind their own), so a breakage is fixed in one place.
+- **Diagnostics** shows which source served each video and why the others failed.
+- Proof-of-origin tokens are not built.
+
+### 2.3 Rules for the code
+
+- **One typed settings schema.** Every option is declared once (key, type, default, scope, label, keywords). The screens, backup and restore, validation and settings search all read it.
+- **Layered overrides:** global, then per channel, then per video.
+- **Feeds are pipelines** of steps (hide Shorts, hide watched, DeArrow titles). A new rule is a new step.
+- **Modules for add-ons.** SponsorBlock, Return YouTube Dislike and DeArrow sit behind a common interface and can each be switched off.
+- **Everything visual comes from the theme.** Colours, fonts, corner radius, spacing and icons come from the active theme, never written into a screen. A test (`ThemeSourceScanTest`) fails if a screen contains a raw colour, a fixed corner radius or a font size.
+- **Named components** with stable IDs, so screens can be customised by tapping and reordered later.
+- **Effects behind one wrapper** (blur, gradients) that can be turned down on weak devices.
+- **Per-account storage** for subscriptions, history and downloads from the start.
+- **The player is behind an interface** (Media3 on Android, libmpv on Linux), so other backends can be added.
+
+### 2.4 Privacy rules
+
+- **Incognito:** any new feature that records, logs or uses the account must check `AppServices.isPrivate` (or the `PrivateRequest` coroutine marker). `IncognitoJourneyTest` guards the database and the log.
+- Credentials stay in the platform's secret store (libsecret, an encrypted file, or Windows DPAPI) and never reach logs, backups or reports. Sync carries sign-ins only if the viewer switches that on.
+- Telling YouTube what you watch is off unless the viewer switches it on.
+- Tests use throwaway accounts and invented data. No screenshot of a real account, cookie, keystore or personal data goes into the repository (`.gitignore` and the CI secret scan back this up).
+
+### 2.5 Security reports
+
+Report vulnerabilities privately (see `SECURITY.md`). What counts: credential leaks into logs, backups or the network; the secret store; the yt-dlp updater's signature and checksum checks; signed remote configuration; the release pipeline.
+
+---
+
+## 3. Build, run and test
+
+### 3.1 What you need
+
+- **JDK 21** to run Gradle (the Gradle daemon asks for Azul Zulu 21 and downloads it if missing).
+- **Android SDK** with platform 37 and build-tools, `ANDROID_HOME` set, licences accepted (`yes | sdkmanager --licenses`). Needed for the Android app and for `:shared`'s Android target.
+- **Linux desktop:** libmpv (`mpv-libs` on Fedora, `libmpv2` on Debian/Ubuntu 24.04; Ubuntu 22.04 has `libmpv1`), ffmpeg recommended, `xvfb` for UI tests without a display.
+- **Packaging:** `rpmbuild` for `.rpm`, `dpkg-deb` and `fakeroot` for `.deb`, WiX Toolset 3 on Windows for `.msi`.
+
+### 3.2 Commands
+
+| Goal | Command |
+|---|---|
+| Debug APK | `./gradlew :androidApp:assembleDebug` |
+| Install the debug APK on a connected phone | `./gradlew :androidApp:installDebug` |
+| Release APK (unsigned unless signing is set up) | `./gradlew :androidApp:collectReleaseApk` → `androidApp/build/release/` |
+| Run the desktop app | `./gradlew :desktopApp:run` |
+| Smoke test (no window, no network) | `./gradlew :desktopApp:smokeTest` |
+| Offline tests (UI tests need a display: prefix `xvfb-run -a`) | `./gradlew allTests test` (plain `test` skips `:shared`; use `:shared:jvmTest :desktopApp:test` for a quicker run) |
+| Version tests | `./gradlew -p buildSrc test` |
+| Linux app image | `./gradlew :desktopApp:createDistributable` |
+| Linux `.deb` and `.rpm` (with runtime dependencies) | `./gradlew :desktopApp:packageLinux` → `desktopApp/build/linux-packages/` |
+| Portable archive | `:desktopApp:portableTarball` (Linux) or `:desktopApp:portableZip` (Windows) |
+| Flatpak (CI does this) | on Ubuntu 24.04 `packaging/flatpak/bundle-libs.sh out`, then `packaging/flatpak/stage.sh <version> <tarball> out`, then `flatpak-builder --user --install --force-clean build-dir packaging/flatpak/io.github.greenaltambe.Vela.yml` |
+| Windows `.msi` | `./gradlew :desktopApp:packageMsi` (on Windows, with WiX) |
+| Licence notices | `./gradlew generateThirdPartyNotices` (rewrite) or `checkThirdPartyNotices` (verify) |
+| Live tests (real network and tools, never in CI) | `./gradlew :extractor-newpipe:liveTest :extractor-ytdlp:liveTest` and the other modules' `liveTest` |
+
+Run `./gradlew generateThirdPartyNotices` after changing dependencies; CI checks that `THIRD_PARTY_NOTICES.md` matches. Screenshot tests write to `desktopApp/build/screens`. Big builds can use a lot of memory: run them in a limited scope.
+
+### 3.3 Versions
+
+`version.properties` holds `VERSION_NAME`, the single source of truth. It is three plain numbers:
+- `0.x.y` is a beta; `1.0.0` will be the first official release.
+- A bigger release raises the middle number (`0.8.0`); a small one raises the last (`0.8.1`). Endings such as `-beta.2` are refused.
+- Android `versionName` is that string; `versionCode` = `major*1,000,000 + minor*10,000 + patch*100`.
+- Desktop packages carry the same version. Release builds take it from the tag (`v0.8.0`); the workflow fails if the tag and `version.properties` differ.
+
+### 3.4 Android signing
+
+Keys never go in the repository. The release build reads the environment or an untracked `keystore.properties` in the repository root:
+
+```
+ANDROID_KEYSTORE_PATH or ANDROID_KEYSTORE_BASE64   ANDROID_KEYSTORE_PASSWORD   ANDROID_KEY_ALIAS   ANDROID_KEY_PASSWORD
+keystore.properties:  storeFile=...  storePassword=...  keyAlias=...  keyPassword=...
+```
+
+Without them the APK is built **unsigned** (`...-unsigned.apk`). Make a key with `scripts/generate-keystore.sh` (it writes outside the repository and prints the CI secrets). **Back the key up in two places: if it is lost, nobody can update the app.** Check an APK with `apksigner verify --print-certs <apk>`. R8 minification stays off (NewPipeExtractor, the embedded Python and the JNI libraries would need keep rules that are hard to test).
+
+### 3.5 Desktop packaging notes
+
+- The app image is built with `includeAllModules = true`; a trimmed runtime lost `java.net.http`.
+- `packageLinux` wraps the app image with `jpackage`: `Depends: libmpv2 | libmpv1` (`.deb`), `Requires: mpv-libs` (`.rpm`), and the menu entry from `packaging/linux/vela.desktop`. ffmpeg is recommended. yt-dlp is found or managed by the app.
+- `vela --smoke-test` (or the `smokeTest` task) starts the real runtime without a window and exits 0 within 30 seconds, or with a message. `VELA_SMOKE_LOG=<file>` also writes the lines to a file (a packaged Windows exe has no console).
+- The app and window icons come from `packaging/icon/`.
+
+### 3.6 Windows
+
+The Windows package must play and merge downloads, so the release workflow downloads **pinned, checksum-verified** builds into `desktopApp/appResources/windows-x64/` before packaging (the folder is empty in the repository):
+
+| What | Source | Pin |
+|---|---|---|
+| `libmpv-2.dll` | shinchiro/mpv-winbuild-cmake, release `20261021`, `mpv-dev-x86_64-20261021-git-e471496c56.7z` | SHA-256 `efc719eff3dc5954b4a5efc800632808bcec01cc9034940dd14e5eb7fe9ea633` |
+| `ffmpeg.exe` | gyan.dev "essentials" (GPLv3) via GyanD/codexffmpeg, release `9.1`, `ffmpeg-9.1-essentials_build.zip` | SHA-256 `b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd` |
+
+mpv and this ffmpeg are GPL; their source is available from those projects. The release ships `LIBMPV-SOURCE.txt` and `FFMPEG-LICENSE.txt`. To change a pin, change `LIBMPV_URL`/`LIBMPV_SHA256`/`LIBMPV_VERSION` or `FFMPEG_URL`/`FFMPEG_SHA256`/`FFMPEG_VERSION` in `.github/workflows/release.yml` and this table together.
+To build locally on Windows, put `libmpv-2.dll` and `ffmpeg.exe` in that folder, then `./gradlew :desktopApp:packageMsi :desktopApp:portableZip`. The app also finds `libmpv-2.dll` next to `vela.exe`, on `PATH`, or through `-Dvela.libmpv=` or `VELA_LIBMPV`; it looks for ffmpeg on `PATH` first.
+
+Windows specifics: data in `%LOCALAPPDATA%\vela`; credentials in a DPAPI-protected file (sign-in is off if DPAPI is missing); no MPRIS or `notify-send`; programs found as `<name>.exe` (also winget/scoop/chocolatey shims); the yt-dlp updater uses the `yt-dlp.exe` asset with SHA2-256SUMS verification.
+
+### 3.7 Where dependencies come from
+
+`google()` (only `androidx`, `com.android`, `com.google`), `mavenCentral()`, `gradlePluginPortal()` (plugins only) and JitPack (only `com.github.TeamNewPipe`, so it cannot shadow anything else). The Gradle wrapper is pinned with `distributionSha256Sum`, and CI validates `gradle-wrapper.jar`.
+
+### 3.8 Common errors
+
+- *"SDK location not found"*: set `ANDROID_HOME` (or `sdk.dir` in `local.properties`).
+- *`NoClassDefFoundError` in a packaged desktop app*: a module is missing from the runtime; the smoke test exists to catch it.
+- *Desktop UI tests fail with a headless error*: run them under `xvfb-run -a`.
+- *libmpv not found*: install `mpv-libs` or `libmpv2`, or set `VELA_LIBMPV`; the app runs without playback and says so.
+
+---
+
+## 4. Release
+
+Only the owner releases. The workflows never push, tag or publish by themselves: a tag starts a build, and the result is a **published** release anyone can download.
+
+### 4.1 Checklist
+
+1. `main` is green on CI (Linux tests, Android build and lint, Windows compile and tests, licence notices, workflow lint, secret scan).
+2. Bump `version.properties`. Check `./gradlew -p buildSrc test`.
+3. Update `CHANGELOG.md`: move the `[Unreleased]` entries under a new `## [x.y.z]` heading (the workflow takes the release notes from it and fails without it) and update the links at the bottom.
+4. If dependencies changed: `./gradlew generateThirdPartyNotices` and commit.
+5. Commit, then **dry run**: Actions > `release` > Run workflow on `main`. It builds the APK, Linux packages, Flatpak and Windows packages, runs the smoke tests and uploads the files; it creates no release. Download and try them.
+6. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must be `v` + `VERSION_NAME`, or the workflow stops at its first job.
+7. The `publish` job creates a **published** release (titled "(beta)" below 1.0.0, never marked pre-release) with all files, `SHA256SUMS` and build provenance attestations.
+8. Check the release: file names (`Vela-<version>-android-arm64.apk`, `-linux-amd64.deb`, `-linux-x86_64.rpm`, `-linux-x64.tar.gz`, `-linux-x86_64.flatpak`, `-windows-x64.msi`, `-windows-x64.zip`), that the APK is **signed** (not `-unsigned`), and `sha256sum -c SHA256SUMS`. The attestation step is best effort: if it warns (seen: "error fetching tlog entry (404)"), re-run `publish` or say in the notes that there is no provenance.
+9. **Rollback:** never take away users' ability to update. If a release is bad, mark it "pre-release" on GitHub (the app then stops offering it) or delete the release, and publish a fixed version with a higher `VERSION_NAME` (Android refuses downgrades). Note it in the changelog.
+
+### 4.2 In-app updates
+
+The app looks at this repository's releases (`UPDATE_REPO` in `AppRelease.kt`) and offers the highest version newer than its own; drafts and pre-releases are ignored. An update therefore needs: a tag `v<VERSION_NAME>`, the file names above, `SHA256SUMS`, and an APK signed with the **same key** as the installed one. To try a build without offering it to anyone, mark its release pre-release.
+
+### 4.3 Secrets used by the release workflow
+
+| Secret | Content |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the release keystore, `base64 -w0 <file>` |
+| `ANDROID_KEYSTORE_PASSWORD` | store password |
+| `ANDROID_KEY_ALIAS` | key alias |
+| `ANDROID_KEY_PASSWORD` | key password |
+
+Without them the workflow signs with a key made for that run, so a later release could not update it (Android asks to uninstall first).
+
+### 4.4 Setting up the repository (once)
+
+1. Settings > Actions > General > Workflow permissions: **Read repository contents**. Keep secrets unavailable to fork pull requests (the default).
+2. Settings > Secrets and variables > Actions: add the four secrets above.
+3. Settings > Code security: enable **Dependabot alerts** and security updates, **Secret scanning** with **Push protection**, and **Private vulnerability reporting** (needed for `SECURITY.md`).
+4. Settings > Branches: protect `main`, requiring the `ci` checks (test-linux, android, windows-compile, licences, actionlint, secret-scan).
+5. Before making a repository public, check its **history**, not only its files, for personal data. (Open item T49 below: old commits still hold files that should not be public.)
+
+GitHub Actions are pinned by commit SHA. CI runs offline tests only, never live tests.
+
+---
+
+## 5. Features in detail
+
+### 5.1 Signed remote configuration
+
+Changes client profiles, switches a broken profile off, and changes the health-check videos **without a new build**. It can change nothing else.
+
+**One-time setup**
+1. `scripts/sign-remote-config --gen-key ~/vela-config-key.pem` (needs openssl 3). Keep the key private and out of the repository.
+2. Put the printed public key line in `innertube-auth/src/main/resources/remote-config-pubkey.txt` and rebuild. While that file has no key, the URL setting does nothing.
+3. Host the signed file over **https** (GitHub Pages, a gist raw URL, any static host) and put its URL in Settings > Advanced > "Remote configuration URL". Empty means bundled data only.
+
+**Publishing a change**
+1. Write `payload.json`:
+   ```json
+   {"version": 2, "issuedAt": "2026-10-28T00:00:00Z", "expiresAt": "2026-12-28T00:00:00Z",
+    "disabledProfiles": ["IOS"], "canaryVideoIds": ["dQw4w9WgXcQ"],
+    "profiles": [ { "name": "ANDROID", "clientNameId": 3, "enabled": true, "userAgent": "...", "client": { "clientName": "ANDROID", "clientVersion": "20.10.38" } } ]}
+   ```
+   `profiles` is optional (same shape as `innertube-profiles.json`; if present it replaces the bundled list). `disabledProfiles` applies to bundled and remote profiles.
+2. `scripts/sign-remote-config ~/vela-config-key.pem payload.json signed.json`, then upload `signed.json`.
+
+**What the app enforces:** https only; at most 64 KiB; an Ed25519 signature under the bundled key; `version` strictly higher than the last accepted one (so raise it every time); not expired; not issued more than a day in the future. Anything else is refused and the last good configuration (or the bundled one) stays. The app asks once per start; Diagnostics shows the result. Android 13+ checks Ed25519 natively; older Android ignores the feature.
+
+### 5.2 Digital wellbeing
+
+Settings > Digital wellbeing gathers the options that help people stay in control of how they watch.
+
+**Why.** People mostly object to *losing control*, not to watching. They want control when they come with a specific intention and are happy to hand it over when they come to pass the time (Lukoff et al. 2021, a study of 13 YouTube users, https://arxiv.org/abs/2101.11778). So Vela does not force strictness: the viewer chooses. The main pulls found in research on YouTube use: recommendations everywhere (home, under and after the video), weak feed controls, autoplay removing the stopping point, Shorts, late-night viewing, opening out of habit, not knowing where the time went, and reminders that are too easy to wave away. Most studies are self-reported and about the US or students; treat numbers as a guide.
+
+**Decisions (owner, 2026-11-30)**
+1. Passive viewing counts: listening with the screen off or Vela out of view counts towards limits like watching.
+2. The viewer chooses how strict, separately for each limit.
+3. Incognito time counts. Limits use their own counter that holds only time per day (no video, channel or title); statistics include it in day totals only.
+
+**Strictness levels** (for the break reminder, the Shorts limit and bedtime)
+
+| Level | When a limit is reached |
+|---|---|
+| Remind | A message; carry on with one tap |
+| Delay | Playback pauses and a wait comes before more time (1, 2, 4, 8, 16 minutes, longer each time that day) |
+| Lock | No more until the break, the day or the night is over |
+
+With Delay or Lock, loosening or switching off a limit takes effect only the next day (bedtime: after tonight); tightening applies at once.
+
+**The features** (numbers are used in code comments)
+
+| ID | Feature | Status |
+|---|---|---|
+| W1 | Wellbeing menu: one page that also gathers autoplay, Home, Explore, Shorts, break reminder, DeArrow | built |
+| W2 | Hide related videos (under and beside the player, and when a video ends) | built |
+| W3 | Hide comments | built |
+| W4 | Calm Home: only Continue watching, Watch later and new videos from subscriptions | built |
+| W5 | Search first: Vela opens on an empty search page | not built |
+| W6 | Focus mode: a switch or a daily schedule that hides related videos, comments and the full Home (each optional) | built |
+| W7 | Stop after N videos: playback and the queue stop after 1, 2 or 3 videos that start by themselves, then ask; choosing a video restarts the count | built |
+| W8 | Caught-up line on Subscriptions | not built |
+| W9 | Pause before the feed (a few seconds with "never mind") | later |
+| W10 | Intention at start (something specific, or relaxing) | later |
+| W11 | Daily time limit for all watching | later |
+| W12 | Strictness levels (above) | built |
+| W13 | Shorts by count | later |
+| W14 | Bedtime: in chosen hours a reminder, no autoplay, optional Focus mode and sleep timer | built |
+| W15 | Watch statistics: time per day and week, late-night viewing, top channels (all from this device's history) | built |
+| W16 | Time by place (Home, search, subscriptions, Shorts) | later |
+| W17 | "Was it worth it?" after a long session | later |
+
+**Limits of this design.** Limits only cover Vela; clearing the app's data or reinstalling undoes a strict lock. History keeps one row per viewing with the time watched, so the hour is approximate and nothing records where a video was opened from. Open question: whether a limit counts across synced devices (today each device counts its own).
+
+---
+
+## 6. Open work
+
+The one list of open work. **How to keep it:** one entry per item with the next free number (`T79` is next; numbers are never reused); **What** (enough to start without asking), **Notes** (what is known, measured or decided; say what was measured and what is only assumed). A finished item is removed. An item that is built but untested stays under "To confirm" until the owner has tried it. Anything for later goes in the Super Productivity Inbox too, as a short task.
+
+### 6.1 Fixes
+
+**T49 · Remove private material from the git history**
+- **What:** old commits still hold files that should not be public. Rewrite the history without them, force-push the branch and tags, and check the releases and the in-app update afterwards.
+- **Notes:** not started. Hard to undo: keep a full copy of the repository first. The owner does every push.
+
+**T58 · Members-only videos not hidden in the subscription feed**
+- **What:** with "Hide members-only videos" on, such videos still show in Home's "New from subscriptions" shelf and on the Subscriptions page. Make the setting hold everywhere.
+- **Notes:** read in the code, not measured live. The filter runs on every Home list, so it is not skipped. The cause is the data: the subscription feed comes from the channel RSS feed (`NewPipeExtractor.kt`), which has no members-only mark, so `isMembersOnly` is always false; and the `FeedItem` cache table has no column for it, so even the Videos-tab fallback loses the flag on reload. Possible fix: a flag column in `FeedItem` plus a lookup for new uploads.
+- **Where:** `feed/FeedSteps.kt` (HideMembersOnly), `feed/FeedService.kt`, `home/HomeSources.kt`, `FeedItem.sq`.
+
+**T68 · Row thumbnails ignore their 168 dp cap in wide windows**
+- **What:** a horizontal video row (channel Videos tab, search, channel playlists, Related in a narrow window) should have a thumbnail of 36 % of the row, at most 168 dp. In a wide window it grows to about 36 % of the window.
+- **Notes:** `Components.kt` applies `fillMaxWidth(0.36f)` before the cap, so the cap cannot shrink it (the skeleton in `States.kt` has the same order). Decide the size first (YouTube's desktop search uses about 360 px).
+
+**T72 · Cast to a TV does not work**
+- **What:** casting from the player (`:cast-dlna`) does not work with the owner's TV. Find out why: is the TV found, does it accept the stream URL, what does SetAVTransportURI answer.
+- **Notes:** not investigated. The Cast row is in the player's Settings menu only.
+
+**T73 · Touchpad sideways swipe does not scroll rows on desktop (Linux)**
+- **What:** a two-finger sideways swipe over a Home shelf or the Subscriptions strip does nothing; a vertical swipe scrolls the page (which is right).
+- **Notes:** measured 2026-12-18: the app receives only vertical scroll events (`Offset(0, ±1)`, Shift never held), never a horizontal one, so the handler in `HScrollRow.kt` (`sideScrollByPointer`) never sees a sideways delta. Likely XWayland or the AWT toolkit dropping the horizontal axis. Next: try the Wayland toolkit (`-Dawt.toolkit.name=WLToolkit`, needs a JBR that has it) and look at `libinput debug-events`. A temporary `SCROLLDBG` println is still in `HScrollRow.kt`; remove it when solved.
+
+### 6.2 Features
+
+**T52 · Digital wellbeing menu**
+- **What:** one menu in Settings with all wellbeing options.
+- **Notes:** W1, W2, W3, W4, W6, W7, W12, W14, W15 are built (section 5.2). Left: W9 to W11, W13, W16, W17. Open: whether a limit counts across synced devices.
+
+### 6.3 To confirm (built and tested on desktop or by compile; not yet tried on a device)
+
+**Android system media players (T51):** quick settings, lock screen and a launcher's player show picture and channel; play, pause and next work, also with the screen off. Tested in simulated Android and the desktop harness only.
+
+**NewPipeExtractor 0.27.1 and yt-dlp 2026.11.23 on Android (T60):** videos, Shorts, search and channels still load and play; the app installs yt-dlp 2026.11.23 by itself; an age-restricted video plays signed in. Desktop measured; Android compile-only.
+
+**Mark as watched reaches YouTube's history (T59):** signed in, it appears in the account's history on youtube.com; with Undo nothing reaches it. Tested against a fake server only.
+
+**Digital wellbeing on Android (T53, T64):** the page, Hide related, Hide comments, Stop after N videos (also with the screen off), Watch statistics, Calm Home, Focus mode, Bedtime, Remind/Delay/Lock. Desktop UI tests pass; background counting and the pause with the screen off are untested.
+
+**Desktop playback survives a failed DNS lookup (T61):** the proxy retries a failed request (1, 3, 8 s). Tested against a local server that drops requests; needs a new Flatpak build to reach the installed app.
+
+**Sorting for your own playlists and the Library (T62):** sort chips (playlist order, added, title, channel, shortest, longest, not watched first; Library: oldest/newest, A–Z, most videos). Display only. Android compile-only.
+
+**Desktop minimise (T63):** Ctrl+M or swiping down on a wide video page shrinks it from the left column without jumping first.
+
+**List rows (T65):** in rows with the thumbnail on the left, the title starts level with the thumbnail's top.
+
+**Description links (T66):** video links open that video, "0:00" seeks, hashtags open search, links are YouTube's blue, videos/channels/social profiles are chips. Not done: Snapchat and Tumblr icons, channel pictures in chips, the panels under a description.
+
+**Watched progress bars on every list (T71):** related videos, channel tabs and shelves, the search row, post attachments, finished downloads; lists update when the player writes the history. Shorts shelves show none.
+
+**Channel sort with members-only videos, share without time, History search (T70)** and **"Most popular" playlist sort, Shorts prefetch, keys and one Short per scroll (T69)**; scroll thresholds not tuned on real hardware.
+
+**Chip backgrounds, Calm Home grid, description beside the video (T67).**
+
+**T74 · Card size and Interface size (Settings > Customize > Layout).** Try Small to Extra large: Home columns, carousels and channel shelves follow; playlist pictures in channel shelves are full card width; the channel page uses more width on big windows. Interface size (90–150 %) scales text, buttons and cards on desktop only. Phone portrait stays one column. Desktop tested; Android compile-only.
+
+**T75 · Player controls in every mode.** Portrait top bar: Minimise, CC, gear. Fullscreen and desktop bottom row: mute (and volume on desktop), Autoplay, Comments (phone fullscreen), CC, Speed, Quality, gear, fullscreen. The gear holds the complete list in one order (Quality, Speed, Autoplay, Repeat, Sleep timer, Captions, Caption style, Audio track, Volume boost, Cast, Stats for nerds). In fullscreen, Chapters, Description (with Save and Share) and Comments open as a side panel beside the video. Guarded by `PlayerReachabilityUiTest`; the fullscreen panels and the autoplay icon are not seen on a phone.
+
+**T76 · Phone landscape.** Sideways, the phone shows a slim scrollable rail (icon over name, no fold button) instead of Material's wide rail; a video opened while sideways goes straight to fullscreen; the close button leaves fullscreen but stays sideways.
+
+**T77 · Video three-dot menu and sheets.** Roomier menu (120 dp thumbnail, full title, shape-morphing quick buttons Play next / Queue / Download / Share, 56 dp rows) and a round drag handle on every bottom sheet. Bottom sheets are compact: portrait bottom sheet, landscape side panel, desktop card next to the click; Quality, Sleep timer, Boost and Speed are chip grids; fullscreen description and comments panels animate and can be swiped away (video grows as the panel shrinks). Desktop video cards show a tooltip with the full title on hover.
+
+**T78 · Desktop touchpad and wheel on rows.** Vertical wheel or swipe never moves a sideways row; shift + wheel and mouse drag do (see T73 for the sideways swipe).

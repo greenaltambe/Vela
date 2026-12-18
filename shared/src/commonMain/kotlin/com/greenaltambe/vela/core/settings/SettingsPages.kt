@@ -28,7 +28,7 @@ object SettingsPages {
     private val safetyKeys = setOf("playback.accountFallbackMode", "playback.allowAgeRestricted", "playback.allowControversial")
     private val storageKeys = setOf("downloads.folder", "downloads.storageCapGb", "downloads.deleteAfterWatch")
 
-    /** What the wellbeing page shows besides its own switches (W1 in docs/WELLBEING.md); each stays on its own page too. */
+    /** What the wellbeing page shows besides its own switches (W1 in docs/GUIDE.md); each stays on its own page too. */
     private val wellbeingAlso = listOf(
         "playback.autoplayNext", "playback.breakReminder", "feed.shortsMode", "feed.shortsDailyLimit", "look.nav.showHome", "look.nav.showExplore", "modules.dearrow.enabled",
     )

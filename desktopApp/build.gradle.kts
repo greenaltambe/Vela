@@ -43,10 +43,8 @@ dependencies {
 }
 
 tasks.withType<Test>().matching { it.name == "test" }.configureEach {
-    // Where the screenshot tests write their PNGs: only writes to docs/reports when -Pscreens=docs is given.
-    val toDocs = project.findProperty("screens") == "docs"
-    systemProperty("vela.screens.toDocs", toDocs.toString())
-    systemProperty("vela.screens.dir", if (toDocs) rootProject.file("docs/reports/12-screens").path else layout.buildDirectory.dir("screens/12-screens").get().asFile.path)
+    // Where the screenshot tests write their PNGs.
+    systemProperty("vela.screens.dir", layout.buildDirectory.dir("screens/12-screens").get().asFile.path)
     val tmp = System.getProperty("java.io.tmpdir", "/tmp")
     val skikoDir = File(tmp, ".skiko").apply { mkdirs() }
     systemProperty("skiko.data.dir", skikoDir.path)
@@ -93,7 +91,7 @@ tasks.register<JavaExec>("smokeTest") {
 // Linux packages WITH dependencies and a correct menu entry. Compose Desktop's packageDeb/packageRpm cannot declare runtime packages or the window class, so
 // the already-built app image (createDistributable) is wrapped by jpackage directly:
 //   ./gradlew :desktopApp:packageLinux  ->  build/linux-packages/vela_<ver>-1_amd64.deb (needs dpkg-deb) and vela-<ver>-1.x86_64.rpm (needs rpmbuild)
-// The .deb depends on libmpv2 (Ubuntu 22.04 ships libmpv1 instead: install that by hand, see docs/BUILDING.md); the .rpm on mpv-libs (Fedora).
+// The .deb depends on libmpv2 (Ubuntu 22.04 ships libmpv1 instead: install that by hand, see docs/GUIDE.md); the .rpm on mpv-libs (Fedora).
 val linuxPackageDir = layout.buildDirectory.dir("linux-packages")
 tasks.register<Exec>("packageLinux") {
     group = "distribution"
@@ -155,11 +153,11 @@ compose.desktop {
             // The jlink-trimmed runtime left out java.net.http (the smoke test of the packaged app caught it) and would also drop jdk.httpserver (ChunkingProxy),
             // java.sql, the TLS curves (jdk.crypto.ec) and more that are only reached through reflection. Include every module: about 40 MB larger, but nothing missing at run time.
             includeAllModules = true
-            // Files per platform (appResources/windows-x64/libmpv-2.dll is fetched by the release workflow, see docs/BUILDING.md); empty in the repository.
+            // Files per platform (appResources/windows-x64/libmpv-2.dll is fetched by the release workflow, see docs/GUIDE.md); empty in the repository.
             appResourcesRootDir.set(layout.projectDirectory.dir("appResources"))
 
             linux {
-                iconFile.set(rootProject.file("docs/icon/vela-icon-1024.png"))
+                iconFile.set(rootProject.file("packaging/icon/vela-icon-1024.png"))
                 menuGroup = "AudioVideo;Video;"
                 appCategory = "AudioVideo"
                 debMaintainer = "Vela contributors <noreply@users.noreply.github.com>"
@@ -170,7 +168,7 @@ compose.desktop {
                 shortcut = true
             }
             windows {
-                iconFile.set(rootProject.file("docs/icon/vela-icon.ico"))
+                iconFile.set(rootProject.file("packaging/icon/vela-icon.ico"))
                 menuGroup = "Vela"
                 shortcut = true
                 menu = true

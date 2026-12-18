@@ -8,7 +8,7 @@ import com.greenaltambe.vela.ui.nav.Route
 import org.junit.Test
 
 /**
- * Renders every screen at the sizes the layout must work at and writes PNGs to docs/reports/12-screens/. Looking at them
+ * Renders every screen at the sizes the layout must work at and writes PNGs to build/screens/12-screens/. Looking at them
  * is part of the work (see the report); the layout assertions in [LayoutInvariantsTest] check the same screens mechanically.
  */
 class ScreenshotsTest {

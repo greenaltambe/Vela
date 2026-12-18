@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CI: "true"   # tests write screenshots to build/ instead of docs/reports (see desktopApp/build.gradle.kts)
+  CI: "true"
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
 
 jobs:

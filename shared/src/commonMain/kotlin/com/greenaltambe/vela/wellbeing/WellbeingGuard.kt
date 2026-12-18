@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** The limits that can stop playback (docs/WELLBEING.md W12, W14). */
+/** The limits that can stop playback (docs/GUIDE.md W12, W14). */
 enum class LimitKind { BREAK, SHORTS, BEDTIME }
 
 /**

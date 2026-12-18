@@ -23,7 +23,7 @@ import com.greenaltambe.vela.wellbeing.LimitKind
 import com.greenaltambe.vela.wellbeing.LocalClock
 
 /**
- * The question when a wellbeing limit is reached (docs/WELLBEING.md W12, W14). Remind: carry on at once. Delay: "carry on" counts down first.
+ * The question when a wellbeing limit is reached (docs/GUIDE.md W12, W14). Remind: carry on at once. Delay: "carry on" counts down first.
  * Lock: only an explanation. [resume] plays this tab's player again after carrying on. Back or a tap outside always means the gentle answer (rest, leave Shorts, stop for tonight), so it is never a trap.
  */
 @Composable

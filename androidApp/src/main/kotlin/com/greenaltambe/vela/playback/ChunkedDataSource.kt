@@ -13,7 +13,7 @@ import androidx.media3.datasource.TransferListener
  * Reads one resource as a series of bounded `Range` requests of [chunkBytes] each instead of one open-ended request.
  *
  * Why: googlevideo throttles open-ended requests to roughly the media bitrate (measured: 5.7 Mbit/s against
- * 71-84 Mbit/s for bounded 10 MB ranges, see docs/reports/07-playback-tuning.md), which is too slow for high
+ * 71-84 Mbit/s for bounded 10 MB ranges), which is too slow for high
  * resolutions. Bounded ranges are not throttled.
  *
  * - Chunks are requested one after the other on the single [upstream] source, so every request carries the headers

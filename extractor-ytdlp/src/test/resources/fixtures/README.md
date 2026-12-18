@@ -1,7 +1,7 @@
 # yt-dlp fixtures
 
 **These are real captures** from `yt-dlp 2026.10.26` (each JSON carries a `_fixture` key with the version),
-produced by `scripts/capture_fixtures.py`, trimmed to a few formats and scrubbed (client IP and URL signature
+produced by `extractor-ytdlp/scripts/capture_fixtures.py`, trimmed to a few formats and scrubbed (client IP and URL signature
 material replaced by `x`; `expire` is kept because the mapper reads it). Nothing in them is hand-written.
 
 | File | What it is |
@@ -23,4 +23,4 @@ no top-level `http_headers`; HLS audio-only formats have `acodec: null` (not `"n
 (`18`) in the list; a Short is only marked by `media_type`; channel-listing entries have no channel fields;
 `timestamp` is present, so the upload time is exact; the default dub is the one with `language_preference: 10`.
 
-To refresh: `python3 scripts/capture_fixtures.py`.
+To refresh: `python3 extractor-ytdlp/scripts/capture_fixtures.py`.
