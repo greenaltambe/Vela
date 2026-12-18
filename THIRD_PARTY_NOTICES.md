@@ -28,7 +28,9 @@ the artifacts declare in their POM; the licence texts are in each project's repo
 
 ## Fonts
 
-Vela bundles no font files. It uses the platform's own fonts (the Font setting chooses between generic families).
+Figtree (`shared/src/commonMain/composeResources/font/`), licensed under the SIL Open Font License 1.1. Copyright 2022 The Figtree Project Authors
+(<https://github.com/erikdkennedy/figtree>). Vela carries four weights, reduced to Latin letters; the licence text is in `shared/src/commonMain/composeResources/files/OFL-Figtree.txt`.
+Other scripts use the platform's own fonts.
 
 ## Icons and artwork
 

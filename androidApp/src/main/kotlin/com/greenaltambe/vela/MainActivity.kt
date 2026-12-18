@@ -275,7 +275,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val incognito = runtime.incognito.on
             androidx.compose.runtime.SideEffect { hideFromRecents(incognito) }
-            CompositionLocalProvider(LocalInPictureInPicture provides inPip, LocalWindowControls provides windowControls, com.greenaltambe.vela.ui.platform.LocalPlayerLevels provides playerLevels, com.greenaltambe.vela.ui.platform.LocalShare provides { title, url ->
+            // Material You: the colours the system makes from the wallpaper. A new wallpaper recreates the activity, and with it these.
+            val dynamic = androidx.compose.runtime.remember { com.greenaltambe.vela.ui.theme.systemColors(this) }
+            CompositionLocalProvider(com.greenaltambe.vela.ui.theme.LocalDynamicColors provides dynamic, LocalInPictureInPicture provides inPip, LocalWindowControls provides windowControls, com.greenaltambe.vela.ui.platform.LocalPlayerLevels provides playerLevels, com.greenaltambe.vela.ui.platform.LocalShare provides { title, url ->
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_SUBJECT, title)

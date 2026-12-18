@@ -5,7 +5,6 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.unit.sp
 import com.greenaltambe.vela.core.settings.ProgressStyle
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.core.settings.LookSettings
@@ -21,16 +20,21 @@ data class Appearance(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Pure black backgrounds while dark (OLED screens). */
     val amoled: Boolean = false,
-    val lightColors: ColorScheme = RedColorSchemes.Light,
-    val darkColors: ColorScheme = RedColorSchemes.Dark,
-    val palette: com.greenaltambe.vela.core.settings.ColorPalette = com.greenaltambe.vela.core.settings.ColorPalette.VELA_RED,
+    val lightColors: ColorScheme = OpenWaterColorSchemes.Light,
+    val darkColors: ColorScheme = OpenWaterColorSchemes.Dark,
+    val palette: com.greenaltambe.vela.core.settings.ColorPalette = com.greenaltambe.vela.core.settings.ColorPalette.OPEN_WATER,
     val typography: Typography = DefaultTypography,
-    val shapes: Shapes = Shapes(),
+    val shapes: Shapes = VelaShapes,
+    val spacing: SpacingTokens = SpacingTokens(),
     val extras: ExtraColorTokens = ExtraColorTokens.Default,
     val progress: ProgressStyle = ProgressStyle.EXPRESSIVE,
     val motion: MotionTokens = MotionTokens(),
     val icons: AppIconSet = IconSets.Material,
 ) {
+    /** The same look in the system's wallpaper colours, when Material You is chosen and the system has them. */
+    fun withDynamic(system: DynamicColors?): Appearance =
+        if (system == null || palette != com.greenaltambe.vela.core.settings.ColorPalette.MATERIAL_YOU) this else copy(lightColors = system.light, darkColors = system.dark)
+
     fun colors(dark: Boolean): ColorScheme = if (dark) (if (amoled) darkColors.asAmoled() else darkColors) else lightColors
 
     companion object {
@@ -38,10 +42,7 @@ data class Appearance(
     }
 }
 
-/** Material's type scale as it is; only the smallest label is lifted to the app's 12 sp text floor. */
-val DefaultTypography: Typography = Typography().let { it.copy(labelSmall = it.labelSmall.copy(fontSize = 12.sp)) }
-
-/** Where the [Appearance] comes from. Today: the fixed red look plus the Theme and Progress bar settings. */
+/** Where the [Appearance] comes from. Today: the Open water look with the settings of Customize. */
 fun interface AppearanceSource {
     fun resolve(settings: SettingsResolver): Appearance
 }

@@ -3,6 +3,7 @@ package com.greenaltambe.vela.ui.theme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
@@ -12,8 +13,10 @@ import com.greenaltambe.vela.ui.layout.gutterFor
 data class SpacingTokens(
     val xsDp: Float = 4f,
     val smDp: Float = 8f,
+    val smdDp: Float = 12f,
     val mdDp: Float = 16f,
     val lgDp: Float = 24f,
+    val xlDp: Float = 32f,
     /** Window width where COMPACT ends (phones) and MEDIUM (small tablets, phones in landscape) begins. */
     val mediumMinWidthDp: Float = 600f,
     /** Window width where EXPANDED (large tablets, desktop) begins. */
@@ -28,15 +31,27 @@ data class SpacingTokens(
     val minTextSp: Float = 12f,
     /** Where the grid layouts start a new column: cards are never narrower than this. */
     val gridMinCardDp: Float = 280f,
-)
+) {
+    val xs: Dp get() = xsDp.dp
+    val sm: Dp get() = smDp.dp
+    val smd: Dp get() = smdDp.dp
+    val md: Dp get() = mdDp.dp
+    val lg: Dp get() = lgDp.dp
+    val xl: Dp get() = xlDp.dp
+}
 
-/** `Spacing.sm`, `Spacing.gutter`: the one spacing scale of the app. */
+/** The scale as [AppTheme] provides it: what `VelaTheme.spacing` reads, so the shared components follow a theme that sets other numbers. */
+val LocalSpacing = staticCompositionLocalOf { SpacingTokens() }
+
+/** `Spacing.sm`, `Spacing.gutter`: the one spacing scale of the app (4, 8, 12, 16, 24, 32 dp). */
 object Spacing {
     private val t = SpacingTokens()
     val xs: Dp = t.xsDp.dp
     val sm: Dp = t.smDp.dp
+    val smd: Dp = t.smdDp.dp
     val md: Dp = t.mdDp.dp
     val lg: Dp = t.lgDp.dp
+    val xl: Dp = t.xlDp.dp
 
     /** Minimum size of anything tappable. */
     val minTouch: Dp = t.minTouchDp.dp

@@ -9,14 +9,14 @@ class AmoledSchemeTest {
     @Test fun darkWithAmoledIsBlackButKeepsTextAndAccent() {
         val c = Appearance(amoled = true).colors(dark = true)
         assertEquals(Color.Black, c.background); assertEquals(Color.Black, c.surface)
-        assertEquals(RedColorSchemes.Dark.primary, c.primary); assertEquals(RedColorSchemes.Dark.onBackground, c.onBackground)
+        assertEquals(OpenWaterColorSchemes.Dark.primary, c.primary); assertEquals(OpenWaterColorSchemes.Dark.onBackground, c.onBackground)
     }
     @Test fun containersStayLifterThanThePageSoCardsStillShow() {
         val c = Appearance(amoled = true).colors(dark = true)
         assertNotEquals(c.background, c.surfaceContainer); assertNotEquals(c.background, c.surfaceContainerHigh)
     }
     @Test fun lightThemeAndPlainDarkAreUntouched() {
-        assertEquals(RedColorSchemes.Light, Appearance(amoled = true).colors(dark = false))
-        assertEquals(RedColorSchemes.Dark, Appearance(amoled = false).colors(dark = true))
+        assertEquals(OpenWaterColorSchemes.Light, Appearance(amoled = true).colors(dark = false))
+        assertEquals(OpenWaterColorSchemes.Dark, Appearance(amoled = false).colors(dark = true))
     }
 }

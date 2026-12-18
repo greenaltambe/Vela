@@ -322,12 +322,14 @@ private fun ColorSchemePicker(s: SettingsResolver, revision: Int, toasts: UndoTo
     // The cards follow the theme that is on screen. Asking the system again here got it wrong on Linux, where Compose answers light whatever the desktop says.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val amoled = remember(revision) { s.resolve(LookSettings.amoled) }
+    val dynamic = com.greenaltambe.vela.ui.theme.LocalDynamicColors.current
     Column(Modifier.fillMaxWidth().padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("Color scheme", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Spacing.md))
         // HScrollRow: on desktop a plain LazyRow cannot be scrolled (the wheel only goes up and down); this one drags, follows the wheel and has arrows.
         com.greenaltambe.vela.ui.components.HScrollRow(contentPadding = PaddingValues(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            items(ColorPalette.entries.toList(), key = { it.name }) { p ->
-                val c = if (!dark) Palettes.light(p) else if (amoled) Palettes.dark(p).asAmoled() else Palettes.dark(p)
+            items(Palettes.offered(dynamic != null), key = { it.name }) { p ->
+                val system = dynamic.takeIf { p == ColorPalette.MATERIAL_YOU }
+                val c = if (!dark) system?.light ?: Palettes.light(p) else (system?.dark ?: Palettes.dark(p)).let { if (amoled) it.asAmoled() else it }
                 val chosen = p == current
                 val label = LookSettings.colorScheme.choices.first { it.raw == p.name }.label
                 Column(

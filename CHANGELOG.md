@@ -5,6 +5,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Color schemes "Open water" (the new default) and, on Android 12 and later, "Material You", which takes its colours from your wallpaper.
+
+### Changed
+- A new look: white or warm near-black pages, near-black buttons, and red kept for progress, live and highlights. Text is set in Figtree and corners are rounder. Vela red and the other schemes are still in Settings > Customize.
+
 ### Fixed
 - Android: a menu opened while the phone is sideways is the side panel again, not the desktop's card, and the Interface size setting no longer scales phones.
 - Android: the clock and signal icons in the status bar are readable on Shorts, on the incognito bar, and when Vela's theme differs from the phone's.

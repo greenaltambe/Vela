@@ -15,8 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import com.greenaltambe.vela.core.settings.ColorPalette
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.core.settings.ThemeMode
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 
 /** The app's theme: Material 3 Expressive with the [Appearance] the [source] gives for the current settings. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -41,13 +43,20 @@ val LocalSystemDark = androidx.compose.runtime.staticCompositionLocalOf<Boolean?
 @Composable
 fun AppTheme(appearance: Appearance, systemDark: Boolean, content: @Composable () -> Unit) {
     val dark = when (appearance.themeMode) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> systemDark }
-    val colors = appearance.colors(dark)
+    val dynamic = LocalDynamicColors.current
+    val colors = remember(appearance, dynamic, dark) { appearance.withDynamic(dynamic).colors(dark) }
+    // Without wallpaper colours Material You is Open water, its red accents included.
+    val palette = if (appearance.palette == ColorPalette.MATERIAL_YOU && dynamic == null) ColorPalette.OPEN_WATER else appearance.palette
+    val platform = LocalVelaPlatform.current
+    val family = velaFontFamily()
+    val typography = remember(appearance.typography, family) { appearance.typography.withFamily(family) }
     // Compose Desktop does not enforce Material's 48 dp minimum for touch (Android does): it is the rule on both.
     CompositionLocalProvider(
-        LocalExtraColors provides appearance.extras, LocalMediaAccent provides (if (appearance.palette == com.greenaltambe.vela.core.settings.ColorPalette.CLASSIC) ClassicColorSchemes.MediaRed else null), LocalProgressStyle provides appearance.progress, LocalSeekColor provides (if (appearance.palette == com.greenaltambe.vela.core.settings.ColorPalette.CLASSIC) ClassicColorSchemes.SeekRed else null), LocalProgressColor provides Palettes.progress(appearance.palette), LocalMotion provides appearance.motion, LocalIconSet provides appearance.icons,
-        LocalMinimumInteractiveComponentSize provides Spacing.minTouch,
+        LocalExtraColors provides appearance.extras, LocalMediaAccent provides Palettes.mediaAccent(palette), LocalProgressStyle provides appearance.progress, LocalSeekColor provides Palettes.seek(palette), LocalProgressColor provides Palettes.progress(palette), LocalMotion provides appearance.motion, LocalIconSet provides appearance.icons,
+        LocalMinimumInteractiveComponentSize provides Spacing.minTouch, LocalSpacing provides appearance.spacing,
+        LocalVelaStyles provides remember(platform, appearance.shapes) { VelaStyles.of(platform, appearance.shapes) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
     ) {
-        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), shapes = appearance.shapes, typography = appearance.typography) {
+        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), shapes = appearance.shapes, typography = typography) {
             // Text with no colour of its own takes the content colour, which is black unless a Surface says otherwise.
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, content = content)
         }

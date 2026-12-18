@@ -1,0 +1,119 @@
+package com.greenaltambe.vela.ui.theme
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.platform.VelaPlatform
+
+/**
+ * The corners of the app (docs/DESIGN_BRIEF.md): 14 dp pictures (`small`), 18 dp cards (`large`), 24 dp sheets and dialogs (`extraLarge`). What you press
+ * is a pill, which Material's buttons already are.
+ */
+val VelaShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(24.dp),
+)
+
+/**
+ * What each layer of the window is painted with. Every colour is a Material role, so each palette, pure black and Material You bring their own; this only
+ * settles which role does which job, and that the side bar, the page and the cards are never the same shade.
+ */
+@Immutable
+data class VelaSurfaces(
+    val page: Color,
+    /** The desktop side bar: darker than the page in light, lighter in dark. */
+    val sideBar: Color,
+    val sideBarSelected: Color,
+    /** A settings group or any other card lying on the page, with [cardOutline] around it. */
+    val card: Color,
+    val cardOutline: Color,
+    /** Sheets, menus, dialogs, tooltips and bars that float over the page. */
+    val floating: Color,
+    /** Text fields and chips that are not selected. */
+    val field: Color,
+) {
+    companion object {
+        fun of(c: ColorScheme): VelaSurfaces {
+            val light = c.background.luminance() > 0.5f
+            return VelaSurfaces(
+                page = c.background, sideBar = c.surfaceContainerHigh, sideBarSelected = if (light) c.surfaceContainerLowest else c.surfaceContainerHighest,
+                card = c.surfaceContainerLow, cardOutline = c.outlineVariant, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
+            )
+        }
+    }
+}
+
+/** A button's or an icon button's look. [minHeight] is also its smallest width. */
+@Immutable data class ButtonStyle(val minHeight: Dp, val padding: Dp, val shape: Shape, val icon: Dp)
+/** A row of a list, a settings group or a sheet. The height grows with the text. */
+@Immutable data class RowStyle(val minHeight: Dp, val padding: Dp, val verticalPadding: Dp, val icon: Dp)
+/** [height] is what is drawn, [target] what can be pressed. */
+@Immutable data class ChipStyle(val height: Dp, val target: Dp, val padding: Dp, val shape: Shape, val icon: Dp)
+@Immutable data class CardStyle(val shape: Shape, val padding: Dp, val outline: Dp)
+@Immutable data class FieldStyle(val minHeight: Dp, val shape: Shape)
+@Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp)
+@Immutable data class DialogStyle(val shape: Shape, val maxWidth: Dp)
+@Immutable data class ToastStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
+@Immutable data class TooltipStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
+
+/**
+ * How every shared component looks, as one value: worked out from the appearance (the user's settings) and the platform, read by the components in
+ * `ui/designsystem`, and never passed by a screen. A new choice for the user is one typed setting and one line in [of]; no component changes.
+ *
+ * Floors that no choice may go under: with touch, 48 dp for anything tappable; text at 12 sp.
+ */
+@Immutable
+data class VelaStyles(
+    val button: ButtonStyle,
+    val row: RowStyle,
+    val chip: ChipStyle,
+    val card: CardStyle,
+    val field: FieldStyle,
+    val menu: MenuStyle,
+    val dialog: DialogStyle,
+    val toast: ToastStyle,
+    val tooltip: TooltipStyle,
+    /** The smallest side of anything that can be pressed. */
+    val target: Dp,
+) {
+    companion object {
+        fun of(platform: VelaPlatform, shapes: Shapes = VelaShapes): VelaStyles {
+            val mouse = platform.pointer
+            val target = if (mouse) 36.dp else Spacing.minTouch
+            return VelaStyles(
+                button = ButtonStyle(minHeight = if (mouse) 40.dp else 48.dp, padding = if (mouse) 18.dp else 22.dp, shape = CircleShape, icon = if (mouse) 18.dp else 20.dp),
+                row = RowStyle(minHeight = if (mouse) 44.dp else 56.dp, padding = 16.dp, verticalPadding = if (mouse) 6.dp else 10.dp, icon = if (mouse) 20.dp else 24.dp),
+                chip = ChipStyle(height = 32.dp, target = target, padding = 12.dp, shape = CircleShape, icon = 16.dp),
+                card = CardStyle(shape = shapes.large, padding = 16.dp, outline = 1.dp),
+                field = FieldStyle(minHeight = if (mouse) 44.dp else 56.dp, shape = shapes.small),
+                menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp),
+                dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
+                toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
+                tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),
+                target = target,
+            )
+        }
+    }
+}
+
+val LocalVelaSurfaces = staticCompositionLocalOf { VelaSurfaces.of(OpenWaterColorSchemes.Light) }
+
+val LocalVelaStyles = staticCompositionLocalOf { VelaStyles.of(VelaPlatform.ANDROID) }
+
+/** What Material has no name for, read like `MaterialTheme`: `VelaTheme.surfaces.card`, `VelaTheme.spacing.md`, `VelaTheme.styles.button`. */
+object VelaTheme {
+    val styles: VelaStyles @Composable @ReadOnlyComposable get() = LocalVelaStyles.current
+    val spacing: SpacingTokens @Composable @ReadOnlyComposable get() = LocalSpacing.current
+    val surfaces: VelaSurfaces @Composable @ReadOnlyComposable get() = LocalVelaSurfaces.current
+    val cardBorder: BorderStroke @Composable @ReadOnlyComposable get() = BorderStroke(styles.card.outline, surfaces.cardOutline)
+}

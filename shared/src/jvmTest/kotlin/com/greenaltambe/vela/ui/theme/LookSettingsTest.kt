@@ -26,6 +26,6 @@ class LookSettingsTest {
         s.set(LookSettings.theme, ThemeMode.DARK); s.set(LookSettings.progressStyle, ProgressStyle.WAVE)
         val a = DefaultAppearanceSource.resolve(s)
         assertEquals(ThemeMode.DARK, a.themeMode); assertEquals(ProgressStyle.WAVE, a.progress)
-        assertEquals(RedColorSchemes.Dark, a.colors(dark = true)); assertEquals(RedColorSchemes.Light, a.colors(dark = false))
+        assertEquals(OpenWaterColorSchemes.Dark, a.colors(dark = true)); assertEquals(OpenWaterColorSchemes.Light, a.colors(dark = false))
     }
 }

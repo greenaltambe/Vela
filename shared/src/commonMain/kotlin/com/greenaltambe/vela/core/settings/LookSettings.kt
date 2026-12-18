@@ -2,7 +2,8 @@ package com.greenaltambe.vela.core.settings
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** The colour schemes on offer (Customize > Color scheme). The palettes themselves live in `ui/theme/Palettes.kt`. */
-enum class ColorPalette { VELA_RED, CLASSIC, SAKURA, OCEAN, FOREST, TWILIGHT, SUNSET, GOLD }
+/** [OPEN_WATER] is the default. [MATERIAL_YOU] is made by the phone from its wallpaper (Android 12 and later); anywhere else it looks like [OPEN_WATER]. */
+enum class ColorPalette { OPEN_WATER, MATERIAL_YOU, VELA_RED, CLASSIC, SAKURA, OCEAN, FOREST, TWILIGHT, SUNSET, GOLD }
 /** How the seek bar is drawn: a hairline or a bold track, each with or without a round marker, a ribbon (bold with a dot, thin silky ribbons lifting off the watched part), or a wave that moves up to the current position. */
 enum class ProgressStyle { EXPRESSIVE, HAIRLINE, HAIRLINE_DOT, BOLD, BOLD_DOT, RIBBON, WAVE, LIGHTNING }
 enum class NavTab { HOME, SHORTS, SUBSCRIPTIONS, LIBRARY, SEARCH, DOWNLOADS, EXPLORE }
@@ -34,9 +35,9 @@ object LookSettings {
     val theme = pick("look.theme", ThemeMode.SYSTEM, ThemeMode.entries, "Theme", mapOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"), listOf("dark", "light", "mode", "appearance"))
 
     val colorScheme = pick(
-        "look.colorScheme", ColorPalette.VELA_RED, ColorPalette.entries, "Color scheme",
-        mapOf(ColorPalette.VELA_RED to "Vela red", ColorPalette.CLASSIC to "Classic", ColorPalette.SAKURA to "Sakura pink", ColorPalette.OCEAN to "Ocean", ColorPalette.FOREST to "Forest", ColorPalette.TWILIGHT to "Twilight", ColorPalette.SUNSET to "Sunset", ColorPalette.GOLD to "Gold"),
-        listOf("color", "colour", "scheme", "palette", "accent", "pink", "red", "blue", "green", "purple", "orange", "yellow", "gold", "cute", "theme"),
+        "look.colorScheme", ColorPalette.OPEN_WATER, ColorPalette.entries, "Color scheme",
+        mapOf(ColorPalette.OPEN_WATER to "Open water", ColorPalette.MATERIAL_YOU to "Material You", ColorPalette.VELA_RED to "Vela red", ColorPalette.CLASSIC to "Classic", ColorPalette.SAKURA to "Sakura pink", ColorPalette.OCEAN to "Ocean", ColorPalette.FOREST to "Forest", ColorPalette.TWILIGHT to "Twilight", ColorPalette.SUNSET to "Sunset", ColorPalette.GOLD to "Gold"),
+        listOf("color", "colour", "scheme", "palette", "accent", "pink", "red", "blue", "green", "purple", "orange", "yellow", "gold", "cute", "theme", "material you", "dynamic", "wallpaper", "open water"),
         "The accent and the tint of the surfaces, in both the light and the dark theme.",
     )
 

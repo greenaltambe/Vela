@@ -14,8 +14,8 @@ import com.greenaltambe.vela.core.settings.ColorPalette
  * Every text/background pair is checked to 4.5:1 by `PaletteContrastTest`. The raw colour values live in this file and in [RedColorSchemes] only.
  */
 object Palettes {
-    fun light(p: ColorPalette): ColorScheme = when (p) { ColorPalette.VELA_RED -> RedColorSchemes.Light; ColorPalette.CLASSIC -> ClassicColorSchemes.Light; else -> spec(p).let { lightScheme(it) } }
-    fun dark(p: ColorPalette): ColorScheme = when (p) { ColorPalette.VELA_RED -> RedColorSchemes.Dark; ColorPalette.CLASSIC -> ClassicColorSchemes.Dark; else -> spec(p).let { darkScheme(it) } }
+    fun light(p: ColorPalette): ColorScheme = when (p) { ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU -> OpenWaterColorSchemes.Light; ColorPalette.VELA_RED -> RedColorSchemes.Light; ColorPalette.CLASSIC -> ClassicColorSchemes.Light; else -> spec(p).let { lightScheme(it) } }
+    fun dark(p: ColorPalette): ColorScheme = when (p) { ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU -> OpenWaterColorSchemes.Dark; ColorPalette.VELA_RED -> RedColorSchemes.Dark; ColorPalette.CLASSIC -> ClassicColorSchemes.Dark; else -> spec(p).let { darkScheme(it) } }
 
     /** One palette: accent roles for light then dark, and the tint the neutrals take. */
     private class Spec(
@@ -37,6 +37,15 @@ object Palettes {
      * brown). Null: the primary.
      */
     fun progress(p: ColorPalette): Color? = if (p == ColorPalette.GOLD) c(0xFFFFC400) else null
+
+    /** The red that the progress bar, the logo and the unread dots take in a scheme whose primary is black or white. Null: the primary. */
+    fun seek(p: ColorPalette): Color? = when (p) { ColorPalette.OPEN_WATER -> OpenWaterColorSchemes.ProgressRed; ColorPalette.CLASSIC -> ClassicColorSchemes.SeekRed; else -> null }
+
+    /** What "on" looks like over video in such a scheme ([LocalMediaAccent]). */
+    fun mediaAccent(p: ColorPalette): Color? = when (p) { ColorPalette.OPEN_WATER -> OpenWaterColorSchemes.MediaRed; ColorPalette.CLASSIC -> ClassicColorSchemes.MediaRed; else -> null }
+
+    /** The palettes to offer: Material You only where the system has wallpaper colours. */
+    fun offered(dynamic: Boolean): List<ColorPalette> = ColorPalette.entries.filter { dynamic || it != ColorPalette.MATERIAL_YOU }
 
     private fun c(v: Long) = Color(v)
 
@@ -99,7 +108,7 @@ object Palettes {
             dTertiary = c(0xFFFFB787), dOnTertiary = c(0xFF502400), dTertiaryContainer = c(0xFF713607), dOnTertiaryContainer = c(0xFFFFDCC4),
             darkTint = c(0xFFC09A38),
         )
-        ColorPalette.VELA_RED, ColorPalette.CLASSIC -> error("${p.name} has its own scheme object")
+        ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU, ColorPalette.VELA_RED, ColorPalette.CLASSIC -> error("${p.name} has its own scheme object")
     }
 
     private val white = c(0xFFFFFFFF)
