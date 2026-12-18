@@ -75,7 +75,10 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   3. `ui/designsystem`: the shared components (`VelaButton`, `VelaListItem`, `VelaDialog` and so on). They take no colour, size or shape as a parameter;
   4. screens, which only say what they need: `VelaButton("Save", onSave)`.
 
-  To change how buttons look everywhere, change `ButtonStyle` in `VelaStyles.of`. For a new choice in Customize, add one setting and read it there; Text size and Density are examples. Density reaches the shared components, the page margins and everything that reads `VelaTheme.spacing`; a screen that still uses the fixed `Spacing.md` follows once it moves over. The settings pages are the first ones on the shared components. Screens still use some older components and move over one at a time.
+  To change how buttons look everywhere, change `ButtonStyle` in `VelaStyles.of`. For a new choice in Customize, add one setting and read it there; Text size and Density are examples. Density reaches the shared components, the page margins and everything that reads `VelaTheme.spacing`; a screen that still uses the fixed `Spacing.md` follows once it moves over. The settings pages and Home are on the shared components. Screens still use some older components and move over one at a time.
+
+  **Videos** come in two forms, both in `ui/designsystem/Videos.kt`: `VelaVideoRow` in a phone's lists, and `VelaVideoCard` in grids and in the sideways `VelaShelf`. They lie on the page without a card or a channel picture. Home is the model for the other lists: a screen moves over by giving `VideoCollection` `sharedCards = true`, which also brings the matching placeholders and the full-page empty and error states (`VelaVideoShelf` replaces `VideoCarousel`). `HomePreviews.kt` shows the page in every state. When the last list has moved, `VideoCard`, `VideoCarousel` and the parameter go.
+- **Motion is short and can be switched off.** Every animation takes its numbers from `VelaMotion` and `LocalMotion`; nothing loops except loading placeholders. `LocalMotion.current.reduced` is true with the Reduce motion setting or Android's "Remove animations": then nothing slides and placeholders stay still. `Modifier.easeSize()` does this for a block that changes its height.
 - **Platform and window are two questions.** `LocalVelaPlatform` says touch or mouse (menus at the pointer, denser controls); `LocalWindowSize` says how much room there is. A tablet is wide and still touch.
 - **Named components** with stable IDs, so screens can be customised by tapping and reordered later.
 - **Effects behind one wrapper** (blur, gradients) that can be turned down on weak devices.
@@ -325,6 +328,8 @@ The one list of open work. **How to keep it:** one entry per item with the next 
 - **Notes:** W1, W2, W3, W4, W6, W7, W12, W14, W15 are built (section 5.2). Left: W9 to W11, W13, W16, W17. Open: whether a limit counts across synced devices.
 
 ### 6.3 To confirm (built and tested on desktop or by compile; not yet tried on a device)
+
+**Home's new look:** scrolling stays smooth on a low-end phone (Android 11 or 12), the three-dot buttons and "See all" are easy to hit with a thumb, and Android's "Remove animations" stops Home's motion after coming back to the app. Drawn and tested at phone, tablet and desktop sizes only.
 
 **Android system media players (T51):** quick settings, lock screen and a launcher's player show picture and channel; play, pause and next work, also with the screen off. Tested in simulated Android and the desktop harness only.
 

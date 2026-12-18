@@ -275,13 +275,13 @@ Settings, Notifications and Channels use the large top bar (`Components.kt:379`)
 **M2. Single rows in a group lose their rounded corners.**
 A group with several rows has rounded outer corners, but a group with one row is nearly square. This shows on Settings (the account row, Customize) and on Notifications (days with one entry). The code passes the right position and count to `segmentedShapes`, so the cause is probably how Material handles a single item.
 
-**M3. The same video looks different on one page.**
+**M3. The same video looks different on one page.** **Fixed on Home on `ui-revamp`**; other pages follow as they move over.
 Shelf cards are wider and have no channel picture. Grid cards are narrower and have one. Desktop Home and Search show them directly above each other. On the phone, shelf cards are inset with round corners, and the feed card below runs edge to edge with square ones.
 
 **M4. Row thumbnails have no common size.**
 On desktop, a channel playlist shows thumbnails about three times as wide as your own playlist does. This is the known bug T68: the 168 dp limit is ignored in wide windows.
 
-**M5. Errors and loading are handled differently per screen.**
+**M5. Errors and loading are handled differently per screen.** **Fixed on Home on `ui-revamp`.**
 For errors, some screens offer a retry, some show red text, and Shorts uses the empty state. For loading, some show placeholders, some a spinner, and the playlist page a line of text (section 5).
 
 **M6. Repeated rows, menus, chips and dialogs.** See section 6.
@@ -297,7 +297,7 @@ The theme never decides how Vela's text should look. It takes Material's default
 **M10. No dynamic colour.**
 *Decided 18 December 2026: add Material You as one more palette.* Android provides these colours from version 12 on, and Vela supports Android 7 and later. On older phones and on desktop the option should be hidden, and a synced or restored setting should fall back to Vela Red. It also has to work with the pure black option and the fixed colours over video.
 
-**M11. Empty space on desktop Home.** When the feed has one video, it sits alone in a six-column row.
+**M11. Empty space on desktop Home.** **Fixed on `ui-revamp`:** a row of videos is filled before a block starts. When the feed has one video, it sits alone in a six-column row.
 
 **M12. Alpha version of Material.** Expressive APIs can change with each update. Wrapping them in Vela components keeps such changes in one place.
 
@@ -311,7 +311,7 @@ Cards mix corner sizes and background colours in 14 combinations. Thumbnails use
 
 **M15. Weak screen reader support.** Hand-built buttons do not say they are buttons, titles are not marked as headings, and changes are not announced (section 6). The shared components should provide all three.
 
-**M16. Reduced motion is never used.** *(code only)*
+**M16. Reduced motion is never used.** **Fixed on `ui-revamp`:** a Reduce motion setting, and Android's "Remove animations" is followed. *(code only)*
 Screens have calmer versions of their animations for `MotionTokens.reduced`, but no setting or system option turns it on. The old setting was removed. Android's own "remove animations" option may still stop many animations, which was not tested.
 *Fix:* follow the system option on Android, and offer one setting that also covers desktop.
 
