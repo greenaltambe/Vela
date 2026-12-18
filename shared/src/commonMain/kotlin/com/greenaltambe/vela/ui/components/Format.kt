@@ -22,6 +22,13 @@ private fun oneDecimal(v: Double): String {
     return if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
 }
 
+/** What is left of a video in whole minutes, rounded up: "27 min left", "1 h 5 min left"; null when nothing is. */
+fun formatLeft(ms: Long): String? {
+    if (ms <= 0) return null
+    val minutes = (ms + 59_999) / 60_000
+    return if (minutes < 60) "$minutes min left" else if (minutes % 60 == 0L) "${minutes / 60} h left" else "${minutes / 60} h ${minutes % 60} min left"
+}
+
 /** "3 days ago", "2 hours ago", "just now"; null when the upload time is unknown. */
 fun formatAge(uploadedAt: kotlin.time.Instant?, now: kotlin.time.Instant): String? {
     uploadedAt ?: return null

@@ -68,6 +68,12 @@ data class VelaSurfaces(
 @Immutable data class TooltipStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
 
 /**
+ * A video: its picture's [shape], the room between picture and text, and how far the highlight of a press reaches past both ([pressPadding], with corners that
+ * follow the picture's). [progress] is the height of the watched line.
+ */
+@Immutable data class VideoStyle(val shape: Shape, val textGap: Dp, val pressPadding: Dp, val pressShape: Shape, val progress: Dp, val badgeMargin: Dp, val badgeIcon: Dp)
+
+/**
  * How every shared component looks, as one value: worked out from the appearance (the user's settings) and the platform, read by the components in
  * `ui/designsystem`, and never passed by a screen. A new choice for the user is one typed setting and one line in [of]; no component changes.
  *
@@ -84,6 +90,7 @@ data class VelaStyles(
     val dialog: DialogStyle,
     val toast: ToastStyle,
     val tooltip: TooltipStyle,
+    val video: VideoStyle,
     /** The smallest side of anything that can be pressed. */
     val target: Dp,
 ) {
@@ -104,6 +111,7 @@ data class VelaStyles(
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
                 tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),
+                video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp),
                 target = target,
             )
         }

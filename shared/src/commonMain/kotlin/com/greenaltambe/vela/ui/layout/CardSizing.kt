@@ -10,6 +10,10 @@ class CardSizing(val size: CardSize = CardSize.MEDIUM) {
     private val r get() = size.ratio
     /** Smallest card of a grid (feed, search, calm Home, subscriptions). */
     val gridMin: Dp get() = (BASE_GRID * r).dp
+    /** The same for the shared video cards (`ui/designsystem/Videos.kt`), which have no channel picture and so need less room. */
+    val videoMin: Dp get() = (224f * r).dp
+    /** The picture of a video in a phone's list. */
+    val rowPicture: Dp get() = (128f * r).dp
     /** A card in a carousel: medium and expanded windows. */
     fun carouselWidth(expanded: Boolean): Dp = ((if (expanded) 340f else 320f) * r).dp
     /** A card in a channel page's shelf. */

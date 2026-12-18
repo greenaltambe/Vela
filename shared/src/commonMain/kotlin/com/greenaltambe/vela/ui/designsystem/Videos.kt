@@ -1,0 +1,372 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package com.greenaltambe.vela.ui.designsystem
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.greenaltambe.vela.extractor.VideoSummary
+import com.greenaltambe.vela.ui.components.CardExtras
+import com.greenaltambe.vela.ui.components.HScrollRow
+import com.greenaltambe.vela.ui.components.bleed
+import com.greenaltambe.vela.ui.components.colorEmoji
+import com.greenaltambe.vela.ui.components.formatAge
+import com.greenaltambe.vela.ui.components.formatDuration
+import com.greenaltambe.vela.ui.components.formatViews
+import com.greenaltambe.vela.ui.layout.LocalCardSizing
+import com.greenaltambe.vela.ui.layout.LocalWindowSize
+import com.greenaltambe.vela.ui.layout.WindowSizeClass
+import com.greenaltambe.vela.ui.look.ComponentIds
+import com.greenaltambe.vela.ui.look.VelaMotion
+import com.greenaltambe.vela.ui.look.shimmer
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.theme.Accent
+import com.greenaltambe.vela.ui.theme.AppIcons
+import com.greenaltambe.vela.ui.theme.ExtraColors
+import com.greenaltambe.vela.ui.theme.LocalMotion
+import com.greenaltambe.vela.ui.theme.Spacing
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import kotlin.time.Clock
+
+/** From here on text takes the room of the picture: a smaller picture beside it, and more lines before a title is cut. */
+private const val LARGE_TEXT = 1.5f
+
+private val largeText: Boolean @Composable @ReadOnlyComposable get() = LocalDensity.current.fontScale >= LARGE_TEXT
+
+/** The columns of a grid of [VelaVideoCard]s in [width], with the gap between them. A [VelaShelf] over the grid takes the same, so its cards stand in line with it. */
+class VideoColumns(val count: Int, val gap: Dp, val card: Dp)
+
+@Composable
+fun videoColumns(width: Dp): VideoColumns {
+    val gap = VelaTheme.spacing.md
+    val sizing = LocalCardSizing.current
+    val count = ((width + gap) / (sizing.videoMin + gap)).toInt().coerceAtLeast(1)
+    return VideoColumns(count, gap, (width - gap * (count - 1)) / count)
+}
+
+/** A video with its picture on top: in a grid, and in a [VelaShelf]. It lies flat on the page. */
+@Composable
+fun VelaVideoCard(
+    video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier, extras: CardExtras = CardExtras(),
+    /** With a mouse the channel's name is a link; with touch it is too small to hit, and the [menu] has "Go to channel". */
+    onChannelClick: (() -> Unit)? = null,
+    /** For a started video: what is left of it, such as "12 min left". It takes the place of the numbers. */
+    left: String? = null,
+    menu: (@Composable () -> Unit)? = null,
+) = Pressable(video, onClick, modifier) { shown, press ->
+    val s = VelaTheme.styles.video
+    Column(press.padding(s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
+        VelaThumbnail(shown.video, shown.thumbnail, extras, Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            VideoText(shown, extras, left, onChannelClick, numberLines = if (largeText) 2 else 1, Modifier.weight(1f))
+            if (menu != null) MenuSlot(menu)
+        }
+    }
+}
+
+/** A video as a row, its picture at the start: how a phone lists them, so several fit on the screen. */
+@Composable
+fun VelaVideoRow(
+    video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier, extras: CardExtras = CardExtras(),
+    onChannelClick: (() -> Unit)? = null, left: String? = null, menu: (@Composable () -> Unit)? = null,
+) = Pressable(video, onClick, modifier) { shown, press ->
+    val s = VelaTheme.styles.video
+    Row(press.padding(s.pressPadding), verticalAlignment = Alignment.Top) {
+        VelaThumbnail(shown.video, shown.thumbnail, extras, Modifier.rowPicture())
+        VideoText(shown, extras, left, onChannelClick, numberLines = 2, Modifier.weight(1f).padding(start = VelaTheme.spacing.smd))
+        if (menu != null) MenuSlot(menu)
+    }
+}
+
+/** As wide as the card size says, less on a narrow screen and with large text, so the title keeps its room. */
+@Composable
+private fun Modifier.rowPicture(): Modifier {
+    val wanted = LocalCardSizing.current.rowPicture * if (largeText) 0.8f else 1f
+    return layout { measurable, constraints ->
+        val width = minOf(wanted.roundToPx(), (constraints.maxWidth * ROW_PICTURE_SHARE).toInt())
+        val p = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(p.width, p.height) { p.place(0, 0) }
+    }
+}
+
+private const val ROW_PICTURE_SHARE = 0.38f
+
+/** The three dots. Their 48 dp reach a little above the title's line and into the margin, so the dots themselves stand level with it and near the edge. */
+@Composable
+private fun MenuSlot(menu: @Composable () -> Unit) = Box(Modifier.layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val up = 12.dp.roundToPx()
+    layout(p.width - 6.dp.roundToPx(), (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
+}) { menu() }
+
+/** What a card shows of a video: DeArrow's title and picture, or the original ones after a long press. */
+private class ShownVideo(val video: VideoSummary, val title: String, val thumbnail: String?, val original: Boolean)
+
+/**
+ * What every video card shares: pressing anywhere opens it, a long press shows the original title and picture where DeArrow replaced them, and with a mouse a
+ * tooltip has the whole title. The highlight reaches a little past the content, which stays in line with the page's margin.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Pressable(video: VideoSummary, onClick: () -> Unit, modifier: Modifier, card: @Composable (ShownVideo, Modifier) -> Unit) {
+    var original by remember(video.id) { mutableStateOf(false) }
+    val replaced = video.originalTitle != null || video.originalThumbnailUrl != null
+    val shown = if (original) ShownVideo(video, video.originalTitle ?: video.title, video.originalThumbnailUrl ?: video.thumbnailUrl, true) else ShownVideo(video, video.title, video.thumbnailUrl, false)
+    val s = VelaTheme.styles.video
+    val press = Modifier.bleed(s.pressPadding).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(s.pressShape)
+        .combinedClickable(role = Role.Button, onClick = onClick, onLongClickLabel = if (replaced) "Show the original title" else null, onLongClick = if (replaced) ({ original = !original }) else null)
+    if (LocalVelaPlatform.current.pointer) VelaTooltip(shown.title, modifier) { card(shown, press) } else Box(modifier) { card(shown, press) }
+}
+
+@Composable
+private fun VideoText(shown: ShownVideo, extras: CardExtras, left: String?, onChannelClick: (() -> Unit)?, numberLines: Int, modifier: Modifier) {
+    val video = shown.video
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.bodySmall
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(shown.title.colorEmoji(), Modifier.testTag("card.title"), style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 3 else 2, overflow = TextOverflow.Ellipsis)
+        // "Field Notes, 12 min left" on one line, where a long name gives way and what is left does not.
+        val together = left != null && video.channelName.isNotBlank() && !largeText
+        if (together) Row {
+            Text(video.channelName.colorEmoji(), Modifier.weight(1f, fill = false).testTag("card.channel"), style = style, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(", $left", Modifier.testTag("card.meta"), style = style, color = quiet, maxLines = 1, softWrap = false)
+        }
+        else if (video.channelName.isNotBlank()) {
+            val link = if (onChannelClick != null && LocalVelaPlatform.current.pointer) Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClickLabel = "Open the channel", role = Role.Button, onClick = onChannelClick) else Modifier
+            Text(video.channelName.colorEmoji(), link.testTag("card.channel"), style = style, color = quiet, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
+        }
+        val numbers = remember(video.viewCount, video.uploadedAt, video.publishedText, extras.badge, left, shown.original) {
+            listOfNotNull(
+                left ?: formatViews(video.viewCount), (formatAge(video.uploadedAt, Clock.System.now()) ?: video.publishedText).takeIf { left == null }, extras.badge, "original".takeIf { shown.original },
+            ).joinToString(" • ")
+        }
+        if (!together && numbers.isNotEmpty()) Text(numbers, Modifier.testTag("card.meta"), style = style, color = quiet, maxLines = numberLines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A video's picture with everything drawn on it: the length, LIVE and the like, downloaded, and how much of it was watched. */
+@Composable
+fun VelaThumbnail(video: VideoSummary, url: String?, extras: CardExtras, modifier: Modifier = Modifier) {
+    val s = VelaTheme.styles.video
+    val c = MaterialTheme.colorScheme
+    Box(modifier.aspectRatio(16f / 9f).clip(s.shape).background(VelaTheme.surfaces.field).testTag("card.thumbnail")) {
+        // Some feeds arrive without a picture; YouTube serves one for every video id.
+        (url ?: video.id.takeIf { it.isNotBlank() }?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" })?.let { AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+        val corner = Modifier.align(Alignment.TopStart).padding(s.badgeMargin)
+        when {
+            video.isLive -> PictureBadge("LIVE", c.error, c.onError, corner)
+            video.isShort -> PictureBadge("SHORT", c.primary, c.onPrimary, corner)
+            video.isMembersOnly -> PictureBadge("MEMBERS ONLY", c.tertiary, c.onTertiary, corner.testTag("card.membersOnly"))
+        }
+        if (extras.downloaded) Box(Modifier.align(Alignment.TopEnd).padding(s.badgeMargin).clip(VelaTheme.styles.button.shape).background(ExtraColors.mediaScrim.copy(alpha = SCRIM)).padding(VelaTheme.spacing.xs).testTag("card.downloaded")) {
+            Icon(AppIcons.downloaded, "Downloaded", Modifier.size(s.badgeIcon), tint = ExtraColors.onMedia)
+        }
+        val watched = extras.watched?.takeIf { it > 0f }?.coerceIn(0f, 1f)
+        if (!video.isLive) formatDuration(video.durationSeconds)?.let {
+            PictureBadge(it, ExtraColors.mediaScrim.copy(alpha = SCRIM), ExtraColors.onMedia, Modifier.align(Alignment.BottomEnd).padding(s.badgeMargin).padding(bottom = if (watched != null) s.progress else 0.dp))
+        }
+        if (watched != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(s.progress).background(ExtraColors.mediaScrim.copy(alpha = SCRIM))) {
+            Box(Modifier.fillMaxWidth(watched).fillMaxHeight().background(Accent.seekBrush).testTag("card.watched").semantics { contentDescription = "${(watched * 100).toInt()}% watched" })
+        }
+    }
+}
+
+/** How dark the patch behind white text on a picture is: enough to read it on a white picture. */
+private const val SCRIM = 0.8f
+
+@Composable
+private fun PictureBadge(text: String, color: Color, textColor: Color, modifier: Modifier) {
+    // Grows with the text size only so far: at twice the size it would cover the picture it belongs to.
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, BADGE_SCALE))) {
+        Text(
+            text, modifier.clip(MaterialTheme.shapes.extraSmall).background(color).padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall, color = textColor, maxLines = 1, softWrap = false,
+        )
+    }
+}
+
+private const val BADGE_SCALE = 1.3f
+
+/** A Short: a tall picture, its title under it. */
+@Composable
+fun VelaShortCard(video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val s = VelaTheme.styles.video
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val lines = if (largeText) 2 else 1
+    Column(modifier.bleed(s.pressPadding).clip(s.pressShape).clickable(role = Role.Button, onClick = onClick).padding(s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(s.shape).background(VelaTheme.surfaces.field)) {
+            AsyncImage(video.thumbnailUrl ?: "https://i.ytimg.com/vi/${video.id}/hq720.jpg", null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(video.title.colorEmoji(), style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 3 else 2, overflow = TextOverflow.Ellipsis)
+            if (video.channelName.isNotBlank()) Text(video.channelName.colorEmoji(), style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            formatViews(video.viewCount)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = lines) }
+        }
+    }
+}
+
+/** The title over a part of a page, such as "Continue watching": a heading for screen readers, with an optional line under it and "See all" at the end. */
+@Composable
+fun VelaSectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, onSeeAll: (() -> Unit)? = null, seeAllTag: String? = null) {
+    val space = VelaTheme.spacing
+    val room = if (onSeeAll != null) Modifier.heightIn(min = VelaTheme.styles.target) else Modifier.padding(top = space.sm, bottom = space.xs)
+    Row(modifier.fillMaxWidth().then(room).testTag(ComponentIds.SECTION_HEADER), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title.colorEmoji(), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle.colorEmoji(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
+        }
+        // The words end at the page's margin; the round highlight reaches past it.
+        if (onSeeAll != null) Row(
+            Modifier.offset(x = space.smd).clip(VelaTheme.styles.button.shape).clickable(onClickLabel = "See all of $title", role = Role.Button, onClick = onSeeAll)
+                .heightIn(min = VelaTheme.styles.target).padding(horizontal = space.smd).then(if (seeAllTag != null) Modifier.testTag(seeAllTag) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { Text("See all", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+    }
+}
+
+/** How wide a shelf's card is: a little less than the page on a phone, so the next one shows (a lone one takes it all), and a column of the page's grid elsewhere. */
+@Composable
+private fun shelfCard(page: Dp, alone: Boolean): Dp = if (LocalWindowSize.current == WindowSizeClass.COMPACT) (if (alone) page else page * SHELF_SHARE) else videoColumns(page).card
+
+private const val SHELF_SHARE = 0.88f
+
+/** A part of a page that scrolls sideways under its [title], through the page's margins, so it visibly goes on. [cardWidth] null: as wide as a video card. */
+@Composable
+fun <T> VelaShelf(
+    title: String, items: List<T>, key: (T) -> Any, modifier: Modifier = Modifier, subtitle: String? = null, onSeeAll: (() -> Unit)? = null, tag: String = "shelf",
+    cardWidth: Dp? = null, card: @Composable (T, Dp) -> Unit,
+) = ShelfFrame(modifier.testTag(tag), { VelaSectionHeader(title, subtitle = subtitle, onSeeAll = onSeeAll, seeAllTag = "$tag.all") }) {
+    val gutter = Spacing.gutter
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = cardWidth ?: shelfCard(maxWidth, items.size == 1)
+        HScrollRow(Modifier.bleed(gutter).testTag("$tag.row"), Arrangement.spacedBy(VelaTheme.spacing.md), PaddingValues(horizontal = gutter), snap = cardWidth == null) {
+            items(items, key = key) { card(it, width) }
+        }
+    }
+}
+
+/** The room around a shelf: more above it than between its title and its cards, so the title belongs to what is under it. */
+@Composable
+private fun ShelfFrame(modifier: Modifier, header: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().padding(bottom = VelaTheme.spacing.sm)) { header(); content() }
+
+/** A [VelaShelf] of videos. [left] is for started videos: what is left of one. */
+@Composable
+fun VelaVideoShelf(
+    title: String, videos: List<VideoSummary>, onOpen: (VideoSummary) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, onSeeAll: (() -> Unit)? = null,
+    tag: String = "shelf", extras: (VideoSummary) -> CardExtras = { CardExtras() }, onChannel: ((VideoSummary) -> Unit)? = null, left: (VideoSummary) -> String? = { null },
+    menu: (@Composable (VideoSummary) -> Unit)? = null,
+) = VelaShelf(title, videos, { it.id }, modifier, subtitle, onSeeAll, tag) { v, width ->
+    VelaVideoCard(v, { onOpen(v) }, Modifier.width(width).testTag("$tag.item"), extras(v), onChannel?.let { c -> { c(v) } }, left(v), menu?.let { m -> { m(v) } })
+}
+
+/** A [VelaShelf] of Shorts. */
+@Composable
+fun VelaShortsShelf(title: String, videos: List<VideoSummary>, onOpen: (VideoSummary) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, onSeeAll: (() -> Unit)? = null, tag: String = "shelf") =
+    VelaShelf(title, videos, { it.id }, modifier, subtitle, onSeeAll, tag, LocalCardSizing.current.shortCard) { v, width -> VelaShortCard(v, { onOpen(v) }, Modifier.width(width).testTag("$tag.item")) }
+
+/** Stands in for a [VelaVideoCard] (or, with [row], a [VelaVideoRow]) while a list loads: the same shape and size, so nothing jumps when the video arrives. */
+@Composable
+fun VelaVideoSkeleton(modifier: Modifier = Modifier, row: Boolean = false) {
+    val s = VelaTheme.styles.video
+    val described = modifier.fillMaxWidth().testTag("skeleton").semantics { contentDescription = "Loading" }.padding(vertical = s.pressPadding)
+    if (row) Row(described, horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd)) {
+        Box(Modifier.rowPicture().aspectRatio(16f / 9f).clip(s.shape).shimmer())
+        SkeletonText(Modifier.weight(1f).padding(end = VelaTheme.spacing.lg))
+    } else Column(described, verticalArrangement = Arrangement.spacedBy(s.textGap)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(s.shape).shimmer())
+        SkeletonText(Modifier.fillMaxWidth().padding(end = VelaTheme.spacing.lg))
+    }
+}
+
+@Composable
+private fun SkeletonText(modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm)) {
+    val shape = MaterialTheme.shapes.extraSmall
+    Box(Modifier.fillMaxWidth().height(14.dp).clip(shape).shimmer())
+    Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(shape).shimmer())
+}
+
+/** A [VelaShelf] that is still loading. */
+@Composable
+fun VelaShelfSkeleton(modifier: Modifier = Modifier, shorts: Boolean = false) = ShelfFrame(modifier.testTag("carousel.skeleton"), {
+    Box(Modifier.heightIn(min = VelaTheme.styles.target), contentAlignment = Alignment.CenterStart) { Box(Modifier.width(160.dp).height(16.dp).clip(MaterialTheme.shapes.extraSmall).shimmer()) }
+}) {
+    val gutter = Spacing.gutter
+    val gap = VelaTheme.spacing.md
+    val s = VelaTheme.styles.video
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = if (shorts) LocalCardSizing.current.shortCard else shelfCard(maxWidth, false)
+        val count = ((maxWidth + gutter) / (width + gap)).toInt() + 1
+        Row(Modifier.bleed(gutter).clip(androidx.compose.ui.graphics.RectangleShape).layout { m, c ->
+            // The last one runs past the edge, as the cards do.
+            val p = m.measure(c.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
+            layout(c.maxWidth, p.height) { p.place(gutter.roundToPx(), 0) }
+        }, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            repeat(count) {
+                if (shorts) Column(Modifier.width(width).padding(vertical = s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(s.shape).shimmer()); SkeletonText(Modifier.fillMaxWidth())
+                } else Column(Modifier.width(width).padding(vertical = s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(s.shape).shimmer()); SkeletonText(Modifier.fillMaxWidth().padding(end = VelaTheme.spacing.lg))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Eases the height of a block of a page that fills, empties or changes in place. At once when motion is reduced. The animation clips what it holds, so the
+ * block is made as wide as the screen: a [VelaShelf] in it still runs to the edge.
+ */
+@Composable
+fun Modifier.easeSize(): Modifier {
+    val motion = LocalMotion.current
+    val gutter = Spacing.gutter
+    return if (motion.reduced) this else bleed(gutter).animateContentSize(VelaMotion.tween(motion)).padding(horizontal = gutter)
+}

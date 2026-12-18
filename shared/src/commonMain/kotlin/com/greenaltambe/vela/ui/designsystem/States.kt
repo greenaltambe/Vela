@@ -30,11 +30,12 @@ fun EmptyState(message: String, modifier: Modifier = Modifier, actionLabel: Stri
         if (actionLabel != null && onAction != null) VelaButton(actionLabel, onAction, kind = ButtonKind.SECONDARY)
     }
 
-/** Where a page or a list could not be loaded: what went wrong in plain words, and a way to try again. `ErrorRow` is the small version, between other content. */
+/** Where a page or a list could not be loaded: what went wrong in plain words, a way to try again, and [other], somewhere else to go meanwhile. `ErrorRow` is the small version, between other content. */
 @Composable
-fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modifier, title: String = "Something went wrong") =
+fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modifier, title: String = "Something went wrong", other: VelaAction? = null) =
     StateBody(AppIcons.info, MaterialTheme.colorScheme.error, title, message, modifier.testTag("error").semantics { liveRegion = LiveRegionMode.Polite }) {
         if (onRetry != null) VelaButton("Retry", onRetry, Modifier.testTag("error.retry"), ButtonKind.SECONDARY, AppIcons.refresh)
+        if (other != null) VelaButton(other.label, other.onClick, if (other.tag != null) Modifier.testTag(other.tag) else Modifier, ButtonKind.TEXT, other.icon, other.enabled)
     }
 
 /** While something loads and its shape is not known yet. A list of videos shows placeholders instead. */

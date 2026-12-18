@@ -182,7 +182,10 @@ internal fun MenuBody(actions: List<VelaAction>, onDismiss: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(space.smd), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (a.icon != null) Icon(a.icon, null, Modifier.size(VelaTheme.styles.button.icon), tint = if (a.destructive) c.error else c.onSurfaceVariant)
-            Text(a.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = if (a.destructive) c.error else c.onSurface)
+            Column(Modifier.weight(1f)) {
+                Text(a.label, style = MaterialTheme.typography.bodyLarge, color = if (a.destructive) c.error else c.onSurface)
+                if (a.supporting != null) Text(a.supporting, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
             if (a.selected) Icon(AppIcons.check, "Selected", Modifier.size(VelaTheme.styles.button.icon), tint = c.primary)
         }
     }

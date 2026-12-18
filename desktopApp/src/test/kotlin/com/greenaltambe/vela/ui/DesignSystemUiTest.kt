@@ -59,7 +59,7 @@ class DesignSystemUiTest {
     private fun gallery(name: String, platform: VelaPlatform, dark: Boolean = false, amoled: Boolean = false, font: Float = 1f) {
         shots(name, platform, dark, amoled, font)
         // Tall enough for everything at once: what is scrolled away has no size to check.
-        runDesktopComposeUiTest(if (platform == VelaPlatform.DESKTOP) 900 else 360, 8000) {
+        runDesktopComposeUiTest(if (platform == VelaPlatform.DESKTOP) 900 else 360, 12000) {
             setContent { Themed(platform, dark, amoled, font) { PreviewsScreen() } }
             waitForIdle(); mainClock.advanceTimeBy(600); waitForIdle()
             check(name, platform)
@@ -71,13 +71,17 @@ class DesignSystemUiTest {
     /** Nothing to press is smaller than the platform allows, and no text is cut off or under 12 sp. */
     private fun DesktopComposeUiTest.check(name: String, platform: VelaPlatform) {
         val least = if (platform == VelaPlatform.DESKTOP) 32f else 48f
-        val pressable = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes()
+        // A card further along a shelf is outside the window until the shelf is scrolled.
+        fun inShelf(n: androidx.compose.ui.semantics.SemanticsNode) = generateSequence(n) { it.parent }.any { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("sample.") == true }
+        val pressable = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes().filterNot { inShelf(it) && it.boundsInRoot.let { b -> b.width < it.size.width || b.height < it.size.height } }
         assertTrue(pressable.size > 25, "$name: ${pressable.size} things to press")
         val small = pressable.filter { it.config.getOrNull(SemanticsProperties.EditableText) == null }.map { it to it.touchBoundsInRoot }
             .filter { (_, b) -> b.width < least - 0.5f || b.height < least - 0.5f }.map { (n, b) -> "${n.config.getOrNull(SemanticsProperties.Text) ?: n.config.getOrNull(SemanticsProperties.ContentDescription)} ${b.width}x${b.height}" }
         assertTrue(small.isEmpty(), "$name: too small to press: $small")
         // What is typed in a field scrolls sideways, a placeholder is only an example and the top bar has one line: none of them has to fit.
         val bad = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { n ->
+            // A video's title and channel are cut after their lines: the title is whole in the tooltip and in the video's menu.
+            if (n.config.getOrNull(SemanticsProperties.TestTag) in setOf("card.title", "card.channel") || inShelf(n)) return@mapNotNull null
             if (generateSequence(n) { it.parent }.any { it.config.getOrNull(SemanticsProperties.EditableText) != null || it.config.getOrNull(SemanticsProperties.TestTag) == "topbar" }) return@mapNotNull null
             val out = mutableListOf<TextLayoutResult>()
             n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)

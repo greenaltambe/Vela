@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -49,7 +50,7 @@ private val SAMPLE_MAX = 1000.dp
 annotation class VelaPreviews
 
 @Composable
-private fun Sample(platform: VelaPlatform = VelaPlatform.ANDROID, content: @Composable () -> Unit) = CompositionLocalProvider(LocalVelaPlatform provides platform) {
+internal fun Sample(platform: VelaPlatform = VelaPlatform.ANDROID, content: @Composable () -> Unit) = CompositionLocalProvider(LocalVelaPlatform provides platform) {
     AppTheme(Appearance(), androidx.compose.foundation.isSystemInDarkTheme()) { Surface(color = VelaTheme.surfaces.page) { Box(Modifier.padding(VelaTheme.spacing.md)) { content() } } }
 }
 
@@ -71,6 +72,9 @@ private fun Sample(platform: VelaPlatform = VelaPlatform.ANDROID, content: @Comp
 @VelaPreviews @Composable private fun EmptyStatePreview() = Sample { EmptySamples() }
 @VelaPreviews @Composable private fun ErrorStatePreview() = Sample { ErrorSamples() }
 @VelaPreviews @Composable private fun LoadingStatePreview() = Sample { LoadingSamples() }
+@VelaPreviews @Composable private fun VideoPreview() = Sample { VideoSamples() }
+@VelaPreviews @Composable private fun VideoShelfPreview() = Sample { VideoShelfSamples() }
+@VelaPreviews @Composable private fun VideoLoadingPreview() = Sample { VideoLoadingSamples() }
 @VelaPreviews @Composable private fun GalleryPreview() = Sample { Gallery() }
 
 @Preview(name = "Desktop", widthDp = 900)
@@ -99,6 +103,7 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Menu") { MenuSamples() }
     Section("Toasts") { ToastSamples() }
     Section("Tooltips") { TooltipSamples() }
+    Section("Videos") { VideoSamples(); VideoShelfSamples(); VideoLoadingSamples() }
     Section("States") { EmptySamples(); ErrorSamples(); LoadingSamples() }
 }
 
@@ -131,6 +136,34 @@ private fun ChipSamples() = Wrap {
     VelaChip("All", all, { all = true }); VelaChip("Unwatched", !all, { all = false }); VelaChip("Newest first", false, {}, opensMenu = true)
     VelaChip("Downloaded", false, {}, icon = AppIcons.downloaded); VelaChip("Live", false, {}, enabled = false)
 }
+
+/** Invented videos. They have no pictures here: previews load nothing. */
+internal val sampleVideos = listOf(
+    com.greenaltambe.vela.extractor.VideoSummary("", "Learning to sail in a week", "UC1", "Salt & Rope", durationSeconds = 1082, viewCount = 37_200, publishedText = "2 hours ago"),
+    com.greenaltambe.vela.extractor.VideoSummary("", "Crossing the red desert on foot, alone, with two litres of water a day", "UC2", "Far Trails", durationSeconds = 2530, viewCount = 297_600, publishedText = "2 days ago"),
+    com.greenaltambe.vela.extractor.VideoSummary("", "The harbour at night", "UC3", "Field Notes", viewCount = 412, isLive = true),
+    com.greenaltambe.vela.extractor.VideoSummary("", "One pot tomato soup", "UC4", "Small Kitchen", durationSeconds = 581, viewCount = 99_200, publishedText = "19 hours ago", isMembersOnly = true),
+).mapIndexed { i, v -> v.copy(id = "sample$i") }
+
+@Composable
+internal fun SampleMenu() = androidx.compose.material3.IconButton({}) { androidx.compose.material3.Icon(AppIcons.more, "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+@Composable
+private fun VideoSamples() = Stack {
+    VelaVideoRow(sampleVideos[0], {}) { SampleMenu() }
+    VelaVideoRow(sampleVideos[1], {}, extras = com.greenaltambe.vela.ui.components.CardExtras(watched = 0.4f, downloaded = true)) { SampleMenu() }
+    VelaVideoRow(sampleVideos[2], {}) { SampleMenu() }
+    VelaVideoCard(sampleVideos[3], {}, Modifier.width(VelaTheme.styles.tooltip.maxWidth)) { SampleMenu() }
+}
+
+@Composable
+private fun VideoShelfSamples() = Stack {
+    VelaVideoShelf("Continue watching", sampleVideos.take(2), {}, onSeeAll = {}, tag = "sample.shelf", extras = { com.greenaltambe.vela.ui.components.CardExtras(watched = 0.4f) }, left = { "11 min left" }, menu = { SampleMenu() })
+    VelaShortsShelf("Shorts", sampleVideos, {}, subtitle = "From the channels you follow", tag = "sample.shorts")
+}
+
+@Composable
+private fun VideoLoadingSamples() = Stack { VelaVideoSkeleton(row = true); VelaShelfSkeleton() }
 
 @Composable
 private fun TextFieldSamples() = Stack {

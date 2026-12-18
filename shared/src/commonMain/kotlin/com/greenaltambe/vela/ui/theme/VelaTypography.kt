@@ -20,7 +20,7 @@ import vela.shared.generated.resources.figtree_semibold
 
 /**
  * The app's type scale: Material's sizes and line heights with clear steps of weight, so a screen says what matters without a [FontWeight] of its own.
- * Page titles are bold (headline and titleLarge), section and item titles semibold (titleMedium, titleSmall), body and details regular, and what you
+ * Page titles are bold (headline and titleLarge), and so is the title over a part of a page (titleMediumEmphasized); other titles are semibold (titleMedium, titleSmall), body and details regular, and what you
  * press medium or semibold (labels). Nothing is smaller than 12 sp.
  */
 val DefaultTypography: Typography = Typography().let { m ->
@@ -32,6 +32,7 @@ val DefaultTypography: Typography = Typography().let { m ->
         titleLarge = m.titleLarge.set(FontWeight.Bold, tight), titleMedium = m.titleMedium.set(FontWeight.SemiBold), titleSmall = m.titleSmall.set(FontWeight.SemiBold),
         bodyLarge = m.bodyLarge.set(FontWeight.Normal), bodyMedium = m.bodyMedium.set(FontWeight.Normal), bodySmall = m.bodySmall.set(FontWeight.Normal),
         labelLarge = m.labelLarge.set(FontWeight.SemiBold), labelMedium = m.labelMedium.set(FontWeight.Medium), labelSmall = m.labelSmall.set(FontWeight.Medium, size = 12.sp),
+        titleMediumEmphasized = m.titleMedium.set(FontWeight.Bold),
     )
 }
 
