@@ -8,12 +8,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
@@ -29,10 +33,15 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -45,12 +54,14 @@ import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.VelaTheme
 
-/** Something to do, in a [VelaMenu], a [VelaActionSheet], or as a button of a [VelaDialog] or [VelaInfoSheet]. [selected] marks the current choice. */
+/** Something to do, in a [VelaMenu], a [VelaActionSheet], or as a button of a [VelaDialog] or [VelaInfoSheet]. [selected] marks the current choice, [tag] names it for tests. */
 @Immutable
 class VelaAction(
     val label: String, val icon: ImageVector? = null, val supporting: String? = null, val destructive: Boolean = false, val enabled: Boolean = true,
-    val selected: Boolean = false, val onClick: () -> Unit,
+    val selected: Boolean = false, val tag: String? = null, val onClick: () -> Unit,
 )
+
+private fun VelaAction.tagged(): Modifier = if (tag == null) Modifier else Modifier.testTag(tag)
 
 /** A short question that has to be answered first. [confirm] closes nothing by itself. For choices from a list use [VelaActionSheet]. */
 @Composable
@@ -77,7 +88,7 @@ internal fun DialogCard(
             }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 if (dismissLabel != null) VelaButton(dismissLabel, onDismiss, kind = ButtonKind.TEXT)
-                VelaButton(confirm.label, confirm.onClick, icon = confirm.icon, enabled = confirm.enabled, destructive = confirm.destructive)
+                VelaButton(confirm.label, confirm.onClick, confirm.tagged(), icon = confirm.icon, enabled = confirm.enabled, destructive = confirm.destructive)
             }
         }
     }
@@ -98,7 +109,7 @@ internal fun ColumnScope.InfoSheetBody(title: String, actions: List<VelaAction>,
     )
     if (actions.isNotEmpty()) Column(Modifier.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = space.md), verticalArrangement = Arrangement.spacedBy(space.sm)) {
         actions.forEachIndexed { i, a ->
-            VelaButton(a.label, a.onClick, Modifier.fillMaxWidth(), if (i == 0) ButtonKind.PRIMARY else ButtonKind.SECONDARY, a.icon, a.enabled, a.destructive)
+            VelaButton(a.label, a.onClick, a.tagged().fillMaxWidth(), if (i == 0) ButtonKind.PRIMARY else ButtonKind.SECONDARY, a.icon, a.enabled, a.destructive)
         }
     }
 }
@@ -112,10 +123,12 @@ fun VelaActionSheet(actions: List<VelaAction>, onDismiss: () -> Unit, modifier: 
 internal fun ColumnScope.ActionSheetBody(actions: List<VelaAction>, onDismiss: () -> Unit, title: String?, header: (@Composable () -> Unit)?) {
     if (title != null) SheetTitle(title)
     header?.invoke()
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = VelaTheme.spacing.sm)) {
-        actions.forEach { a ->
+    // A long list (the hours, the countries) opens with the current choice in view.
+    val state = rememberLazyListState(if (actions.size > LONG_LIST) (actions.indexOfFirst { it.selected } - 2).coerceAtLeast(0) else 0)
+    LazyColumn(Modifier.weight(1f, fill = false), state, contentPadding = PaddingValues(bottom = VelaTheme.spacing.sm)) {
+        items(actions) { a ->
             VelaListItem(
-                a.label, supporting = a.supporting, icon = a.icon, enabled = a.enabled, destructive = a.destructive, onClick = { onDismiss(); a.onClick() },
+                a.label, a.tagged(), supporting = a.supporting, icon = a.icon, enabled = a.enabled, destructive = a.destructive, onClick = { onDismiss(); a.onClick() },
                 trailing = if (a.selected) ({ Icon(AppIcons.check, "Selected", Modifier.size(VelaTheme.styles.row.icon), tint = MaterialTheme.colorScheme.primary) }) else null,
             )
         }
@@ -129,6 +142,24 @@ private fun SheetTitle(title: String) {
     val side = VelaTheme.styles.row.padding
     val end = if (LocalSheetPanel.current) space.xl * 2 else side
     Text(title, Modifier.fillMaxWidth().padding(start = side, end = end, bottom = space.smd).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+}
+
+/** More choices than this are a list to search in. */
+private const val LONG_LIST = 12
+
+/** Picks one of [options] in a sheet, with a search field when there are many. The options' own `selected` marks the current one; [last] follows them. */
+@Composable
+fun VelaChoiceSheet(title: String, options: List<VelaAction>, onDismiss: () -> Unit, modifier: Modifier = Modifier, last: VelaAction? = null, searchTag: String = "choice.search") {
+    var query by remember { mutableStateOf("") }
+    val shown = if (query.isBlank()) options else options.filter { it.label.contains(query, ignoreCase = true) }
+    VelaActionSheet(
+        shown + listOfNotNull(last), onDismiss, modifier, title,
+        header = if (options.size <= LONG_LIST) null else ({
+            VelaTextField(
+                query, { query = it }, "Search", Modifier.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = VelaTheme.spacing.sm), icon = AppIcons.search, fieldTag = searchTag,
+            )
+        }),
+    )
 }
 
 /** A small menu next to what opened it; put both in one `Box`. For a chip's choices or a few actions. Long lists go in a [VelaActionSheet]. */
@@ -146,7 +177,7 @@ internal fun MenuBody(actions: List<VelaAction>, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     actions.forEach { a ->
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = a.enabled, role = Role.Button) { onDismiss(); a.onClick() }
+            a.tagged().fillMaxWidth().clickable(enabled = a.enabled, role = Role.Button) { onDismiss(); a.onClick() }
                 .heightIn(min = VelaTheme.styles.menu.rowHeight).padding(horizontal = space.md, vertical = space.xs).alpha(if (a.enabled) 1f else DISABLED_ALPHA),
             horizontalArrangement = Arrangement.spacedBy(space.smd), verticalAlignment = Alignment.CenterVertically,
         ) {

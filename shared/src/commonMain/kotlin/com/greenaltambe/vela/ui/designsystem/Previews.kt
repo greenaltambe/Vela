@@ -61,6 +61,7 @@ private fun Sample(platform: VelaPlatform = VelaPlatform.ANDROID, content: @Comp
 @VelaPreviews @Composable private fun CardPreview() = Sample { CardSamples() }
 @VelaPreviews @Composable private fun ListItemPreview() = Sample { ListItemSamples() }
 @VelaPreviews @Composable private fun SwitchRowPreview() = Sample { SwitchRowSamples() }
+@VelaPreviews @Composable private fun ChoiceRowsPreview() = Sample { ChoiceRowSamples() }
 @VelaPreviews @Composable private fun DialogPreview() = Sample { DialogSamples() }
 @VelaPreviews @Composable private fun InfoSheetPreview() = Sample { InfoSheetSamples() }
 @VelaPreviews @Composable private fun ActionSheetPreview() = Sample { ActionSheetSamples() }
@@ -91,6 +92,7 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Cards") { CardSamples() }
     Section("List items") { ListItemSamples() }
     Section("Switch rows") { SwitchRowSamples() }
+    Section("Choices and sliders") { ChoiceRowSamples() }
     Section("Dialogs") { DialogSamples() }
     Section("Info sheet") { InfoSheetSamples() }
     Section("Action sheet") { ActionSheetSamples() }
@@ -167,6 +169,15 @@ private fun SwitchRowSamples() = VelaCardGroup {
     VelaSwitchRow("Play in the background", on, { on = it }, supporting = "Keep the sound when you leave the app.")
     VelaSwitchRow("Autoplay", !on, { on = !it })
     VelaSwitchRow("Pure black", false, {}, supporting = "Only in the dark theme.", enabled = false)
+}
+
+@Composable
+private fun ChoiceRowSamples() = VelaCardGroup {
+    var theme by remember { mutableStateOf(0) }
+    var speed by remember { mutableStateOf(1.25f) }
+    VelaSegmentsRow("Theme", listOf("System", "Light", "Dark"), theme, { theme = it }, supporting = "Follow the system, or choose light or dark.")
+    VelaSliderRow("Playback speed", speed, 0.25f..4f, { speed = it }, { "${it}x" }, step = 0.25f, onReset = if (speed != 1f) ({ speed = 1f }) else null)
+    VelaListItem("Region", supporting = "The country YouTube is asked about.", value = "Norway", onClick = {})
 }
 
 @Composable
