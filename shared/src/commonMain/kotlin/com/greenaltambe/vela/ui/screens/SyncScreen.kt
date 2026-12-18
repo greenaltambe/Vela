@@ -17,13 +17,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
+import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.sync.*
 import com.greenaltambe.vela.ui.components.PrimaryButton
 import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
-import com.greenaltambe.vela.ui.settings.SwitchRow
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -155,9 +156,9 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
         StepCard(3, "What to sync", done = kinds.isNotEmpty()) {
             Text("You can change this any time.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val all = SyncKind.entries
-            Column(verticalArrangement = Arrangement.spacedBy(androidx.compose.material3.ListItemDefaults.SegmentedGap)) {
-                all.forEachIndexed { i, k ->
-                    SwitchRow(k.title, k.detail, k in kinds, { on -> kinds = if (on) kinds + k else kinds - k }, com.greenaltambe.vela.ui.settings.segmentedShape(i, all.size), "sync.setup.kind.${k.name}")
+            VelaCardGroup {
+                all.forEach { k ->
+                    VelaSwitchRow(k.title, k in kinds, { on -> kinds = if (on) kinds + k else kinds - k }, Modifier.testTag("sync.setup.kind.${k.name}"), k.detail)
                 }
             }
         }
@@ -188,8 +189,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.syncedContent(service
     item(key = "devices-h") { SectionTitle("Devices") }
     item(key = "devices") { DevicesCard(sync, config, others) }
     item(key = "what-h") { SectionTitle("What is synced") }
-    settingsSection("what", "", SyncKind.entries, { it.name }) { k, shape ->
-        SwitchRow(k.title, k.detail, k in config.kinds, { sync.setKind(k, it) }, shape, "sync.kind.${k.name}")
+    settingsSection("what", "", SyncKind.entries, { it.name }) { k ->
+        VelaSwitchRow(k.title, k in config.kinds, { sync.setKind(k, it) }, Modifier.testTag("sync.kind.${k.name}"), k.detail)
     }
     item(key = "opt-h") { SectionTitle("Options") }
     item(key = "options") { OptionsCard(services, sync, config) }
@@ -240,13 +241,12 @@ private fun DevicesCard(sync: SyncService, config: SyncConfig, others: List<Sync
     val rows = listOf<Pair<String, String>>(("${config.deviceName} (this device)") to "Tap to rename") +
         others.map { it.name to (if (it.id in nearbyIds) "On this Wi-Fi now · " else "") + "Synced ${ago(it.syncedAt)}" } +
         nearby.filter { it.deviceId !in known }.map { it.name to "On this Wi-Fi now · waiting for its data" }
-    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+    VelaCardGroup {
         rows.forEachIndexed { i, (name, sub) ->
-            val shape = com.greenaltambe.vela.ui.settings.segmentedShape(i, rows.size)
-            if (i == 0) InfoActionRow(name, sub, AppIcons.account, shape, true, "sync.thisDevice", { rename = true })
-            else InfoActionRow(name, sub, AppIcons.cast, shape, false, "sync.device.$i", {})
+            if (i == 0) InfoActionRow(name, sub, AppIcons.account, true, "sync.thisDevice", { rename = true })
+            else InfoActionRow(name, sub, AppIcons.cast, false, "sync.device.$i", {})
         }
-        if (rows.size == 1) InfoRow(if (config.mode == SyncMode.LAN) "Set up sync on your other device with the same code, on the same Wi-Fi. It will show up here." else "Set up sync on your other device with the same folder and code. It will show up here.", com.greenaltambe.vela.ui.settings.segmentedShape(rows.size, rows.size + 1))
+        if (rows.size == 1) InfoRow(if (config.mode == SyncMode.LAN) "Set up sync on your other device with the same code, on the same Wi-Fi. It will show up here." else "Set up sync on your other device with the same folder and code. It will show up here.")
     }
     if (rename) TextDialog("Name this device", "Shows on your other devices", config.deviceName, { rename = false }) { sync.setDeviceName(it); rename = false }
 }
@@ -258,19 +258,16 @@ private fun OptionsCard(services: AppServices, sync: SyncService, config: SyncCo
     var confirmOff by remember { mutableStateOf(false) }
     var pickFrequency by remember { mutableStateOf(false) }
     val showWifiOnly = config.mode == SyncMode.WEBDAV && sync.networkKnown
-    val count = if (showWifiOnly) 5 else 4
-    var at = 0
-    @Composable fun shape() = com.greenaltambe.vela.ui.settings.segmentedShape(at++, count)
-    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        InfoActionRow("How often to sync", config.frequency.label, AppIcons.timer, shape(), true, "sync.frequency", { pickFrequency = true })
-        if (showWifiOnly) SwitchRow("Only on Wi-Fi", "Do not sync by itself on mobile data. The Sync now button still works.", config.wifiOnly, { sync.setWifiOnly(it) }, shape(), "sync.wifiOnly")
-        if (config.mode == SyncMode.LAN) InfoActionRow("Connection: same Wi-Fi", "To switch to a shared folder, turn sync off and set it up again.", AppIcons.cast, shape(), false, "sync.connection", {})
-        else if (config.mode == SyncMode.WEBDAV) InfoActionRow("Connection: online storage", (config.webDavUrl ?: "") + " · to change it, turn sync off and set it up again.", AppIcons.cloud, shape(), false, "sync.connection", {})
-        else InfoActionRow("Shared folder", sync.folderLabel() ?: "", AppIcons.folder, shape(), services.syncFolders != null, "sync.folder", {
+    VelaCardGroup {
+        InfoActionRow("How often to sync", config.frequency.label, AppIcons.timer, true, "sync.frequency", { pickFrequency = true })
+        if (showWifiOnly) VelaSwitchRow("Only on Wi-Fi", config.wifiOnly, { sync.setWifiOnly(it) }, Modifier.testTag("sync.wifiOnly"), "Do not sync by itself on mobile data. The Sync now button still works.")
+        if (config.mode == SyncMode.LAN) InfoActionRow("Connection: same Wi-Fi", "To switch to a shared folder, turn sync off and set it up again.", AppIcons.cast, false, "sync.connection", {})
+        else if (config.mode == SyncMode.WEBDAV) InfoActionRow("Connection: online storage", (config.webDavUrl ?: "") + " · to change it, turn sync off and set it up again.", AppIcons.cloud, false, "sync.connection", {})
+        else InfoActionRow("Shared folder", sync.folderLabel() ?: "", AppIcons.folder, services.syncFolders != null, "sync.folder", {
             scope.launch { services.syncFolders?.choose()?.let { sync.setFolder(it); sync.syncNow(manual = true) } }
         })
-        InfoActionRow("Sync code", "Show the code to set up another device", AppIcons.lock, shape(), true, "sync.code", { showCode = true })
-        InfoActionRow("Turn off sync on this device", "Your data stays here and in the folder; this device just stops syncing.", AppIcons.close, shape(), true, "sync.off", { confirmOff = true }, danger = true)
+        InfoActionRow("Sync code", "Show the code to set up another device", AppIcons.lock, true, "sync.code", { showCode = true })
+        InfoActionRow("Turn off sync on this device", "Your data stays here and in the folder; this device just stops syncing.", AppIcons.close, true, "sync.off", { confirmOff = true }, danger = true)
     }
     if (pickFrequency) AlertDialog(
         onDismissRequest = { pickFrequency = false }, title = { Text("How often to sync") },

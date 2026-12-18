@@ -1,8 +1,8 @@
 package com.greenaltambe.vela.core.settings
 
-/** The small-caps headers of the settings home (brief section 4). */
+/** The headers of the settings home. */
 enum class SettingsGroup(val title: String) {
-    MAKE_IT_YOURS("MAKE IT YOURS"), WATCHING("WATCHING"), YOUR_FEED("YOUR FEED"), ACCOUNT_AND_SAFETY("ACCOUNT & SAFETY"), OFFLINE("OFFLINE"), MAINTENANCE("MAINTENANCE"),
+    MAKE_IT_YOURS("Make it yours"), WATCHING("Watching"), YOUR_FEED("Your feed"), ACCOUNT_AND_SAFETY("Account and safety"), OFFLINE("Offline"), MAINTENANCE("Maintenance"),
 }
 
 /** Where a page row goes when it is not a list of settings: another screen of the app. */

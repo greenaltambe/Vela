@@ -86,7 +86,7 @@ class NavCustomizationUiTest {
     @Test fun theCustomizeHubListsTheNavigationPageWithASummary() = runDesktopComposeUiTest(400, 900) {
         val f = buildFixture(withDownloads = false); f.navigator.push(Route.Customize)
         setContent { AppUnderTest(f) }; waitForIdle()
-        onNodeWithTag("customize.row.navigation", useUnmergedTree = true).assertExists()
+        onNodeWithTag("customize.list").performScrollToNode(hasTestTag("customize.row.navigation"))
         onNodeWithText("5 tabs · names shown", useUnmergedTree = true).assertExists()
         onNodeWithTag("customize.row.navigation", useUnmergedTree = true).performClick(); waitForIdle()
         assertEquals(Route.CustomizePage("navigation"), f.navigator.current)
@@ -201,6 +201,7 @@ class NavCustomizationUiTest {
         assertEquals(0, onAllNodesWithTag("setting.look.nav.barOpacity", useUnmergedTree = true).fetchSemanticsNodes().size, "no Glass choice any more")
         f.settings.set(LookSettings.translucentNavBar, true)
         f.navigator.back(); f.navigator.push(Route.Customize); waitForIdle()
+        onNodeWithTag("customize.list").performScrollToNode(hasTestTag("customize.row.navigation"))
         onNodeWithText("5 tabs · names shown · translucent", useUnmergedTree = true).assertExists()
     }
 

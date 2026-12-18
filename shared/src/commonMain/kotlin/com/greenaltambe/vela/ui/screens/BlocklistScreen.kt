@@ -22,8 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -33,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
@@ -46,7 +43,8 @@ import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
-import com.greenaltambe.vela.ui.settings.segmentedItemColors
+import com.greenaltambe.vela.ui.settings.groupedItemColors
+import com.greenaltambe.vela.ui.settings.groupedItemShapes
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -69,8 +67,8 @@ fun BlocklistScreen(services: AppServices, navigator: Navigator, modifier: Modif
 
     SettingsScaffold("Blocked", modifier, onBack = { navigator.back() }, listTag = "blocklist.list") {
         // What blocking does, in the same tonal card the other settings pages open with.
-        settingsSection("about", "", listOf("about"), { it }) { _, shape ->
-            InfoRow("Blocked channels and words are hidden in Home, Search, Explore, Subscriptions, Related, the Shorts player and notifications. A channel's own page, your history, playlists and downloads are not changed.", shape)
+        settingsSection("about", "", listOf("about"), { it }) { _ ->
+            InfoRow("Blocked channels and words are hidden in Home, Search, Explore, Subscriptions, Related, the Shorts player and notifications. A channel's own page, your history, playlists and downloads are not changed.")
         }
         item(key = "add") {
             // The same pill field as Search, with the add button inside it.
@@ -107,9 +105,9 @@ fun BlocklistScreen(services: AppServices, navigator: Navigator, modifier: Modif
                 }
             }
         }
-        if (channels.isNotEmpty()) settingsSection("channels", "Channels", channels, { it.id }) { c, shape ->
+        if (channels.isNotEmpty()) settingsSection("channels", "Channels", channels, { it.id }) { c ->
             SegmentedListItem(
-                onClick = { navigator.push(com.greenaltambe.vela.ui.nav.Route.Channel(c.id, c.name)) }, shapes = ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
+                onClick = { navigator.push(com.greenaltambe.vela.ui.nav.Route.Channel(c.id, c.name)) }, shapes = groupedItemShapes(), colors = groupedItemColors(),
                 leadingContent = { Avatar(c.name, size = 40.dp) },
                 supportingContent = { Text("Tap to open its page", maxLines = 1) },
                 trailingContent = {

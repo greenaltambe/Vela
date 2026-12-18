@@ -3,7 +3,10 @@
 package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.nav.Route
-import com.greenaltambe.vela.ui.settings.segmentedItemColors
+import com.greenaltambe.vela.ui.designsystem.VelaListItem
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.settings.groupedItemColors
+import com.greenaltambe.vela.ui.settings.groupedItemShapes
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
 import androidx.compose.ui.draw.clip
@@ -13,18 +16,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedListItem
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,9 +49,6 @@ import com.greenaltambe.vela.auth.AccountKind
 import com.greenaltambe.vela.auth.AuthState
 import com.greenaltambe.vela.auth.LoginResult
 import com.greenaltambe.vela.ui.components.Avatar
-import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.SectionHeader
-import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.platform.rememberTextFilePicker
 import kotlinx.coroutines.launch
@@ -92,18 +86,18 @@ fun AccountsScreen(services: AppServices, navigator: Navigator, modifier: Modifi
 
     SettingsScaffold("Accounts", modifier, onBack = { navigator.back() }, listTag = "accounts.list") {
         if (active.kind == AccountKind.GOOGLE && services.profiles != null && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountProfilesExperimental)) item(key = "profile") { ProfileSection(services) }
-        settingsSection("accounts", "Accounts", all, { it.id }) { a, shape ->
-            AccountRow(a, selected = a.id == active.id, shape = shape, onSwitch = { accounts.switchTo(a.id) }, onSignOut = { accounts.signOut(a.id) }, onRemove = { removing = a })
+        settingsSection("accounts", "Accounts", all, { it.id }) { a ->
+            AccountRow(a, selected = a.id == active.id, onSwitch = { accounts.switchTo(a.id) }, onSignOut = { accounts.signOut(a.id) }, onRemove = { removing = a })
         }
         if (active.kind == AccountKind.GOOGLE && active.authState != AuthState.OK) item(key = "signedout") {
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
                 Text("Signed out: ${active.displayName}'s session no longer works. Add the account again to sign in.", Modifier.padding(Spacing.md).testTag("accounts.banner"))
             }
         }
-        if (active.isSignedIn && services.sync != null) settingsSection("sync", "Sync", listOf("sync"), { it }) { _, shape ->
+        if (active.isSignedIn && services.sync != null) settingsSection("sync", "Sync", listOf("sync"), { it }) { _ ->
             InfoActionRow(
                 title = if (busy) "Syncing…" else "Sync subscriptions now", description = if (services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountSyncRemovesChannels)) "Adds the channels you follow on Google to this account's subscriptions and removes those you unfollowed." else "Adds the channels you subscribe to on Google to this account's subscriptions. Nothing is removed.",
-                icon = AppIcons.refresh, shape = shape, enabled = !busy, tag = "accounts.sync",
+                icon = AppIcons.refresh, enabled = !busy, tag = "accounts.sync",
                 onClick = {
                     busy = true; message = "Syncing…"
                     scope.launch {
@@ -115,25 +109,25 @@ fun AccountsScreen(services: AppServices, navigator: Navigator, modifier: Modifi
             )
         }
         val add = buildList { if (login != null) { services.webLogin?.let { add("web") }; add("cookies") } }
-        settingsSection("add", "Add a Google account", if (login == null) listOf("unavailable") else listOf("how") + add, { it }) { row, shape ->
+        settingsSection("add", "Add a Google account", if (login == null) listOf("unavailable") else listOf("how") + add, { it }) { row ->
             when (row) {
-                "unavailable" -> InfoRow("Signing in is not available here: this platform has no safe place for account credentials yet.", shape)
+                "unavailable" -> InfoRow("Signing in is not available here: this platform has no safe place for account credentials yet.")
                 "how" -> InfoRow(
                     "Export your YouTube cookies from a PRIVATE (incognito) window where you are signed in, close that window right away, then pick the cookies.txt file. " +
-                        "Browsers rotate the cookies of windows that stay open, which would invalidate the export. A \"cookies.txt\" export extension for your browser does this.", shape,
+                        "Browsers rotate the cookies of windows that stay open, which would invalidate the export. A \"cookies.txt\" export extension for your browser does this.",
                 )
-                "web" -> InfoActionRow("Sign in with Google", "Opens Google's own sign-in page.", AppIcons.account, shape, enabled = true, tag = "accounts.webLogin", onClick = { onboarding = services.webLogin })
-                else -> InfoActionRow(if (busy) "Checking…" else "Import cookies.txt", "Pick the exported cookies file.", AppIcons.folder, shape, enabled = !busy, tag = "accounts.import", onClick = { onboarding = pick })
+                "web" -> InfoActionRow("Sign in with Google", "Opens Google's own sign-in page.", AppIcons.account, enabled = true, tag = "accounts.webLogin", onClick = { onboarding = services.webLogin })
+                else -> InfoActionRow(if (busy) "Checking…" else "Import cookies.txt", "Pick the exported cookies file.", AppIcons.folder, enabled = !busy, tag = "accounts.import", onClick = { onboarding = pick })
             }
         }
         message?.let { m -> item(key = "message") { Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) { Text(m, Modifier.padding(Spacing.md).testTag("accounts.message")) } } }
-        settingsSection("privacy", "Privacy", listOf("text", "signout"), { it }) { row, shape ->
-            if (row == "text") InfoRow("Cookies are kept in ${services.accounts.credentialStoreDescription}, never in Vela's database, logs or backups. Signing out everywhere deletes them from this device; it does not sign you out of Google elsewhere.", shape)
-            else InfoActionRow("Sign out everywhere", "Deletes every account's stored credentials from this device.", AppIcons.lock, shape, enabled = true, tag = "accounts.signOutAll", danger = true, onClick = { wipingAll = true })
+        settingsSection("privacy", "Privacy", listOf("text", "signout"), { it }) { row ->
+            if (row == "text") InfoRow("Cookies are kept in ${services.accounts.credentialStoreDescription}, never in Vela's database, logs or backups. Signing out everywhere deletes them from this device; it does not sign you out of Google elsewhere.")
+            else InfoActionRow("Sign out everywhere", "Deletes every account's stored credentials from this device.", AppIcons.lock, enabled = true, tag = "accounts.signOutAll", danger = true, onClick = { wipingAll = true })
         }
-        settingsSection("safety", "Safety", listOf("text", "activity"), { it }) { row, shape ->
-            if (row == "text") InfoRow("Account requests use credentials in ${services.accounts.credentialStoreDescription}. Pausing the account is automatic.", shape)
-            else InfoActionRow("Account activity", "Every request the account made, and what was decided.", AppIcons.history, shape, enabled = true, tag = "accounts.activity", onClick = { navigator.push(Route.AccountActivity) })
+        settingsSection("safety", "Safety", listOf("text", "activity"), { it }) { row ->
+            if (row == "text") InfoRow("Account requests use credentials in ${services.accounts.credentialStoreDescription}. Pausing the account is automatic.")
+            else InfoActionRow("Account activity", "Every request the account made, and what was decided.", AppIcons.history, enabled = true, tag = "accounts.activity", onClick = { navigator.push(Route.AccountActivity) })
         }
     }
 
@@ -159,14 +153,14 @@ fun AccountsScreen(services: AppServices, navigator: Navigator, modifier: Modifi
 }
 
 @Composable
-private fun AccountRow(a: Account, selected: Boolean, shape: androidx.compose.ui.graphics.Shape, onSwitch: () -> Unit, onSignOut: () -> Unit, onRemove: () -> Unit) {
+private fun AccountRow(a: Account, selected: Boolean, onSwitch: () -> Unit, onSignOut: () -> Unit, onRemove: () -> Unit) {
     val detail = when {
         a.kind == AccountKind.LOCAL -> "On this device only"
         a.authState != AuthState.OK -> "Needs sign-in"
         else -> a.maskedEmail ?: "Google account"
     }
     SegmentedListItem(
-        onClick = onSwitch, selected = selected, shapes = androidx.compose.material3.ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
+        onClick = onSwitch, selected = selected, shapes = groupedItemShapes(), colors = groupedItemColors(),
         leadingContent = { Avatar(a.displayName, url = a.avatarUrl) },
         supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
@@ -188,24 +182,15 @@ private fun AccountRow(a: Account, selected: Boolean, shape: androidx.compose.ui
     ) { Text(a.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
 }
 
-/** A plain explanation inside a segmented stack. */
+/** A plain explanation as a row of a group. */
 @Composable
-internal fun InfoRow(text: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).padding(Spacing.md)) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+internal fun InfoRow(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.fillMaxWidth().padding(horizontal = VelaTheme.styles.row.padding, vertical = VelaTheme.spacing.smd), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-/** A tappable row of a segmented stack: icon, title, one line of description. [danger] colours the title as a destructive action. */
+/** A row of a group that does something or opens something. [danger] colours it as a destructive action. */
 @Composable
-internal fun InfoActionRow(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, shape: androidx.compose.ui.graphics.Shape, enabled: Boolean, tag: String, onClick: () -> Unit, danger: Boolean = false) {
-    SegmentedListItem(
-        onClick = onClick, enabled = enabled, shapes = androidx.compose.material3.ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
-        leadingContent = { Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) },
-        supportingContent = { Text(description, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-    ) { Text(title, color = if (danger) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-}
+internal fun InfoActionRow(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, tag: String, onClick: () -> Unit, danger: Boolean = false) =
+    VelaListItem(title, Modifier.testTag(tag), description, icon, onClick, enabled, danger)
 
 /** Experimental (Settings > Account switch, off by default): which channel of the account is used. Choosing one is checked with a read first and reverted if YouTube does not confirm it. */
 @Composable

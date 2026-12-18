@@ -78,11 +78,11 @@ fun SyncFromAccountCard(services: AppServices, navigator: Navigator, onSynced: (
                     )
                 }
             }
-            if (canSync) com.greenaltambe.vela.ui.settings.SwitchRow(
-                "Also remove unfollowed channels", "Off: nothing is ever removed.", removes,
+            if (canSync) com.greenaltambe.vela.ui.designsystem.VelaCardGroup { com.greenaltambe.vela.ui.designsystem.VelaSwitchRow(
+                "Also remove unfollowed channels", removes,
                 { removes = it; services.settings.set(com.greenaltambe.vela.core.settings.Settings.accountSyncRemovesChannels, it) },
-                MaterialTheme.shapes.large, "subs.syncRemoves",
-            )
+                Modifier.testTag("subs.syncRemoves"), "Off: nothing is ever removed.",
+            ) }
             Button(
                 onClick = {
                     if (!canSync) { navigator.push(Route.Accounts); return@Button }

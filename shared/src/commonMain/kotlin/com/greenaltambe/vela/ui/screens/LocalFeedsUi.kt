@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.feed.LocalFeed
 import com.greenaltambe.vela.feed.LocalFeedSource
@@ -51,7 +52,6 @@ import com.greenaltambe.vela.ui.components.VelaSearchField
 import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.nav.Navigator
-import com.greenaltambe.vela.ui.settings.SwitchRow
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 
@@ -137,8 +137,10 @@ internal fun LocalFeedSheet(services: AppServices, feed: LocalFeed?, onDismiss: 
                 }
                 AgeChoice("Published within", NEWER, draft.newerThanDays, "feed.newer") { draft = draft.copy(newerThanDays = it); problem = null }
                 AgeChoice("Older than", OLDER, draft.olderThanDays, "feed.older") { draft = draft.copy(olderThanDays = it); problem = null }
-                SwitchRow("Live now only", null, draft.liveOnly, { draft = draft.copy(liveOnly = it) }, MaterialTheme.shapes.large, "feed.live")
-                SwitchRow("Hide watched", null, draft.hideWatched, { draft = draft.copy(hideWatched = it) }, MaterialTheme.shapes.large, "feed.hideWatched")
+                com.greenaltambe.vela.ui.designsystem.VelaCardGroup {
+                    VelaSwitchRow("Live now only", draft.liveOnly, { draft = draft.copy(liveOnly = it) }, Modifier.testTag("feed.live"))
+                    VelaSwitchRow("Hide watched", draft.hideWatched, { draft = draft.copy(hideWatched = it) }, Modifier.testTag("feed.hideWatched"))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     OutlinedButton(onClick = { picking = Picking.INCLUDE }, modifier = Modifier.weight(1f).testTag("feed.include")) { Text(if (draft.include.isEmpty()) "Only channels…" else "Only ${draft.include.size}", maxLines = 1) }
                     OutlinedButton(onClick = { picking = Picking.EXCLUDE }, modifier = Modifier.weight(1f).testTag("feed.exclude")) { Text(if (draft.exclude.isEmpty()) "Never channels…" else "Never ${draft.exclude.size}", maxLines = 1) }

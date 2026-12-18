@@ -1,10 +1,11 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
+import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.settings.settingsSection
-import com.greenaltambe.vela.ui.settings.segmentedShape
-import com.greenaltambe.vela.ui.settings.segmentedItemColors
-import com.greenaltambe.vela.ui.settings.SwitchRow
+import com.greenaltambe.vela.ui.settings.groupedItemColors
+import com.greenaltambe.vela.ui.settings.groupedItemShapes
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
 import com.greenaltambe.vela.ui.components.SecondaryButton
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,12 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.downloads.AutoDownloadRule
 import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.nav.Navigator
 import kotlinx.coroutines.launch
 
@@ -41,8 +40,8 @@ fun DownloadRulesScreen(services: AppServices, navigator: Navigator, modifier: M
     var running by remember { mutableStateOf(false) }
 
     SettingsScaffold("Automatic downloads", modifier, onBack = { navigator.back() }, listTag = "rules.list") {
-        settingsSection("about", "", listOf("about"), { it }) { _, shape ->
-            InfoRow("New videos are downloaded in the background (about every 6 hours on Android, 30 minutes on Linux while the app runs), always without your account. Watched automatic downloads are removed after the number of days set in Settings > Downloads; the storage cap there is enforced too.", shape)
+        settingsSection("about", "", listOf("about"), { it }) { _ ->
+            InfoRow("New videos are downloaded in the background (about every 6 hours on Android, 30 minutes on Linux while the app runs), always without your account. Watched automatic downloads are removed after the number of days set in Settings > Downloads; the storage cap there is enforced too.")
         }
         item(key = "actions") {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
@@ -52,9 +51,9 @@ fun DownloadRulesScreen(services: AppServices, navigator: Navigator, modifier: M
         }
         result?.let { r -> item(key = "result") { Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) { Text(r, Modifier.padding(Spacing.md).testTag("rules.result")) } } }
         if (rules.isEmpty()) item(key = "empty") { EmptyState("No rules yet. Add one for Watch later or a channel (or use the switch on a channel page).") }
-        if (rules.isNotEmpty()) settingsSection("rules", "Rules", rules, { it.target }) { r, shape ->
+        if (rules.isNotEmpty()) settingsSection("rules", "Rules", rules, { it.target }) { r ->
             SegmentedListItem(
-                onClick = { editing = r }, shapes = ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
+                onClick = { editing = r }, shapes = groupedItemShapes(), colors = groupedItemColors(),
                 supportingContent = { Text(summary(r), maxLines = 2) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,9 +92,9 @@ fun DownloadRulesScreen(services: AppServices, navigator: Navigator, modifier: M
                 Text(r.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Quality", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) { listOf(360, 480, 720, 1080, null).forEach { h -> com.greenaltambe.vela.ui.components.ExpressiveChip(height == h, h?.let { "${it}p" } ?: "Best", { height = h }) } }
-                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                    SwitchRow("Audio only", "Download just the sound.", audio, { audio = it }, segmentedShape(0, 2), "rules.audio")
-                    SwitchRow("Only on Wi-Fi", "Wait for an unmetered connection.", wifi, { wifi = it }, segmentedShape(1, 2), "rules.wifi")
+                VelaCardGroup {
+                    VelaSwitchRow("Audio only", audio, { audio = it }, Modifier.testTag("rules.audio"), "Download just the sound.")
+                    VelaSwitchRow("Only on Wi-Fi", wifi, { wifi = it }, Modifier.testTag("rules.wifi"), "Wait for an unmetered connection.")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm)) {
                     SecondaryButton("Cancel", { editing = null }, modifier = Modifier.weight(1f))

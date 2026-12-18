@@ -3,28 +3,21 @@
 package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.AppIcons
-import com.greenaltambe.vela.ui.settings.segmentedItemColors
+import com.greenaltambe.vela.ui.settings.groupedItemColors
+import com.greenaltambe.vela.ui.settings.groupedItemShapes
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
-import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -37,11 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import com.greenaltambe.vela.AppServices
-import com.greenaltambe.vela.health.NewPipeVersion
 import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.SectionHeader
-import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.nav.Navigator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,8 +52,8 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
     val ytdlpMessage = services.managedYtDlp?.status?.collectAsState()?.value.orEmpty()
     val summary = health.summary()
     SettingsScaffold("Health", modifier, onBack = { navigator.back() }, listTag = "health.list") {
-        if (statuses.isNotEmpty()) settingsSection("updates", "Updates", statuses, { it.second.name }) { (w, st), shape ->
-            Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (statuses.isNotEmpty()) settingsSection("updates", "Updates", statuses, { it.second.name }) { (w, st) ->
+            Column(Modifier.fillMaxWidth().padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(st.describe(), color = if (st.newerAvailable) MaterialTheme.colorScheme.error else Color.Unspecified, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("health.release.${st.name}"))
                 w.copyLines().forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("health.copy")) }
                 if (st.name == "yt-dlp" && services.managedYtDlp != null) {
@@ -89,11 +79,11 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
                 if (open[key] == true) { t.latest.forEachIndexed { i, _ -> add("check-$i") }; if (t.runs.isNotEmpty()) add("history") }
                 if (open["$key.history"] == true) t.runs.forEachIndexed { i, _ -> add("run-$i") }
             }
-            settingsSection("tier-$key", title, rows, { it }) { row, shape ->
+            settingsSection("tier-$key", title, rows, { it }) { row ->
                 val at = t.latestRunAt?.toString()?.substring(0, 16)?.replace('T', ' ')
                 when {
                     row == "summary" -> SegmentedListItem(
-                        onClick = { open[key] = open[key] != true }, shapes = ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
+                        onClick = { open[key] = open[key] != true }, shapes = groupedItemShapes(), colors = groupedItemColors(),
                         // One sentence from the latest run only: older runs can never contradict it.
                         supportingContent = {
                             Text(
@@ -115,23 +105,23 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
                             Surface(shape = CircleShape, color = container, contentColor = content) { Text(label, Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs), style = MaterialTheme.typography.labelLarge) }
                         },
                     ) { Text(title) }
-                    row.startsWith("check-") -> HealthRow(t.latest[row.removePrefix("check-").toInt()], shape)
+                    row.startsWith("check-") -> HealthRow(t.latest[row.removePrefix("check-").toInt()])
                     row == "history" -> SegmentedListItem(
-                        onClick = { open["$key.history"] = open["$key.history"] != true }, shapes = ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
+                        onClick = { open["$key.history"] = open["$key.history"] != true }, shapes = groupedItemShapes(), colors = groupedItemColors(),
                         trailingContent = { Icon(if (open["$key.history"] == true) AppIcons.chevronUp else AppIcons.chevronDown, null) },
                         modifier = Modifier.testTag("health.history.$key"),
                     ) { Text(if (open["$key.history"] == true) "Hide history" else "History (${t.runs.size} earlier runs)") }
                     else -> {
                         val run = t.runs[row.removePrefix("run-").toInt()]
-                        InfoRow("Run ${run.first().at.toString().substring(0, 16).replace('T', ' ')}: ${run.count { it.ok }} ok, ${run.count { !it.ok }} failed" + run.filter { !it.ok }.joinToString("") { "\n${it.check}${it.detail?.let { d -> " - $d" } ?: ""}" }, shape)
+                        InfoRow("Run ${run.first().at.toString().substring(0, 16).replace('T', ' ')}: ${run.count { it.ok }} ok, ${run.count { !it.ok }} failed" + run.filter { !it.ok }.joinToString("") { "\n${it.check}${it.detail?.let { d -> " - $d" } ?: ""}" })
                     }
                 }
             }
         }
-        settingsSection("developer", "Developer", listOf("diagnostics", "simulate"), { it }) { row, shape ->
+        settingsSection("developer", "Developer", listOf("diagnostics", "simulate"), { it }) { row ->
             val active = services.accounts.active.value
-            if (row == "diagnostics") InfoActionRow("Diagnostics", "The tier log and simulated failures.", AppIcons.info, shape, enabled = true, tag = "health.diagnostics", onClick = { navigator.push(com.greenaltambe.vela.ui.nav.Route.Diagnostics) })
-            else InfoActionRow("Simulate a rate limit", "Tests the account banner and the automatic pause. Only for a signed-in Google account.", AppIcons.timer, shape, enabled = active.kind == com.greenaltambe.vela.auth.AccountKind.GOOGLE, tag = "health.simulateRateLimit",
+            if (row == "diagnostics") InfoActionRow("Diagnostics", "The tier log and simulated failures.", AppIcons.info, enabled = true, tag = "health.diagnostics", onClick = { navigator.push(com.greenaltambe.vela.ui.nav.Route.Diagnostics) })
+            else InfoActionRow("Simulate a rate limit", "Tests the account banner and the automatic pause. Only for a signed-in Google account.", AppIcons.timer, enabled = active.kind == com.greenaltambe.vela.auth.AccountKind.GOOGLE, tag = "health.simulateRateLimit",
                 onClick = { if (active.kind == com.greenaltambe.vela.auth.AccountKind.GOOGLE) services.governors.forAccount(active.id).trip(com.greenaltambe.vela.auth.BlockSignal.HTTP_429) })
         }
     }
@@ -164,9 +154,9 @@ fun HealthStartEffect(services: AppServices) {
 }
 
 @Composable
-private fun HealthRow(r: com.greenaltambe.vela.health.CanaryResult, shape: androidx.compose.ui.graphics.Shape) {
+private fun HealthRow(r: com.greenaltambe.vela.health.CanaryResult) {
     SegmentedListItem(
-        onClick = {}, enabled = false, shapes = ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
+        onClick = {}, enabled = false, shapes = groupedItemShapes(), colors = groupedItemColors(),
         leadingContent = { Icon(if (r.ok) AppIcons.check else AppIcons.close, if (r.ok) "ok" else "failed", tint = if (r.ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error) },
         supportingContent = { Text("${r.millis} ms${r.detail?.let { " · $it" } ?: ""}", maxLines = 3, overflow = TextOverflow.Ellipsis) },
     ) { Text(r.check, maxLines = 2, overflow = TextOverflow.Ellipsis) }

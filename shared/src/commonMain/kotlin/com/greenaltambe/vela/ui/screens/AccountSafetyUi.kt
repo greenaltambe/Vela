@@ -5,17 +5,13 @@ import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,9 +30,7 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.auth.AuthState
 import com.greenaltambe.vela.auth.BreakerState
 import com.greenaltambe.vela.core.settings.Settings
-import com.greenaltambe.vela.core.settings.setRaw
 import com.greenaltambe.vela.ui.components.EmptyState
-import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import kotlinx.coroutines.delay
@@ -132,9 +126,9 @@ fun AccountActivityScreen(services: AppServices, navigator: Navigator, modifier:
             }
         }
         if (rows.isEmpty()) item(key = "none") { EmptyState("The account has not been used yet.") }
-        settingsSection("activity", "", rows, { "${it.at}-${it.kind}-${it.host}" }) { r, shape ->
+        settingsSection("activity", "", rows, { "${it.at}-${it.kind}-${it.host}" }) { r ->
             androidx.compose.material3.SegmentedListItem(
-                onClick = {}, enabled = false, shapes = androidx.compose.material3.ListItemShapes(shape, shape, shape, shape, shape, shape), colors = com.greenaltambe.vela.ui.settings.segmentedItemColors(),
+                onClick = {}, enabled = false, shapes = com.greenaltambe.vela.ui.settings.groupedItemShapes(), colors = com.greenaltambe.vela.ui.settings.groupedItemColors(),
                 supportingContent = { Text("${r.at.toString().substring(0, 19).replace('T', ' ')} · ${r.result} · ${r.decision}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
             ) { Text("${r.kind} · ${r.host}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }

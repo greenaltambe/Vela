@@ -5,8 +5,6 @@ import com.greenaltambe.vela.feed.SubscriptionGroup
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.key
@@ -14,23 +12,16 @@ import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import com.greenaltambe.vela.ui.components.HScrollRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,12 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.shortsEnabled
 import com.greenaltambe.vela.data.SubscribedChannel
@@ -61,10 +49,8 @@ import com.greenaltambe.vela.modules.dearrow.DeArrowStep
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
 import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.ErrorRow
-import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.components.SectionHeader
 import com.greenaltambe.vela.ui.components.VelaSearchField
-import com.greenaltambe.vela.ui.components.formatViews
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.platform.rememberTextFilePicker
@@ -242,9 +228,9 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
         }
         itemsIndexed(shown, key = { _, c -> c.channelId }) { i, c ->
             var menu by remember { mutableStateOf(false) }
-            androidx.compose.material3.SegmentedListItem(
+            com.greenaltambe.vela.ui.designsystem.VelaGroupItem(i, shown.size) { androidx.compose.material3.SegmentedListItem(
                 onClick = { navigator.push(Route.Channel(c.channelId, c.name)) },
-                shapes = androidx.compose.material3.ListItemDefaults.segmentedShapes(i, shown.size), colors = com.greenaltambe.vela.ui.settings.segmentedItemColors(),
+                shapes = com.greenaltambe.vela.ui.settings.groupedItemShapes(), colors = com.greenaltambe.vela.ui.settings.groupedItemColors(),
                 leadingContent = { Avatar(c.name, size = 48.dp, url = c.avatarUrl) },
                 supportingContent = { Text((levels[c.channelId] ?: com.greenaltambe.vela.data.NotifyLevel.PERSONALIZED).shownLabel(real), maxLines = 1) },
                 trailingContent = {
@@ -263,7 +249,7 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
                     }
                 },
                 modifier = Modifier.testTag("subs.channelTile"),
-            ) { Text(c.name.colorEmoji(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) { Text(c.name.colorEmoji(), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }
     }
 }

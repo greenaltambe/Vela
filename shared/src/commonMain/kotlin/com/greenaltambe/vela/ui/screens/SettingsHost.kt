@@ -3,10 +3,6 @@
 package com.greenaltambe.vela.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,24 +10,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -40,9 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +36,11 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.*
 import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.LocalEmbeddedInPane
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
+import com.greenaltambe.vela.ui.designsystem.VelaIconButton
+import com.greenaltambe.vela.ui.designsystem.VelaListItem
+import com.greenaltambe.vela.ui.designsystem.VelaMenu
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
@@ -59,8 +49,6 @@ import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.settings.SettingItem
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
-import com.greenaltambe.vela.ui.settings.segmentedItemColors
-import com.greenaltambe.vela.ui.settings.segmentedShape
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -69,23 +57,10 @@ import com.greenaltambe.vela.ui.theme.Spacing
 @Composable
 internal fun SettingsPage.tileIcon(): ImageVector = when (id) {
     "customize" -> AppIcons.palette; "playback" -> AppIcons.play; "extras" -> AppIcons.timer; "home" -> AppIcons.home; "feed" -> AppIcons.subscriptions
+    "playlists" -> AppIcons.playlist; "notifications" -> AppIcons.notifications
     "shorts" -> AppIcons.shorts; "wellbeing" -> AppIcons.history; "accounts" -> AppIcons.account; "safety" -> AppIcons.shield; "privacy" -> AppIcons.lock; "downloads" -> AppIcons.download
     "auto" -> AppIcons.refresh; "blocklist" -> AppIcons.close; "storage" -> AppIcons.folder; "backup" -> AppIcons.save; "sync" -> AppIcons.cloud; "updates" -> AppIcons.speed; "health" -> AppIcons.info
     else -> AppIcons.settings
-}
-
-/** A page's tile: its icon on a tonal container in one of Material's expressive shapes; the container colour and the shape follow the page's tile slot. */
-@Composable
-internal fun IconTile(page: SettingsPage) {
-    val scheme = MaterialTheme.colorScheme
-    val (container, content) = when (page.tile % 3) {
-        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
-        1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-    }
-    val polygons = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Pentagon, MaterialShapes.Sunny, MaterialShapes.Cookie6Sided, MaterialShapes.Pill)
-    val shape = polygons[page.tile % polygons.size].toShape()
-    Box(Modifier.size(44.dp).clip(shape).background(container), contentAlignment = Alignment.Center) { Icon(page.tileIcon(), null, tint = content) }
 }
 
 /** The screen a link row leads to (Accounts, the download rules, Backup, Health, the Customize hub). */
@@ -192,44 +167,33 @@ internal fun SettingsHome(services: AppServices, navigator: Navigator, selectedI
         }
         if (query.isNotBlank()) {
             if (results.isEmpty()) item(key = "none") { EmptyState("No settings match \"$query\".") }
-            settingsSection("results", "", results, { it.key }) { s, shape ->
+            settingsSection("results", "", results, { it.key }) { s ->
                 val page = SettingsPages.pageOf(s)
-                SegmentedListItem(
+                VelaListItem(
+                    s.title, Modifier.testTag("settings.result.${s.key}"), page?.title,
                     onClick = { page?.let { p -> go(if (p.link == SettingsLink.CUSTOMIZE) Route.CustomizePage(CustomizePages.pageFor(s)) else Route.SettingsPage(p.id, highlight = s.key)) } },
-                    shapes = androidx.compose.material3.ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
-                    supportingContent = { Text(page?.title ?: "", maxLines = 1) },
-                    modifier = Modifier.testTag("settings.result.${s.key}"),
-                ) { Text(s.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                )
             }
             return@SettingsScaffold
         }
-        item(key = "account") {
+        settingsSection("account", "", listOf("account"), { it }) {
             val local = account.kind == com.greenaltambe.vela.auth.AccountKind.LOCAL
-            SegmentedListItem(
-                onClick = { go(Route.Accounts) },
-                shapes = ListItemDefaults.segmentedShapes(0, 1),
-                leadingContent = { com.greenaltambe.vela.ui.components.Avatar(if (local) "Local" else account.displayName, size = 44.dp, url = account.avatarUrl) },
-                trailingContent = { Icon(AppIcons.chevronRight, null) },
-                supportingContent = { Text(if (local) "Sign in to sync subscriptions and playlists" else account.maskedEmail ?: account.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                colors = segmentedItemColors(), selected = selectedId == "accounts",
-                modifier = Modifier.fillMaxWidth().testTag("settings.account"),
-            ) { Text(if (local) "Local (not signed in)" else account.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            VelaListItem(
+                if (local) "Local (not signed in)" else account.displayName, Modifier.testTag("settings.account"),
+                if (local) "Sign in to sync subscriptions and playlists" else account.maskedEmail ?: account.label, onClick = { go(Route.Accounts) }, selected = selectedId == "accounts",
+                leading = { com.greenaltambe.vela.ui.components.Avatar(if (local) "Local" else account.displayName, size = 40.dp, url = account.avatarUrl) },
+                trailing = { Icon(AppIcons.chevronRight, null) },
+            )
         }
         SettingsGroup.entries.forEach { group ->
             val pages = SettingsPages.all.filter { it.group == group }
             if (pages.isEmpty()) return@forEach
-            settingsSection(group.name, group.title, pages, { it.id }) { page, _ ->
-                val index = pages.indexOf(page)
-                SegmentedListItem(
-                    onClick = { go(page.route()) },
-                    selected = page.id == selectedId,
-                    shapes = ListItemDefaults.segmentedShapes(index, pages.size),
-                    leadingContent = { IconTile(page) },
-                    trailingContent = { Icon(AppIcons.chevronRight, null) },
-                    supportingContent = { Text(remember(revision) { SettingsSummaries.of(page, services.settings) }, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("settings.summary.${page.id}")) },
-                    colors = segmentedItemColors(),
-                    modifier = Modifier.testTag("settings.page.${page.id}"),
-                ) { Text(page.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            settingsSection(group.name, group.title, pages, { it.id }) { page ->
+                VelaListItem(
+                    page.title, Modifier.testTag("settings.page.${page.id}"), icon = page.tileIcon(), onClick = { go(page.route()) }, selected = page.id == selectedId,
+                    trailing = { Icon(AppIcons.chevronRight, null) },
+                    below = { Text(remember(revision) { SettingsSummaries.of(page, services.settings) }, Modifier.testTag("settings.summary.${page.id}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                )
             }
         }
     }
@@ -285,19 +249,18 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
         actions = {
             var menu by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("settings.pageMenu")) { Icon(AppIcons.more, "More options") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("Reset this page") }, onClick = { menu = false; resetPage(services.settings, all, toasts) }, modifier = Modifier.testTag("settings.resetPage"))
-                }
+                VelaIconButton(AppIcons.more, "More options", { menu = true }, Modifier.testTag("settings.pageMenu"))
+                VelaMenu(menu, { menu = false }, listOf(VelaAction("Reset this page", AppIcons.refresh, tag = "settings.resetPage") { resetPage(services.settings, all, toasts) }))
             }
         },
     ) {
         if (page.link != SettingsLink.NONE) item(key = "linked") { androidx.compose.foundation.layout.Column {
-            SegmentedListItem(
-                onClick = { navigator.push(page.linkRoute()) }, shapes = ListItemDefaults.segmentedShapes(0, 1),
-                leadingContent = { IconTile(page) }, trailingContent = { Icon(AppIcons.chevronRight, null) }, colors = segmentedItemColors(),
-                modifier = Modifier.testTag("settings.openLinked"),
-            ) { Text(page.linkLabel ?: "Manage ${page.title.replaceFirstChar { it.lowercase() }}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            VelaCardGroup(Modifier.padding(top = Spacing.sm)) {
+                VelaListItem(
+                    page.linkLabel ?: "Manage ${page.title.replaceFirstChar { it.lowercase() }}", Modifier.testTag("settings.openLinked"), icon = page.tileIcon(),
+                    onClick = { navigator.push(page.linkRoute()) }, trailing = { Icon(AppIcons.chevronRight, null) },
+                )
+            }
             // Digital wellbeing: a Delay or Lock that was loosened still applies today (in the same item, so a search jump's row count stays right).
             if (page.id == "wellbeing") {
                 val kept = remember(revision) { services.wellbeing.keptUntilLater() }
@@ -309,15 +272,13 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
             }
         } }
         rowsBySection.forEach { (sec, rows) ->
-            settingsSection("sec-${sec.title.ifBlank { "main" }}", sec.title, rows, { it.key }) { row, shape ->
+            settingsSection("sec-${sec.title.ifBlank { "main" }}", sec.title, rows, { it.key }) { row ->
                 when (row) {
-                    is PageRow.One -> SettingItem(services.settings, row.setting, revision, shape, highlighted = row.setting.key == highlight)
-                    is PageRow.Group -> SegmentedListItem(
-                        onClick = { segmentsOpen = !segmentsOpen }, shapes = androidx.compose.material3.ListItemShapes(shape, shape, shape, shape, shape, shape), colors = segmentedItemColors(),
-                        supportingContent = { Text("Skip, mute or ask for each kind of segment", maxLines = 2) },
-                        trailingContent = { Icon(if (segmentsOpen) AppIcons.chevronUp else AppIcons.chevronDown, null) },
-                        modifier = Modifier.testTag("settings.group.segments"),
-                    ) { Text("Segments by category") }
+                    is PageRow.One -> SettingItem(services.settings, row.setting, revision, highlighted = row.setting.key == highlight)
+                    is PageRow.Group -> VelaListItem(
+                        "Segments by category", Modifier.testTag("settings.group.segments"), "Skip, mute or ask for each kind of segment", onClick = { segmentsOpen = !segmentsOpen },
+                        trailing = { Icon(if (segmentsOpen) AppIcons.chevronUp else AppIcons.chevronDown, null) },
+                    )
                 }
             }
         }
@@ -329,10 +290,4 @@ internal fun resetPage(resolver: SettingsResolver, settings: List<Setting<*>>, t
     val before = settings.associateWith { if (resolver.isOverridden(it)) resolver.rawValue(it) else null }
     resolver.batch { settings.forEach { resolver.resetToDefault(it) } }
     toasts.show("Page reset to defaults") { resolver.batch { before.forEach { (s, raw) -> if (raw == null) resolver.resetToDefault(s) else resolver.setRaw(s, raw) } } }
-}
-
-/** A "Reset this page" text button (Customize, until its pages move to the same menu). */
-@Composable
-internal fun ResetPageButton(resolver: SettingsResolver, settings: List<Setting<*>>, toasts: UndoToasts, tag: String) {
-    androidx.compose.material3.TextButton(onClick = { resetPage(resolver, settings, toasts) }, modifier = Modifier.testTag(tag)) { Text("Reset this page", maxLines = 1) }
 }

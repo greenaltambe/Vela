@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,7 +46,6 @@ import com.greenaltambe.vela.ui.components.formatAge
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
-import com.greenaltambe.vela.ui.settings.segmentedItemColors
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 
@@ -75,7 +73,7 @@ fun NotificationsScreen(services: AppServices, navigator: Navigator, modifier: M
     val avatars = remember(revision, services.activeId) { services.subscriptions.all().associate { it.channelId to it.avatarUrl } }
 
     SettingsScaffold(
-        "Notifications", modifier, onBack = { navigator.back() }, listTag = "notifications.list",
+        "Notifications", modifier, onBack = { navigator.back() }, listTag = "notifications.list", gap = androidx.compose.material3.ListItemDefaults.SegmentedGap,
         actions = {
             IconButton(onClick = { services.notifications.markAllRead(services.clock.now()) }, enabled = items.any { !it.read }, modifier = Modifier.testTag("notifications.markAll")) { Icon(AppIcons.check, "Mark all as read") }
             IconButton(onClick = { navigator.push(Route.SettingsPage("notifications")) }, modifier = Modifier.testTag("notifications.settings")) { Icon(AppIcons.settings, "Notification settings") }
