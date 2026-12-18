@@ -72,3 +72,6 @@ packaging/flatpak/stage/
 packaging/flatpak/.flatpak-builder/
 packaging/flatpak/build-dir/
 packaging/flatpak/repo/
+
+# ---- UI revamp reference screenshots (local only) ------------------------------------------------
+/docs/before/
