@@ -69,6 +69,14 @@ Sources are tried in this order until one plays (the order is a setting; the acc
 - **Feeds are pipelines** of steps (hide Shorts, hide watched, DeArrow titles). A new rule is a new step.
 - **Modules for add-ons.** SponsorBlock, Return YouTube Dislike and DeArrow sit behind a common interface and can each be switched off.
 - **Everything visual comes from the theme.** Colours, fonts, corner radius, spacing and icons come from the active theme, never written into a screen. A test (`ThemeSourceScanTest`) fails if a screen contains a raw colour, a fixed corner radius or a font size.
+- **One design system**, described by `docs/DESIGN_BRIEF.md` (the look is called Open water). It has four layers, and each reads only the one before it:
+  1. settings (`LookSettings.kt`);
+  2. `ui/theme`: `Appearance`, the palettes, `VelaTypography`, `VelaShapes`, `Spacing`, `VelaSurfaces`, and `VelaStyles`, which gives each shared component its height, padding and shape from the settings and the platform;
+  3. `ui/designsystem`: the shared components (`VelaButton`, `VelaListItem`, `VelaDialog` and so on). They take no colour, size or shape as a parameter;
+  4. screens, which only say what they need: `VelaButton("Save", onSave)`.
+
+  To change how buttons look everywhere, change `ButtonStyle` in `VelaStyles.of`. For a new choice in Customize, add one setting and read it there. Screens still use some older components and move over one at a time.
+- **Platform and window are two questions.** `LocalVelaPlatform` says touch or mouse (menus at the pointer, denser controls); `LocalWindowSize` says how much room there is. A tablet is wide and still touch.
 - **Named components** with stable IDs, so screens can be customised by tapping and reordered later.
 - **Effects behind one wrapper** (blur, gradients) that can be turned down on weak devices.
 - **Per-account storage** for subscriptions, history and downloads from the start.
@@ -115,7 +123,7 @@ Report vulnerabilities privately (see `SECURITY.md`). What counts: credential le
 | Licence notices | `./gradlew generateThirdPartyNotices` (rewrite) or `checkThirdPartyNotices` (verify) |
 | Live tests (real network and tools, never in CI) | `./gradlew :extractor-newpipe:liveTest :extractor-ytdlp:liveTest` and the other modules' `liveTest` |
 
-Run `./gradlew generateThirdPartyNotices` after changing dependencies; CI checks that `THIRD_PARTY_NOTICES.md` matches. Screenshot tests write to `desktopApp/build/screens`. Big builds can use a lot of memory: run them in a limited scope.
+Run `./gradlew generateThirdPartyNotices` after changing dependencies; CI checks that `THIRD_PARTY_NOTICES.md` matches. Screenshot tests write to `desktopApp/build/screens`. `./gradlew :desktopApp:test --tests '*DesignSystemUiTest'` draws every shared component there, in light, dark, pure black and large text, for phone and desktop; Android Studio shows the same in `ui/designsystem/Previews.kt`. Big builds can use a lot of memory: run them in a limited scope.
 
 ### 3.3 Versions
 

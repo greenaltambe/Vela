@@ -54,9 +54,10 @@ Almost everything, including all screens, lives in `shared/src/commonMain` (pack
 
 ## UI rules
 
+- New or changed UI uses the shared components in `ui/designsystem`, which read their sizes and shapes from `VelaStyles`; if one is missing, add it there with a preview.
 - Styling comes from the theme in `ui/theme`: Material colour roles, shapes and typography, `ExtraColors`, `Spacing`, and icons through `IconSlot`. `ThemeSourceScanTest` fails on raw colours, fixed corner radii or font sizes in `ui/` outside `theme`, `look` and `debug`.
 - `Appearance` holds the whole look as one value and `AppTheme` applies it. Components read the theme, never `Appearance` directly.
-- Branch layouts on `LocalWindowSize` (`COMPACT`, `MEDIUM`, `EXPANDED`), not on ad-hoc dp checks.
+- Branch layouts on `LocalWindowSize` (`COMPACT`, `MEDIUM`, `EXPANDED`), not on ad-hoc dp checks. Ask `LocalVelaPlatform` only for touch against mouse.
 - The strings in `ComponentIds` are stable identifiers: never change one that has shipped.
 - New icons go in `IconSlot` and `MaterialShapes`; `tools/icons.py` converts SVG paths and regenerates the other icon themes.
 - UI tests for the shared screens are in `desktopApp/src/test/.../ui`. `UiHarness.kt` has `buildFixture`, `AppUnderTest` and fake data; tests find nodes by `testTag`, so keep tags when restyling. Screenshots are written to `desktopApp/build/screens`.
