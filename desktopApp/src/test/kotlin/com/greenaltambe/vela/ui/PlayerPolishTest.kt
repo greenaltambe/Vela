@@ -282,7 +282,7 @@ class PlayerPolishTest {
         f.navigator.push(Route.Video(FakeData.videos[0]))
         setContent { CompositionLocalProvider(LocalWindowControls provides FullscreenWindow()) { AppUnderTest(f) } }
         waitForIdle(); mainClock.advanceTimeBy(800); waitForIdle()
-        val utility: Map<String, Pair<Float, Float>> = listOf("player.back", "player.captions", "player.mute", "player.quality", "player.speed", "player.sleep-timer", "player.fullscreen").associateWith { sizeOf(it) }
+        val utility: Map<String, Pair<Float, Float>> = listOf("player.back", "player.captions", "player.mute", "player.quality", "player.speed", "player.autoplay", "player.settings", "player.fullscreen").associateWith { sizeOf(it) }
         utility.forEach { (tag, s) -> assertEquals(PlayerButtonSizes.utility.value to PlayerButtonSizes.utility.value, s, "$tag is $s; all: $utility") }
         assertEquals(sizeOf("player.previous"), sizeOf("player.next"))
         assertEquals(PlayerButtonSizes.transportFullscreen.value to PlayerButtonSizes.transportFullscreen.value, sizeOf("player.previous"))

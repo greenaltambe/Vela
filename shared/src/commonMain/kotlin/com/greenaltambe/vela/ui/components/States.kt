@@ -47,7 +47,7 @@ fun SkeletonCard(vertical: Boolean, modifier: Modifier = Modifier, fullBleed: Bo
     } else {
         // Same geometry as the horizontal VideoCard: the card's inner padding, a 0.36 thumbnail capped at 168 dp, the same gap.
         Row(modifier.fillMaxWidth().testTag("skeleton").padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Box(Modifier.fillMaxWidth(0.36f).widthIn(max = 168.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).shimmer())
+            Box(Modifier.fillMaxWidth(0.36f).widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.listPictureMax).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).shimmer())
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Box(Modifier.fillMaxWidth().height(14.dp).clip(MaterialTheme.shapes.small).shimmer())
                 Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(MaterialTheme.shapes.small).shimmer())

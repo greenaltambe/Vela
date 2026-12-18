@@ -146,7 +146,7 @@ fun VideoCollection(
 
     if (useGrid) {
         LazyVerticalGrid(
-            GridCells.Adaptive(minSize = 280.dp), modifier.fillMaxSize().testTag(testTag), state = gridState, contentPadding = padding,
+            GridCells.Adaptive(minSize = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.gridMin), modifier.fillMaxSize().testTag(testTag), state = gridState, contentPadding = padding,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             header?.let { h -> item(key = "list-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { h() } }

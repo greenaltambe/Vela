@@ -49,7 +49,7 @@ fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = M
 
     // The same grid as Home's feed (cards of at least 280 dp, one column on a phone): a list row's picture grew far too large in a wide window.
     LazyVerticalGrid(
-        GridCells.Adaptive(minSize = 280.dp), modifier.fillMaxSize().testTag("home.calm"),
+        GridCells.Adaptive(minSize = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.gridMin), modifier.fillMaxSize().testTag("home.calm"),
         contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {

@@ -492,6 +492,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             if (chrome && desktopBar && !underDesktopBar) desktopTop(false)
             Row(Modifier.weight(1f).fillMaxWidth().then(if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier)) {
                 if (chrome && rail && desktopBar) com.greenaltambe.vela.ui.nav.DesktopSideBar(navEntries(nav.tabs), nav.selected(uiRoute), nav.railCollapsed, onSelect = navigator::openTab, showLabels = nav.showLabels, modifier = Modifier.padding(top = if (underDesktopBar) com.greenaltambe.vela.ui.components.DesktopTopBarHeight else 0.dp))
+                // A phone turned sideways is short: Material's wide rail (with its fold button and tall spacing) cuts the last tabs off. A slim strip, scrollable, keeps every tab in reach.
+                else if (chrome && rail && this@BoxWithConstraints.maxHeight < 500.dp) com.greenaltambe.vela.ui.nav.DesktopSideBar(navEntries(nav.tabs), nav.selected(uiRoute), collapsed = true, onSelect = navigator::openTab, showLabels = nav.showLabels, phone = true)
                 else if (chrome && rail) com.greenaltambe.vela.ui.nav.AppNavigationRail(
                     navEntries(nav.tabs), nav.selected(uiRoute), nav.railCollapsed,
                     onToggleCollapsed = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) },

@@ -163,9 +163,13 @@ fun VideoCard(
     val thumbShape = if (style == VideoCardStyle.VERTICAL && fullBleed) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.small
     val cardShape = if (style == VideoCardStyle.VERTICAL && fullBleed) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.medium
 
+    // On desktop a hover shows the whole title (the card cuts it at two lines). The tooltip box takes the caller's modifier, so the card inside does not repeat it.
+    val desktop = com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current
+    val inner = if (desktop) Modifier else modifier
+    val card: @Composable () -> Unit = {
     if (style == VideoCardStyle.VERTICAL) {
         val gutter = Spacing.gutter
-        Column(modifier.then(if (fullBleed) Modifier.bleed(gutter) else Modifier).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(cardShape).then(press), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Column(inner.then(if (fullBleed) Modifier.bleed(gutter) else Modifier).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(cardShape).then(press), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Thumbnail(video, thumbnail, extras, Modifier.fillMaxWidth().clip(thumbShape))
             Row(Modifier.fillMaxWidth().padding(horizontal = if (fullBleed) gutter else Spacing.sm).padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
                 if (showChannelAvatar) Avatar(video.channelName, onChannelClick, size = 40.dp, url = video.channelAvatarUrl)
@@ -181,9 +185,9 @@ fun VideoCard(
     } else {
         val rowShape = containerShape ?: cardShape
         val tonal = if (containerShape != null) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier
-        Row(modifier.fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(rowShape).then(tonal).then(press).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
+        Row(inner.fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(rowShape).then(tonal).then(press).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
             // The title starts at the thumbnail's top edge (as on YouTube), not centred beside it.
-            Thumbnail(video, thumbnail, extras, Modifier.fillMaxWidth(0.36f).widthIn(max = 168.dp).clip(thumbShape))
+            Thumbnail(video, thumbnail, extras, Modifier.fillMaxWidth(0.36f).widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.listPictureMax).clip(thumbShape))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title.colorEmoji(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("card.title"))
                 if (showChannelName && video.channelName.isNotBlank()) Text(
@@ -197,6 +201,13 @@ fun VideoCard(
             trailing?.invoke()
         }
     }
+    }
+    if (desktop) TooltipBox(
+        positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(androidx.compose.material3.TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip(Modifier.widthIn(max = 420.dp)) { Text(title.colorEmoji()) } },
+        state = androidx.compose.material3.rememberTooltipState(),
+        modifier = modifier,
+    ) { card() } else card()
 }
 
 /** Lets this item be [extra] wider than its parent on each side (it is centred over the parent): used to run a card through a list's side gutters. */

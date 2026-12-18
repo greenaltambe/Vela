@@ -16,6 +16,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailValue
@@ -108,10 +112,16 @@ fun MiniPlayerSlotSpacer(slot: MiniSlot, modifier: Modifier = Modifier, floating
  * name under each icon. The menu button that folds it is in the top bar. Evenly spaced, starting right under the top bar.
  */
 @Composable
-fun DesktopSideBar(entries: List<NavEntry>, selected: NavTab?, collapsed: Boolean, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier, showLabels: Boolean = true, animateIcons: Boolean = true) {
+fun DesktopSideBar(
+    entries: List<NavEntry>, selected: NavTab?, collapsed: Boolean, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier, showLabels: Boolean = true, animateIcons: Boolean = true,
+    /** A phone turned sideways: the strip keeps clear of the system bars and scrolls when the screen is too short for every tab (no fold button; always icons over names). */
+    phone: Boolean = false,
+) {
     val cs = androidx.compose.material3.MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Column(
-        modifier.testTag(ComponentIds.SIDE_RAIL).fillMaxHeight().width(if (collapsed) 76.dp else 232.dp).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        modifier.testTag(ComponentIds.SIDE_RAIL).fillMaxHeight()
+            .then(if (phone) Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.Companion.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical)).verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
+            .width(if (collapsed) 76.dp else 232.dp).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
     ) {
         entries.forEach { e ->

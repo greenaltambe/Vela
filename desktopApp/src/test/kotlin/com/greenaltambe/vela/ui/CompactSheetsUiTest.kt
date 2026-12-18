@@ -36,3 +36,22 @@ class CompactSheetsUiTest {
         assertTrue(height("player.menu.sheet") < 800 * 0.6f, "save sheet ${height("player.menu.sheet")}")
     }
 }
+
+/** The full title is readable: in the video menu (not cut) and, on desktop, in a hover tooltip (report 256). */
+class FullTitleUiTest {
+    @Test fun hoveringACardOnDesktopShowsTheWholeTitle() = runDesktopComposeUiTest(1280, 800) {
+        val x = object : com.greenaltambe.vela.extractor.Extractor by FakeExtractor() {
+            override suspend fun search(query: String, continuation: String?) = com.greenaltambe.vela.extractor.ExtractorResult.Success(com.greenaltambe.vela.extractor.Page(listOf(FakeData.videos[6]), null))
+        }
+        val f = buildFixture(withDownloads = false, extractorOverride = x)
+        f.navigator.push(Route.Search("anything"))
+        setContent { androidx.compose.runtime.CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVolumeSlider provides true) { AppUnderTest(f) } }
+        waitForIdle(); mainClock.advanceTimeBy(1_500); waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card.title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val card = onAllNodesWithTag("card.title", useUnmergedTree = true).onFirst()
+        val title = card.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+        card.performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(1500); waitForIdle()
+        assertTrue(onAllNodesWithText(title, useUnmergedTree = true).fetchSemanticsNodes().size >= 2, "the title is on the card and in the tooltip")
+    }
+}

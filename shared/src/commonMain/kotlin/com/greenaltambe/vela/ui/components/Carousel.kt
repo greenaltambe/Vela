@@ -68,7 +68,7 @@ fun <T> Carousel(
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = Spacing.xs))
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val width = fixedCardWidth ?: when (size) { WindowSizeClass.COMPACT -> maxWidth * 0.82f; WindowSizeClass.MEDIUM -> 320.dp; WindowSizeClass.EXPANDED -> 340.dp }
+            val width = fixedCardWidth ?: when (size) { WindowSizeClass.COMPACT -> maxWidth * 0.82f; WindowSizeClass.MEDIUM -> com.greenaltambe.vela.ui.layout.LocalCardSizing.current.carouselWidth(false); WindowSizeClass.EXPANDED -> com.greenaltambe.vela.ui.layout.LocalCardSizing.current.carouselWidth(true) }
             HScrollRow(Modifier.bleed(gutter).testTag("$tag.row"), Arrangement.spacedBy(Spacing.md), PaddingValues(horizontal = gutter), snap = fixedCardWidth == null) {
                 items(items, key = key) { item -> content(item, width) }
             }
@@ -138,7 +138,7 @@ fun CarouselSkeleton(modifier: Modifier = Modifier, portrait: Boolean = false) {
             Box(Modifier.width(160.dp).height(18.dp).clip(MaterialTheme.shapes.small).shimmer())
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val width = if (portrait) 150.dp else when (size) { WindowSizeClass.COMPACT -> maxWidth * 0.82f; WindowSizeClass.MEDIUM -> 320.dp; WindowSizeClass.EXPANDED -> 340.dp }
+            val width = if (portrait) com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shortCard else when (size) { WindowSizeClass.COMPACT -> maxWidth * 0.82f; WindowSizeClass.MEDIUM -> com.greenaltambe.vela.ui.layout.LocalCardSizing.current.carouselWidth(false); WindowSizeClass.EXPANDED -> com.greenaltambe.vela.ui.layout.LocalCardSizing.current.carouselWidth(true) }
             Row(Modifier.bleed(gutter).padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 repeat(if (portrait) 3 else 2) {
                     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

@@ -359,6 +359,10 @@ fun VideoScreen(
     val minimised by remember { derivedStateOf { progressNow() < 0.05f } }
     LaunchedEffect(window?.isFullscreen, minimised) { if (window?.isFullscreen == true && minimised && !inPip) window.toggleFullscreen() }
     val leaveFullscreen: () -> Unit = { window?.toggleFullscreen() }
+    // A phone held sideways opens a video straight in fullscreen (turning the phone while one plays already did; opening one while it is sideways did not). It happens
+    // once per video and expanding: leaving fullscreen with the close button keeps the phone sideways without bringing it back.
+    val phoneSideways = window != null && !com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current && containerSize.width > containerSize.height
+    LaunchedEffect(video.id, fullyExpanded, phoneSideways) { if (fullyExpanded && phoneSideways && !inPip && window?.isFullscreen == false) window.toggleFullscreen() }
     // The minimise button: the video goes to the mini player. From fullscreen the screen is not turned (landscape stays landscape, portrait stays portrait).
     val minimiseVideo: () -> Unit = {
         if (window?.isFullscreen == true) window.exitFullscreenKeepOrientation()
@@ -420,6 +424,25 @@ fun VideoScreen(
         }
     }
 
+    PlatformBackHandler(enabled = chaptersOpen) { chaptersOpen = false }
+    val chaptersPanel: @Composable (Modifier) -> Unit = { m ->
+        androidx.compose.animation.AnimatedVisibility(chaptersOpen, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+            com.greenaltambe.vela.ui.player.ChaptersPanel(
+                chapters = chapters,
+                positionMs = position,
+                videoThumbnailUrl = video.thumbnailUrl ?: info?.thumbnailUrl,
+                durationMs = (playerRaw?.value?.durationMs ?: 0L).takeIf { it > 0 } ?: ((info?.durationSeconds ?: 0L) * 1000),
+                livePositionMs = { playerRaw?.value?.positionMs ?: position },
+                playing = player?.status == com.greenaltambe.vela.player.PlaybackStatus.PLAYING,
+                onSeek = { secondsMs -> host?.session?.seekTo(secondsMs) },
+                onDismiss = { chaptersOpen = false },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    val settingsRevision by services.settings.revision.collectAsState()
+    val autoplay = remember(settingsRevision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.autoplayNext) }
     if (host != null && (fullscreenNow || inPip)) {
         // Swipe down on the picture brings the video back to portrait: it follows the finger, then either leaves or springs back.
         var fsDrag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -429,7 +452,7 @@ fun VideoScreen(
         var swipeRoot by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         val bandPx = with(density) { com.greenaltambe.vela.ui.components.PlayerGestureLock.BAND_DP.dp.toPx() }
         // Title or comments button: the description or the comments open in a panel on the right and the picture shrinks beside it (as in YouTube).
-        val sidePanel = descriptionOpen || commentsOpen
+        val sidePanel = descriptionOpen || commentsOpen || chaptersOpen
         val sideWidth = (LocalWindowWidthDp.current * 0.38f).coerceIn(320f, 400f).dp
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(com.greenaltambe.vela.ui.theme.ExtraColors.mediaBackground)) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -437,6 +460,10 @@ fun VideoScreen(
             host, video, chapters, markers, storyboard = info?.storyboard,
             onTitleClick = if (inPip) null else ({ descriptionOpen = !descriptionOpen; commentsOpen = false; chaptersOpen = false }),
             onOpenComments = if (inPip || hideComments) null else ({ commentsOpen = !commentsOpen; descriptionOpen = false; chaptersOpen = false }),
+            // Chapters open beside the picture, like the description and the comments.
+            onOpenChapters = if (inPip || chapters.isEmpty()) null else ({ chaptersOpen = !chaptersOpen; commentsOpen = false; descriptionOpen = false }),
+            autoplay = autoplay, onAutoplayChange = { services.settings.set(com.greenaltambe.vela.core.settings.Settings.autoplayNext, it) },
+            repeat = navigator.repeatOne, onRepeatChange = { navigator.repeatOne = it },
             seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
             captionStyle = captionStyle, onCaptionStyleChange = { captionStyle = it; it.write(services.settings) },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
@@ -460,8 +487,8 @@ fun VideoScreen(
         // drives the same value, and on release it finishes closing or springs back. Its width is read at layout time, so no frame recomposes the player.
         val motion = com.greenaltambe.vela.ui.theme.LocalMotion.current
         val panelProgress = remember { androidx.compose.animation.core.Animatable(0f) }
-        val lastWasComments = remember { mutableStateOf(false) }
-        if (sidePanel) lastWasComments.value = commentsOpen
+        val lastPanel = remember { mutableStateOf(0) }
+        if (sidePanel) lastPanel.value = if (commentsOpen) 1 else if (chaptersOpen) 2 else 0
         LaunchedEffect(sidePanel) {
             panelProgress.animateTo(if (sidePanel) 1f else 0f, com.greenaltambe.vela.ui.look.VelaMotion.tween(motion, com.greenaltambe.vela.ui.look.VelaMotion.Level.STANDARD))
         }
@@ -480,7 +507,7 @@ fun VideoScreen(
                     detectHorizontalDragGestures(
                         onDragStart = { panelDrag = 0f },
                         onDragEnd = {
-                            if (kotlin.math.abs(panelDrag) > panelDismissAt) { commentsOpen = false; descriptionOpen = false }
+                            if (kotlin.math.abs(panelDrag) > panelDismissAt) { commentsOpen = false; descriptionOpen = false; chaptersOpen = false }
                             else scope.launch { panelProgress.animateTo(1f, com.greenaltambe.vela.ui.look.VelaMotion.tween(motion, com.greenaltambe.vela.ui.look.VelaMotion.Level.QUICK)) }
                         },
                         onDragCancel = { scope.launch { panelProgress.animateTo(1f) } },
@@ -496,10 +523,31 @@ fun VideoScreen(
                     Modifier.width(sideWidth).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Bottom + androidx.compose.foundation.layout.WindowInsetsSides.End))
                         .testTag("video.sidePanel"),
-                ) { if (lastWasComments.value) commentsPanel(Modifier.fillMaxSize()) else descriptionPanel(Modifier.fillMaxSize()) }
+                ) {
+                    when (lastPanel.value) {
+                        1 -> commentsPanel(Modifier.fillMaxSize())
+                        2 -> chaptersPanel(Modifier.fillMaxSize())
+                        // The page's actions are not on screen in fullscreen: Save and Share sit above the description.
+                        else -> Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                ActionChip(AppIcons.save, "Save", { saveMenu = true }, Modifier.testTag("video.fs.save"))
+                                ActionChip(AppIcons.share, "Share", { shareOpen = true }, Modifier.testTag("video.fs.share"))
+                            }
+                            descriptionPanel(Modifier.weight(1f).fillMaxWidth())
+                        }
+                    }
+                }
             }
         }
         }
+        if (saveMenu) SaveSheet(
+            services, video, onMessage = { note, error -> actionNote = note; actionError = error },
+            onChanged = { saveRevision++ }, onDismiss = { saveMenu = false },
+        )
+        if (shareOpen) ShareSheet(
+            videoId = video.id, title = shownTitle, positionMs = host.controllerState.value.positionMs,
+            onDone = { message -> actionError = null; if (message != null) actionNote = message; shareOpen = false }, onDismiss = { shareOpen = false },
+        )
         return
     }
 
@@ -518,8 +566,6 @@ fun VideoScreen(
     val resolveStart = androidx.compose.runtime.remember(video.id) { kotlin.time.Clock.System.now() }
     val resolvingNote = resolveNote(attemptLog, video.id, resolveStart, services.accounts.active.value.isSignedIn && !services.isPrivate, services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountFallbackMode) != com.greenaltambe.vela.core.settings.AccountFallbackMode.NEVER)
 
-    val settingsRevision by services.settings.revision.collectAsState()
-    val autoplay = remember(settingsRevision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.autoplayNext) }
     val incognitoActions = com.greenaltambe.vela.ui.LocalIncognitoActions.current
     val playerBox: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().testTag("video.player")) {
@@ -762,23 +808,6 @@ fun VideoScreen(
                 // On a phone-sized MEDIUM window the column beside the player is narrow: a thumbnail across its width reads better than a tiny one.
                 VideoCard(v, onClick = { navigator.replaceWithVideo(v) }, extras = relatedExtras(v), style = if (size == WindowSizeClass.MEDIUM || size == WindowSizeClass.COMPACT) VideoCardStyle.VERTICAL else VideoCardStyle.HORIZONTAL, onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }, trailing = { VideoMenu(services, v) })
             }
-        }
-    }
-
-    PlatformBackHandler(enabled = chaptersOpen) { chaptersOpen = false }
-    val chaptersPanel: @Composable (Modifier) -> Unit = { m ->
-        androidx.compose.animation.AnimatedVisibility(chaptersOpen, m, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
-            com.greenaltambe.vela.ui.player.ChaptersPanel(
-                chapters = chapters,
-                positionMs = position,
-                videoThumbnailUrl = video.thumbnailUrl ?: info?.thumbnailUrl,
-                durationMs = (playerRaw?.value?.durationMs ?: 0L).takeIf { it > 0 } ?: ((info?.durationSeconds ?: 0L) * 1000),
-                livePositionMs = { playerRaw?.value?.positionMs ?: position },
-                playing = player?.status == com.greenaltambe.vela.player.PlaybackStatus.PLAYING,
-                onSeek = { secondsMs -> host?.session?.seekTo(secondsMs) },
-                onDismiss = { chaptersOpen = false },
-                modifier = Modifier.fillMaxSize(),
-            )
         }
     }
 

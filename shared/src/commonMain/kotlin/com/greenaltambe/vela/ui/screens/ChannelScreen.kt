@@ -328,7 +328,7 @@ fun ChannelScreen(
         Box(Modifier.fillMaxSize().testTag("channel.pager"), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.widthIn(max = 1280.dp).fillMaxSize().testTag("channel.list")
+                modifier = Modifier.widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.channelMax(Spacing.gutter)).fillMaxSize().testTag("channel.list")
                     .pointerInput(tabs.size, tabIndex) {
                         // A swipe sideways moves to the next / previous tab. Rows that scroll sideways (shelves) consume their own drags first.
                         var dx = 0f
@@ -765,9 +765,9 @@ private fun LazyListScope.channelTabItems(
             HScrollRow(motion, contentPadding = PaddingValues(horizontal = gutter)) {
                 items(shelf.items) { item ->
                     if (isShortsShelf && item is ChannelItem.Video) {
-                        Box(Modifier.width(150.dp).padding(end = Spacing.sm)) { ShortCard(video = item.summary, onClick = { openShort(navigator, shelf.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId) }) }
+                        Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shortCard).padding(end = Spacing.sm)) { ShortCard(video = item.summary, onClick = { openShort(navigator, shelf.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId) }) }
                     } else {
-                        Box(Modifier.width(280.dp).padding(end = Spacing.sm)) { ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, inHorizontalShelf = item is ChannelItem.Post, inShelf = true, extras = extras) }
+                        Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shelfCard).padding(end = Spacing.sm)) { ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, inHorizontalShelf = item is ChannelItem.Post, inShelf = true, extras = extras) }
                     }
                 }
             }
@@ -850,9 +850,9 @@ private fun ChannelItemCard(
             )
         }
         is ChannelItem.Playlist -> {
-            CourseOrPlaylistCard(item.playlist) {
+            CourseOrPlaylistCard(item.playlist, vertical = inShelf, onClick = {
                 navigator.push(Route.ChannelPlaylist(item.playlist.id, item.playlist.title))
-            }
+            })
         }
         is ChannelItem.Post -> {
             PostCard(services, navigator, item.post, onOpenDetail = { onOpenPostDetail(item.post) }, inHorizontalShelf = inHorizontalShelf)
@@ -862,27 +862,47 @@ private fun ChannelItemCard(
 
 /** Legacy row export for SearchScreen and other callers. */
 @Composable
-internal fun PlaylistRow(p: PlaylistRef, onClick: () -> Unit) = CourseOrPlaylistCard(p, onClick)
+internal fun PlaylistRow(p: PlaylistRef, onClick: () -> Unit) = CourseOrPlaylistCard(p, onClick = onClick)
 
 /** The widest a playlist's picture gets in a list (a phone's is a third of the row, well under it). */
 private val PlaylistPictureMax = 340.dp
 
 /** Playlist row as on YouTube: the picture with two strips behind it (a stack), a count badge, the title, "channel · Playlist" and a three-dot menu. */
 @Composable
-private fun CourseOrPlaylistCard(p: PlaylistRef, onClick: () -> Unit) {
+private fun CourseOrPlaylistCard(p: PlaylistRef, vertical: Boolean = false, onClick: () -> Unit) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     var menu by remember { mutableStateOf(false) }
+    // In a shelf the card is tall like the videos beside it: the picture takes the whole width instead of a third of a 280 dp box.
+    if (vertical) {
+        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(Spacing.xs).testTag("channel.playlist")) {
+            PlaylistStack(p, Modifier.fillMaxWidth())
+            Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Top) {
+                PlaylistInfo(p, Modifier.weight(1f))
+                PlaylistMenuButton(p, menu, { menu = it }, onClick, share)
+            }
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(Spacing.xs).testTag("channel.playlist"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top,
     ) {
         // A little over a third of the row, but never wider than PlaylistPictureMax: with only fillMaxWidth(0.36f) the cap had no effect (the fixed
         // width it hands down wins over a later widthIn), so on a wide window the search page showed a picture far bigger than the channel page's.
-        Box(Modifier.layout { measurable, constraints ->
+        PlaylistStack(p, Modifier.layout { measurable, constraints ->
             val w = minOf(constraints.maxWidth * 0.36f, PlaylistPictureMax.toPx()).toInt()
             val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixedWidth(w))
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        }) {
+        })
+        PlaylistInfo(p, Modifier.weight(1f).padding(top = 10.dp))
+        Box(Modifier.padding(top = Spacing.xs)) { PlaylistMenuButton(p, menu, { menu = it }, onClick, share) }
+    }
+}
+
+/** The picture with the two strips behind it that make it look like a stack, and the count badge. */
+@Composable
+private fun PlaylistStack(p: PlaylistRef, modifier: Modifier) {
+    Box(modifier) {
             // The two strips that make it look like a stack, each a little narrower than the one in front.
             Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)))
             Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 8.dp, vertical = 0.dp).padding(top = 5.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)))
@@ -899,7 +919,11 @@ private fun CourseOrPlaylistCard(p: PlaylistRef, onClick: () -> Unit) {
                 }
             }
         }
-        Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+}
+
+@Composable
+private fun PlaylistInfo(p: PlaylistRef, modifier: Modifier) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(p.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (p.isCourse && p.lessonCountText != null) {
                 Text(p.lessonCountText!!, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
@@ -909,14 +933,17 @@ private fun CourseOrPlaylistCard(p: PlaylistRef, onClick: () -> Unit) {
                 p.videoCount?.let { Text("$it videos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
-        Box(Modifier.padding(top = Spacing.xs)) {
-            IconButton(onClick = { menu = true }, modifier = Modifier.testTag("playlist.menu")) { Icon(AppIcons.more, "More options for ${p.title}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text("Open playlist") }, onClick = { menu = false; onClick() })
-                if (share != null) DropdownMenuItem(text = { Text("Share") }, onClick = { menu = false; share(p.title, "https://www.youtube.com/playlist?list=${p.id}") })
+}
+
+@Composable
+private fun PlaylistMenuButton(p: PlaylistRef, open: Boolean, setOpen: (Boolean) -> Unit, onClick: () -> Unit, share: ((String, String) -> Unit)?) {
+    Box {
+            IconButton(onClick = { setOpen(true) }, modifier = Modifier.testTag("playlist.menu")) { Icon(AppIcons.more, "More options for ${p.title}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            DropdownMenu(open, { setOpen(false) }) {
+                DropdownMenuItem(text = { Text("Open playlist") }, onClick = { setOpen(false); onClick() })
+                if (share != null) DropdownMenuItem(text = { Text("Share") }, onClick = { setOpen(false); share(p.title, "https://www.youtube.com/playlist?list=${p.id}") })
             }
         }
-    }
 }
 
 /** Vertical 9:16 card for YouTube Shorts in channel shelves or the Shorts tab. */

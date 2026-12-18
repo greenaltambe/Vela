@@ -78,7 +78,10 @@ object LookSettings {
     val animateNavIcons = flag("look.nav.animateIcons", true, "Animate the tab icons", listOf("animation", "animate", "icons", "bounce", "pop", "navigation", "nav", "bar", "motion"), "The tab you tap pops and settles, and the one you leave shrinks back. Off: the icons just change.")
     val railCollapsed = flag("look.nav.railCollapsed", false, "Collapse the side rail to icons", listOf("rail", "sidebar", "collapse", "icons"), "Wide windows and Linux: the left rail shows icons only.")
 
-    val all: List<Setting<*>> = listOf(theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
+    val cardSize = pick("look.cardSize", CardSize.MEDIUM, CardSize.entries, "Card size", CardSize.entries.associateWith { it.label }, listOf("card", "size", "grid", "columns", "thumbnail", "bigger", "larger", "smaller", "videos", "zoom"), "How big videos are in grids and rows on wide screens (desktop, tablets, phones turned sideways). A phone held upright always shows one column.")
+    val uiScale = pick("look.uiScale", UiScale.P100, UiScale.entries, "Interface size", UiScale.entries.associateWith { it.label }, listOf("interface", "ui", "scale", "zoom", "text", "size", "dpi", "bigger", "larger", "small", "desktop"), "Scales text, buttons and pictures together. Desktop only; on a phone use the system's font and display size.")
+
+    val all: List<Setting<*>> = listOf(cardSize, uiScale, theme, colorScheme, amoled, iconTheme, phosphorWeight, progressStyle, homeShelves, homeDensity, homeChips, hideChipsOnScroll, hideBarOnScroll, hideChannelTabsOnScroll, showHome, showExplore, showNavLabels, translucentNavBar, animateNavIcons, railCollapsed)
 }
 
 /**

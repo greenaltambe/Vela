@@ -66,23 +66,8 @@ fun HScrollRow(
     val scope = rememberCoroutineScope()
     Box(modifier) {
         LazyRow(
-            Modifier.fillMaxWidth().then(
-                if (!desktop) Modifier else Modifier
-                    .pointerInput(state) { detectDragGestures { change, drag -> change.consume(); scope.launch { state.scrollBy(-drag.x) } } }
-                    .pointerInput(state) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type != PointerEventType.Scroll) continue
-                                val delta = event.changes.first().scrollDelta
-                                // Only a sideways swipe moves the row: a vertical one belongs to the page, even with the pointer over the row.
-                                val dx = if (abs(delta.x) > abs(delta.y)) delta.x else 0f
-                                val shouldConsume = dx != 0f && (dx > 0f && state.canScrollForward) || (dx < 0f && state.canScrollBackward)
-                                if (shouldConsume) { scope.launch { state.scrollBy(dx * 60f) }; event.changes.forEach { it.consume() } }
-                            }
-                        }
-                    },
-            ),
+            Modifier.fillMaxWidth().then(if (desktop) Modifier.sideScrollByPointer(state, scope, 60f) else Modifier),
+            userScrollEnabled = !desktop,
             state = state, horizontalArrangement = horizontalArrangement, contentPadding = contentPadding, content = content,
             flingBehavior = if (snap) androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state) else androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior(),
         )
@@ -119,32 +104,8 @@ fun HScrollableRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (!desktop) Modifier else Modifier
-                        .pointerInput(scrollState) {
-                            detectDragGestures { change, drag ->
-                                change.consume()
-                                scope.launch { scrollState.scrollBy(-drag.x) }
-                            }
-                        }
-                        .pointerInput(scrollState) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    if (event.type != PointerEventType.Scroll) continue
-                                    val delta = event.changes.first().scrollDelta
-                                    // Only a sideways swipe moves the row: a vertical one belongs to the page, even with the pointer over the row.
-                                val dx = if (abs(delta.x) > abs(delta.y)) delta.x else 0f
-                                    val shouldConsume = dx != 0f && (dx > 0f && scrollState.canScrollForward) || (dx < 0f && scrollState.canScrollBackward)
-                                    if (shouldConsume) {
-                                        scope.launch { scrollState.scrollBy(dx * 45f) }
-                                        event.changes.forEach { it.consume() }
-                                    }
-                                }
-                            }
-                        }
-                )
-                .horizontalScroll(scrollState)
+                .then(if (desktop) Modifier.sideScrollByPointer(scrollState, scope, 45f) else Modifier)
+                .horizontalScroll(scrollState, enabled = !desktop)
                 .padding(vertical = Spacing.xs)
                 .then(rowModifier),
             horizontalArrangement = horizontalArrangement,
@@ -259,3 +220,31 @@ fun RowArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, description:
         Icon(icon, description, tint = MaterialTheme.colorScheme.onSurface)
     }
 }
+
+
+/**
+ * Desktop: moves a sideways row with the pointer, and only sideways. A touchpad's two-finger swipe to the side (or shift + wheel, which some
+ * systems report as a vertical wheel with Shift held) scrolls the row; a mouse drag does too. A plain vertical wheel or swipe is left untouched, so it
+ * scrolls the page even with the pointer over the row. The row's own scrolling is switched off ([userScrollEnabled] false / horizontalScroll disabled)
+ * so nothing else reacts to the wheel; this is the only way it moves with a pointer. [perNotch] is how far one wheel unit goes.
+ */
+internal fun Modifier.sideScrollByPointer(state: androidx.compose.foundation.gestures.ScrollableState, scope: kotlinx.coroutines.CoroutineScope, perNotch: Float): Modifier = this
+    .pointerInput(state) { detectDragGestures { change, drag -> change.consume(); scope.launch { state.scrollBy(-drag.x) } } }
+    .pointerInput(state) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type != PointerEventType.Scroll) continue
+                val change = event.changes.first()
+                val delta = change.scrollDelta
+                println("SCROLLDBG delta=$delta shift=${event.keyboardModifiers.isShiftPressed} consumed=${change.isConsumed} canFwd=${state.canScrollForward} canBack=${state.canScrollBackward}")
+                val dx = when {
+                    abs(delta.x) > abs(delta.y) -> delta.x
+                    event.keyboardModifiers.isShiftPressed -> delta.y
+                    else -> 0f
+                }
+                val moves = dx != 0f && ((dx > 0f && state.canScrollForward) || (dx < 0f && state.canScrollBackward))
+                if (moves) { scope.launch { state.scrollBy(dx * perNotch) }; event.changes.forEach { it.consume() } }
+            }
+        }
+    }

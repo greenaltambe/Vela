@@ -17,6 +17,8 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 | T49 | Fixes | Remove private material from the git history |
 | T58 | Fixes | Members-only videos not hidden in the subscription feed |
 | T68 | Fixes | Row thumbnails ignore their 168 dp cap in wide windows |
+| T72 | Fixes | Cast to a TV does not work |
+| T73 | Fixes | Touchpad sideways swipe does not scroll rows on desktop (Linux) |
 | T52 | Features | Digital wellbeing menu |
 | T51 | To confirm | Android system media players: picture, Next, launcher controls |
 | T60 | To confirm | NewPipeExtractor 0.27.1 and yt-dlp 2026.11.23 on Android |
@@ -49,6 +51,16 @@ The one list of open work: things to confirm, fixes, features and ideas. Last re
 - **What:** a horizontal video row (channel Videos tab, search, channel playlists, Related in a narrow window) is meant to have a thumbnail of 36 % of the row, at most 168 dp. In a wide window the thumbnail grows to about 36 % of the window (owner's screenshots of 2026-12-05).
 - **Notes:** cause read in the code: `Components.kt` applies `fillMaxWidth(0.36f)` before `widthIn(max = 168.dp)`, so the cap cannot shrink the fixed width (the skeleton in `States.kt` has the same order). The fix is one modifier, but it changes every list on desktop: decide the size first (YouTube's desktop search uses about 360 px thumbnails).
 - **Refs:** report 240.
+
+### T72 · Cast to a TV does not work
+- **What:** casting from the player (`:cast-dlna`) does not work with the owner's TV. Find out why: is the TV discovered, does it accept the stream URL, what does SetAVTransportURI answer.
+- **Notes:** not investigated. The Cast row is now in the player's Settings menu only (report 259).
+- **Refs:** `cast-dlna/`, `ui/player/CastSheet`.
+
+### T73 · Touchpad sideways swipe does not scroll rows on desktop (Linux)
+- **What:** a two-finger sideways swipe over a Home shelf or the Subscriptions strip does nothing; a vertical one scrolls the page (which is right).
+- **Notes:** measured 2026-12-18 on the owner's machine: the app receives only vertical scroll events (`Offset(0, +-1)`, Shift never held), no horizontal ones, so the handler in `HScrollRow.kt` (report 258) never sees a sideways delta. Likely XWayland / the AWT toolkit dropping the horizontal axis. Next: try the Wayland toolkit (`-Dawt.toolkit.name=WLToolkit`, needs a JBR that has it), look at `libinput debug-events`. A temporary `SCROLLDBG` println is still in `HScrollRow.kt`: remove it when this is solved.
+- **Refs:** report 258.
 
 ## Features
 

@@ -20,6 +20,9 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -421,11 +424,9 @@ fun PlayerView(
                             SwapIcon(AppIcons.captions, if (activeCaption != null) "Captions on" else "Captions off", if (activeCaption != null) ExtraColors.activeOnMedia else onMedia)
                         }
     }
-    val cast = host.cast
-    val castTarget = cast?.connected?.collectAsState()?.value
-    val castButton: @Composable () -> Unit = {
-        if (cast != null) ControlButton({ touch(); menu = Menu.CAST }, modifier = Modifier.testTag("player.cast")) {
-            SwapIcon(AppIcons.cast, if (castTarget != null) "Casting to ${castTarget.name}" else "Cast to TV", if (castTarget != null) ExtraColors.activeOnMedia else onMedia)
+    val autoplayButton: @Composable () -> Unit = {
+        if (autoplay != null && onAutoplayChange != null) ControlButton({ touch(); onAutoplayChange(!autoplay) }, haptic = if (autoplay) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON, modifier = Modifier.testTag("player.autoplay")) {
+            AutoplayGlyph(autoplay, if (autoplay) ExtraColors.activeOnMedia else onMedia, if (autoplay) "Autoplay on" else "Autoplay off")
         }
     }
     val menuButtons: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { spaced ->
@@ -438,14 +439,13 @@ fun PlayerView(
                             trackColor = onMedia.copy(alpha = 0.3f), style = com.greenaltambe.vela.core.settings.ProgressStyle.BOLD_DOT, lockGestures = false,
                         )
                         if (spaced) Box(Modifier.weight(1f))
+                        // Autoplay, captions, speed, quality: the ones used most. Everything else (and these too) is in the gear, the same list in every mode.
+                        autoplayButton()
                         if (fullscreen && onOpenComments != null) ControlButton({ touch(); onOpenComments() }, modifier = Modifier.testTag("player.comments")) { Icon(AppIcons.comment, "Comments", tint = onMedia) }
                         captionsButton()
-                        castButton()
-                        // Only videos with more than one soundtrack (languages, dubs) offer a choice.
-                        if (audioTracks.isNotEmpty()) ControlButton({ touch(); menu = Menu.AUDIO }, modifier = Modifier.testTag("player.audio-track")) { Icon(AppIcons.audioTrack, "Audio track", tint = onMedia) }
-                        ControlButton({ touch(); menu = Menu.QUALITY }, modifier = Modifier.testTag("player.quality")) { Icon(AppIcons.quality, "Quality", tint = onMedia) }
                         ControlButton({ touch(); menu = Menu.SPEED }, modifier = Modifier.testTag("player.speed")) { Icon(AppIcons.speed, "Speed", tint = onMedia) }
-                        ControlButton({ touch(); menu = Menu.SLEEP }, modifier = Modifier.testTag("player.sleep-timer")) { SwapIcon(AppIcons.timer, "Sleep timer", if (sleep != null) ExtraColors.activeOnMedia else onMedia) }
+                        ControlButton({ touch(); menu = Menu.QUALITY }, modifier = Modifier.testTag("player.quality")) { Icon(AppIcons.quality, "Quality", tint = onMedia) }
+                        ControlButton({ touch(); menu = Menu.SETTINGS }, modifier = Modifier.testTag("player.settings")) { Icon(AppIcons.settings, "Player settings", tint = onMedia) }
     }
 
         AnimatedVisibility(showControls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
@@ -475,7 +475,6 @@ fun PlayerView(
                     if (compact && failed == null) {
                         Box(Modifier.weight(1f))
                         captionsButton()
-                        castButton()
                         ControlButton({ touch(); menu = Menu.SETTINGS }, modifier = Modifier.testTag("player.settings")) { Icon(AppIcons.settings, "Player settings", tint = onMedia) }
                     }
                 }
@@ -597,22 +596,33 @@ fun PlayerView(
             )
             PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = 0, leading = AppIcons.info)
         }
+        // The complete list, the same in every mode: whatever has a button in the bottom row is here too.
         Menu.SETTINGS -> PlayerMenuSheet("Settings", dismissMenu) {
-            if (captions.isNotEmpty()) PlayerMenuRow("Captions", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTIONS }, index = 0, leading = AppIcons.captions, supporting = activeCaption?.label ?: "Off", modifier = Modifier.testTag("player.settings.captions"))
-            PlayerMenuRow("Quality", selected = false, onClick = { menuFrom = menu; menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, value = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto")
-            PlayerMenuRow("Playback speed", selected = false, onClick = { menuFrom = menu; menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, value = formatSpeed(player.speed))
-            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
-            if (boost != null && onBoostChange != null) PlayerMenuRow("Volume boost", selected = false, onClick = { menuFrom = menu; menu = Menu.BOOST }, index = 2, leading = AppIcons.volume, value = boost.label)
-            if (audioTracks.isNotEmpty()) PlayerMenuRow("Audio track", selected = false, onClick = { menuFrom = menu; menu = Menu.AUDIO }, index = 2, leading = AppIcons.audioTrack)
-            PlayerMenuRow("Sleep timer", selected = false, onClick = { menuFrom = menu; menu = Menu.SLEEP }, index = 3, leading = AppIcons.timer, value = if (sleep != null) "On" else "Off")
-            if (repeat != null && onRepeatChange != null) PlayerMenuRow(
-                "Repeat", selected = false, onClick = { onRepeatChange(!repeat) }, index = 4, leading = AppIcons.refresh, supporting = "Play this video again when it ends",
-                trailing = { androidx.compose.material3.Switch(repeat, { onRepeatChange(it) }, Modifier.testTag("video.repeat")) },
-            )
+            PlayerMenuRow("Quality", selected = false, onClick = { menuFrom = menu; menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, value = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto", modifier = Modifier.testTag("player.settings.quality"))
+            PlayerMenuRow("Playback speed", selected = false, onClick = { menuFrom = menu; menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, value = formatSpeed(player.speed), modifier = Modifier.testTag("player.settings.speed"))
             if (autoplay != null && onAutoplayChange != null) PlayerMenuRow(
-                "Autoplay", selected = false, onClick = { onAutoplayChange(!autoplay) }, index = 5, leading = AppIcons.skipNext, supporting = "Play the next video when this one ends",
+                "Autoplay", selected = false, onClick = { onAutoplayChange(!autoplay) }, index = 2, leading = AppIcons.playlist, supporting = "Play the next video when this one ends",
                 trailing = { androidx.compose.material3.Switch(autoplay, { onAutoplayChange(it) }, Modifier.testTag("video.autoplay")) },
+                modifier = Modifier.testTag("player.settings.autoplay"),
             )
+            if (repeat != null && onRepeatChange != null) PlayerMenuRow(
+                "Repeat", selected = false, onClick = { onRepeatChange(!repeat) }, index = 3, leading = AppIcons.refresh, supporting = "Play this video again when it ends",
+                trailing = { androidx.compose.material3.Switch(repeat, { onRepeatChange(it) }, Modifier.testTag("video.repeat")) },
+                modifier = Modifier.testTag("player.settings.repeat"),
+            )
+            PlayerMenuRow("Sleep timer", selected = false, onClick = { menuFrom = menu; menu = Menu.SLEEP }, index = 4, leading = AppIcons.timer, value = if (sleep != null) "On" else "Off", modifier = Modifier.testTag("player.settings.sleep"))
+            // Captions stay in the list without any: greyed, so the list is the same for every video.
+            PlayerMenuRow(
+                "Captions", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTIONS }, index = 5, leading = AppIcons.captions, enabled = captions.isNotEmpty(),
+                value = if (captions.isEmpty()) "None for this video" else activeCaption?.label ?: "Off", modifier = Modifier.testTag("player.settings.captions"),
+            )
+            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = 6, leading = AppIcons.captions, value = "${captionStyle.size.label} · ${captionStyle.background.label}", modifier = Modifier.testTag("player.settings.captionStyle"))
+            if (audioTracks.isNotEmpty()) PlayerMenuRow("Audio track", selected = false, onClick = { menuFrom = menu; menu = Menu.AUDIO }, index = 7, leading = AppIcons.audioTrack, modifier = Modifier.testTag("player.settings.audio"))
+            if (boost != null && onBoostChange != null) PlayerMenuRow("Volume boost", selected = false, onClick = { menuFrom = menu; menu = Menu.BOOST }, index = 8, leading = AppIcons.volume, value = boost.label, modifier = Modifier.testTag("player.settings.boost"))
+            val cast = host.cast
+            val castTarget = cast?.connected?.collectAsState()?.value
+            if (cast != null) PlayerMenuRow("Cast to TV", selected = false, onClick = { menuFrom = menu; menu = Menu.CAST }, index = 9, leading = AppIcons.cast, value = castTarget?.name, modifier = Modifier.testTag("player.settings.cast"))
+            PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = 10, leading = AppIcons.info, modifier = Modifier.testTag("player.settings.stats"))
         }
         Menu.BOOST -> if (boost != null && onBoostChange != null) PlayerMenuSheet("Volume boost", dismissMenu, onBack = backMenu, subtitle = boost.label) {
             Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -746,4 +756,18 @@ internal fun CaptionStyleContent(style: com.greenaltambe.vela.core.settings.Capt
         supporting = "Colours, bold and position, such as a chat overlay in a corner", supportingLines = 3,
         trailing = { androidx.compose.material3.Switch(style.creatorStyle, { onChange(style.copy(creatorStyle = it)) }, Modifier.testTag("caption.creatorStyle")) },
     )
+}
+
+
+/** YouTube's autoplay mark: a small switch with a play triangle on its knob (knob at the end and the switch filled when on). Not the "next video" arrow. */
+@Composable
+private fun AutoplayGlyph(on: Boolean, tint: androidx.compose.ui.graphics.Color, description: String) {
+    Box(
+        Modifier.size(width = 30.dp, height = 18.dp)
+            .semantics { contentDescription = description }
+            .then(if (on) Modifier.background(tint, androidx.compose.foundation.shape.CircleShape) else Modifier.border(2.dp, tint, androidx.compose.foundation.shape.CircleShape))
+            .padding(2.dp),
+    ) {
+        Icon(AppIcons.play, null, Modifier.size(12.dp).align(if (on) Alignment.CenterEnd else Alignment.CenterStart), tint = if (on) ExtraColors.mediaBackground else tint)
+    }
 }

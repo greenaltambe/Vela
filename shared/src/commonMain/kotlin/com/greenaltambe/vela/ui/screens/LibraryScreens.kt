@@ -98,7 +98,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     // The whole width, from the left (a capped, centred column left empty bands either side of it on a wide desktop window).
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 156.dp), Modifier.fillMaxSize().testTag("library.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
+            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.libraryMin), Modifier.fillMaxSize().testTag("library.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
