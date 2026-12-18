@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.Density
@@ -231,6 +232,87 @@ class HomeLookUiTest {
             val list = onNodeWithTag("home.list"); val origin = list.fetchSemanticsNode().boundsInRoot.topLeft
             list.performTouchInput { down((if (name == "row") row.center else menu.center) - origin) }
             mainClock.advanceTimeBy(300); screenshot("home/held-$name-${font.toInt()}")
+        }
+    }
+
+    private fun DesktopComposeUiTest.shot(name: String) { System.getProperty("vela.screens.dir")?.let { dir ->
+        val png = org.jetbrains.skia.Image.makeFromBitmap(captureToImage().asSkiaBitmap()).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes
+        File(dir, "menu/$name.png").also { it.parentFile.mkdirs(); it.writeBytes(png) }
+    } }
+    private fun DesktopComposeUiTest.all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { androidx.compose.ui.geometry.Rect(it.positionInWindow, it.size.let { z -> androidx.compose.ui.geometry.Size(z.width.toFloat(), z.height.toFloat()) }) }
+    private fun DesktopComposeUiTest.press(tag: String) { onNodeWithTag(tag, useUnmergedTree = true).performScrollTo().performClick(); settle() }
+    private val tiles = listOf("playNext", "addToQueue", "watchLater", "download").map { "video.menu.$it" }
+
+    /** The sheet floats the same 8 dp from three edges; what is in it is 12 dp from the sides, the top and the bottom, and 8 dp apart both ways. */
+    @Test fun theMenusSheetHasTheSameRoomOnEverySide() {
+        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) for (width in listOf(320, 360, 412)) home(Look("menu", width, 900, VelaPlatform.ANDROID, dark, font), Reads(feed)) {
+            settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            val at = "$width dp, text x$font"
+            fun same(expected: Float, what: String, vararg values: Float) = values.forEach { assertEquals(expected, it, 1f, "$at: $what ${values.toList()}") }
+            val sheet = all("video.menu.sheet").single(); val groups = all("menu.group"); val quick = tiles.flatMap { all(it) }
+            same(8f, "around the sheet", sheet.left, width - sheet.right, 900 - sheet.bottom)
+            same(12f, "inside the sheet", quick.first().left - sheet.left, sheet.right - quick.last().right, groups[0].left - sheet.left, sheet.right - groups[0].right, groups[1].left - sheet.left, sheet.right - groups[1].right, all("menu.subject").single().top - sheet.top, sheet.bottom - groups[1].bottom)
+            val lines = quick.groupBy { it.top }.values.toList()
+            assertEquals(if (font == 2f) 2 else 1, lines.size, at)
+            for (line in lines) { for ((a, b) in line.zipWithNext()) same(8f, "between tiles", b.left - a.right); assertEquals(1, line.map { it.height }.toSet().size, "tiles of one height"); assertTrue(line.maxOf { it.width } - line.minOf { it.width } <= 1f) }
+            for ((a, b) in lines.zipWithNext()) same(8f, "between lines of tiles", b[0].top - a[0].bottom)
+            same(8f, "between blocks", groups[0].top - quick.last().bottom, groups[1].top - groups[0].bottom)
+            // In a group's corner the icon is as far from the side as from the top; the chevron's own shape ends as far from the other side.
+            if (font == 1f) {
+                val icon = all("menu.icon").first { groups[0].contains(it.center) }; val chevron = all("menu.chevron").first { groups[0].contains(it.center) }
+                same(13f, "in the corner", icon.left - groups[0].left, icon.top - groups[0].top)
+                same(icon.left - groups[0].left + 22 * 3 / 24f, "chevron", groups[0].right - (chevron.right - 22 * 8 / 24f))
+                assertTrue(sheet.top > 900 * 0.33f, "in the lower two thirds: $sheet")
+            }
+            shot("phone-$width-${if (dark) "dark" else "light"}-${font.toInt()}")
+            if (width == 360) {
+                press("video.menu.save"); shot("phone-save-${if (dark) "dark" else "light"}-${font.toInt()}")
+                val step = all("video.menu.sheet").single(); val lists = all("menu.group"); val back = all("menu.back").single()
+                same(12f, "the second list", back.left - step.left, step.right - back.right, back.top - step.top, lists[0].left - step.left, step.right - lists[0].right, step.bottom - lists.last().bottom)
+                press("menu.back"); press("video.menu.less"); shot("phone-less-${if (dark) "dark" else "light"}-${font.toInt()}")
+            }
+        }
+    }
+
+    @Test fun theMenusListsOpenInPlaceAndDoTheirWork() {
+        home(phone, Reads(feed)) { f ->
+            settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            press("video.menu.watchLater"); assertFalse(has("video.menu.sheet"))
+            val later = f.services.playlists.all().first { it.isWatchLater }
+            waitUntil(timeoutMillis = 5_000) { f.services.playlists.contains(later.id, "f0") }
+            onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            onNodeWithTag("video.menu.watchLater").assertIsSelected()
+            press("video.menu.less"); assertFalse(has("video.menu.share")); press("video.menu.block")
+            waitUntil(timeoutMillis = 5_000) { f.services.blocklist.rules().let { onAllNodesWithText("Salt & Rope is blocked").fetchSemanticsNodes().isNotEmpty() } }
+        }
+        home(phone, Reads(feed)) {
+            settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            press("video.menu.save"); press("video.menu.newPlaylist"); onNodeWithTag("library.nameField").assertExists()
+        }
+    }
+
+    /** With a mouse: a menu beside the dots, whose rows keep one distance from its edges, a list that opens to the side, and the same menu on a right click. */
+    @Test fun theMenuOnADesktop() {
+        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) home(Look("menu", 1200, 800, VelaPlatform.DESKTOP, dark, font), Reads(feed)) {
+            settle(); val dots = all("video.menu")[1]
+            onAllNodesWithTag("video.menu", useUnmergedTree = true)[1].performClick(); settle()
+            val card = all("video.menu.sheet").single(); val first = all("video.menu.playNext").single(); val last = all("video.menu.less").single()
+            assertEquals(dots.right + 4, card.left, 1f, "beside the dots")
+            for (v in listOf(first.left - card.left, card.right - first.right, first.top - card.top, card.bottom - last.bottom)) if (font == 1f) assertEquals(6f, v, 1f, "around the rows, $card $first $last")
+            assertTrue(card.top >= 0 && card.bottom <= 800f)
+            press("video.menu.save"); shot("desktop-${if (dark) "dark" else "light"}-${font.toInt()}")
+            val side = all("menu.side").single(); val row = all("video.menu.save").single(); val item = all("video.menu.newPlaylist").single()
+            assertEquals(if (card.right + 4 + side.width + 4 <= 1200) card.right + 4 else card.left - 4 - side.width, side.left, 1f, "beside the menu"); assertEquals(6f, item.left - side.left, 1f); assertEquals(6f, side.right - item.right, 1f); assertEquals(6f, side.bottom - item.bottom, 1f)
+            if (font == 1f) assertEquals(row.top - 6, side.top, 1f, "level with its row")
+        }
+        home(desktop, Reads(feed)) {
+            settle(); val card = box("component.video_card")
+            onRoot().performMouseInput { moveTo(card.center); press(MouseButton.Secondary); release(MouseButton.Secondary) }; settle()
+            val menu = all("video.menu.sheet").single()
+            assertEquals(card.center.x + 4, menu.left, 2f, "at the pointer"); shot("desktop-right-click")
+            onAllNodes(isRoot())[1].performMouseInput { moveTo(Offset(5f, 5f)); press(); release() }; settle()
+            assertFalse(has("video.menu.sheet"), "a press elsewhere closes it")
+            onNodeWithTag("home.title").assertExists()
         }
     }
 

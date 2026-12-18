@@ -1,6 +1,13 @@
 package com.greenaltambe.vela.ui.screens
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.round
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaActionPage
+import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
 import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
+import com.greenaltambe.vela.ui.designsystem.VelaVideoSubject
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.ZeroCornerSize
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -57,237 +64,125 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The "⋮" on a video row: Watch later and the user's playlists in a bottom sheet. */
+/** The three dots on a video, and everything its menu does. On a desktop a right click on the card opens it too. */
 @Composable
-fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null, /** On the shared cards, which have no channel picture: the dots keep to the card's edge, and the menu has "Go to channel". */ sharedCard: Boolean = false, onMarkedWatched: (() -> Unit)? = null) {
+fun VideoMenu(
+    services: AppServices, video: VideoSummary, modifier: Modifier = Modifier,
+    /** Home only: send this video, or its whole channel, away from Home (with an Undo there). */
+    onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null,
+    /** Continue watching only: take this video off the shelf (it returns when watched again), or delete every watch of it from this device's history. */
+    onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null,
+    /** On the shared cards, which have no channel picture: the dots keep to the card's edge, and the menu has "Go to channel". */ sharedCard: Boolean = false,
+    /** Called after "Mark as watched" and after its Undo, for a list that shows what the history holds (Continue watching). */
+    onMarkedWatched: (() -> Unit)? = null,
+) {
     var open by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    var dots by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    // Where the menu opens on a desktop: at the dots, or at the pointer after a right click.
+    var anchor by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
+    val request = com.greenaltambe.vela.ui.components.LocalCardMenuRequest.current
+    var answered by remember(request) { mutableStateOf(request?.count ?: 0) }
+    LaunchedEffect(request?.count) { if (request != null && request.count > answered) { answered = request.count; anchor = null; open = true } }
+
     if (download) DownloadDialog(services, listOf(video), onDismiss = { download = false })
-    Box(modifier) {
-        if (sharedCard) VelaMoreButton("More options for ${video.title}", { open = true }, Modifier.testTag("video.menu"))
-        else IconButton(onClick = { open = true }, modifier = Modifier.testTag("video.menu")) {
-            // Three horizontal dots, drawn a little smaller and in the quieter text colour so they read thin beside the title.
+    if (creating) {
+        val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
+        NewPlaylistDialog(services, onDismiss = { creating = false }) { name, synced ->
+            creating = false
+            services.playlistService.launch {
+                val made = services.playlistService.create(name, synced)
+                val id = made.id
+                if (id == null || !made.ok) { toasts.show(made.message ?: "Could not create the playlist"); return@launch }
+                val r = services.playlistService.add(id, listOf(video))
+                if (!r.ok) toasts.show(r.message ?: "Could not save to $name") else toasts.show("Added to $name") { services.playlistService.launch { services.playlistService.remove(id, listOf(video.id)) } }
+            }
+        }
+    }
+    val show = { anchor = dots?.takeIf { it.isAttached }?.let { c -> androidx.compose.ui.unit.IntRect(c.positionInWindow().round(), c.size) }; open = true }
+    Box(modifier.onGloballyPositioned { dots = it }) {
+        if (sharedCard) VelaMoreButton("More options for ${video.title}", show, Modifier.testTag("video.menu"))
+        else IconButton(onClick = show, modifier = Modifier.testTag("video.menu")) {
             Icon(AppIcons.more, "More options for ${video.title}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (open) {
-            VideoMenuSheet(
-                services = services,
-                video = video,
-                onDismiss = { open = false },
-                onDownload = { download = true },
-                onNotInterested = onNotInterested,
-                onHideChannel = onHideChannel,
-                onRemoveFromContinue = onRemoveFromContinue,
-                onRemoveFromHistory = onRemoveFromHistory,
-                onMarkedWatched = onMarkedWatched,
-                showChannel = sharedCard,
-            )
-        }
+        if (open) VideoMenuActions(
+            services, video, anchor, onDismiss = { open = false }, onDownload = { download = true }, onNewPlaylist = { creating = true }, onNotInterested, onHideChannel,
+            onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched, showChannel = sharedCard,
+        )
     }
 }
 
-/** Bottom sheet with video actions: preview header, download, share/copy link, and playlists. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** What can be done with a video, in the app's one order: quick actions, save and share, then less of this. */
 @Composable
-fun VideoMenuSheet(
-    services: AppServices,
-    video: VideoSummary,
-    onDismiss: () -> Unit,
-    onDownload: () -> Unit,
-    /** Home only: send this video, or its whole channel, away from Home (with an Undo there). */
-    onNotInterested: (() -> Unit)? = null,
-    onHideChannel: (() -> Unit)? = null,
-    /** Continue watching only: take this video off the shelf (it returns when watched again). */
-    onRemoveFromContinue: (() -> Unit)? = null,
-    /** Continue watching only: delete every watch of this video from this device's history. */
-    onRemoveFromHistory: (() -> Unit)? = null,
-    /** Called after "Mark as watched" and after its Undo, for a list that shows what the history holds (Continue watching). */
-    onMarkedWatched: (() -> Unit)? = null,
-    /** Offers "Go to channel": for cards whose channel cannot be pressed itself. */
-    showChannel: Boolean = false,
+private fun VideoMenuActions(
+    services: AppServices, video: VideoSummary, anchor: androidx.compose.ui.unit.IntRect?, onDismiss: () -> Unit, onDownload: () -> Unit, onNewPlaylist: () -> Unit,
+    onNotInterested: (() -> Unit)?, onHideChannel: (() -> Unit)?, onRemoveFromContinue: (() -> Unit)?, onRemoveFromHistory: (() -> Unit)?, onMarkedWatched: (() -> Unit)?, showChannel: Boolean,
 ) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    var revision by remember { mutableStateOf(0) }
-    val isDownloaded = remember(video.id, revision) { services.downloads?.isDownloaded(video.id) == true }
-    val serviceRevision = playlistRevision(services)
-    val lists = remember(revision, serviceRevision) { services.playlists.all().filter { !it.isReadOnly } }
-    val menuScope = androidx.compose.runtime.rememberCoroutineScope()
     val navigator = com.greenaltambe.vela.ui.nav.LocalNavigator.current
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
+    val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val revision = playlistRevision(services)
+    val lists = remember(revision) { services.playlists.all().filter { !it.isReadOnly }.map { it to services.playlists.contains(it.id, video.id) } }
+    val downloaded = remember(video.id) { services.downloads?.isDownloaded(video.id) == true }
+    val channel = video.channelName.ifBlank { "this channel" }
 
-    com.greenaltambe.vela.ui.components.VelaSheet(onDismiss, Modifier.testTag("video.menu.sheet")) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = Spacing.sm)
-        ) {
-            // Header: the picture with room around it, the whole title beside it and the channel under that.
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
-                val thumbUrl = video.thumbnailUrl ?: "https://i.ytimg.com/vi/${video.id}/mqdefault.jpg"
-                coil3.compose.AsyncImage(
-                    model = thumbUrl, contentDescription = null,
-                    modifier = Modifier.width(120.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    // The whole title: this is where a long one is read in full.
-                    Text(video.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    if (video.channelName.isNotBlank()) Text(video.channelName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            androidx.compose.foundation.layout.Spacer(Modifier.size(Spacing.sm))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                // The four everyday actions as one row of tiles (one tap each, ~72 dp in all); the rest follow as compact rows.
-                Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    // Queue: play it right after this one, or at the end. With nothing playing, either starts it.
-                    if (navigator != null) {
-                        MenuTile(AppIcons.skipNext, "Play next", Modifier.weight(1f).testTag("video.menu.playNext")) {
-                            onDismiss()
-                            val before = navigator.queue
-                            when (navigator.playNextUp(video)) {
-                                com.greenaltambe.vela.ui.nav.Navigator.QueueResult.QUEUED -> toasts.show("Plays next") { navigator.restoreQueue(before) }
-                                com.greenaltambe.vela.ui.nav.Navigator.QueueResult.ALREADY_PLAYING -> toasts.show("Already playing")
-                                com.greenaltambe.vela.ui.nav.Navigator.QueueResult.STARTED -> {}
-                            }
-                        }
-                        MenuTile(AppIcons.playlist, "Queue", Modifier.weight(1f).testTag("video.menu.addToQueue")) {
-                            onDismiss()
-                            val before = navigator.queue
-                            when (navigator.addToQueue(video)) {
-                                com.greenaltambe.vela.ui.nav.Navigator.QueueResult.QUEUED -> toasts.show("Added to queue") { navigator.restoreQueue(before) }
-                                com.greenaltambe.vela.ui.nav.Navigator.QueueResult.ALREADY_PLAYING -> toasts.show("Already playing")
-                                com.greenaltambe.vela.ui.nav.Navigator.QueueResult.STARTED -> {}
-                            }
-                        }
-                    }
-                    if (services.downloads != null) MenuTile(if (isDownloaded) AppIcons.downloaded else AppIcons.download, if (isDownloaded) "Downloaded" else "Download", Modifier.weight(1f).testTag("video.menu.download")) { onDismiss(); onDownload() }
-                    MenuTile(AppIcons.share, if (share != null) "Share" else "Copy link", Modifier.weight(1f).testTag("video.menu.share")) {
-                        onDismiss()
-                        val link = "https://youtu.be/${video.id}"
-                        if (share != null) share(video.title, link)
-                        else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
-                    }
-                }
-                if (showChannel && (video.channelId.isNotBlank() || video.id.isNotBlank())) VideoMenuSheetItem(
-                    icon = AppIcons.account, title = "Go to channel", modifier = Modifier.testTag("video.menu.channel"),
-                    onClick = { onDismiss(); navigator?.push(com.greenaltambe.vela.ui.nav.Route.Channel(video.channelId, video.channelName, if (video.channelId.isBlank()) video.id else "")) },
-                )
-                if (onRemoveFromContinue != null) VideoMenuSheetItem(
-                    icon = AppIcons.close, title = "Remove from Continue watching", onClick = { onDismiss(); onRemoveFromContinue() }, modifier = Modifier.testTag("video.menu.removeContinue"),
-                )
-                if (onRemoveFromHistory != null) VideoMenuSheetItem(
-                    icon = AppIcons.delete, title = "Remove from watch history", onClick = { onDismiss(); onRemoveFromHistory() }, modifier = Modifier.testTag("video.menu.removeHistory"),
-                )
-                // A lasting note in the history (and maybe the account): never taken while incognito.
-                if (!services.isPrivate) VideoMenuSheetItem(
-                    icon = AppIcons.check, title = "Mark as watched", onClick = { onDismiss(); markAsWatched(services, video, toasts, onChanged = onMarkedWatched) }, modifier = Modifier.testTag("video.menu.markWatched"),
-                )
-                val incognito = com.greenaltambe.vela.ui.LocalIncognitoActions.current
-                if (incognito != null && !services.isPrivate) VideoMenuSheetItem(
-                    icon = AppIcons.incognito, title = incognito.openLabel, onClick = { onDismiss(); incognito.openInIncognito(video) }, modifier = Modifier.testTag("video.menu.incognito"),
-                )
-                // What Home should show less of is a lasting note about the viewer: not taken while incognito.
-                if (onNotInterested != null && !services.isPrivate) VideoMenuSheetItem(
-                    icon = AppIcons.close, title = "Not interested", onClick = { onDismiss(); onNotInterested() }, modifier = Modifier.testTag("video.menu.notInterested"),
-                )
-                if (onHideChannel != null && !services.isPrivate && video.channelId.isNotBlank()) VideoMenuSheetItem(
-                    icon = AppIcons.close, title = "Hide ${video.channelName.ifBlank { "this channel" }} from Home", onClick = { onDismiss(); onHideChannel() }, modifier = Modifier.testTag("video.menu.hideChannel"),
-                )
-                if (video.channelId.isNotBlank()) VideoMenuSheetItem(
-                    icon = AppIcons.close, title = "Block ${video.channelName.ifBlank { "this channel" }}", modifier = Modifier.testTag("video.menu.block"),
-                    onClick = {
-                        onDismiss()
-                        if (services.blocklist.blockChannel(video.channelId, video.channelName)) toasts.show("${video.channelName.ifBlank { "Channel" }} is blocked") { services.blocklist.unblockChannel(video.channelId) }
-                    },
-                )
-                lists.forEach { list ->
-                    val has = remember(revision, list.id) { services.playlists.contains(list.id, video.id) }
-                    VideoMenuSheetItem(
-                        icon = if (list.isWatchLater) AppIcons.watchLater else AppIcons.playlist,
-                        title = if (list.isWatchLater && !has) "Save to Watch later" else list.name,
-                        trailingIcon = if (has) AppIcons.check else null,
-                        trailingContentDescription = if (has) "In this playlist" else null,
-                        highlightTrailing = true,
-                        onClick = {
-                            toggleInPlaylist(menuScope, services, toasts, list, video, has) { revision++ }
-                            onDismiss()
-                        },
-                        modifier = Modifier.testTag("video.menu.playlist.${list.id}")
-                    )
-                }
-            }
+    fun queue(done: String, add: (com.greenaltambe.vela.ui.nav.Navigator) -> com.greenaltambe.vela.ui.nav.Navigator.QueueResult) {
+        if (navigator == null) return
+        val before = navigator.queue
+        when (add(navigator)) {
+            com.greenaltambe.vela.ui.nav.Navigator.QueueResult.QUEUED -> toasts.show(done) { navigator.restoreQueue(before) }
+            com.greenaltambe.vela.ui.nav.Navigator.QueueResult.ALREADY_PLAYING -> toasts.show("Already playing")
+            com.greenaltambe.vela.ui.nav.Navigator.QueueResult.STARTED -> {}
         }
     }
-}
+    fun toggle(list: com.greenaltambe.vela.data.PlaylistSummary, has: Boolean) = toggleInPlaylist(scope, services, toasts, list, video, has) {}
 
-/** One everyday action of the video menu: Material's expressive tonal button (its shape morphs while pressed), the icon over its word. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun MenuTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-    androidx.compose.material3.FilledTonalButton(
-        onClick = onClick, shapes = androidx.compose.material3.ButtonDefaults.shapes(), modifier = modifier.heightIn(min = 84.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.xs, vertical = Spacing.sm),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically)) {
-            Icon(icon, null, Modifier.size(26.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun VideoMenuSheetItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    trailingContentDescription: String? = null,
-    highlightTrailing: Boolean = false,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp)
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (trailingIcon != null) {
-            Icon(
-                imageVector = trailingIcon,
-                contentDescription = trailingContentDescription,
-                tint = if (highlightTrailing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
+    // Queue: play it right after this one, or at the end. With nothing playing, either starts it.
+    val quick = listOfNotNull(
+        if (navigator != null) VelaAction("Play next", AppIcons.skipNext, tag = "video.menu.playNext") { queue("Plays next") { it.playNextUp(video) } } else null,
+        if (navigator != null) VelaAction("Add to queue", AppIcons.playlist, short = "Queue", tag = "video.menu.addToQueue") { queue("Added to queue") { it.addToQueue(video) } } else null,
+        lists.firstOrNull { it.first.isWatchLater }?.let { (list, has) ->
+            VelaAction(if (has) "In Watch later" else "Save to Watch later", AppIcons.of(com.greenaltambe.vela.ui.theme.IconSlot.WATCH_LATER, has), short = "Watch later", selected = has, tag = "video.menu.watchLater") { toggle(list, has) }
+        },
+        if (services.downloads != null) VelaAction(if (downloaded) "Downloaded" else "Download", if (downloaded) AppIcons.downloaded else AppIcons.download, tag = "video.menu.download") { onDownload() } else null,
+    )
+    val playlists = VelaActionPage("Save to playlist", listOf(
+        lists.map { (list, has) ->
+            VelaAction(list.name, if (list.isWatchLater) AppIcons.watchLater else AppIcons.playlist, selected = has, tag = "video.menu.playlist.${list.id}") { toggle(list, has) }
+        },
+        listOf(VelaAction("New playlist", AppIcons.add, tag = "video.menu.newPlaylist") { onNewPlaylist() }),
+    ))
+    // Marking as watched, "not interested" and hiding are lasting notes about the viewer (and maybe in the account): never taken while incognito.
+    val noted = !services.isPrivate
+    val keep = listOfNotNull(
+        VelaAction("Save to playlist", AppIcons.save, page = playlists, tag = "video.menu.save"),
+        VelaAction(if (share != null) "Share" else "Copy link", AppIcons.share, tag = "video.menu.share") {
+            val link = "https://youtu.be/${video.id}"
+            if (share != null) share(video.title, link) else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
+        },
+        if (showChannel && (video.channelId.isNotBlank() || video.id.isNotBlank())) VelaAction("Go to channel", AppIcons.account, tag = "video.menu.channel") {
+            navigator?.push(com.greenaltambe.vela.ui.nav.Route.Channel(video.channelId, video.channelName, if (video.channelId.isBlank()) video.id else ""))
+        } else null,
+        if (noted) VelaAction("Mark as watched", AppIcons.check, tag = "video.menu.markWatched") { markAsWatched(services, video, toasts, onChanged = onMarkedWatched) } else null,
+        if (noted && incognito != null) VelaAction(incognito.openLabel, AppIcons.incognito, tag = "video.menu.incognito") { incognito.openInIncognito(video) } else null,
+    )
+    val block = if (video.channelId.isBlank()) null else VelaAction(
+        "Block channel", AppIcons.shield, "Left out of lists and search too", destructive = true, tag = "video.menu.block",
+    ) { if (services.blocklist.blockChannel(video.channelId, video.channelName)) toasts.show("${video.channelName.ifBlank { "Channel" }} is blocked") { services.blocklist.unblockChannel(video.channelId) } }
+    val less = listOfNotNull(
+        onRemoveFromContinue?.let { VelaAction("Remove from Continue watching", AppIcons.close, tag = "video.menu.removeContinue", onClick = it) },
+        onRemoveFromHistory?.let { VelaAction("Remove from watch history", AppIcons.delete, tag = "video.menu.removeHistory", onClick = it) },
+        if (noted) onNotInterested?.let { VelaAction("Not interested", AppIcons.close, tag = "video.menu.notInterested", onClick = it) } else null,
+        // Hiding and blocking are easy to mix up, so together they stand behind one row and say what they do.
+        if (noted && onHideChannel != null && block != null) VelaAction("Hide or block channel", AppIcons.shield, tag = "video.menu.less", page = VelaActionPage(channel, listOf(listOf(
+            VelaAction("Hide from Home", AppIcons.home, "Still in search and Subscriptions", tag = "video.menu.hideChannel", onClick = onHideChannel), block,
+        )))) else block,
+    )
+    VelaItemMenu(onDismiss, quick, listOf(keep, less), Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
 }
 
 /** A menu entry that opens the share sheet where the platform has one; on desktop (none) it copies the video's link instead. */
