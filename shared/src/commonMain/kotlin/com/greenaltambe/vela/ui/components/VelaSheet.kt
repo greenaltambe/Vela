@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
@@ -69,6 +70,21 @@ import com.greenaltambe.vela.ui.theme.AppIcons
 
 /** Where the pointer last pressed, in window pixels: desktop sheets open there (next to the button that was clicked) instead of at a screen edge. */
 object SheetAnchor { var last: androidx.compose.ui.unit.IntOffset? = null }
+
+/** A card's wish to have its three-dot menu opened, from a right click anywhere on it. The menu itself follows [count]. */
+class CardMenuRequest { var count by mutableStateOf(0) }
+
+val LocalCardMenuRequest = compositionLocalOf<CardMenuRequest?> { null }
+
+/** A right click on the card asks [request] for its menu. The click goes no further. */
+fun Modifier.opensMenu(request: CardMenuRequest): Modifier = pointerInput(request) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; request.count++ }
+        }
+    }
+}
 
 /** Remembers where the pointer last pressed (see [SheetAnchor]). Observes only: nothing is consumed. */
 fun Modifier.trackSheetAnchor(): Modifier = composed {

@@ -56,7 +56,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.CardExtras
+import com.greenaltambe.vela.ui.components.CardMenuRequest
 import com.greenaltambe.vela.ui.components.HScrollRow
+import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
+import com.greenaltambe.vela.ui.components.opensMenu
 import com.greenaltambe.vela.ui.components.bleed
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.components.formatAge
@@ -192,16 +195,19 @@ private fun Pressable(video: VideoSummary, onClick: () -> Unit, modifier: Modifi
     val shown = if (original) ShownVideo(video, video.originalTitle ?: video.title, video.originalThumbnailUrl ?: video.thumbnailUrl, true) else ShownVideo(video, video.title, video.thumbnailUrl, false)
     val s = VelaTheme.styles.video
     val source = remember { MutableInteractionSource() }
+    val request = remember { CardMenuRequest() }
     // The card itself does not clip: the three dots' highlight reaches past it. Only the card's own highlight is cut to shape, over the content.
     val pressable = @Composable { m: Modifier ->
         Box(m.bleed(s.pressPadding).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).combinedClickable(
             source, indication = null, role = Role.Button, onClick = onClick, onLongClickLabel = if (replaced) "Show the original title" else null, onLongClick = if (replaced) ({ original = !original }) else null,
-        )) {
+        ).opensMenu(request)) {
             card(shown, Modifier.padding(s.pressPadding))
             Box(Modifier.matchParentSize().clip(s.pressShape).indication(source, LocalIndication.current))
         }
     }
-    if (LocalVelaPlatform.current.pointer) VelaTooltip(shown.title, modifier) { pressable(Modifier) } else pressable(modifier)
+    CompositionLocalProvider(LocalCardMenuRequest provides request) {
+        if (LocalVelaPlatform.current.pointer) VelaTooltip(shown.title, modifier) { pressable(Modifier) } else pressable(modifier)
+    }
 }
 
 @Composable
@@ -260,6 +266,16 @@ fun VelaThumbnail(video: VideoSummary, url: String?, extras: CardExtras, modifie
         if (watched != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(s.progress).background(ExtraColors.mediaScrim.copy(alpha = SCRIM))) {
             Box(Modifier.fillMaxWidth(watched).fillMaxHeight().background(Accent.seekBrush).testTag("card.watched").semantics { contentDescription = "${(watched * 100).toInt()}% watched" })
         }
+    }
+}
+
+/** The video an item's menu is about: its picture, the whole title (this is where a long one is read in full) and the channel. With large text the words take the picture's room. */
+@Composable
+fun VelaVideoSubject(video: VideoSummary) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically) {
+    if (!largeText) VelaThumbnail(video.copy(durationSeconds = null), video.thumbnailUrl, CardExtras(), Modifier.width(VelaTheme.styles.sheet.picture))
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(video.title.colorEmoji(), style = MaterialTheme.typography.titleSmall)
+        if (video.channelName.isNotBlank()) Text(video.channelName.colorEmoji(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -158,7 +158,8 @@ fun VideoCard(
     val title = if (showOriginal) video.originalTitle ?: video.title else video.title
     val thumbnail = if (showOriginal) video.originalThumbnailUrl ?: video.thumbnailUrl else video.thumbnailUrl
     // Material's own press indication (the ripple, with its hover and focus states on desktop); a long press shows the original title and picture when DeArrow replaced them.
-    val press = Modifier.combinedClickable(onClick = onClick, onLongClick = if (replaced) ({ showOriginal = !showOriginal }) else null)
+    val request = remember { CardMenuRequest() }
+    val press = Modifier.combinedClickable(onClick = onClick, onLongClick = if (replaced) ({ showOriginal = !showOriginal }) else null).opensMenu(request)
     // Corners: a thumbnail that runs to the screen edges is square (a curve cut by the edge leaves a dark notch); an inset one uses Material's small (8 dp) shape,
     // and the row around it is 4 dp padding larger (12 dp) so the two curves stay concentric.
     val thumbShape = if (style == VideoCardStyle.VERTICAL && fullBleed) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.small
@@ -203,12 +204,14 @@ fun VideoCard(
         }
     }
     }
-    if (desktop) TooltipBox(
-        positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(androidx.compose.material3.TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip(Modifier.widthIn(max = 420.dp)) { Text(title.colorEmoji()) } },
-        state = androidx.compose.material3.rememberTooltipState(),
-        modifier = modifier,
-    ) { card() } else card()
+    androidx.compose.runtime.CompositionLocalProvider(LocalCardMenuRequest provides request) {
+        if (desktop) TooltipBox(
+            positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(androidx.compose.material3.TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip(Modifier.widthIn(max = 420.dp)) { Text(title.colorEmoji()) } },
+            state = androidx.compose.material3.rememberTooltipState(),
+            modifier = modifier,
+        ) { card() } else card()
+    }
 }
 
 /** Lets this item be [extra] wider than its parent on each side (it is centred over the parent): used to run a card through a list's side gutters. */

@@ -54,11 +54,14 @@ import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.VelaTheme
 
-/** Something to do, in a [VelaMenu], a [VelaActionSheet], or as a button of a [VelaDialog] or [VelaInfoSheet]. [selected] marks the current choice, [tag] names it for tests. */
+/**
+ * Something to do, in a [VelaItemMenu], a [VelaMenu], a [VelaActionSheet], or as a button of a [VelaDialog] or [VelaInfoSheet]. [selected] marks the current choice,
+ * [tag] names it for tests. In a [VelaItemMenu], [short] is its name on a tile and [page] the list it opens instead of doing something.
+ */
 @Immutable
 class VelaAction(
     val label: String, val icon: ImageVector? = null, val supporting: String? = null, val destructive: Boolean = false, val enabled: Boolean = true,
-    val selected: Boolean = false, val tag: String? = null, val onClick: () -> Unit,
+    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val onClick: () -> Unit = {},
 )
 
 private fun VelaAction.tagged(): Modifier = if (tag == null) Modifier else Modifier.testTag(tag)

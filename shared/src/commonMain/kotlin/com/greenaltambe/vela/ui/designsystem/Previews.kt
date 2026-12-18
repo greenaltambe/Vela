@@ -66,6 +66,7 @@ internal fun Sample(platform: VelaPlatform = VelaPlatform.ANDROID, content: @Com
 @VelaPreviews @Composable private fun DialogPreview() = Sample { DialogSamples() }
 @VelaPreviews @Composable private fun InfoSheetPreview() = Sample { InfoSheetSamples() }
 @VelaPreviews @Composable private fun ActionSheetPreview() = Sample { ActionSheetSamples() }
+@VelaPreviews @Composable private fun ItemMenuPreview() = Sample { ItemMenuSamples() }
 @VelaPreviews @Composable private fun MenuPreview() = Sample { MenuSamples() }
 @VelaPreviews @Composable private fun ToastPreview() = Sample { ToastSamples() }
 @VelaPreviews @Composable private fun TooltipPreview() = Sample { TooltipSamples() }
@@ -100,6 +101,7 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Dialogs") { DialogSamples() }
     Section("Info sheet") { InfoSheetSamples() }
     Section("Action sheet") { ActionSheetSamples() }
+    Section("An item's menu") { ItemMenuSamples() }
     Section("Menu") { MenuSamples() }
     Section("Toasts") { ToastSamples() }
     Section("Tooltips") { TooltipSamples() }
@@ -239,6 +241,23 @@ private fun sampleActions() = listOf(
 
 @Composable
 private fun ActionSheetSamples() = SheetSample { ActionSheetBody(sampleActions(), {}, "Harbour at dawn", null) }
+
+@Composable
+private fun sampleGroups() = listOf(
+    listOf(VelaAction("Save to playlist", AppIcons.save, page = VelaActionPage("Save to playlist", emptyList())), VelaAction("Share", AppIcons.share), VelaAction("Mark as watched", AppIcons.check)),
+    listOf(VelaAction("Not interested", AppIcons.close), VelaAction("Block channel", AppIcons.shield, "Left out of lists and search too", destructive = true)),
+)
+
+/** The sheet on a phone, the menu on a desktop. */
+@Composable
+private fun ItemMenuSamples() {
+    val quick = listOf(VelaAction("Play next", AppIcons.skipNext), VelaAction("Add to queue", AppIcons.playlist, short = "Queue"), VelaAction("In Watch later", AppIcons.watchLater, short = "Watch later", selected = true), VelaAction("Download", AppIcons.download))
+    if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) Surface(Modifier.width(VelaTheme.styles.menu.width).heightIn(max = SAMPLE_MAX), VelaTheme.styles.menu.shape, VelaTheme.surfaces.floating, border = VelaTheme.cardBorder, shadowElevation = VelaTheme.styles.menu.shadow) {
+        MenuCardBody(listOf(quick) + sampleGroups(), {}, null, null)
+    } else Surface(Modifier.heightIn(max = SAMPLE_MAX), shape = VelaTheme.styles.sheet.shape, color = VelaTheme.surfaces.floating, border = VelaTheme.cardBorder) {
+        ItemSheetBody(null, {}, {}, quick, sampleGroups(), VelaTheme.styles.sheet.padding, VelaTheme.styles.sheet.padding) { VelaVideoSubject(sampleVideos[0]) }
+    }
+}
 
 @Composable
 private fun MenuSamples() = Surface(shape = VelaTheme.styles.menu.shape, color = VelaTheme.surfaces.floating, border = VelaTheme.cardBorder, shadowElevation = VelaTheme.styles.menu.shadow) {

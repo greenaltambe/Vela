@@ -42,6 +42,8 @@ data class VelaSurfaces(
     val floating: Color,
     /** Text fields and chips that are not selected. */
     val field: Color,
+    /** A group of rows or a tile inside a floating sheet. */
+    val sheetGroup: Color,
 ) {
     companion object {
         fun of(c: ColorScheme): VelaSurfaces {
@@ -49,6 +51,7 @@ data class VelaSurfaces(
             return VelaSurfaces(
                 page = c.background, sideBar = c.surfaceContainerHigh, sideBarSelected = if (light) c.surfaceContainerLowest else c.surfaceContainerHighest,
                 card = c.surfaceContainerLow, cardOutline = c.outlineVariant, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
+                sheetGroup = if (light) c.surfaceContainer else c.surfaceContainerHighest,
             )
         }
     }
@@ -62,7 +65,15 @@ data class VelaSurfaces(
 @Immutable data class ChipStyle(val height: Dp, val target: Dp, val padding: Dp, val shape: Shape, val icon: Dp)
 @Immutable data class CardStyle(val shape: Shape, val padding: Dp, val outline: Dp)
 @Immutable data class FieldStyle(val minHeight: Dp, val shape: Shape)
-@Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp)
+/** A menu beside the pointer. Its rows ([itemShape]) keep [padding] on every side, and their corners follow the menu's. */
+@Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp, val padding: Dp, val itemShape: Shape, val width: Dp)
+/**
+ * The sheet of an item's actions. It floats [margin] away from the screen's edges and keeps [padding] inside, the same on every side; tiles and groups are [gap]
+ * apart both ways, and their corners ([groupShape]) follow the sheet's.
+ */
+@Immutable data class SheetStyle(
+    val margin: Dp, val padding: Dp, val gap: Dp, val shape: Shape, val groupShape: Shape, val rowHeight: Dp, val icon: Dp, val tileHeight: Dp, val picture: Dp, val handle: Dp, val maxWidth: Dp,
+)
 @Immutable data class DialogStyle(val shape: Shape, val maxWidth: Dp)
 @Immutable data class ToastStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
 @Immutable data class TooltipStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
@@ -87,6 +98,7 @@ data class VelaStyles(
     val card: CardStyle,
     val field: FieldStyle,
     val menu: MenuStyle,
+    val sheet: SheetStyle,
     val dialog: DialogStyle,
     val toast: ToastStyle,
     val tooltip: TooltipStyle,
@@ -107,7 +119,8 @@ data class VelaStyles(
                 chip = ChipStyle(height = 32.dp, target = target, padding = 12.dp, shape = CircleShape, icon = 16.dp),
                 card = CardStyle(shape = shapes.large, padding = if (compact) 12.dp else 16.dp, outline = 1.dp),
                 field = FieldStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 40.dp), shape = shapes.small),
-                menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp),
+                menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp),
+                sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = 4.dp, maxWidth = 480.dp),
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
                 tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),
