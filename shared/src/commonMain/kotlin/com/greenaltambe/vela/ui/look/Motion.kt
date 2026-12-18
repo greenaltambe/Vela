@@ -117,6 +117,8 @@ object VelaMotion {
     val PAGE_SHIFT_MAX = 96.dp
     const val PRESS_SCALE = 0.96f
     const val PRESS_DIM = 0.88f
+    /** An icon under a finger, where nothing is drawn behind it. */
+    const val ICON_PRESS_SCALE = 0.88f
 }
 
 /** Looping animations currently running anywhere; tests read it to prove Reduce motion and Performance mode leave none. */

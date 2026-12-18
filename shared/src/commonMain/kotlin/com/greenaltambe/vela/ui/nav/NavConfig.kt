@@ -8,18 +8,24 @@ data class NavConfig(
     val railCollapsed: Boolean = false,
     val hideBarOnScroll: Boolean = false,
     /** Each tab's name under its icon (bottom bar and folded side bar); off = icons only. */
-    val showLabels: Boolean = true,
+    val showLabels: Boolean = false,
     /** The bottom bar is see-through with a blur of the page behind it (phones and narrow windows). */
     val translucentBar: Boolean = false,
-    /** The tapped tab's icon pops and settles. */
+    /** The chosen tab's icon fills in softly. */
     val animateIcons: Boolean = true,
     /** The bottom bar is a pill over the page (phones and narrow windows). */
-    val floatingBar: Boolean = false,
+    val floatingBar: Boolean = true,
     /** What the round button beside the floating bar opens; null with the full-width bar or when the viewer wants none. */
-    val detached: NavTab? = null,
+    val detached: NavTab? = NavTab.SEARCH,
     /** History, Downloads and the playlists are in the open side bar (wide windows). */
     val sideLibrary: Boolean = true,
 ) {
+    /** On a phone the Search button opens Explore with a search field above it, so that the bar needs no tab of its own for it. */
+    val exploreInSearch: Boolean get() = detached == NavTab.SEARCH && NavTab.EXPLORE in tabs
+
+    /** The tabs of the bottom bar, without the [detached] button. */
+    val barTabs: List<NavTab> get() = if (exploreInSearch) tabs - NavTab.EXPLORE else tabs
+
     /** The tab that shows as selected on [route], or null (Settings and its pages have none). Downloads is its own tab only when the list has it. */
     fun selected(route: Route): NavTab? {
         if (route == Route.Downloads && NavTab.DOWNLOADS in tabs) return NavTab.DOWNLOADS
@@ -38,9 +44,12 @@ data class NavConfig(
     /** The same for the bottom bar, whose detached button may be the one that is selected. */
     fun selectedInBottomBar(route: Route): NavTab? = when {
         detached == NavTab.DOWNLOADS && route == Route.Downloads -> detached
-        detached == NavTab.SEARCH && route is Route.Search -> detached
+        detached == NavTab.SEARCH && (route is Route.Search || route.topLevel() == Route.Explore) -> detached
         else -> selected(route)
     }
+
+    /** The place of [route]'s tab from start to end, in the side bar ([wide]) or the bottom bar; -1 for a page without one. A change of tab moves the page that way. */
+    fun place(route: Route, wide: Boolean): Int = if (wide) tabs.indexOf(selected(route)) else (barTabs + listOfNotNull(detached)).indexOf(selectedInBottomBar(route))
 
     companion object {
         fun of(s: SettingsResolver) = NavConfig(

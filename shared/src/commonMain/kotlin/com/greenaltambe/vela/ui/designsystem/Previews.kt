@@ -181,6 +181,7 @@ private fun TextFieldSamples() = Stack {
     VelaTextField("", {}, "Server address", placeholder = "https://example.org/dav", icon = AppIcons.lock)
     VelaTextField("sail boat", {}, "Port", error = "Enter a number from 1 to 65535.")
     VelaSearchField("", {}, {}, Modifier.fillMaxWidth())
+    VelaSearchButton({})
 }
 
 @Composable
@@ -194,7 +195,7 @@ private val sampleTabs = navEntries(listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SU
 @Composable
 private fun BottomBarSamples() = Stack {
     VelaBottomBar(sampleTabs, NavTab.HOME, {})
-    VelaBottomBar(sampleTabs, NavTab.HOME, {}, floating = true, detached = navEntries(listOf(NavTab.SEARCH)).single())
+    VelaBottomBar(sampleTabs.filter { it.tab != NavTab.EXPLORE }, NavTab.HOME, {}, showLabels = false, floating = true, detached = navEntries(listOf(NavTab.SEARCH)).single())
 }
 
 @Composable

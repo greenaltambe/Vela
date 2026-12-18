@@ -2,6 +2,7 @@ package com.greenaltambe.vela.ui.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,6 +55,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.VelaTheme
+
+/** Looks like the search field and opens the page that has it: the place to start a search from a page that shows other things too. */
+@Composable
+fun VelaSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Search videos") {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().heightIn(min = VelaTheme.styles.target).clip(CircleShape).background(c.surfaceContainerHighest).clickable(role = Role.Button, onClick = onClick).padding(horizontal = VelaTheme.spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.search, null, tint = c.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 /**
  * A text field with its [label] above it, where it stays readable while there is text. [error] replaces [supporting] and turns the outline red.

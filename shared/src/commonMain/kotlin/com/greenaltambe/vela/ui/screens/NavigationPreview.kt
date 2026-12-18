@@ -76,7 +76,7 @@ fun NavigationPreview(nav: NavConfig, services: AppServices, modifier: Modifier 
             Column(Modifier.align(Alignment.BottomCenter)) {
                 if (!window) PreviewCard(Modifier.padding(bottom = VelaTheme.styles.miniBar.gap))
                 VelaBottomBar(
-                    navEntries(nav.tabs), nav.tabs.first(), {}, showLabels = nav.showLabels, animateIcons = false, floating = nav.floatingBar,
+                    navEntries(nav.barTabs), nav.barTabs.first(), {}, showLabels = nav.showLabels, animateIcons = false, floating = nav.floatingBar,
                     detached = nav.detached?.let { navEntries(listOf<NavTab>(it)).single() }, translucent = nav.translucentBar,
                 )
             }

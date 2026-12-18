@@ -250,7 +250,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { navigator.back() }, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
-            Box(Modifier.weight(1f).padding(end = Spacing.xs), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.weight(1f).padding(end = if (tuneVisible) Spacing.xs else Spacing.gutter - Spacing.xs), contentAlignment = Alignment.CenterEnd) {
                 com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.fillMaxWidth(fieldShare), focusRequester = focus)
             }
             if (tuneVisible) FilterTuneButton(!filters.isDefault) { sheet = true }

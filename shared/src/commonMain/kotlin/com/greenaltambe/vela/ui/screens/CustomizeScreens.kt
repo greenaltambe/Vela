@@ -124,7 +124,7 @@ private fun customizeSummary(id: String, s: SettingsResolver): String = when (id
     "progress" -> LookSettings.progressStyle.choices.first { it.raw == s.rawValue(LookSettings.progressStyle) }.label
     "icons" -> LookSettings.iconTheme.choices.first { it.raw == s.rawValue(LookSettings.iconTheme) }.label +
         if (s.resolve(LookSettings.iconTheme) == IconTheme.PHOSPHOR) " \u00B7 " + LookSettings.phosphorWeight.choices.first { it.raw == s.rawValue(LookSettings.phosphorWeight) }.label else ""
-    "navigation" -> NavConfig.of(s).let { n -> "${if (n.floatingBar) "floating bar · " else ""}${n.tabs.size} tabs · names ${if (n.showLabels) "shown" else "hidden"}${if (n.translucentBar) " · translucent" else ""}" }
+    "navigation" -> NavConfig.of(s).let { n -> "${if (n.floatingBar) "floating bar · " else ""}${n.barTabs.size} tabs · names ${if (n.showLabels) "shown" else "hidden"}${if (n.translucentBar) " · translucent" else ""}" }
     else -> "${HomeShelves.parse(s.resolve(LookSettings.homeShelves)).size} shelves · ${LookSettings.homeDensity.choices.first { it.raw == s.rawValue(LookSettings.homeDensity) }.label.substringBefore(" (")}"
 }
 

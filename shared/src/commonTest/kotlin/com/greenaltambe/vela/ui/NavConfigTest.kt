@@ -26,12 +26,23 @@ class NavConfigTest {
 
     @Test fun exploreAndTheNamesFollowTheirSwitchesAndHomeSubsAndLibraryAreAlwaysThere() {
         val s = SettingsResolver(InMemorySettingsStore())
-        assertTrue(NavTab.EXPLORE in NavConfig.of(s).tabs); assertTrue(NavConfig.of(s).showLabels)
-        s.set(LookSettings.showExplore, false); s.set(LookSettings.showNavLabels, false); s.set(Settings.shortsMode, ShortsMode.HIDE)
+        assertTrue(NavTab.EXPLORE in NavConfig.of(s).tabs); assertFalse(NavConfig.of(s).showLabels, "icons only unless the viewer wants the names")
+        s.set(LookSettings.showExplore, false); s.set(LookSettings.showNavLabels, true); s.set(Settings.shortsMode, ShortsMode.HIDE)
         val n = NavConfig.of(s)
         assertEquals(listOf(NavTab.HOME, NavTab.SUBSCRIPTIONS, NavTab.LIBRARY), n.tabs, "everything that can be switched off is off")
-        assertFalse(n.showLabels)
+        assertTrue(n.showLabels)
         assertNull(n.selected(Route.Explore), "Explore reached by a button while its tab is off highlights no tab")
+    }
+
+    @Test fun thePhonesBarFloatsWithSearchBesideItWhichHoldsExplore() {
+        val s = SettingsResolver(InMemorySettingsStore()); val n = NavConfig.of(s)
+        assertEquals(n, NavConfig(), "the same without any settings"); assertTrue(n.floatingBar); assertEquals(NavTab.SEARCH, n.detached)
+        assertEquals(listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SUBSCRIPTIONS, NavTab.LIBRARY), n.barTabs); assertTrue(NavTab.EXPLORE in n.tabs, "the side bar has it")
+        assertEquals(NavTab.SEARCH, n.selectedInBottomBar(Route.Explore)); assertEquals(NavTab.SEARCH, n.selectedInBottomBar(Route.Search())); assertEquals(NavTab.EXPLORE, n.selected(Route.Explore))
+        assertTrue(n.place(Route.Explore, wide = false) > n.place(Route.Library, wide = false), "Search is the last one"); assertTrue(n.place(Route.Explore, wide = true) < n.place(Route.Library, wide = true))
+        for (b in listOf(DetachedButton.DOWNLOADS, DetachedButton.NONE)) { s.set(LookSettings.detachedButton, b); assertTrue(NavTab.EXPLORE in NavConfig.of(s).barTabs, "$b") }
+        s.set(LookSettings.detachedButton, DetachedButton.SEARCH); s.set(LookSettings.bottomBar, BottomBarStyle.FULL)
+        assertTrue(NavTab.EXPLORE in NavConfig.of(s).barTabs, "the full bar has no Search button")
     }
 
     @Test fun homeCanBeHiddenAndTheAppThenBeginsAndReturnsAtSubscriptions() {

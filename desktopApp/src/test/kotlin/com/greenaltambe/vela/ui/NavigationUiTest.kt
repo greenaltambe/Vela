@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class NavigationUiTest {
     @Test fun labelsAreAlwaysVisible() = runDesktopComposeUiTest(400, 800) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         setContent { AppUnderTest(f) }; waitForIdle()
         assertEquals(5, labelCount())
         repeat(3) { onNodeWithTag("home.list").performTouchInput { swipeUp(durationMillis = 150) } }; waitForIdle()
@@ -21,7 +21,7 @@ class NavigationUiTest {
     }
 
     @Test fun theBottomBarHasTheFixedTabsAndNoSettings() = runDesktopComposeUiTest(400, 800) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         setContent { AppUnderTest(f) }; waitForIdle()
         for (t in listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "EXPLORE", "LIBRARY")) onNodeWithTag("nav.tab.$t").assertExists()
         onNodeWithTag("nav.tab.SETTINGS").assertDoesNotExist()
@@ -79,7 +79,7 @@ class NavigationUiTest {
     private fun Fixture.withMini() { navigator.push(Route.Video(FakeData.videos[0])); navigator.back() }
 
     @Test fun aDockedBarSitsBelowThePage() = runDesktopComposeUiTest(400, 800) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         setContent { AppUnderTest(f) }; waitForIdle()
         val b = bar(); val page = onNodeWithTag("home.list").fetchSemanticsNode().boundsInRoot
         assertTrue(page.bottom <= b.top + 1f, "docked: page ends ${page.bottom}, bar starts ${b.top}")

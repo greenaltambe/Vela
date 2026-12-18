@@ -18,7 +18,7 @@ class NavCustomizationUiTest {
     private fun ComposeUiTest.labelCount() = onAllNodes(hasTestTag("nav.label") and !hasAnyAncestor(hasTestTag("customize.nav.preview")), useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test fun fiveTabsFitANarrowPhoneEachWithItsNameInsideTheBarAndNotOverlapping() = runDesktopComposeUiTest(320, 700) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         setContent { AppUnderTest(f) }; waitForIdle()
         assertEquals(listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "EXPLORE", "LIBRARY"), tabs())
         val bar = onNodeWithTag("component.bottom_nav").fetchSemanticsNode().boundsInRoot
@@ -39,7 +39,7 @@ class NavCustomizationUiTest {
     }
 
     @Test fun theSwitchHidesExploreFromTheBarAtOnceAndBringsItBack() = runDesktopComposeUiTest(400, 2200) {
-        val f = buildFixture(withDownloads = false); f.navigator.push(Route.CustomizePage("navigation"))
+        val f = buildFixture(withDownloads = false).fullBar(); f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("customize.nav.explore", useUnmergedTree = true).performClick(); waitForIdle()
         assertEquals(false, f.settings.resolve(LookSettings.showExplore))
@@ -49,7 +49,7 @@ class NavCustomizationUiTest {
     }
 
     @Test fun hidingTheNamesLeavesIconsOnlyAndEveryTabStillWorksAndIsAnnounced() = runDesktopComposeUiTest(400, 800) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         f.settings.set(LookSettings.showNavLabels, false)
         setContent { AppUnderTest(f) }; waitForIdle()
         assertEquals(0, labelCount(), "no names under the icons")
@@ -64,7 +64,7 @@ class NavCustomizationUiTest {
     }
 
     @Test fun withExploreHiddenTheBrowseExploreButtonsStillOpenItAndNoTabLooksSelected() = runDesktopComposeUiTest(400, 800) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         f.settings.set(LookSettings.showExplore, false)
         setContent { AppUnderTest(f) }; waitForIdle()
         waitUntil(timeoutMillis = 3_000) { onAllNodesWithTag("home.signin.explore", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
@@ -75,7 +75,7 @@ class NavCustomizationUiTest {
     }
 
     @Test fun theShortsRowOpensTheShortsSettingsAndSaysWhetherShortsAreShown() = runDesktopComposeUiTest(400, 2200) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         f.settings.set(Settings.shortsMode, ShortsMode.HIDE); f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithText("Hidden. Change it in the Shorts settings.", useUnmergedTree = true).assertExists()
@@ -85,7 +85,7 @@ class NavCustomizationUiTest {
     }
 
     @Test fun theCustomizeHubListsTheNavigationPageWithASummary() = runDesktopComposeUiTest(400, 900) {
-        val f = buildFixture(withDownloads = false); f.navigator.push(Route.Customize)
+        val f = buildFixture(withDownloads = false).fullBar(); f.navigator.push(Route.Customize)
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("customize.list").performScrollToNode(hasTestTag("customize.row.navigation"))
         onNodeWithText("5 tabs · names shown", useUnmergedTree = true).assertExists()
@@ -109,7 +109,7 @@ class NavCustomizationUiTest {
     private fun ComposeUiTest.barBounds() = onNodeWithTag("component.bottom_nav").fetchSemanticsNode().boundsInRoot
 
     @Test fun aSolidBarKeepsThePageAboveItAndATranslucentOneLetsThePageRunUnderIt() = runDesktopComposeUiTest(400, 800) {
-        val f = buildFixture(withDownloads = false); f.navigator.selectTab(Route.Explore)
+        val f = buildFixture(withDownloads = false).fullBar(); f.navigator.selectTab(Route.Explore)
         setContent { AppUnderTest(f) }; waitForIdle()
         waitUntil(timeoutMillis = 3_000) { onAllNodesWithTag("explore.list", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val solidPage = onNodeWithTag("explore.list", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -183,7 +183,7 @@ class NavCustomizationUiTest {
     }
 
     @Test fun theIconAnimationRunsToACleanEndOnEveryTapAndCanBeSwitchedOff() = runDesktopComposeUiTest(400, 800) {
-        val f = buildFixture(withDownloads = false)
+        val f = buildFixture(withDownloads = false).fullBar()
         setContent { AppUnderTest(f) }; waitForIdle()
         for (t in listOf("SUBSCRIPTIONS", "EXPLORE", "LIBRARY", "HOME")) { onNodeWithTag("nav.tab.$t").performClick(); waitForIdle(); onNodeWithTag("nav.tab.$t").assertIsSelected() }
         // Two quick taps: the first animation is cut short by the second.
@@ -195,7 +195,7 @@ class NavCustomizationUiTest {
     }
 
     @Test fun theNavigationPageOffersTheTranslucentAndAnimationSwitchesAndTheSummaryNamesTheBackground() = runDesktopComposeUiTest(400, 2200) {
-        val f = buildFixture(withDownloads = false); f.navigator.push(Route.CustomizePage("navigation"))
+        val f = buildFixture(withDownloads = false).fullBar(); f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("setting.look.nav.translucent.switch", useUnmergedTree = true).assertExists()
         onNodeWithTag("setting.look.nav.animateIcons.switch", useUnmergedTree = true).assertExists()
@@ -206,14 +206,14 @@ class NavCustomizationUiTest {
         onNodeWithText("5 tabs · names shown · translucent", useUnmergedTree = true).assertExists()
     }
 
-    @Test fun resettingThePageBringsBackExploreAndTheNames() = runDesktopComposeUiTest(400, 900) {
-        val f = buildFixture(withDownloads = false)
-        f.settings.set(LookSettings.showExplore, false); f.settings.set(LookSettings.showNavLabels, false)
+    @Test fun resettingThePageBringsBackTheFloatingBarWithExploreInSearchAndNoNames() = runDesktopComposeUiTest(400, 900) {
+        val f = buildFixture(withDownloads = false).fullBar()
+        f.settings.set(LookSettings.showExplore, false)
         f.navigator.push(Route.CustomizePage("navigation"))
         setContent { AppUnderTest(f) }; waitForIdle()
         onNodeWithTag("customize.menu", useUnmergedTree = true).performClick(); waitForIdle()
         onNodeWithTag("customize.resetPage", useUnmergedTree = true).performClick(); waitForIdle()
-        assertEquals(true, f.settings.resolve(LookSettings.showExplore)); assertEquals(true, f.settings.resolve(LookSettings.showNavLabels))
-        assertEquals(5, tabs().size); assertEquals(5, labelCount())
+        assertEquals(true, f.settings.resolve(LookSettings.showExplore)); assertEquals(false, f.settings.resolve(LookSettings.showNavLabels))
+        assertEquals(listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "LIBRARY"), tabs()); onNodeWithTag("nav.tab.SEARCH").assertExists(); assertEquals(0, labelCount())
     }
 }

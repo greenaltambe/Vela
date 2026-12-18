@@ -1,6 +1,8 @@
 package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.IconSlot
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
@@ -22,7 +24,9 @@ import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.extractor.videoPagedList
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
 import com.greenaltambe.vela.ui.components.HScrollRow
+import com.greenaltambe.vela.ui.designsystem.VelaSearchButton
 import com.greenaltambe.vela.ui.nav.Navigator
+import com.greenaltambe.vela.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
@@ -60,9 +64,12 @@ class ExploreStore {
 
 val LocalExploreStore = staticCompositionLocalOf<ExploreStore?> { null }
 
-/** Explore: topic pills (Gaming, Podcasts, Music, ... Live), each with an icon, above the matching videos. Switching pills keeps what each already loaded. */
+/**
+ * Explore: topic pills (Gaming, Podcasts, Music, ... Live), each with an icon, above the matching videos. Switching pills keeps what each already loaded.
+ * With [onSearch] it is the page of a phone's Search button, and begins with a search field.
+ */
 @Composable
-fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
+fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier, onSearch: (() -> Unit)? = null) {
     val store = LocalExploreStore.current ?: remember { ExploreStore() }
     var topic by remember { mutableStateOf(store.topic) }
     val entry = store.entry(topic)
@@ -100,8 +107,11 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         VideoCollection(
             services, navigator, shown, state, Modifier, testTag = "explore.list", scroll = entry.scroll,
             header = {
-                com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("explore.topics")) {
-                    items(ExploreTopics) { t -> com.greenaltambe.vela.ui.components.ExpressiveChip(topic == t.label, t.label, { topic = t.label }, Modifier.testTag("explore.topic.${t.label}"), icon = com.greenaltambe.vela.ui.theme.AppIcons.of(t.icon)) }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    if (onSearch != null) VelaSearchButton(onSearch, Modifier.testTag("explore.search"))
+                    com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("explore.topics")) {
+                        items(ExploreTopics) { t -> com.greenaltambe.vela.ui.components.ExpressiveChip(topic == t.label, t.label, { topic = t.label }, Modifier.testTag("explore.topic.${t.label}"), icon = com.greenaltambe.vela.ui.theme.AppIcons.of(t.icon)) }
+                    }
                 }
             },
             onEndReached = { if (videos.continuation != null && !loading && state == ListState.Ready) load(more = true) },

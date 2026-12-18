@@ -231,5 +231,11 @@ fun DesktopComposeUiTest.screenshot(name: String): File? {
     return File(dir, "$name.png").also { it.parentFile.mkdirs(); it.writeBytes(data.bytes) }
 }
 
+/** The full-width bottom bar with names and all five tabs, in place of the floating one the app starts with. */
+fun Fixture.fullBar() = apply {
+    settings.set(com.greenaltambe.vela.core.settings.LookSettings.bottomBar, com.greenaltambe.vela.core.settings.BottomBarStyle.FULL)
+    settings.set(com.greenaltambe.vela.core.settings.LookSettings.showNavLabels, true)
+}
+
 @Composable
 fun AppUnderTest(f: Fixture) = App(f.services, f.navigator)

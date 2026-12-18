@@ -237,12 +237,12 @@ There is **one flat back stack and no nested graphs, no drawer and no Navigation
 
 | Window | Navigation |
 |---|---|
-| Phone, upright | `VelaBottomBar`, full width or floating, with the mini player's card above it |
+| Phone, upright | `VelaBottomBar`, floating (the default) or full width, with the mini player's card above it |
 | Phone, sideways (under 500 dp high) | `VelaSideBar`, always folded |
 | Tablet or wide window | `VelaSideBar`, 232 dp open or 76 dp folded |
 | Desktop | The same side bar with lower rows, a top bar and window tabs |
 
-- **Tabs:** Home, Shorts, Subscriptions, Explore, Library. Home and Explore can be hidden, and Shorts follows its own setting.
+- **Tabs:** Home, Shorts, Subscriptions, Explore, Library. With a Search button beside the floating bar, Explore is the page of that button instead. Home and Explore can be hidden, and Shorts follows its own setting.
 - **Settings** is not a tab. It opens from the profile menu, and from the foot of the side bar.
 - **The video page** is not a normal destination. `PlayerSheet` sits above all pages and shrinks into a docked or floating mini player.
 - **All page changes** use one transition, `VelaMotion.pageTransition`.

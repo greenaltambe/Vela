@@ -1,12 +1,15 @@
 package com.greenaltambe.vela.ui.designsystem
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +46,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -54,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -73,6 +79,7 @@ import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.ui.components.NavEntry
 import com.greenaltambe.vela.ui.components.icon
 import com.greenaltambe.vela.ui.look.ComponentIds
+import com.greenaltambe.vela.ui.look.VelaMotion
 import com.greenaltambe.vela.ui.nav.AnimatedNavIcon
 import com.greenaltambe.vela.ui.nav.BarBackdrop
 import com.greenaltambe.vela.ui.nav.frostedArea
@@ -151,9 +158,9 @@ private fun BoxWithConstraintsScope.Bar(
     val gap = if (narrow) s.narrowGap else s.gap
     val count = entries.size.coerceAtLeast(1)
     val room = maxWidth - margin * 2
-    // The marker is as tall as the pill but for the inset, so the two curves run side by side; it reaches a little into the tabs beside it.
+    // The marker is as tall as the pill but for the inset, so the two curves run side by side; its places do not touch each other.
     fun tab(height: Dp) = minOf((room - (if (detached != null) gap + height else 0.dp)) / count, s.maxTab)
-    fun marker(height: Dp) = ((tab(height) * count - s.inset * 2) / count + s.overlap).coerceAtLeast(height - s.inset * 2)
+    fun marker(height: Dp) = (tab(height) * count - s.inset * 2 - s.apart * (count - 1)) / count
     val tall = maxOf(s.namedPillHeight, s.namedIcon + nameHeight + NAME_GAP + (s.inset + NAME_MARGIN) * 2)
     val fits = widest <= marker(tall) - s.nameRoom
     val named = showLabels && fits
@@ -161,7 +168,7 @@ private fun BoxWithConstraintsScope.Bar(
     val tab = tab(height)
     val chosenSize = DpSize(marker(height), height - s.inset * 2)
     val icon = when { named -> s.namedIcon; showLabels -> s.largeIcon; else -> s.icon }
-    val markerAt = { i: Int -> if (count < 2) (tab - chosenSize.width) / 2 else s.inset + (tab * count - s.inset * 2 - chosenSize.width) * i / (count - 1) }
+    val markerAt = { i: Float -> if (count < 2) (tab - chosenSize.width) / 2 else s.inset + (tab * count - s.inset * 2 - chosenSize.width) * i / (count - 1) }
     val look: @Composable () -> Modifier = {
         val outline = Modifier.border(s.outline, surfaces.cardOutline, s.shape)
         if (translucent) Modifier.clip(s.shape).frostedArea(backdrop, surfaces.floating).then(outline) else Modifier.floatingShadow(s.shadow, s.shape).background(surfaces.floating, s.shape).then(outline)
@@ -176,14 +183,17 @@ private fun BoxWithConstraintsScope.Bar(
     ) {
         Box(Modifier.width(tab * count).fillMaxHeight().then(look()).holdsClicks().testTag("nav.pill")) {
             val at = entries.indexOfFirst { it.tab == selected }
-            if (at >= 0) {
-                val motion = LocalMotion.current
-                val x by animateDpAsState(markerAt(at), if (motion.reduced) snap() else spring(motion.standard[0], motion.standard[1]), label = "chosen tab")
-                Box(Modifier.offset { IntOffset(x.roundToPx(), s.inset.roundToPx()) }.size(chosenSize).background(surfaces.chosen, s.shape).testTag("nav.marker"))
-            }
+            val motion = LocalMotion.current
+            val place = remember { Animatable(at.coerceAtLeast(0).toFloat()) }
+            val shown by tintShown(at >= 0)
+            // It moves with the page, in the same time. Coming back from the detached button there is nothing to slide from, so it fades in where it belongs.
+            LaunchedEffect(at) { if (at >= 0) { if (motion.reduced || shown == 0f) place.snapTo(at.toFloat()) else place.animateTo(at.toFloat(), VelaMotion.tween(motion)) } }
+            if (at >= 0 || shown > 0f) Box(
+                Modifier.offset { IntOffset(markerAt(place.value).roundToPx(), s.inset.roundToPx()) }.size(chosenSize).graphicsLayer { alpha = shown }.background(surfaces.chosen, s.shape).testTag("nav.marker"),
+            )
             Row(Modifier.fillMaxSize()) {
                 entries.forEachIndexed { i, e ->
-                    val lean = markerAt(i) + chosenSize.width / 2 - tab * i - tab / 2
+                    val lean = markerAt(i.toFloat()) + chosenSize.width / 2 - tab * i - tab / 2
                     FloatingItem(e, e.tab == selected, named, icon, chosenSize, animateIcons, { onSelect(e.tab) }, if (e.tab == selected) chosenAction(e.tab) else null, Modifier.weight(1f).testTag("nav.tab.${e.tab.name}"), lean)
                 }
             }
@@ -192,23 +202,37 @@ private fun BoxWithConstraintsScope.Bar(
             val chosen = detached.tab == selected
             val size = DpSize(chosenSize.height, chosenSize.height)
             Box(Modifier.width(height).fillMaxHeight().then(look()).testTag("nav.detached"), contentAlignment = Alignment.Center) {
-                if (chosen) Box(Modifier.size(size).background(surfaces.chosen, s.shape))
-                FloatingItem(detached, chosen, false, if (named) s.icon else icon, size, animateIcons, { onSelect(detached.tab) }, null, Modifier.fillMaxSize().testTag("nav.tab.${detached.tab.name}"))
+                val shown by tintShown(chosen)
+                Box(Modifier.size(size).graphicsLayer { alpha = shown }.background(surfaces.chosen, s.shape))
+                FloatingItem(detached, chosen, false, if (named) s.icon else icon, size, animateIcons, { onSelect(detached.tab) }, if (chosen) chosenAction(detached.tab) else null, Modifier.fillMaxSize().testTag("nav.tab.${detached.tab.name}"))
             }
         }
     }
 }
 
-/** One tab of the floating bar. The bar draws the marker behind the chosen one; [lean] moves what the tab shows to the middle of its marker. */
+/** How much of the tint behind the chosen tab shows: it fades where it cannot slide. */
+@Composable
+private fun tintShown(chosen: Boolean): State<Float> = animateFloatAsState(if (chosen) 1f else 0f, VelaMotion.tween(LocalMotion.current, VelaMotion.Level.QUICK), label = "tint")
+
+/**
+ * One tab of the floating bar. The bar draws the marker behind the chosen one; [lean] moves what the tab shows to the middle of its marker. A finger on it makes
+ * its icon a little smaller and draws no patch of its own, so the chosen tab's is the only one in the bar. A mouse or the keyboard on it shows a tint.
+ */
 @Composable
 private fun FloatingItem(
     entry: NavEntry, chosen: Boolean, named: Boolean, icon: Dp, marker: DpSize, animate: Boolean, onClick: () -> Unit, action: String?, modifier: Modifier, lean: Dp = 0.dp,
 ) {
     val presses = remember { MutableInteractionSource() }
-    val tint = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    val motion = LocalMotion.current
+    val tint by animateColorAsState(if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, VelaMotion.tween(motion, VelaMotion.Level.QUICK), label = "tab colour")
+    val pressed by presses.collectIsPressedAsState()
+    val hovered by presses.collectIsHoveredAsState()
+    val focused by presses.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (pressed) VelaMotion.ICON_PRESS_SCALE else 1f, VelaMotion.tween(motion, VelaMotion.Level.PRESS), label = "pressed")
+    val pointed = if (!pressed && (focused || (hovered && !chosen))) Modifier.background(VelaTheme.surfaces.chosen, VelaTheme.styles.bottomBar.shape) else Modifier
     Box(modifier.pressable(chosen, presses, onClick, action), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.offset(x = lean).requiredSize(marker).clip(VelaTheme.styles.bottomBar.shape).indication(presses, ripple()),
+            Modifier.offset(x = lean).requiredSize(marker).then(pointed).graphicsLayer { scaleX = scale; scaleY = scale },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }

@@ -80,7 +80,6 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
-import com.greenaltambe.vela.ui.nav.TopLevelRoutes
 import com.greenaltambe.vela.ui.nav.topLevel
 import com.greenaltambe.vela.ui.platform.LocalInPictureInPicture
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
@@ -451,9 +450,15 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             // Desktop: one top bar over everything (mark, search, bell, profile) and the side bar under it, like a website; the pages' own bars sit below.
             val desktopBar = rail && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
             val shellBarRoute = uiRoute != Route.Shorts && uiRoute !is Route.ShortsPlayer && uiRoute !is Route.Video && uiRoute !is Route.Search && uiRoute != Route.Settings && uiRoute !is Route.Channel && uiRoute != Route.Accounts && uiRoute != Route.AccountActivity && uiRoute != Route.Health && uiRoute != Route.Backup && uiRoute != Route.Sync && uiRoute != Route.DownloadRules && uiRoute != Route.Blocklist && uiRoute != Route.WatchStats && uiRoute != Route.Customize && uiRoute != Route.Notifications && uiRoute != Route.History && uiRoute != Route.Downloads && uiRoute != Route.ManageSubscriptions && uiRoute !is Route.Playlist && uiRoute !is Route.CustomizePage && uiRoute !is Route.SettingsPage
-            // Explore is where looking for something starts, so choosing it again goes on to the search.
+            // Explore is where looking for something starts, so choosing it again goes on to the search. On a phone it is the page of the Search button.
+            val searchIsExplore = nav.exploreInSearch && !rail
             val openTab: (com.greenaltambe.vela.core.settings.NavTab) -> Unit = { tab ->
-                if (tab == com.greenaltambe.vela.core.settings.NavTab.EXPLORE && navigator.current == Route.Explore && !sheetState.isExpanded) navigator.push(Route.Search()) else navigator.openTab(tab)
+                val explore = tab == com.greenaltambe.vela.core.settings.NavTab.EXPLORE || (searchIsExplore && tab == com.greenaltambe.vela.core.settings.NavTab.SEARCH)
+                when {
+                    explore && navigator.current == Route.Explore && !sheetState.isExpanded -> navigator.push(Route.Search())
+                    explore -> navigator.selectTab(Route.Explore)
+                    else -> navigator.openTab(tab)
+                }
             }
             val toggleSideBar: () -> Unit = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) }
             // The page behind see-through bars is shown blurred where the platform can (Android 12+, desktop); elsewhere the bars are just more opaque.
@@ -510,7 +515,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     val topArea: @Composable (Boolean) -> Unit = { frosted ->
                         if (topBarShown) {
                             VelaTopBar(
-                                routeTitle(uiRoute), onBack = if (navigator.baseCanGoBack) ({ navigator.back() }) else null,
+                                if (searchIsExplore && uiRoute == Route.Explore) "Search" else routeTitle(uiRoute), onBack = if (navigator.baseCanGoBack) ({ navigator.back() }) else null,
                                 onSearch = if (barShown && nav.detached == com.greenaltambe.vela.core.settings.NavTab.SEARCH) null else ({ navigator.push(Route.Search()) }),
                                 onNotifications = ({ navigator.push(Route.Notifications) }), unread = notifUnread,
                                 profile = { ProfileButton(services) { profileOpen = true } },
@@ -541,7 +546,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             com.greenaltambe.vela.ui.nav.LocalTranslucentBars provides nav.translucentBar,
                         ) {
                             androidx.compose.runtime.key(activeAccount.id, navigator.pageRefresh) {
-                                AnimatedDestination(services, navigator, uiRoute, Modifier.fillMaxSize().padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))
+                                AnimatedDestination(services, navigator, uiRoute, { nav.place(it, wide = rail) }, searchIsExplore, Modifier.fillMaxSize().padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))
                             }
                         }
                         // The undo snackbar sits in the page's own area, above the mini player and the bar.
@@ -554,10 +559,10 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom) + androidx.compose.animation.slideOutVertically { it / 2 } + androidx.compose.animation.fadeOut(),
                         ) {
                             com.greenaltambe.vela.ui.designsystem.VelaBottomBar(
-                                navEntries(nav.tabs), nav.selectedInBottomBar(uiRoute), openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons,
+                                navEntries(nav.barTabs), nav.selectedInBottomBar(uiRoute), openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons,
                                 floating = nav.floatingBar, detached = nav.detached?.let { navEntries(listOf(it)).single() },
                                 translucent = nav.translucentBar, backdrop = if (blurOk) backdrop else null,
-                                chosenAction = { if (it == com.greenaltambe.vela.core.settings.NavTab.EXPLORE) "Search" else null },
+                                chosenAction = { if (uiRoute == Route.Explore) "Search" else null },
                             )
                         }
                     }
@@ -662,7 +667,7 @@ fun routeTitle(route: Route): String = when (route) {
  * a Settings page beside the list) only cross-fades. Moving between two videos is not animated here (the video layer above shows the next one).
  */
 @Composable
-private fun AnimatedDestination(services: AppServices, navigator: Navigator, route: Route, modifier: Modifier) {
+private fun AnimatedDestination(services: AppServices, navigator: Navigator, route: Route, tabPlace: (Route) -> Int, searchIsExplore: Boolean, modifier: Modifier) {
     val m = LocalMotion.current
     val action = navigator.lastAction
     val maxShift = with(androidx.compose.ui.platform.LocalDensity.current) { VelaMotion.PAGE_SHIFT_MAX.roundToPx() }
@@ -672,14 +677,14 @@ private fun AnimatedDestination(services: AppServices, navigator: Navigator, rou
         targetState = if (settingsPanes) Route.Settings else route,
         modifier = modifier,
         transitionSpec = {
-            val tabs = TopLevelRoutes
-            VelaMotion.pageTransition(m, navDirection(action) { if (tabs.indexOf(targetState.topLevel()) >= tabs.indexOf(initialState.topLevel())) 1 else -1 }, maxShift)
+            // Within one tab, choosing it again goes back to its first page.
+            VelaMotion.pageTransition(m, navDirection(action) { if (tabPlace(targetState) > tabPlace(initialState)) 1 else -1 }, maxShift)
         },
         label = "destination",
     ) { target ->
         // Tagged by the kind of page, so tests can find the page coming in and the one going out.
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("destination.${target::class.simpleName}")) {
-            Destination(services, navigator, if (settingsPanes && target == Route.Settings) route else target, Modifier.fillMaxSize())
+            Destination(services, navigator, if (settingsPanes && target == Route.Settings) route else target, searchIsExplore, Modifier.fillMaxSize())
         }
     }
 }
@@ -695,7 +700,7 @@ internal inline fun navDirection(action: NavAction, tabOrder: () -> Int): Int = 
 private fun Route.isSettingsPaneRoute() = this == Route.Settings || this is Route.SettingsPage || this == Route.Customize || this is Route.CustomizePage || this == Route.Accounts || this == Route.Backup || this == Route.Sync || this == Route.Health
 
 @Composable
-private fun Destination(services: AppServices, navigator: Navigator, route: Route, modifier: Modifier) {
+private fun Destination(services: AppServices, navigator: Navigator, route: Route, searchIsExplore: Boolean, modifier: Modifier) {
     when (route) {
         Route.Home -> HomeScreen(services, navigator, modifier)
         Route.Shorts -> com.greenaltambe.vela.ui.screens.ShortsScreen(services, navigator, modifier)
@@ -703,7 +708,7 @@ private fun Destination(services: AppServices, navigator: Navigator, route: Rout
         Route.Subscriptions -> SubscriptionsScreen(services, navigator, modifier)
         Route.Library -> LibraryScreen(services, navigator, modifier)
         Route.Settings, Route.Customize, is Route.CustomizePage, is Route.SettingsPage, Route.Accounts, Route.Backup, Route.Sync, Route.Health -> com.greenaltambe.vela.ui.screens.SettingsPaneHost(services, navigator, route, modifier)
-        Route.Explore -> com.greenaltambe.vela.ui.screens.ExploreScreen(services, navigator, modifier)
+        Route.Explore -> com.greenaltambe.vela.ui.screens.ExploreScreen(services, navigator, modifier, onSearch = if (searchIsExplore) ({ navigator.push(Route.Search()) }) else null)
         is Route.Search -> SearchScreen(services, navigator, route.query, route.edit, modifier)
         is Route.Video -> Unit   // drawn by VideoLayer, above the screen
         is Route.ChannelPlaylist -> com.greenaltambe.vela.ui.screens.ChannelPlaylistScreen(services, navigator, route.id, modifier)

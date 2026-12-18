@@ -55,9 +55,6 @@ sealed interface Route {
     data class CustomizePage(val page: String) : Route
 }
 
-/** Pages that can be tabs (Settings never is: it lives in the profile menu). Used for the direction of the tab transition. */
-val TopLevelRoutes: List<Route> = listOf(Route.Home, Route.Explore, Route.Shorts, Route.Subscriptions, Route.Library, Route.Downloads)
-
 /** The part of the stack that top-level destination [route] belongs to. */
 fun Route.topLevel(): Route = when (this) {
     Route.Home, is Route.Video, is Route.ShortsPlayer, is Route.Search, is Route.Channel, is Route.ChannelLink, is Route.ChannelPlaylist, is Route.HomeShelf, Route.Notifications -> Route.Home

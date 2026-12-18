@@ -31,18 +31,20 @@ class FrostedPagesUiTest {
     private fun ComposeUiTest.bounds(tag: String): Rect = onNode(hasTestTag(tag) and !hasAnyAncestor(hasTestTag("customize.nav.preview")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     /** What shows in [list]; a row with nothing in it (an empty line of text) has no place of its own and is left out. */
     private fun ComposeUiTest.rows(list: String) = onNodeWithTag(list, useUnmergedTree = true).onChildren().fetchSemanticsNodes().map { it.boundsInRoot }.filterNot { it.isEmpty }
+    /** The app's own bar, floating, over the page and see-through. */
+    private fun Fixture.seeThrough() { settings.set(LookSettings.bottomBar, com.greenaltambe.vela.core.settings.BottomBarStyle.FLOATING); settings.set(LookSettings.showNavLabels, false); settings.set(LookSettings.translucentNavBar, true) }
     private fun ComposeUiTest.present(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun check(route: Route, list: String, name: String, extractor: Extractor? = null, prepare: (Fixture) -> Unit = {}) = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false, extractorOverride = extractor)
-        prepare(f)
+        prepare(f); f.fullBar()
         if (route == Route.Library) f.navigator.selectTab(route) else f.navigator.push(route)
         setContent { AppUnderTest(f) }; waitForIdle()
         waitUntil(timeoutMillis = 5_000) { present(list) }
         // Solid bars: the page sits between them.
         assertTrue(bounds(list).top >= bounds("topbar").bottom - 1f, "$name, solid: starts under the top bar")
         assertTrue(bounds(list).bottom <= bounds("component.bottom_nav").top + 1f, "$name, solid: ends above the bottom bar")
-        f.settings.set(LookSettings.translucentNavBar, true); waitForIdle()
+        f.seeThrough(); waitForIdle()
         waitUntil(timeoutMillis = 5_000) { present(list) }
         val top = bounds("topbar"); val bottom = bounds("component.bottom_nav"); val page = bounds(list)
         assertTrue(page.top <= top.top + 1f, "$name: runs under the top bar (list ${page.top}, bar ${top.top})")
@@ -60,11 +62,11 @@ class FrostedPagesUiTest {
 
     /** A page with its own header: only the bottom bar is the app's. */
     private fun DesktopComposeUiTest.checkBottom(f: Fixture, route: Route, list: String) {
-        f.settings.set(LookSettings.translucentNavBar, false)
+        f.fullBar(); f.settings.set(LookSettings.translucentNavBar, false)
         f.navigator.selectTab(Route.Library); f.navigator.push(route); waitForIdle()
         waitUntil(timeoutMillis = 5_000) { present(list) }
         assertTrue(bounds(list).bottom <= bounds("component.bottom_nav").top + 1f, "$list, solid: ends above the bottom bar")
-        f.settings.set(LookSettings.translucentNavBar, true); waitForIdle()
+        f.seeThrough(); waitForIdle()
         waitUntil(timeoutMillis = 5_000) { present(list) }
         assertTrue(bounds(list).bottom >= bounds("component.bottom_nav").bottom - 1f, "$list: runs under the bar (list ${bounds(list).bottom}, bar ends ${bounds("component.bottom_nav").bottom})")
         repeat(14) { onNodeWithTag(list, useUnmergedTree = true).performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }; waitForIdle() }
