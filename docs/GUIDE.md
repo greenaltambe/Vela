@@ -64,7 +64,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
 
 ### 2.3 Rules for the code
 
-- **One typed settings schema.** Every option is declared once (key, type, default, scope, label, keywords). The screens, backup and restore, validation and settings search all read it.
+- **One typed settings schema.** Every option is declared once (key, type, default, scope, label, keywords). The screens, backup and restore, validation and settings search all read it. An option can also say what is wrong with a typed value (`problem`) and which other option it needs (`dependsOn`): its row is then greyed out with the reason, and the stored value is kept. Values live in the SQLite `Setting` table, with a layer for channels and videos; `SettingsResolver` reads and writes them and gives a `flow` per setting.
 - **Layered overrides:** global, then per channel, then per video.
 - **Feeds are pipelines** of steps (hide Shorts, hide watched, DeArrow titles). A new rule is a new step.
 - **Modules for add-ons.** SponsorBlock, Return YouTube Dislike and DeArrow sit behind a common interface and can each be switched off.
@@ -75,7 +75,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   3. `ui/designsystem`: the shared components (`VelaButton`, `VelaListItem`, `VelaDialog` and so on). They take no colour, size or shape as a parameter;
   4. screens, which only say what they need: `VelaButton("Save", onSave)`.
 
-  To change how buttons look everywhere, change `ButtonStyle` in `VelaStyles.of`. For a new choice in Customize, add one setting and read it there. Screens still use some older components and move over one at a time.
+  To change how buttons look everywhere, change `ButtonStyle` in `VelaStyles.of`. For a new choice in Customize, add one setting and read it there; Text size and Density are examples. Density reaches the shared components, the page margins and everything that reads `VelaTheme.spacing`; a screen that still uses the fixed `Spacing.md` follows once it moves over. The settings pages are the first ones on the shared components. Screens still use some older components and move over one at a time.
 - **Platform and window are two questions.** `LocalVelaPlatform` says touch or mouse (menus at the pointer, denser controls); `LocalWindowSize` says how much room there is. A tablet is wide and still touch.
 - **Named components** with stable IDs, so screens can be customised by tapping and reordered later.
 - **Effects behind one wrapper** (blur, gradients) that can be turned down on weak devices.
@@ -350,7 +350,7 @@ The one list of open work. **How to keep it:** one entry per item with the next 
 
 **Chip backgrounds, Calm Home grid, description beside the video (T67).**
 
-**T74 · Card size and Interface size (Settings > Customize > Layout).** Try Small to Extra large: Home columns, carousels and channel shelves follow; playlist pictures in channel shelves are full card width; the channel page uses more width on big windows. Interface size (90–150 %) scales text, buttons and cards on desktop only. Phone portrait stays one column. Desktop tested; Android compile-only.
+**T74 · Card size and Interface size (Settings > Customize > Size).** Try Small to Extra large: Home columns, carousels and channel shelves follow; playlist pictures in channel shelves are full card width; the channel page uses more width on big windows. Interface size (90–150 %) scales text, buttons and cards on desktop only. Phone portrait stays one column. Desktop tested; Android compile-only.
 
 **T75 · Player controls in every mode.** Portrait top bar: Minimise, CC, gear. Fullscreen and desktop bottom row: mute (and volume on desktop), Autoplay, Comments (phone fullscreen), CC, Speed, Quality, gear, fullscreen. The gear holds the complete list in one order (Quality, Speed, Autoplay, Repeat, Sleep timer, Captions, Caption style, Audio track, Volume boost, Cast, Stats for nerds). In fullscreen, Chapters, Description (with Save and Share) and Comments open as a side panel beside the video. Guarded by `PlayerReachabilityUiTest`; the fullscreen panels and the autoplay icon are not seen on a phone.
 

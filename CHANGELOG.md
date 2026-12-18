@@ -7,9 +7,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 - Color schemes "Open water" (the new default) and, on Android 12 and later, "Material You", which takes its colours from your wallpaper.
+- Settings > Customize > Size: Text size (Small to Very large, on top of the system's) and Density (comfortable or compact: lower rows and narrower margins, still big enough to tap). Both stay on the device when you sync. Card size and Interface size are there now too.
+- A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
 - A new look: white or warm near-black pages, near-black buttons, and red kept for progress, live and highlights. Text is set in Figtree and corners are rounder. Vela red and the other schemes are still in Settings > Customize.
+- The settings pages are redrawn: related options share one outlined card, and long descriptions are no longer cut off after three lines.
+- A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
 - Android: a menu opened while the phone is sideways is the side panel again, not the desktop's card, and the Interface size setting no longer scales phones.
