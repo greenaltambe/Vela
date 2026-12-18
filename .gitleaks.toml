@@ -10,3 +10,9 @@ description = "Fake credentials used by the redaction and account-store tests"
 paths = [
   '''(^|/)src/(test|commonTest|jvmTest|androidHostTest|liveTest)/''',
 ]
+
+[[allowlists]]
+description = "An old report (deleted from the tree, still in history) that describes fake cookie strings in prose, no real secret"
+paths = [
+  '''docs/reports/46-publish-prep\.md''',
+]
