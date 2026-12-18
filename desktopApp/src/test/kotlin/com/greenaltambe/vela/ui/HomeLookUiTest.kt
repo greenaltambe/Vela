@@ -2,6 +2,8 @@
 
 package com.greenaltambe.vela.ui
 
+import com.greenaltambe.vela.extractor.ExtractorResult
+import com.greenaltambe.vela.extractor.VideoChannel
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
@@ -79,8 +81,8 @@ class HomeLookUiTest {
     private val phone = Look("phone-light", 360, 760, VelaPlatform.ANDROID)
     private val desktop = Look("desktop-light", 1200, 760, VelaPlatform.DESKTOP)
 
-    private fun home(look: Look, reads: AccountReads, signedIn: Boolean = true, downloads: Boolean = false, prepare: (Fixture) -> Unit = {}, then: DesktopComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(look.width, look.height) {
-        val f = buildFixture(withDownloads = downloads, reads = reads)
+    private fun home(look: Look, reads: AccountReads, signedIn: Boolean = true, downloads: Boolean = false, extractor: com.greenaltambe.vela.extractor.Extractor? = null, prepare: (Fixture) -> Unit = {}, then: DesktopComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(look.width, look.height) {
+        val f = buildFixture(withDownloads = downloads, reads = reads, extractorOverride = extractor)
         if (signedIn) f.services.accounts.addGoogle(GoogleIdentity("P", "p@example.com", null, "UC1"), jar)
         f.settings.set(LookSettings.theme, if (look.dark) ThemeMode.DARK else ThemeMode.LIGHT); f.settings.set(LookSettings.layoutDensity, look.density)
         prepare(f)
@@ -304,6 +306,61 @@ class HomeLookUiTest {
             settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
             press("video.menu.save"); press("video.menu.newPlaylist"); onNodeWithTag("library.nameField").assertExists()
         }
+    }
+
+    private val crew = listOf(
+        VideoChannel("UC0", "Salt & Rope", picture(1), "1.2M subscribers"), VideoChannel("UC1", "Small Kitchen", picture(2), "640K subscribers"), VideoChannel("UC7", "Night Harbour Radio and Friends", null, "9.8K subscribers"),
+    )
+    private fun withCrew() = feed.copy(videos = feed.videos.mapIndexed { i, v -> if (i == 0) v.copy(channelName = "Salt & Rope and 2 more", channels = crew) else v })
+
+    /** A collaboration's "Go to channel" lists its channels, the uploader first, each picture as far from the side as from the top of its row. */
+    @Test fun aCollaborationListsItsChannels() {
+        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) for (width in listOf(320, 360, 412)) home(Look("menu", width, 900, VelaPlatform.ANDROID, dark, font), Reads(withCrew()), downloads = true, prepare = ::downloaded) { f ->
+            settle(); drawnPictures(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            press("video.menu.channel"); shot("phone-channels-$width-${if (dark) "dark" else "light"}-${font.toInt()}")
+            val rows = crew.flatMap { all("video.menu.channel.${it.id}") }
+            assertEquals(rows.sortedBy { it.top }, rows, "the uploader first"); assertEquals(3, rows.size)
+            if (font == 1f) for (r in rows) assertEquals(52f, r.height, 1f)
+            press("video.menu.channel.UC1"); assertFalse(has("video.menu.sheet"))
+            assertEquals("UC1", (f.navigator.current as? Route.Channel)?.id)
+        }
+        for (dark in listOf(false, true)) home(Look("menu", 1200, 800, VelaPlatform.DESKTOP, dark), Reads(withCrew())) { f ->
+            settle(); drawnPictures(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            press("video.menu.channel"); shot("desktop-channels-${if (dark) "dark" else "light"}")
+            assertTrue(all("video.menu.channel.UC0").single().left > all("video.menu.channel").single().right, "beside the menu")
+            press("video.menu.channel.UC0"); assertEquals("UC0", (f.navigator.current as? Route.Channel)?.id)
+        }
+    }
+
+    /** A page that still has the older cards, here the search results, has the same row and list. */
+    @Test fun theOlderCardsMenuListsThemToo() {
+        val source = object : com.greenaltambe.vela.extractor.Extractor by FakeExtractor() {
+            override suspend fun search(query: String, continuation: String?) = ExtractorResult.Success(com.greenaltambe.vela.extractor.Page(withCrew().videos.take(3), null))
+        }
+        home(phone, Reads(feed), extractor = source) { f ->
+            settle(); f.navigator.push(Route.Search("sailing")); settle()
+            onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            press("video.menu.channel"); press("video.menu.channel.UC7"); assertEquals("UC7", (f.navigator.current as? Route.Channel)?.id)
+        }
+    }
+
+    /** A list that does not say who a video is by has it looked up when the menu opens; until then, or if that fails, the row goes to the channel it knows. */
+    @Test fun theChannelsAreLookedUpWhereTheListDoesNotSay() {
+        val asked = mutableListOf<String>()
+        fun source(answer: ExtractorResult<List<VideoChannel>>) = object : com.greenaltambe.vela.extractor.Extractor by FakeExtractor() {
+            override suspend fun videoChannels(videoId: String): ExtractorResult<List<VideoChannel>> { asked += videoId; return answer }
+        }
+        home(phone, Reads(feed), extractor = source(ExtractorResult.Success(crew))) {
+            settle(); assertEquals(emptyList(), asked.toList(), "nothing is asked before a menu opens")
+            onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+            assertEquals(listOf("f0"), asked.toList()); press("video.menu.channel"); onNodeWithTag("video.menu.channel.UC7").assertExists()
+        }
+        home(phone, Reads(feed), extractor = source(com.greenaltambe.vela.extractor.notSupported())) { f ->
+            settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle(); press("video.menu.channel")
+            assertEquals("UC0", (f.navigator.current as? Route.Channel)?.id)
+        }
+        asked.clear()
+        home(phone, Reads(withCrew()), extractor = source(ExtractorResult.Success(crew))) { settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle(); assertEquals(emptyList(), asked.toList(), "known already") }
     }
 
     /** With a mouse: a menu beside the dots, whose rows keep one distance from its edges, a list that opens to the side, and the same menu on a right click. */

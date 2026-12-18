@@ -58,6 +58,7 @@ class CaptchaAwareExtractor(private val inner: Extractor, private val coordinato
     override suspend fun replies(videoId: String, commentId: String, continuation: String?) = guard { inner.replies(videoId, commentId, continuation) }
     override suspend fun trending(continuation: String?) = guard { inner.trending(continuation) }
     override suspend fun kiosk(kioskId: String, continuation: String?) = guard { inner.kiosk(kioskId, continuation) }
+    override suspend fun videoChannels(videoId: String) = guard { inner.videoChannels(videoId) }
     override suspend fun related(videoId: String) = guard { inner.related(videoId) }
     override suspend fun channelShorts(channelId: String, continuation: String?) = guard { inner.channelShorts(channelId, continuation) }
     override suspend fun shortsFeed(seed: String?, continuation: String?) = guard { inner.shortsFeed(seed, continuation) }

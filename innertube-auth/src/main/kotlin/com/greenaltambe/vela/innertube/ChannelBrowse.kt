@@ -282,6 +282,17 @@ class ChannelBrowse(
         }
     }
 
+    /** [com.greenaltambe.vela.extractor.Extractor.videoChannels]: only the owner of the watch page is asked for, or the whole page should YouTube refuse that. */
+    suspend fun videoChannels(videoId: String): ExtractorResult<List<VideoChannel>> {
+        val body = buildJsonObject { put("videoId", videoId) }
+        return try {
+            val found = withContext(Dispatchers.IO) { VideoChannels.ofWatchPage(askAnonymously("next", body, VideoChannels.OWNER_MASK) ?: askAnonymously("next", body, null)) }
+            if (found.isEmpty()) ExtractorResult.Failure(ExtractorError.ParseFailure("The video's page named no channel")) else ExtractorResult.Success(found)
+        } catch (e: AnonymousFailure) {
+            ExtractorResult.Failure(e.error)
+        }
+    }
+
     // A long playlist is read page after page ("Download all"): one request at a time, a moment apart.
     private val playlistGate = Mutex()
     private var lastPlaylist = 0L
@@ -755,7 +766,8 @@ class ChannelBrowse(
         val id = vr["videoId"].string ?: return null
         val title = vr["title"].text() ?: ""
         val owner = vr["ownerText"] ?: vr["shortBylineText"] ?: vr["longBylineText"]
-        val channelId = owner.findAll("browseEndpoint").firstNotNullOfOrNull { it["browseId"].string } ?: ""
+        val channels = VideoChannels.collaboration(owner)
+        val channelId = channels.firstOrNull()?.id ?: owner.findAll("browseEndpoint").firstNotNullOfOrNull { it["browseId"].string } ?: ""
         val channelName = owner.text() ?: ""
         val thumb = vr.at("thumbnail", "thumbnails").array.lastOrNull().at("url").string
         val duration = parseDuration(vr["lengthText"].text())
@@ -763,7 +775,7 @@ class ChannelBrowse(
         val published = vr["publishedTimeText"].text()
         val isLive = vr.toString().contains("LIVE")
         val avatar = vr.findAll("channelThumbnailWithLinkRenderer").firstOrNull().at("thumbnail", "thumbnails").array.firstOrNull().at("url").string
-        return VideoSummary(id, title, channelId, channelName, thumb, duration, views, publishedText = published, isLive = isLive, channelAvatarUrl = avatar, isMembersOnly = InnertubeParsers.isMembersOnly(vr))
+        return VideoSummary(id, title, channelId, channelName, thumb, duration, views, publishedText = published, isLive = isLive, channelAvatarUrl = avatar, isMembersOnly = InnertubeParsers.isMembersOnly(vr), channels = VideoChannels.listed(channels, channelId, channelName, avatar))
     }
 
     private fun parseLockupVideo(l: JsonElement): VideoSummary? {
@@ -794,7 +806,7 @@ class ChannelBrowse(
                 }
             }
         }
-        return VideoSummary(id, title, "", channelName, thumb, duration, views, publishedText = published, channelAvatarUrl = avatar, isMembersOnly = InnertubeParsers.isMembersOnly(l))
+        return VideoSummary(id, title, "", channelName, thumb, duration, views, publishedText = published, channelAvatarUrl = avatar, isMembersOnly = InnertubeParsers.isMembersOnly(l), channels = VideoChannels.collaboration(meta))
     }
 
     internal fun parseShort(reel: JsonElement): VideoSummary? = InnertubeParsers.shortItem(reel)

@@ -58,6 +58,9 @@ interface Extractor {
     /** Videos YouTube suggests next to [videoId]. */
     suspend fun related(videoId: String): ExtractorResult<List<VideoSummary>> = notSupported()
 
+    /** Every channel [videoId] is by, the uploader first: several for a collaboration, for the sources that list videos without saying. */
+    suspend fun videoChannels(videoId: String): ExtractorResult<List<VideoChannel>> = notSupported()
+
     /** The channel's Shorts tab. */
     suspend fun channelShorts(channelId: String, continuation: String? = null): ExtractorResult<Page<VideoSummary>> = notSupported()
 

@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.SheetAnchor
 import com.greenaltambe.vela.ui.components.SheetHandle
 import com.greenaltambe.vela.ui.components.VelaSheet
@@ -179,11 +180,11 @@ internal fun ItemSheetBody(
                 Box(Modifier.padding(bottom = s.padding - s.gap).testTag("menu.subject")) { subject() }
                 if (quick.isNotEmpty()) QuickActions(quick, onDismiss)
             } else MenuRow(
-                VelaAction(page.title, AppIcons.back, tag = "menu.back") {}, { onOpen(null) }, s.rowHeight, s.icon, Modifier.clip(s.groupShape).semantics { heading() }, iconLabel = "Back", title = true,
+                VelaAction(page.title, AppIcons.back, tag = "menu.back") {}, { onOpen(null) }, s.rowHeight, s.icon, s.avatar, Modifier.clip(s.groupShape).semantics { heading() }, iconLabel = "Back", title = true,
             )
             (page?.groups?.filter { it.isNotEmpty() } ?: groups).forEach { group ->
                 Column(Modifier.fillMaxWidth().clip(s.groupShape).background(VelaTheme.surfaces.sheetGroup).testTag("menu.group")) {
-                    group.forEach { a -> MenuRow(a, { if (a.page != null) onOpen(a.page.title) else { onDismiss(); a.onClick() } }, s.rowHeight, s.icon) }
+                    group.forEach { a -> MenuRow(a, { if (a.page != null) onOpen(a.page.title) else { onDismiss(); a.onClick() } }, s.rowHeight, s.icon, s.avatar) }
                 }
             }
         }
@@ -226,18 +227,23 @@ private val TILE_SIDE = 2.dp
 /** The chevron fills only the middle of its box. It is moved out by this share of the box, so that it ends as far from the edge as the icon at the start begins. */
 private const val CHEVRON_REST = 5f / 24f
 
-/** A row of either form. Its icon is as far from the side as from the top of the row, so the first one sits evenly in its group's corner. */
+/** The room around a row's avatar, on every side. */
+private val AVATAR_ROOM = 8.dp
+
+/** A row of either form. Its icon or avatar is as far from the side as from the top of the row, so the first one sits evenly in its group's corner. */
 @Composable
-private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, modifier: Modifier = Modifier, iconLabel: String? = null, title: Boolean = false, source: MutableInteractionSource? = null) {
+private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, avatar: Dp, modifier: Modifier = Modifier, iconLabel: String? = null, title: Boolean = false, source: MutableInteractionSource? = null) {
     val c = MaterialTheme.colorScheme
-    val side = (height - icon) / 2
+    val side = if (a.avatar != null) AVATAR_ROOM else (height - icon) / 2
+    val end = (height - icon) / 2
     Row(
         modifier.then(a.tagged()).fillMaxWidth().clickable(source ?: remember { MutableInteractionSource() }, androidx.compose.foundation.LocalIndication.current, enabled = a.enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = height).padding(horizontal = side, vertical = VelaTheme.spacing.xs).alpha(if (a.enabled) 1f else DISABLED_ALPHA),
+            .heightIn(min = if (a.avatar != null) avatar + AVATAR_ROOM * 2 else height).padding(start = side, end = end, top = VelaTheme.spacing.xs, bottom = VelaTheme.spacing.xs).alpha(if (a.enabled) 1f else DISABLED_ALPHA),
         horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = if (a.destructive) c.error else c.onSurface
-        if (a.icon != null) Icon(a.icon, iconLabel, Modifier.size(icon).testTag("menu.icon"), tint = if (a.destructive) c.error else if (title) c.onSurface else c.onSurfaceVariant)
+        if (a.avatar != null) Avatar(a.label, size = avatar, url = a.avatar.url)
+        else if (a.icon != null) Icon(a.icon, iconLabel, Modifier.size(icon).testTag("menu.icon"), tint = if (a.destructive) c.error else if (title) c.onSurface else c.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(a.label.colorEmoji(), style = if (title) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, color = ink)
             if (a.supporting != null) Text(a.supporting, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -340,7 +346,7 @@ internal fun MenuCardBody(groups: List<List<VelaAction>>, onDismiss: () -> Unit,
                 var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 if (onOpen != null) LaunchedEffect(hovered) { if (hovered) { delay(HOVER_MS); if (a.page?.title != open) onOpen(a.page?.title, place) } }
                 MenuRow(
-                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon,
+                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar,
                     Modifier.onPlaced { place = it }.clip(s.itemShape).background(if (a.page != null && a.page.title == open) VelaTheme.surfaces.field else Color.Transparent), source = source,
                 )
             }

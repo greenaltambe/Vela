@@ -73,6 +73,8 @@ class AltClientExtractor(
 
     override suspend fun playlistPage(playlistId: String, continuation: String?): ExtractorResult<PlaylistContents> = channelBrowse.playlist(playlistId, continuation)
 
+    override suspend fun videoChannels(videoId: String): ExtractorResult<List<VideoChannel>> = channelBrowse.videoChannels(videoId)
+
     override suspend fun search(query: String, continuation: String?): ExtractorResult<Page<VideoSummary>> = notSupported()
     override suspend fun channel(channelId: String): ExtractorResult<ChannelPage> =
         channelLanding(channelId).map { it.header }

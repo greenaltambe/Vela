@@ -9,7 +9,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Color schemes "Open water" (the new default) and, on Android 12 and later, "Material You", which takes its colours from your wallpaper.
 - Settings > Customize > Size: Text size (Small to Very large, on top of the system's) and Density (comfortable or compact: lower rows and narrower margins, still big enough to tap). Both stay on the device when you sync. Card size and Interface size are there now too.
 - Reduce motion (Settings > Customize > Layout): pages and lists change without sliding and loading placeholders stay still. It is also on when Android's own "Remove animations" is.
-- Home: a video's menu has "Go to channel".
+- A video's menu has "Go to channel" on every page. For a collaboration it lists every channel with its picture and subscribers, the uploader first.
 - A video's menu can save to Watch later with one tap and has "New playlist". On a desktop, a right click on a video opens it at the pointer.
 - Settings > Customize > Navigation: the bottom bar can float as a pill over the page, with a round button beside it for Search, Downloads or nothing. A small picture on the page shows every choice as you make it.
 - The side bar of tablets and desktop windows has History, Downloads, Watch later and your playlists, with Settings at the bottom. This can be switched off.

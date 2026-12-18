@@ -195,9 +195,11 @@ object InnertubeParsers {
     internal fun videoRenderer(v: JsonElement): com.greenaltambe.vela.extractor.VideoSummary? {
         val id = v["videoId"].string ?: return null
         val owner = v["ownerText"] ?: v["longBylineText"] ?: v["shortBylineText"]
+        val channels = VideoChannels.collaboration(owner)
+        val channelId = channels.firstOrNull()?.id ?: owner["runs"][0]["navigationEndpoint"]["browseEndpoint"]["browseId"].string ?: ""
         return com.greenaltambe.vela.extractor.VideoSummary(
             id, v["title"].text() ?: return null,
-            owner["runs"][0]["navigationEndpoint"]["browseEndpoint"]["browseId"].string ?: "", owner.text() ?: "",
+            channelId, owner.text() ?: "",
             v["thumbnail"]["thumbnails"].array.lastOrNull()["url"].string?.let { if (it.startsWith("//")) "https:$it" else it },
             clock(v["lengthText"].text()), views(v["viewCountText"].text() ?: v["shortViewCountText"].text()),
             isLive = v["badges"].toString().contains("LIVE"),
@@ -205,6 +207,7 @@ object InnertubeParsers {
             channelAvatarUrl = v["channelThumbnailSupportedRenderers"]["channelThumbnailWithLinkRenderer"]["thumbnail"]["thumbnails"].array.firstOrNull()["url"].string?.let { if (it.startsWith("//")) "https:$it" else it },
             watchedPercent = v.findAll("thumbnailOverlayResumePlaybackRenderer").firstOrNull()?.get("percentDurationWatched").percent(),
             isMembersOnly = isMembersOnly(v),
+            channels = VideoChannels.listed(channels, channelId, owner.text().orEmpty()),
         )
     }
 
@@ -229,9 +232,12 @@ object InnertubeParsers {
         var viewCount: Long? = null
         var publishedText: String? = null
         val rows = meta.at("metadata", "contentMetadataViewModel", "metadataRows").array
-        // The part that links to a channel is its name, whatever words the name holds ("... of the Day" is not a date).
-        val channelPart = rows.flatMap { it.at("metadataParts").array }
-            .firstOrNull { p -> p.findAll("browseEndpoint").any { it["browseId"].string?.startsWith("UC") == true } && p.at("text", "content").string != null }
+        val channels = VideoChannels.collaboration(meta)
+        // The part that links to a channel is its name, whatever words the name holds ("... of the Day" is not a date). A collaboration's part only names them.
+        val channelPart = rows.flatMap { it.at("metadataParts").array }.firstOrNull { p ->
+            val text = p.at("text", "content").string ?: return@firstOrNull false
+            p.findAll("browseEndpoint").any { it["browseId"].string?.startsWith("UC") == true } || channels.isNotEmpty() && text.startsWith(channels[0].name)
+        }
         var channel = channelPart.at("text", "content").string.orEmpty()
         for (r in rows) {
             val parts = r.at("metadataParts").array
@@ -258,19 +264,21 @@ object InnertubeParsers {
                 ?: meta.at("image", "decoratedAvatarViewModel", "avatar", "avatarViewModel", "accessibility", "accessibilityData", "label").string)
                 ?.removePrefix("Go to channel ")?.removePrefix("Go to ") ?: ""
         }
+        // The avatar and the channel-name part carry a browse endpoint ("UC..."); the video's own link is a watchEndpoint, so only UC ids count.
+        val channelId = channels.firstOrNull()?.id ?: meta.findAll("browseEndpoint").firstNotNullOfOrNull { it["browseId"].string?.takeIf { b -> b.startsWith("UC") } } ?: ""
         return com.greenaltambe.vela.extractor.VideoSummary(
             id = id,
             title = title,
-            // The avatar and the channel-name part carry a browse endpoint ("UC..."); the video's own link is a watchEndpoint, so only UC ids count.
-            channelId = meta.findAll("browseEndpoint").firstNotNullOfOrNull { it["browseId"].string?.takeIf { b -> b.startsWith("UC") } } ?: "",
+            channelId = channelId,
             channelName = channel,
+            channels = VideoChannels.listed(channels, channelId, channel, avatar),
             isMembersOnly = isMembersOnly(l),
             isLive = live,
             thumbnailUrl = thumb?.let { if (it.startsWith("//")) "https:$it" else it },
             durationSeconds = duration,
             viewCount = viewCount,
             publishedText = publishedText,
-            channelAvatarUrl = avatar?.let { if (it.startsWith("//")) "https:$it" else it },
+            channelAvatarUrl = avatar?.let { if (it.startsWith("//")) "https:$it" else it } ?: channels.firstOrNull()?.avatarUrl,
             // UNVERIFIED path: the progress bar overlay's `startPercent` (also seen as `percentDurationWatched`) under the thumbnail overlays.
             watchedPercent = (l.findAll("thumbnailOverlayProgressBarViewModel").firstOrNull()?.let { it["startPercent"] ?: it.findAll("startPercent").firstOrNull() }).percent()
                 ?: l.findAll("thumbnailOverlayResumePlaybackRenderer").firstOrNull()?.get("percentDurationWatched").percent(),

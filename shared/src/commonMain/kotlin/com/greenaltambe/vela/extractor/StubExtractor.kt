@@ -31,6 +31,7 @@ class StubExtractor(private val error: ExtractorError? = null) : Extractor {
     override suspend fun trending(continuation: String?) = respond { Page<VideoSummary>(emptyList()) }
     override suspend fun kiosk(kioskId: String, continuation: String?) = respond { Page<VideoSummary>(emptyList()) }
 
+    override suspend fun videoChannels(videoId: String) = respond { emptyList<VideoChannel>() }
     override suspend fun related(videoId: String) = respond { emptyList<VideoSummary>() }
 
     override suspend fun channelShorts(channelId: String, continuation: String?) = respond { Page<VideoSummary>(emptyList()) }

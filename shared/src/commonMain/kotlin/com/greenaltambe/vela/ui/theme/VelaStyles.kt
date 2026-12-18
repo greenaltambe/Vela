@@ -71,13 +71,13 @@ data class VelaSurfaces(
 @Immutable data class CardStyle(val shape: Shape, val padding: Dp, val outline: Dp)
 @Immutable data class FieldStyle(val minHeight: Dp, val shape: Shape)
 /** A menu beside the pointer. Its rows ([itemShape]) keep [padding] on every side, and their corners follow the menu's. */
-@Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp, val padding: Dp, val itemShape: Shape, val width: Dp)
+@Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp, val padding: Dp, val itemShape: Shape, val width: Dp, val avatar: Dp)
 /**
  * The sheet of an item's actions. It floats [margin] away from the screen's edges and keeps [padding] inside, the same on every side; tiles and groups are [gap]
  * apart both ways, and their corners ([groupShape]) follow the sheet's.
  */
 @Immutable data class SheetStyle(
-    val margin: Dp, val padding: Dp, val gap: Dp, val shape: Shape, val groupShape: Shape, val rowHeight: Dp, val icon: Dp, val tileHeight: Dp, val picture: Dp, val handle: DpSize, val maxWidth: Dp,
+    val margin: Dp, val padding: Dp, val gap: Dp, val shape: Shape, val groupShape: Shape, val rowHeight: Dp, val icon: Dp, val tileHeight: Dp, val picture: Dp, val handle: DpSize, val maxWidth: Dp, val avatar: Dp,
 )
 @Immutable data class DialogStyle(val shape: Shape, val maxWidth: Dp)
 @Immutable data class ToastStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
@@ -159,8 +159,8 @@ data class VelaStyles(
                 chip = ChipStyle(height = 32.dp, target = target, padding = 12.dp, shape = CircleShape, icon = 16.dp),
                 card = CardStyle(shape = shapes.large, padding = if (compact) 12.dp else 16.dp, outline = 1.dp),
                 field = FieldStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 40.dp), shape = shapes.small),
-                menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp),
-                sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = DpSize(40.dp, 4.dp), maxWidth = 480.dp),
+                menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp, avatar = 28.dp),
+                sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = DpSize(40.dp, 4.dp), maxWidth = 480.dp, avatar = 36.dp),
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
                 tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),

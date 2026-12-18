@@ -20,6 +20,7 @@ class IncognitoExtractor(private val inner: Extractor, private val isPrivate: ()
     override suspend fun replies(videoId: String, commentId: String, continuation: String?) = scoped { inner.replies(videoId, commentId, continuation) }
     override suspend fun trending(continuation: String?) = scoped { inner.trending(continuation) }
     override suspend fun kiosk(kioskId: String, continuation: String?) = scoped { inner.kiosk(kioskId, continuation) }
+    override suspend fun videoChannels(videoId: String) = scoped { inner.videoChannels(videoId) }
     override suspend fun related(videoId: String) = scoped { inner.related(videoId) }
     override suspend fun channelShorts(channelId: String, continuation: String?) = scoped { inner.channelShorts(channelId, continuation) }
     override suspend fun shortsFeed(seed: String?, continuation: String?) = scoped { inner.shortsFeed(seed, continuation) }

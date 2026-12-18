@@ -108,7 +108,7 @@ fun VideoMenu(
         }
         if (open) VideoMenuActions(
             services, video, anchor, onDismiss = { open = false }, onDownload = { download = true }, onNewPlaylist = { creating = true }, onNotInterested, onHideChannel,
-            onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched, showChannel = sharedCard,
+            onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched,
         )
     }
 }
@@ -117,7 +117,7 @@ fun VideoMenu(
 @Composable
 private fun VideoMenuActions(
     services: AppServices, video: VideoSummary, anchor: androidx.compose.ui.unit.IntRect?, onDismiss: () -> Unit, onDownload: () -> Unit, onNewPlaylist: () -> Unit,
-    onNotInterested: (() -> Unit)?, onHideChannel: (() -> Unit)?, onRemoveFromContinue: (() -> Unit)?, onRemoveFromHistory: (() -> Unit)?, onMarkedWatched: (() -> Unit)?, showChannel: Boolean,
+    onNotInterested: (() -> Unit)?, onHideChannel: (() -> Unit)?, onRemoveFromContinue: (() -> Unit)?, onRemoveFromHistory: (() -> Unit)?, onMarkedWatched: (() -> Unit)?,
 ) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -128,7 +128,11 @@ private fun VideoMenuActions(
     val revision = playlistRevision(services)
     val lists = remember(revision) { services.playlists.all().filter { !it.isReadOnly }.map { it to services.playlists.contains(it.id, video.id) } }
     val downloaded = remember(video.id) { services.downloads?.isDownloaded(video.id) == true }
-    val channel = video.channelName.ifBlank { "this channel" }
+    val channels = rememberChannels(services, video)
+    // Hiding and blocking are about the uploader: a collaboration's own name ("A and B") names them all.
+    val uploader = video.channels.firstOrNull()?.name ?: video.channelName
+    val channel = uploader.ifBlank { "this channel" }
+    fun openChannel(id: String, name: String) { navigator?.push(com.greenaltambe.vela.ui.nav.Route.Channel(id, name, if (id.isBlank()) video.id else "")) }
 
     fun queue(done: String, add: (com.greenaltambe.vela.ui.nav.Navigator) -> com.greenaltambe.vela.ui.nav.Navigator.QueueResult) {
         if (navigator == null) return
@@ -164,15 +168,19 @@ private fun VideoMenuActions(
             val link = "https://youtu.be/${video.id}"
             if (share != null) share(video.title, link) else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
         },
-        if (showChannel && (video.channelId.isNotBlank() || video.id.isNotBlank())) VelaAction("Go to channel", AppIcons.account, tag = "video.menu.channel") {
-            navigator?.push(com.greenaltambe.vela.ui.nav.Route.Channel(video.channelId, video.channelName, if (video.channelId.isBlank()) video.id else ""))
-        } else null,
+        if (video.channelId.isNotBlank() || video.id.isNotBlank()) VelaAction(
+            "Go to channel", AppIcons.account, tag = "video.menu.channel",
+            // A collaboration has several: they are listed, the uploader first.
+            page = if (channels.size < 2) null else VelaActionPage("Go to channel", listOf(channels.map { c ->
+                VelaAction(c.name, supporting = c.subscribersText, avatar = com.greenaltambe.vela.ui.designsystem.VelaAvatar(c.avatarUrl), tag = "video.menu.channel.${c.id}") { openChannel(c.id, c.name) }
+            })),
+        ) { openChannel(video.channelId, uploader) } else null,
         if (noted) VelaAction("Mark as watched", AppIcons.check, tag = "video.menu.markWatched") { markAsWatched(services, video, toasts, onChanged = onMarkedWatched) } else null,
         if (noted && incognito != null) VelaAction(incognito.openLabel, AppIcons.incognito, tag = "video.menu.incognito") { incognito.openInIncognito(video) } else null,
     )
     val block = if (video.channelId.isBlank()) null else VelaAction(
         "Block channel", AppIcons.shield, "Left out of lists and search too", destructive = true, tag = "video.menu.block",
-    ) { if (services.blocklist.blockChannel(video.channelId, video.channelName)) toasts.show("${video.channelName.ifBlank { "Channel" }} is blocked") { services.blocklist.unblockChannel(video.channelId) } }
+    ) { if (services.blocklist.blockChannel(video.channelId, uploader)) toasts.show("${uploader.ifBlank { "Channel" }} is blocked") { services.blocklist.unblockChannel(video.channelId) } }
     val less = listOfNotNull(
         onRemoveFromContinue?.let { VelaAction("Remove from Continue watching", AppIcons.close, tag = "video.menu.removeContinue", onClick = it) },
         onRemoveFromHistory?.let { VelaAction("Remove from watch history", AppIcons.delete, tag = "video.menu.removeHistory", onClick = it) },
@@ -183,6 +191,16 @@ private fun VideoMenuActions(
         )))) else block,
     )
     VelaItemMenu(onDismiss, quick, listOf(keep, less), Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
+}
+
+/** The channels [video] is by, the uploader first. A list that does not say (history, downloads, a channel's page) has them looked up, without the account, when its menu opens. */
+@Composable
+private fun rememberChannels(services: AppServices, video: VideoSummary): List<com.greenaltambe.vela.extractor.VideoChannel> {
+    var channels by remember(video.id) { mutableStateOf(video.channels) }
+    LaunchedEffect(video.id) {
+        if (channels.isEmpty() && !video.isShort) (services.extractor.videoChannels(video.id) as? com.greenaltambe.vela.extractor.ExtractorResult.Success)?.let { channels = it.value }
+    }
+    return channels
 }
 
 /** A menu entry that opens the share sheet where the platform has one; on desktop (none) it copies the video's link instead. */

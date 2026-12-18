@@ -273,7 +273,7 @@ private fun ActionSheetSamples() = SheetSample { ActionSheetBody(sampleActions()
 @Composable
 private fun sampleGroups() = listOf(
     listOf(VelaAction("Save to playlist", AppIcons.save, page = VelaActionPage("Save to playlist", emptyList())), VelaAction("Share", AppIcons.share), VelaAction("Mark as watched", AppIcons.check)),
-    listOf(VelaAction("Not interested", AppIcons.close), VelaAction("Block channel", AppIcons.shield, "Left out of lists and search too", destructive = true)),
+    listOf(VelaAction("Salt & Rope", supporting = "1.2M subscribers", avatar = VelaAvatar(null)), VelaAction("Not interested", AppIcons.close), VelaAction("Block channel", AppIcons.shield, "Left out of lists and search too", destructive = true)),
 )
 
 /** The sheet on a phone, the menu on a desktop. */

@@ -150,16 +150,19 @@ object PlaylistPageParser {
     private fun classicVideo(v: JsonElement?): PlaylistEntry? {
         val id = v["videoId"].string ?: return null
         // "1.2M views", " • ", "2 years ago"
+        val channels = VideoChannels.collaboration(v["shortBylineText"])
+        val channelId = channels.firstOrNull()?.id ?: v["shortBylineText"]["runs"][0].at("navigationEndpoint", "browseEndpoint", "browseId").string.orEmpty()
         val info = v["videoInfo"]["runs"].array.mapNotNull { it["text"].string }
         return PlaylistEntry(
             VideoSummary(
                 id, v["title"].text() ?: return null,
-                v["shortBylineText"]["runs"][0].at("navigationEndpoint", "browseEndpoint", "browseId").string.orEmpty(),
+                channelId,
                 v["shortBylineText"].text().orEmpty(),
                 v["thumbnail"]["thumbnails"].array.lastOrNull()["url"].string,
                 v["lengthSeconds"].string?.toLongOrNull(),
                 viewCount = info.firstOrNull { "view" in it }?.let(::parseCount),
                 publishedText = info.firstOrNull { "ago" in it },
+                channels = VideoChannels.listed(channels, channelId, v["shortBylineText"].text().orEmpty()),
             ),
             v["setVideoId"].string,
         )

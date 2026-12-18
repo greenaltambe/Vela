@@ -28,6 +28,7 @@ class TimeoutExtractor(private val inner: Extractor, private val timeout: Durati
     override suspend fun replies(videoId: String, commentId: String, continuation: String?) = bounded("Loading replies") { inner.replies(videoId, commentId, continuation) }
     override suspend fun trending(continuation: String?) = bounded("Loading trending") { inner.trending(continuation) }
     override suspend fun kiosk(kioskId: String, continuation: String?) = bounded("Loading the list") { inner.kiosk(kioskId, continuation) }
+    override suspend fun videoChannels(videoId: String) = bounded("Loading channels") { inner.videoChannels(videoId) }
     override suspend fun related(videoId: String) = bounded("Loading related videos") { inner.related(videoId) }
     override suspend fun channelShorts(channelId: String, continuation: String?) = bounded("Loading shorts") { inner.channelShorts(channelId, continuation) }
     override suspend fun shortsFeed(seed: String?, continuation: String?) = bounded("Loading shorts") { inner.shortsFeed(seed, continuation) }

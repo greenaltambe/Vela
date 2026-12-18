@@ -35,7 +35,13 @@ data class VideoSummary(
     val isMembersOnly: Boolean = false,
     /** For a Short taken from a YouTube listing: the token that asks for the Shorts YouTube would play after it. Null elsewhere. */
     val shortsSequence: String? = null,
+    /** Every channel the video is by, the uploader first: several for a collaboration. Empty when the source does not say (see [Extractor.videoChannels]). */
+    val channels: List<VideoChannel> = emptyList(),
 )
+
+/** One of the channels a video is by. [subscribersText] is as YouTube words it ("10.4K subscribers"). */
+@androidx.compose.runtime.Immutable
+data class VideoChannel(val id: String, val name: String, val avatarUrl: String? = null, val subscribersText: String? = null)
 
 @Serializable
 data class Chapter(val title: String, val startSeconds: Long, val thumbnailUrl: String? = null)
