@@ -147,7 +147,7 @@ fun DescriptionPanel(
             .background(MaterialTheme.colorScheme.surfaceContainerLow).testTag("video.descriptionSheet"),
     ) {
         if (closable) Box(
-            Modifier.fillMaxWidth().then(dismissSwipe).padding(vertical = Spacing.xs).testTag("video.descriptionHandle"),
+            Modifier.fillMaxWidth().then(dismissSwipe).testTag("video.descriptionHandle"),
             contentAlignment = Alignment.Center,
         ) { com.greenaltambe.vela.ui.components.SheetHandle() } else androidx.compose.foundation.layout.Spacer(Modifier.height(Spacing.sm))
         AnimatedContent(

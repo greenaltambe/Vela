@@ -257,7 +257,9 @@ class HomeLookUiTest {
             fun same(expected: Float, what: String, vararg values: Float) = values.forEach { assertEquals(expected, it, 1f, "$at: $what ${values.toList()}") }
             val sheet = all("video.menu.sheet").single(); val groups = all("menu.group"); val quick = tiles.flatMap { all(it) }
             same(8f, "around the sheet", sheet.left, width - sheet.right, 900 - sheet.bottom)
-            same(12f, "inside the sheet", quick.first().left - sheet.left, sheet.right - quick.last().right, groups[0].left - sheet.left, sheet.right - groups[0].right, groups[1].left - sheet.left, sheet.right - groups[1].right, all("menu.subject").single().top - sheet.top, sheet.bottom - groups[1].bottom)
+            same(12f, "inside the sheet", quick.first().left - sheet.left, sheet.right - quick.last().right, groups[0].left - sheet.left, sheet.right - groups[0].right, groups[1].left - sheet.left, sheet.right - groups[1].right, sheet.bottom - groups[1].bottom)
+            val bar = all("sheet.handle").single()
+            same(12f, "above and below the pull bar", bar.top - sheet.top, all("menu.subject").single().top - bar.bottom); same(width / 2f, "the pull bar in the middle", bar.center.x)
             assertEquals(4, quick.size, at); onNodeWithTag("video.menu.download", useUnmergedTree = true).assertIsSelected()
             for (n in onAllNodes(hasAnyAncestor(hasTestTag("menu.tiles")) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
                 val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.single()
@@ -281,7 +283,7 @@ class HomeLookUiTest {
             if (width == 360) {
                 press("video.menu.save"); shot("phone-save-${if (dark) "dark" else "light"}-${font.toInt()}")
                 val step = all("video.menu.sheet").single(); val lists = all("menu.group"); val back = all("menu.back").single()
-                same(12f, "the second list", back.left - step.left, step.right - back.right, back.top - step.top, lists[0].left - step.left, step.right - lists[0].right, step.bottom - lists.last().bottom)
+                same(12f, "the second list", back.left - step.left, step.right - back.right, back.top - all("sheet.handle").single().bottom, all("sheet.handle").single().top - step.top, lists[0].left - step.left, step.right - lists[0].right, step.bottom - lists.last().bottom)
                 press("menu.back"); press("video.menu.less"); shot("phone-less-${if (dark) "dark" else "light"}-${font.toInt()}")
             }
         }

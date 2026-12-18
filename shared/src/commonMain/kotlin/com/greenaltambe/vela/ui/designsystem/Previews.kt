@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.components.SheetHandle
 import com.greenaltambe.vela.ui.components.VelaSearchField
 import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
@@ -224,7 +225,7 @@ private fun DialogSamples() = Surface(Modifier.fillMaxWidth(), shape = MaterialT
 @Composable
 private fun SheetSample(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) = Surface(
     Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, border = VelaTheme.cardBorder,
-) { Column(Modifier.heightIn(max = SAMPLE_MAX).padding(top = VelaTheme.spacing.lg), content = content) }
+) { Column(Modifier.heightIn(max = SAMPLE_MAX)) { SheetHandle(); content() } }
 
 @Composable
 private fun InfoSheetSamples() = SheetSample {
@@ -255,7 +256,7 @@ private fun ItemMenuSamples() {
     if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) Surface(Modifier.width(VelaTheme.styles.menu.width).heightIn(max = SAMPLE_MAX), VelaTheme.styles.menu.shape, VelaTheme.surfaces.floating, border = VelaTheme.cardBorder, shadowElevation = VelaTheme.styles.menu.shadow) {
         MenuCardBody(listOf(quick) + sampleGroups(), {}, null, null)
     } else Surface(Modifier.heightIn(max = SAMPLE_MAX), shape = VelaTheme.styles.sheet.shape, color = VelaTheme.surfaces.floating, border = VelaTheme.cardBorder) {
-        ItemSheetBody(null, {}, {}, quick, sampleGroups(), VelaTheme.styles.sheet.padding, VelaTheme.styles.sheet.padding) { VelaVideoSubject(sampleVideos[0]) }
+        Column { SheetHandle(); ItemSheetBody(null, {}, {}, quick, sampleGroups(), VelaTheme.styles.sheet.padding) { VelaVideoSubject(sampleVideos[0]) } }
     }
 }
 

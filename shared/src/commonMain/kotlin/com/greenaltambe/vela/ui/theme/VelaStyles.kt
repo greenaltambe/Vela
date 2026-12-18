@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.core.settings.LayoutDensity
 import com.greenaltambe.vela.ui.platform.VelaPlatform
@@ -72,7 +73,7 @@ data class VelaSurfaces(
  * apart both ways, and their corners ([groupShape]) follow the sheet's.
  */
 @Immutable data class SheetStyle(
-    val margin: Dp, val padding: Dp, val gap: Dp, val shape: Shape, val groupShape: Shape, val rowHeight: Dp, val icon: Dp, val tileHeight: Dp, val picture: Dp, val handle: Dp, val maxWidth: Dp,
+    val margin: Dp, val padding: Dp, val gap: Dp, val shape: Shape, val groupShape: Shape, val rowHeight: Dp, val icon: Dp, val tileHeight: Dp, val picture: Dp, val handle: DpSize, val maxWidth: Dp,
 )
 @Immutable data class DialogStyle(val shape: Shape, val maxWidth: Dp)
 @Immutable data class ToastStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
@@ -120,7 +121,7 @@ data class VelaStyles(
                 card = CardStyle(shape = shapes.large, padding = if (compact) 12.dp else 16.dp, outline = 1.dp),
                 field = FieldStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 40.dp), shape = shapes.small),
                 menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp),
-                sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = 4.dp, maxWidth = 480.dp),
+                sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = DpSize(40.dp, 4.dp), maxWidth = 480.dp),
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
                 tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),

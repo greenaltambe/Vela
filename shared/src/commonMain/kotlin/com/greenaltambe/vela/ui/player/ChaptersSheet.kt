@@ -100,9 +100,9 @@ fun ChaptersPanel(
                 },
             ),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally)) { com.greenaltambe.vela.ui.components.SheetHandle() }
+            com.greenaltambe.vela.ui.components.SheetHandle()
             Row(
-                Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.xs),
+                Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {

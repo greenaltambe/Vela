@@ -90,6 +90,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.greenaltambe.vela.ui.components.SheetAnchor
+import com.greenaltambe.vela.ui.components.SheetHandle
 import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.components.sheetIsPanel
@@ -139,11 +140,11 @@ private val GESTURE_BAR_MAX = 32.dp
 private fun ItemSheet(onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, modifier: Modifier, title: String?, subject: @Composable () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val window = LocalWindowInfo.current.containerSize
-    val body = @Composable { top: Dp, bottom: Dp ->
+    val body = @Composable { bottom: Dp ->
         PlatformBackHandler(open != null) { open = null }
-        ItemSheetBody(open, { open = it }, onDismiss, quick, groups, top, bottom, subject)
+        ItemSheetBody(open, { open = it }, onDismiss, quick, groups, bottom, subject)
     }
-    if (sheetIsPanel(window.width, window.height)) { VelaSheet(onDismiss, modifier, title) { body(0.dp, 0.dp) }; return }
+    if (sheetIsPanel(window.width, window.height)) { VelaSheet(onDismiss, modifier, title) { body(0.dp) }; return }
 
     val s = VelaTheme.styles.sheet
     ModalBottomSheet(
@@ -158,29 +159,22 @@ private fun ItemSheet(onDismiss: () -> Unit, quick: List<VelaAction>, groups: Li
             Modifier.padding(start = s.margin, end = s.margin, bottom = outside).then(modifier).fillMaxWidth().heightIn(max = highest).semantics { if (title != null) paneTitle = title },
             shape = s.shape, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
-            Box {
-                body(s.padding, inside)
-                // Drawn in the room above the content, so that room is as wide as the one at the sides.
-                Box(
-                    Modifier.align(Alignment.TopCenter).padding(top = (s.padding - s.handle) / 2).size(s.handle * 8, s.handle)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), VelaTheme.styles.button.shape),
-                )
-            }
+            Column { SheetHandle(); body(inside) }
         }
     }
 }
 
-/** The inside of the sheet, with [top] and [bottom] as its own margins. [open] is the title of the page shown, or null for the first one. */
+/** The inside of the sheet under its pull bar, with [bottom] as its lower margin. [open] is the title of the page shown, or null for the first one. */
 @Composable
 internal fun ItemSheetBody(
-    open: String?, onOpen: (String?) -> Unit, onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, top: Dp, bottom: Dp, subject: @Composable () -> Unit,
+    open: String?, onOpen: (String?) -> Unit, onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, bottom: Dp, subject: @Composable () -> Unit,
 ) {
     val s = VelaTheme.styles.sheet
     val motion = LocalMotion.current
     val shift = with(LocalDensity.current) { VelaMotion.PAGE_SHIFT_MAX.roundToPx() }
     AnimatedContent(open, transitionSpec = { VelaMotion.pageTransition(motion, if (targetState != null) 1 else -1, shift) }, label = "menu page") { at ->
         val page = if (at == null) null else (quick + groups.flatten()).firstNotNullOfOrNull { a -> a.page?.takeIf { it.title == at } }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = s.padding, end = s.padding, top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(s.gap)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = s.padding, end = s.padding, bottom = bottom), verticalArrangement = Arrangement.spacedBy(s.gap)) {
             if (page == null) {
                 Box(Modifier.padding(bottom = s.padding - s.gap).testTag("menu.subject")) { subject() }
                 if (quick.isNotEmpty()) QuickActions(quick, onDismiss)

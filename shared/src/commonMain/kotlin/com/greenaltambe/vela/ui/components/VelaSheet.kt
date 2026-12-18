@@ -37,12 +37,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.ZeroCornerSize
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.greenaltambe.vela.ui.theme.LocalMotion
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.ui.theme.AppIcons
 
 /** Where the pointer last pressed, in window pixels: desktop sheets open there (next to the button that was clicked) instead of at a screen edge. */
@@ -130,8 +131,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
             shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            // A slim round handle: Material's own pads 22 dp above and below, which is ~28 dp of height a menu cannot spare.
-            dragHandle = { Box(Modifier.padding(top = 12.dp, bottom = 10.dp).size(width = 40.dp, height = 5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape)) },
+            dragHandle = { SheetHandle() },
             content = content,
         )
         return
@@ -172,9 +172,17 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
     }
 }
 
-/** Material's sheet drag handle, for the panels that sit inside a page instead of in a modal sheet. */
+/**
+ * The pull bar of every sheet, and of the panels inside a page. The room above it and below it is the sheet's inner padding, the same as at the sides, so the content
+ * under it starts without a top margin of its own. Material's own has 22 dp on both sides, which is more height than a menu can spare.
+ */
 @Composable
-fun SheetHandle() { BottomSheetDefaults.DragHandle() }
+fun SheetHandle(modifier: Modifier = Modifier) {
+    val s = VelaTheme.styles.sheet
+    Box(modifier.fillMaxWidth().padding(vertical = s.padding), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(s.handle).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), VelaTheme.styles.button.shape).testTag("sheet.handle"))
+    }
+}
 
 /**
  * Desktop: a floating card next to where the pointer last pressed, so a menu opens under the mouse instead of at the far edge. It opens upward when

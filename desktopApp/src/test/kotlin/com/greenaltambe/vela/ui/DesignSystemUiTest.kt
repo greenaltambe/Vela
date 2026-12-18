@@ -2,6 +2,10 @@
 
 package com.greenaltambe.vela.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -109,6 +113,22 @@ class DesignSystemUiTest {
         }
 
     private val actions = (1..20).map { VelaAction("Choice $it") { } }
+
+    /** Every sheet and panel draws the same pull bar, with the sheets' 12 dp above it and below it. */
+    @Test fun everySheetHasTheSameRoomAroundItsPullBar() {
+        for (font in listOf(1f, 2f)) open("pull-bar", VelaPlatform.ANDROID, 360, 800, font, {
+            com.greenaltambe.vela.ui.components.VelaSheet({}) { Box(Modifier.testTag("content").size(200.dp)) }
+        }) {
+            fun box(tag: String) = onAllNodes(androidx.compose.ui.test.hasTestTag(tag) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog().or(androidx.compose.ui.test.isPopup())), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInWindow
+            val bar = box("sheet.handle")
+            assertEquals(12f, box("content").top - bar.bottom, 1f, "below"); assertEquals(180f, bar.center.x, 1f, "in the middle")
+        }
+        // A sheet reports its own place before it has slid up, so the room above is measured on the bar alone.
+        runDesktopComposeUiTest(360, 800) {
+            setContent { Themed(VelaPlatform.ANDROID) { androidx.compose.foundation.layout.Column { com.greenaltambe.vela.ui.components.SheetHandle() } } }
+            assertEquals(12f, onNodeWithTag("sheet.handle", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top, 1f, "above")
+        }
+    }
 
     @Test fun aChoiceClosesTheActionSheetAndRuns() {
         val log = mutableListOf<String>()
