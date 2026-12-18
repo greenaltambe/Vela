@@ -74,18 +74,10 @@ fun CommentSkeleton(modifier: Modifier = Modifier, avatar: androidx.compose.ui.u
     }
 }
 
-/** What to show where a list would be but is empty: a short sentence and, when there is something to do, the action. */
+/** The shared empty state (`ui/designsystem`), under the name the screens know until they are moved over. */
 @Composable
-fun EmptyState(message: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
-    Column(
-        modifier.fillMaxWidth().padding(vertical = Spacing.lg, horizontal = Spacing.md).testTag("empty"),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Icon(AppIcons.info, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
-        if (actionLabel != null && onAction != null) androidx.compose.material3.FilledTonalButton(onClick = onAction) { Text(actionLabel, maxLines = 1) }
-    }
-}
+fun EmptyState(message: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) =
+    com.greenaltambe.vela.ui.designsystem.EmptyState(message, modifier, actionLabel, onAction)
 
 /** A failed load, in place: what went wrong in one or two lines and a Retry. */
 @Composable
