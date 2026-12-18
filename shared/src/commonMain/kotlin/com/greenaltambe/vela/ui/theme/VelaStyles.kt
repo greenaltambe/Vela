@@ -49,6 +49,8 @@ data class VelaSurfaces(
     val field: Color,
     /** A group of rows or a tile inside a floating sheet. */
     val sheetGroup: Color,
+    /** Behind the chosen tab of the floating bar: a soft tint of whatever the bar lies on. */
+    val chosen: Color,
 ) {
     companion object {
         fun of(c: ColorScheme): VelaSurfaces {
@@ -56,7 +58,7 @@ data class VelaSurfaces(
             return VelaSurfaces(
                 page = c.background, sideBar = c.surfaceContainerHigh, sideBarSelected = if (light) c.surfaceContainerLowest else c.surfaceContainerHighest,
                 card = c.surfaceContainerLow, cardOutline = c.outlineVariant, bottomBar = if (light) c.surfaceContainerHigh else c.surfaceContainer, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
-                sheetGroup = if (light) c.surfaceContainer else c.surfaceContainerHighest,
+                sheetGroup = if (light) c.surfaceContainer else c.surfaceContainerHighest, chosen = c.onSurface.copy(alpha = if (light) 0.08f else 0.14f),
             )
         }
     }
@@ -93,13 +95,14 @@ data class VelaSurfaces(
 @Immutable data class TopBarStyle(val height: Dp, val avatar: Dp, val endMargin: Dp)
 
 /**
- * The bottom bar. [height] is the full-width bar's, [pillHeight] the floating one's; both grow with the names under the icons. The floating bar keeps
+ * The bottom bar. [height] is the full-width bar's, [pillHeight] the floating one's and [namedPillHeight] with names under its icons. The floating bar keeps
  * [margin] to the edges of the screen and [gap] to its detached button; on a screen under [narrow] wide those at its sides are [narrowMargin] and [narrowGap], so that
- * every tab keeps its [target]. [marker] is the pill behind the chosen icon, [largeIcon] the icon of a bar that shows no names because the text is too large.
+ * every tab keeps its [target]. In the full bar [marker] is the pill behind the chosen icon; in the floating one the marker fills the bar but for [inset], reaches
+ * [overlap] into the tabs beside it, and a name under an icon keeps [nameRoom] of it free. A floating tab is at most [maxTab] wide. [namedIcon] is the icon above a name there, [largeIcon] the icon of a bar that shows no names because the text is too large.
  */
 @Immutable data class BottomBarSizes(
-    val height: Dp, val sidePadding: Dp, val pillHeight: Dp, val pillPadding: Dp, val margin: Dp, val gap: Dp, val narrow: Dp, val narrowMargin: Dp, val narrowGap: Dp,
-    val target: Dp, val marker: DpSize, val icon: Dp, val largeIcon: Dp, val shape: Shape, val shadow: Dp,
+    val height: Dp, val sidePadding: Dp, val pillHeight: Dp, val namedPillHeight: Dp, val inset: Dp, val overlap: Dp, val nameRoom: Dp, val maxTab: Dp, val margin: Dp, val gap: Dp, val narrow: Dp, val narrowMargin: Dp, val narrowGap: Dp,
+    val target: Dp, val marker: DpSize, val icon: Dp, val namedIcon: Dp, val largeIcon: Dp, val shape: Shape, val shadow: Dp, val outline: Dp,
 )
 /** The side bar of a wide window: [width] open, [foldedWidth] as icons. */
 @Immutable data class SideBarStyle(val width: Dp, val maxWidth: Dp, val foldedWidth: Dp, val rowHeight: Dp, val foldedRowHeight: Dp, val padding: Dp, val rowPadding: Dp, val gap: Dp, val shape: Shape, val icon: Dp)
@@ -167,8 +170,8 @@ data class VelaStyles(
                 video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp, menu = if (compact) 26.dp else 32.dp, menuDots = 20.dp),
                 topBar = TopBarStyle(height = if (mouse) 56.dp else 64.dp, avatar = 32.dp, endMargin = 16.dp),
                 bottomBar = BottomBarSizes(
-                    height = 64.dp, sidePadding = 8.dp, pillHeight = 60.dp, pillPadding = 5.dp, margin = 16.dp, gap = 8.dp, narrow = 340.dp, narrowMargin = 8.dp, narrowGap = 4.dp,
-                    target = Spacing.minTouch, marker = DpSize(48.dp, 30.dp), icon = 24.dp, largeIcon = 28.dp, shape = CircleShape, shadow = 8.dp,
+                    height = 64.dp, sidePadding = 8.dp, pillHeight = 56.dp, namedPillHeight = 60.dp, inset = 4.dp, overlap = 4.dp, nameRoom = 8.dp, maxTab = 88.dp, margin = 16.dp, gap = 8.dp, narrow = 340.dp, narrowMargin = 8.dp, narrowGap = 4.dp,
+                    target = Spacing.minTouch, marker = DpSize(48.dp, 30.dp), icon = 24.dp, namedIcon = 22.dp, largeIcon = 28.dp, shape = CircleShape, shadow = 8.dp, outline = 0.5.dp,
                 ),
                 sideBar = SideBarStyle(width = 232.dp, maxWidth = 320.dp, foldedWidth = 76.dp, rowHeight = pick(56.dp, 48.dp, 40.dp, 36.dp), foldedRowHeight = 56.dp, padding = 8.dp, rowPadding = 12.dp, gap = 2.dp, shape = shapes.small, icon = if (mouse) 20.dp else 24.dp),
                 miniBar = MiniBarStyle(height = if (mouse) 64.dp else 56.dp, margin = 16.dp, gap = 8.dp, padding = 8.dp, shape = RoundedCornerShape(18.dp), pictureRadius = 10.dp, shadow = 8.dp, progress = 3.dp, roomy = 640.dp),

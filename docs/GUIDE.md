@@ -90,6 +90,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
 
   **Navigation.** `AppShell` decides what is shown, and `ui/designsystem` draws it:
   - `VelaBottomBar` for narrow windows, full width or floating with a detached button; `VelaSideBar` for everything wider. Both are given the same `NavEntry` list. Names that do not fit at the current text size give way: first to the chosen tab's name only, then to icons.
+  - The floating bar is quiet: the chosen tab has a soft tint (`VelaSurfaces.chosen`), not the near black of chips and of the full bar. The tint holds icon and name, stands 4 dp inside the pill on every side and slides from tab to tab. The page fades out under the bar, and the bar stands 8 dp above the gesture line (16 dp above the edge where there is none).
   - A solid full-width bar has the page end above it. A floating or see-through bar, and the mini player's card, lie over the page, which gets the room back at the end of its list through `LocalBarInset`. A page with its own list must add that inset.
   - `VelaTopBar` has one height on every page. Do not add a taller or collapsing one.
   - The minimised video is `VelaMiniPlayerContent` in a card, or `FloatingPipOverlay` in the desktop's floating window. `MiniSlot` tells `PlayerSheet` where the card goes. Skipping goes through `PlayerSheetState.skipNext()`, which keeps the video minimised.

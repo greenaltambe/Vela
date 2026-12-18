@@ -43,7 +43,13 @@ class NavigationLookUiTest {
             near(780f - 16f, pill.bottom, "above the edge of the screen"); near(button.width, button.height, "a round button")
             near(16f, card.left, "left of the mini player"); near(8f, pill.top - card.bottom, "between the mini player and the bar")
             for (t in five) at("nav.tab.$t").let { assertTrue(it.width >= 47.9f && it.height >= 48f, "$t is ${it.width} x ${it.height} at $width") }
+            val marker = at("nav.marker"); near(4f, marker.left - pill.left, "the marker inside the pill's end"); near(4f, marker.top - pill.top, "over the marker"); near(4f, pill.bottom - marker.bottom, "and under it")
+            assertTrue(marker.width >= marker.height - 1f, "never narrower than round: $marker")
             screenshot("nav-floating-$width")
+            f.settings.set(LookSettings.showNavLabels, false); waitForIdle(); screenshot("nav-floating-icons-$width")
+            val round = at("nav.marker"); near(4f, round.left - at("nav.pill").left, "without names too"); near(56f, at("nav.pill").height, "lower without names")
+            onNodeWithTag("nav.tab.LIBRARY").performClick(); waitForIdle(); mainClock.advanceTimeBy(1500); waitForIdle()
+            near(4f, at("nav.pill").right - at("nav.marker").right, "the marker at the other end")
             f.dir.deleteRecursively()
         }
     }
@@ -215,6 +221,7 @@ class NavigationLookUiTest {
         for ((w, h) in listOf(360 to 780, 1280 to 800)) runDesktopComposeUiTest(w, h) {
             val f = buildFixture(dark = true, withDownloads = false).floatingBar().mini(); f.settings.set(Settings.miniPlayerStyle, MiniPlayerStyle.BAR)
             setContent { if (w > 1000) Desktop { AppUnderTest(f) } else AppUnderTest(f) }; waitForIdle(); screenshot("nav-dark-$w")
+            f.settings.set(LookSettings.showNavLabels, false); waitForIdle(); screenshot("nav-dark-icons-$w"); f.settings.set(LookSettings.showNavLabels, true)
             f.settings.set(LookSettings.translucentNavBar, true); waitForIdle(); screenshot("nav-dark-translucent-$w")
             if (w < 1000) { f.settings.set(LookSettings.bottomBar, BottomBarStyle.FULL); waitForIdle(); screenshot("nav-dark-full-translucent-$w") }
             f.dir.deleteRecursively()

@@ -1,5 +1,8 @@
 package com.greenaltambe.vela.ui.designsystem
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
@@ -15,16 +18,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +66,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.ui.components.NavEntry
@@ -69,6 +78,7 @@ import com.greenaltambe.vela.ui.nav.BarBackdrop
 import com.greenaltambe.vela.ui.nav.frostedArea
 import com.greenaltambe.vela.ui.nav.holdsClicks
 import com.greenaltambe.vela.ui.theme.AppIcons
+import com.greenaltambe.vela.ui.theme.LocalMotion
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.ui.theme.floatingShadow
 
@@ -111,11 +121,11 @@ private fun BoxWithConstraintsScope.Bar(
     val nameHeight = with(density) { (sizes.maxOfOrNull { it.height } ?: 0).toDp() }
     val withNames = s.marker.height + NAME_GAP + nameHeight
 
-    val item: @Composable RowScope.(NavEntry, Names, Boolean, Dp) -> Unit = { e, names, roomForNames, lean ->
+    val item: @Composable RowScope.(NavEntry, Names, Boolean) -> Unit = { e, names, roomForNames ->
         val chosen = e.tab == selected
         val named = names == Names.ALL || (names == Names.CHOSEN && chosen)
         BarItem(
-            e, chosen, named, beside = names == Names.CHOSEN, large = !roomForNames, animate = animateIcons, onClick = { onSelect(e.tab) }, action = if (chosen) chosenAction(e.tab) else null, lean = lean,
+            e, chosen, named, beside = names == Names.CHOSEN, large = !roomForNames, animate = animateIcons, onClick = { onSelect(e.tab) }, action = if (chosen) chosenAction(e.tab) else null,
             modifier = (if (names == Names.CHOSEN && !chosen) Modifier.width(s.target) else Modifier.weight(1f)).testTag("nav.tab.${e.tab.name}"),
         )
     }
@@ -132,59 +142,100 @@ private fun BoxWithConstraintsScope.Bar(
             Modifier.fillMaxWidth().then(look).holdsClicks().windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
                 .height(if (names == Names.ALL) maxOf(s.height, withNames + NAME_MARGIN * 2) else s.height).padding(horizontal = s.sidePadding),
             verticalAlignment = Alignment.CenterVertically,
-        ) { entries.forEach { item(it, names, !showLabels || fits, 0.dp) } }
+        ) { entries.forEach { item(it, names, !showLabels || fits) } }
         return
     }
 
     val narrow = maxWidth < s.narrow
     val margin = if (narrow) s.narrowMargin else s.margin
     val gap = if (narrow) s.narrowGap else s.gap
-    val tabWidth = (maxWidth - margin * 2 - (if (detached != null) gap + s.pillHeight else 0.dp)) / entries.size.coerceAtLeast(1)
-    val fits = widest <= tabWidth - 2.dp
-    val names = if (showLabels && fits) Names.ALL else Names.NONE
-    // A little room at the pill's two ends, where the tabs do not need it themselves.
-    val ends = ((tabWidth - s.target) * entries.size / 2).coerceIn(0.dp, s.pillPadding)
-    // On the narrowest phones there is none: what the outer tabs show then leans inwards, out of the pill's round ends, while the place to press stays whole.
-    val missing = s.pillPadding - ends
-    val lean = { i: Int -> if (entries.size < 2) 0.dp else missing * (1f - 2f * i / (entries.size - 1)) }
-    val height = if (names == Names.ALL) maxOf(s.pillHeight, withNames + NAME_MARGIN) else s.pillHeight
+    val count = entries.size.coerceAtLeast(1)
+    val room = maxWidth - margin * 2
+    // The marker is as tall as the pill but for the inset, so the two curves run side by side; it reaches a little into the tabs beside it.
+    fun tab(height: Dp) = minOf((room - (if (detached != null) gap + height else 0.dp)) / count, s.maxTab)
+    fun marker(height: Dp) = ((tab(height) * count - s.inset * 2) / count + s.overlap).coerceAtLeast(height - s.inset * 2)
+    val tall = maxOf(s.namedPillHeight, s.namedIcon + nameHeight + NAME_GAP + (s.inset + NAME_MARGIN) * 2)
+    val fits = widest <= marker(tall) - s.nameRoom
+    val named = showLabels && fits
+    val height = if (named) tall else s.pillHeight
+    val tab = tab(height)
+    val chosenSize = DpSize(marker(height), height - s.inset * 2)
+    val icon = when { named -> s.namedIcon; showLabels -> s.largeIcon; else -> s.icon }
+    val markerAt = { i: Int -> if (count < 2) (tab - chosenSize.width) / 2 else s.inset + (tab * count - s.inset * 2 - chosenSize.width) * i / (count - 1) }
     val look: @Composable () -> Modifier = {
-        val outline = Modifier.border(VelaTheme.cardBorder, s.shape)
+        val outline = Modifier.border(s.outline, surfaces.cardOutline, s.shape)
         if (translucent) Modifier.clip(s.shape).frostedArea(backdrop, surfaces.floating).then(outline) else Modifier.floatingShadow(s.shadow, s.shape).background(surfaces.floating, s.shape).then(outline)
     }
-    // Over the page, so only the system's own buttons push it up; the line of gesture navigation fits in the margin below it.
+    // The page fades out under the bar, so that no half-covered line of text runs along its edges. Through glass it is meant to be seen.
+    val fade = if (translucent) Modifier else Modifier.background(Brush.verticalGradient(0f to surfaces.page.copy(alpha = 0f), FADE_END to surfaces.page.copy(alpha = FADE)))
+    // Clear of the line of gesture navigation, as of the system's buttons.
+    val below = if (WindowInsets.navigationBars.getBottom(density) > 0) s.gap else s.margin
     Row(
-        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)).padding(start = margin, end = margin, bottom = s.margin).height(height),
-        horizontalArrangement = Arrangement.spacedBy(gap),
+        Modifier.fillMaxWidth().then(fade).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).padding(start = margin, end = margin, bottom = below).height(height),
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
     ) {
-        Row(Modifier.weight(1f).fillMaxHeight().then(look()).holdsClicks().testTag("nav.pill").padding(horizontal = ends), verticalAlignment = Alignment.CenterVertically) { entries.forEachIndexed { i, e -> item(e, names, !showLabels || fits, lean(i)) } }
+        Box(Modifier.width(tab * count).fillMaxHeight().then(look()).holdsClicks().testTag("nav.pill")) {
+            val at = entries.indexOfFirst { it.tab == selected }
+            if (at >= 0) {
+                val motion = LocalMotion.current
+                val x by animateDpAsState(markerAt(at), if (motion.reduced) snap() else spring(motion.standard[0], motion.standard[1]), label = "chosen tab")
+                Box(Modifier.offset { IntOffset(x.roundToPx(), s.inset.roundToPx()) }.size(chosenSize).background(surfaces.chosen, s.shape).testTag("nav.marker"))
+            }
+            Row(Modifier.fillMaxSize()) {
+                entries.forEachIndexed { i, e ->
+                    val lean = markerAt(i) + chosenSize.width / 2 - tab * i - tab / 2
+                    FloatingItem(e, e.tab == selected, named, icon, chosenSize, animateIcons, { onSelect(e.tab) }, if (e.tab == selected) chosenAction(e.tab) else null, Modifier.weight(1f).testTag("nav.tab.${e.tab.name}"), lean)
+                }
+            }
+        }
         if (detached != null) {
             val chosen = detached.tab == selected
-            Row(Modifier.width(height).fillMaxHeight().then(look()).testTag("nav.detached"), verticalAlignment = Alignment.CenterVertically) {
-                BarItem(detached, chosen, named = false, beside = false, large = !fits && showLabels, animate = animateIcons, onClick = { onSelect(detached.tab) }, action = null, modifier = Modifier.weight(1f).testTag("nav.tab.${detached.tab.name}"), round = true)
+            val size = DpSize(chosenSize.height, chosenSize.height)
+            Box(Modifier.width(height).fillMaxHeight().then(look()).testTag("nav.detached"), contentAlignment = Alignment.Center) {
+                if (chosen) Box(Modifier.size(size).background(surfaces.chosen, s.shape))
+                FloatingItem(detached, chosen, false, if (named) s.icon else icon, size, animateIcons, { onSelect(detached.tab) }, null, Modifier.fillMaxSize().testTag("nav.tab.${detached.tab.name}"))
             }
         }
     }
 }
 
+/** One tab of the floating bar. The bar draws the marker behind the chosen one; [lean] moves what the tab shows to the middle of its marker. */
+@Composable
+private fun FloatingItem(
+    entry: NavEntry, chosen: Boolean, named: Boolean, icon: Dp, marker: DpSize, animate: Boolean, onClick: () -> Unit, action: String?, modifier: Modifier, lean: Dp = 0.dp,
+) {
+    val presses = remember { MutableInteractionSource() }
+    val tint = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(modifier.pressable(chosen, presses, onClick, action), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.offset(x = lean).requiredSize(marker).clip(VelaTheme.styles.bottomBar.shape).indication(presses, ripple()),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
+            if (named) { Spacer(Modifier.height(NAME_GAP)); BarName(entry.label, chosen, tint) }
+        }
+    }
+}
+
+private fun Modifier.pressable(chosen: Boolean, presses: MutableInteractionSource, onClick: () -> Unit, action: String?): Modifier =
+    fillMaxHeight().selectable(chosen, presses, null, role = Role.Tab, onClick = onClick).then(if (action == null) Modifier else Modifier.semantics { onClick(label = action) { onClick(); true } })
+
 /** One tab: its icon on a filled pill when it is chosen, the name under it, or [beside] it within the pill. */
 @Composable
-private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Boolean, large: Boolean, animate: Boolean, onClick: () -> Unit, action: String?, modifier: Modifier, round: Boolean = false, lean: Dp = 0.dp) {
+private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Boolean, large: Boolean, animate: Boolean, onClick: () -> Unit, action: String?, modifier: Modifier) {
     val s = VelaTheme.styles.bottomBar
     val c = MaterialTheme.colorScheme
     val presses = remember { MutableInteractionSource() }
     val fill = if (chosen) c.primary else Color.Transparent
     val icon = if (large) s.largeIcon else s.icon
-    val tint = if (chosen) c.onPrimary else if (round) c.onSurface else c.onSurfaceVariant
+    val tint = if (chosen) c.onPrimary else c.onSurfaceVariant
     val marker = Modifier.clip(CircleShape).background(fill).indication(presses, ripple())
-    val press = modifier.fillMaxHeight().selectable(chosen, presses, null, role = Role.Tab, onClick = onClick)
-        .then(if (action == null) Modifier else Modifier.semantics { onClick(label = action) { onClick(); true } })
-    Box(press, contentAlignment = Alignment.Center) {
+    Box(modifier.pressable(chosen, presses, onClick, action), contentAlignment = Alignment.Center) {
         if (beside) Row(marker.height(s.target).then(if (chosen) Modifier.fillMaxWidth() else Modifier.width(s.target)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
             if (named) { Spacer(Modifier.width(ICON_GAP)); BarName(entry.label, true, c.onPrimary) }
-        } else Column(Modifier.offset(x = lean), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_GAP)) {
-            Box(marker.then(if (large || round) Modifier.size(s.target) else Modifier.size(s.marker)), contentAlignment = Alignment.Center) {
+        } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_GAP)) {
+            Box(marker.then(if (large) Modifier.size(s.target) else Modifier.size(s.marker)), contentAlignment = Alignment.Center) {
                 AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
             }
             if (named) BarName(entry.label, chosen, if (chosen) c.onSurface else c.onSurfaceVariant)
@@ -196,6 +247,10 @@ private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Bo
 private fun BarName(text: String, chosen: Boolean, color: Color) = Text(text, Modifier.testTag("nav.label"), color = color, style = barLabelStyle(chosen), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
 
 private val NAME_GAP = 3.dp
+
+/** How much of the page is gone under the floating bar, and how far down that is reached. */
+private const val FADE = 0.92f
+private const val FADE_END = 0.7f
 private val NAME_MARGIN = 4.dp
 private val ICON_GAP = 8.dp
 private val MARGIN_BESIDE = 8.dp
