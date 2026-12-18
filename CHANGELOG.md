@@ -10,11 +10,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Settings > Customize > Size: Text size (Small to Very large, on top of the system's) and Density (comfortable or compact: lower rows and narrower margins, still big enough to tap). Both stay on the device when you sync. Card size and Interface size are there now too.
 - Reduce motion (Settings > Customize > Layout): pages and lists change without sliding and loading placeholders stay still. It is also on when Android's own "Remove animations" is.
 - Home: a video's menu has "Go to channel".
+- A video's menu can save to Watch later with one tap and has "New playlist". On a desktop, a right click on a video opens it at the pointer.
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
 - A new look: white or warm near-black pages, near-black buttons, and red kept for progress, live and highlights. Text is set in Figtree and corners are rounder. Vela red and the other schemes are still in Settings > Customize.
 - Home is redrawn. On a phone the feed is a list of rows, so more videos fit on the screen, under a large Continue watching; on wider windows it is a tighter grid, and a row of videos is always full before Shorts or another group starts. Every section has a clear title, the filter sits next to "All", and cards show no channel picture: click the channel's name on desktop, or use the video's menu.
+- The three-dot video menu is redrawn. On a phone it is a floating sheet with Play next, Queue, Watch later and Download on top and the rest in two groups; on a desktop it is a menu beside the dots. Playlists, and hiding or blocking a channel, have their own step with a way back.
 - Home says in the middle of the page when the feed could not be loaded, with Retry and Browse Explore together.
 - The settings pages are redrawn: related options share one outlined card, and long descriptions are no longer cut off after three lines.
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.

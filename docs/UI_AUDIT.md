@@ -284,7 +284,7 @@ On desktop, a channel playlist shows thumbnails about three times as wide as you
 **M5. Errors and loading are handled differently per screen.** **Fixed on Home on `ui-revamp`.**
 For errors, some screens offer a retry, some show red text, and Shorts uses the empty state. For loading, some show placeholders, some a spinner, and the playlist page a line of text (section 5).
 
-**M6. Repeated rows, menus, chips and dialogs.** See section 6.
+**M6. Repeated rows, menus, chips and dialogs.** **The three-dot video menu is fixed everywhere on `ui-revamp`**; the player, Shorts and profile menus follow with their screens. See section 6.
 
 **M7. Spacing and sizes drift.** 96 raw padding calls use values such as 1, 2, 6, 7, 10, 12 and 13 dp, next to a 4 / 8 / 16 / 24 scale. Button, row, icon and avatar sizes have no tokens, and neither has opacity.
 
