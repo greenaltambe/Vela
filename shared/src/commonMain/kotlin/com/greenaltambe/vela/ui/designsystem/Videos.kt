@@ -110,7 +110,10 @@ fun VelaVideoCard(
     }
 }
 
-/** A video as a row, its picture at the start: how a phone lists them, so several fit on the screen. */
+/**
+ * A video as a row, its picture at the start: how a phone lists them, so several fit on the screen. A title of two lines with the channel and the numbers is as
+ * tall as the picture; where the text is taller (large text) the picture stands in its middle, so the highlight of a press is even around the row.
+ */
 @Composable
 fun VelaVideoRow(
     video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier, extras: CardExtras = CardExtras(),
@@ -118,8 +121,8 @@ fun VelaVideoRow(
 ) = Pressable(video, onClick, modifier) { shown, press ->
     val s = VelaTheme.styles.video
     Row(press.padding(s.pressPadding), verticalAlignment = Alignment.Top) {
-        VelaThumbnail(shown.video, shown.thumbnail, extras, Modifier.rowPicture())
-        VideoText(shown, extras, left, onChannelClick, numberLines = 2, Modifier.weight(1f).padding(start = VelaTheme.spacing.smd))
+        VelaThumbnail(shown.video, shown.thumbnail, extras, Modifier.align(Alignment.CenterVertically).rowPicture())
+        VideoText(shown, extras, left, onChannelClick, numberLines = 2, Modifier.weight(1f).padding(start = VelaTheme.spacing.smd), lineGap = 0.dp, numbersReach = if (menu != null) MENU_WIDTH else 0.dp)
         if (menu != null) MenuSlot(menu)
     }
 }
@@ -137,12 +140,16 @@ private fun Modifier.rowPicture(): Modifier {
 
 private const val ROW_PICTURE_SHARE = 0.38f
 
+private val MENU_OVERHANG = 6.dp
+/** What [MenuSlot] takes from a row. */
+private val MENU_WIDTH = Spacing.minTouch - MENU_OVERHANG
+
 /** The three dots. Their 48 dp reach a little above the title's line and into the margin, so the dots themselves stand level with it and near the edge. */
 @Composable
 private fun MenuSlot(menu: @Composable () -> Unit) = Box(Modifier.layout { measurable, constraints ->
     val p = measurable.measure(constraints)
     val up = 12.dp.roundToPx()
-    layout(p.width - 6.dp.roundToPx(), (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
+    layout(p.width - MENU_OVERHANG.roundToPx(), (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
 }) { menu() }
 
 /** What a card shows of a video: DeArrow's title and picture, or the original ones after a long press. */
@@ -165,11 +172,11 @@ private fun Pressable(video: VideoSummary, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-private fun VideoText(shown: ShownVideo, extras: CardExtras, left: String?, onChannelClick: (() -> Unit)?, numberLines: Int, modifier: Modifier) {
+private fun VideoText(shown: ShownVideo, extras: CardExtras, left: String?, onChannelClick: (() -> Unit)?, numberLines: Int, modifier: Modifier, lineGap: Dp = 2.dp, /** How far the numbers may go on under the three dots, which end above them. */ numbersReach: Dp = 0.dp) {
     val video = shown.video
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodySmall
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(lineGap)) {
         Text(shown.title.colorEmoji(), Modifier.testTag("card.title"), style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 3 else 2, overflow = TextOverflow.Ellipsis)
         // "Field Notes, 12 min left" on one line, where a long name gives way and what is left does not.
         val together = left != null && video.channelName.isNotBlank() && !largeText
@@ -186,8 +193,14 @@ private fun VideoText(shown: ShownVideo, extras: CardExtras, left: String?, onCh
                 left ?: formatViews(video.viewCount), (formatAge(video.uploadedAt, Clock.System.now()) ?: video.publishedText).takeIf { left == null }, extras.badge, "original".takeIf { shown.original },
             ).joinToString(" • ")
         }
-        if (!together && numbers.isNotEmpty()) Text(numbers, Modifier.testTag("card.meta"), style = style, color = quiet, maxLines = numberLines, overflow = TextOverflow.Ellipsis)
+        if (!together && numbers.isNotEmpty()) Text(numbers, Modifier.reachPastEnd(numbersReach).testTag("card.meta"), style = style, color = quiet, maxLines = numberLines, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** Lets a line be [extra] wider than its column gives it, without taking the room. */
+private fun Modifier.reachPastEnd(extra: Dp) = layout { measurable, constraints ->
+    val p = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + extra.roundToPx()))
+    layout(minOf(p.width, constraints.maxWidth), p.height) { p.place(0, 0) }
 }
 
 /** A video's picture with everything drawn on it: the length, LIVE and the like, downloaded, and how much of it was watched. */

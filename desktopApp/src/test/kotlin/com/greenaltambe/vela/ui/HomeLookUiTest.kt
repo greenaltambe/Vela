@@ -180,6 +180,21 @@ class HomeLookUiTest {
         assertTrue(row.right <= 320, "$row")
     }
 
+    /** The highlight of a held row is the card's own box: the picture has the same room above and below it, whatever the text's height. */
+    @Test fun theHighlightIsEvenAroundARowsPicture() {
+        for (font in listOf(1f, 1.3f, 2f)) for (width in listOf(320, 360, 412)) home(Look("row", width, 900, VelaPlatform.ANDROID, font = font), Reads(feed)) {
+            settle()
+            val cards = onAllNodesWithTag("component.video_card", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.bottom < 800 }
+            val pictures = onAllNodesWithTag("card.thumbnail", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            assertTrue(cards.size >= 2)
+            for ((card, picture) in cards.zip(pictures)) {
+                val above = picture.top - card.top; val below = card.bottom - picture.bottom
+                assertTrue(kotlin.math.abs(above - below) <= 1.5f, "$width dp, text x$font: $above above, $below below")
+                if (font == 1f && width >= 360) assertTrue(above <= 8f, "$width dp: as tall as the text, $above above")
+            }
+        }
+    }
+
     /** Scrolled away, the chips go and come back at once when motion is reduced: no frame in between. */
     @Test fun reducedMotionLeavesNothingMovingOnHome() = home(phone, object : AccountReads by Reads(feed) { override suspend fun home(chip: String?, continuation: String?): HomePage? = kotlinx.coroutines.awaitCancellation() }, prepare = { it.settings.set(LookSettings.reduceMotion, true) }) {
         assertTrue(has("skeleton")); assertEquals(0, com.greenaltambe.vela.ui.look.ActiveLoops.count, "placeholders stay still")
