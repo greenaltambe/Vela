@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.ui.components.HScrollRow
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,7 +22,7 @@ class SideScrollUiTest {
     private fun ComposeUiTest.row(): () -> Int {
         var first = { 0 }
         setContent {
-            CompositionLocalProvider(LocalVolumeSlider provides true) {
+            CompositionLocalProvider(LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) {
                 HScrollRow(Modifier.fillMaxWidth().testTag("row")) {
                     items(30) { Box(Modifier.width(200.dp).height(80.dp).testTag("cell$it")) }
                 }

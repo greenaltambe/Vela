@@ -45,7 +45,7 @@ class FullTitleUiTest {
         }
         val f = buildFixture(withDownloads = false, extractorOverride = x)
         f.navigator.push(Route.Search("anything"))
-        setContent { androidx.compose.runtime.CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVolumeSlider provides true) { AppUnderTest(f) } }
+        setContent { androidx.compose.runtime.CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) { AppUnderTest(f) } }
         waitForIdle(); mainClock.advanceTimeBy(1_500); waitForIdle()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card.title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val card = onAllNodesWithTag("card.title", useUnmergedTree = true).onFirst()

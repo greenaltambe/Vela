@@ -90,7 +90,7 @@ class ShortcutsUiTest {
     @Test fun theCrossBesideTheBackArrowClosesTheVideo() = runDesktopComposeUiTest(1280, 800) {
         val f = buildFixture(withDownloads = false)
         f.navigator.push(Route.Video(FakeData.videos[0]))
-        setContent { CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVolumeSlider provides true) { AppUnderTest(f) } }; waitForIdle()
+        setContent { CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) { AppUnderTest(f) } }; waitForIdle()
         mainClock.advanceTimeBy(1000); waitForIdle()
         val back = onNodeWithTag("player.back").getUnclippedBoundsInRoot(); val close = onNodeWithTag("player.close").getUnclippedBoundsInRoot()
         kotlin.test.assertTrue(kotlin.math.abs(back.top.value - close.top.value) < 1f && close.left > back.right - 1.dp, "the cross sits on the back arrow's line, after it: $back $close")

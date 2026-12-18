@@ -71,6 +71,7 @@ fun Navigator.openSharedInIncognito(switch: IncognitoSwitch, text: String): Bool
 /** The strip over every screen while incognito: what is on, and the way out. */
 @Composable
 fun IncognitoBar(onExit: () -> Unit, modifier: Modifier = Modifier) {
+    com.greenaltambe.vela.ui.platform.DarkBehindStatusBar()
     Row(
         modifier.fillMaxWidth().background(ExtraColors.incognito).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(min = 40.dp).padding(horizontal = Spacing.md).testTag("incognito.bar"),

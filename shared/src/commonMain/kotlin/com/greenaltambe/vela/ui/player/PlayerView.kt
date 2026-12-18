@@ -86,7 +86,7 @@ import com.greenaltambe.vela.player.videoIdOrNull
 import com.greenaltambe.vela.ui.components.ScrubMarker
 import com.greenaltambe.vela.ui.components.Scrubber
 import com.greenaltambe.vela.ui.describe
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import kotlinx.coroutines.delay
 
@@ -175,7 +175,7 @@ fun PlayerView(
     val window = LocalWindowControls.current
     val haptics = rememberPlayerHaptics()
     val gestureLock = com.greenaltambe.vela.ui.components.LocalPlayerGestureLock.current
-    val desktop = LocalVolumeSlider.current // desktop has its own volume; Android uses the system's
+    val desktop = LocalVelaPlatform.current.pointer // desktop has its own volume; Android uses the system's
     // The small portrait player (not fullscreen, not the desktop window): controls on top, only time / chapter / seek bar below.
     val compact = !fullscreen && !desktop
 

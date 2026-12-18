@@ -5,6 +5,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+- Android: a menu opened while the phone is sideways is the side panel again, not the desktop's card, and the Interface size setting no longer scales phones.
+- Android: the clock and signal icons in the status bar are readable on Shorts, on the incognito bar, and when Vela's theme differs from the phone's.
+
 ## [0.8.7]
 
 ### Added

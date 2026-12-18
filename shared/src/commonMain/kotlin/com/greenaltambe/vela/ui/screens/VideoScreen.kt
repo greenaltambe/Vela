@@ -361,7 +361,7 @@ fun VideoScreen(
     val leaveFullscreen: () -> Unit = { window?.toggleFullscreen() }
     // A phone held sideways opens a video straight in fullscreen (turning the phone while one plays already did; opening one while it is sideways did not). It happens
     // once per video and expanding: leaving fullscreen with the close button keeps the phone sideways without bringing it back.
-    val phoneSideways = window != null && !com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current && containerSize.width > containerSize.height
+    val phoneSideways = window != null && !com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer && containerSize.width > containerSize.height
     LaunchedEffect(video.id, fullyExpanded, phoneSideways) { if (fullyExpanded && phoneSideways && !inPip && window?.isFullscreen == false) window.toggleFullscreen() }
     // The minimise button: the video goes to the mini player. From fullscreen the screen is not turned (landscape stays landscape, portrait stays portrait).
     val minimiseVideo: () -> Unit = {

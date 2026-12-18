@@ -14,7 +14,7 @@ expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 @Composable
 expect fun rememberTextFilePicker(onPicked: (String?) -> Unit): () -> Unit
 
-/** What only the window can do. Desktop provides it; on Android it stays null. */
+/** What only the window can do. Both apps provide it, so it says nothing about the platform: ask [LocalVelaPlatform] for that. Null in previews and most tests. */
 interface WindowControls {
     val isFullscreen: Boolean
     fun toggleFullscreen()
@@ -57,9 +57,6 @@ val LocalTextFetcher = staticCompositionLocalOf<(suspend (String) -> String?)?> 
 
 /** An invisible mouse pointer (desktop), shown over the picture in fullscreen once the controls have hidden; null where there is no pointer. */
 val LocalBlankPointer = staticCompositionLocalOf<androidx.compose.ui.input.pointer.PointerIcon?> { null }
-
-/** True where the app has its own volume control (desktop); Android leaves volume to the system buttons and shows only mute. */
-val LocalVolumeSlider = staticCompositionLocalOf { false }
 
 /** Whether a blur of what is behind a bar can be drawn: Android 12 and newer, and desktop. Older Android gets a more opaque bar instead. */
 expect fun backdropBlurSupported(): Boolean

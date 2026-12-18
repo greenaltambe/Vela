@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 
 /** What Ctrl+R does on the page that is showing: the page registers its refresh here (desktop). */
 class RefreshHandle { var action: (() -> Unit)? = null }
@@ -36,7 +36,7 @@ val LocalRefreshHandle = staticCompositionLocalOf<RefreshHandle?> { null }
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RefreshBox(isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    if (!LocalVolumeSlider.current) {
+    if (!LocalVelaPlatform.current.pointer) {
         val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
         // Material's expressive pull-to-refresh: the loading indicator morphs as you pull and keeps going while it refreshes.
         PullToRefreshBox(

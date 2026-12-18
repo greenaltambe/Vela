@@ -57,7 +57,7 @@ import com.greenaltambe.vela.core.settings.MiniPlayerStyle
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.player.PlayerState
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 import kotlinx.coroutines.CoroutineScope
@@ -134,7 +134,7 @@ class FloatingPip(private val scope: CoroutineScope) {
 @Composable
 fun rememberFloatingMini(services: AppServices): Boolean {
     val revision by services.settings.revision.collectAsState()
-    val desktop = LocalVolumeSlider.current
+    val desktop = LocalVelaPlatform.current.pointer
     return remember(revision, desktop) {
         when (services.settings.resolve(Settings.miniPlayerStyle)) {
             MiniPlayerStyle.FLOATING -> true
@@ -163,7 +163,7 @@ fun FloatingPipOverlay(
 ) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    val touchScreen = !LocalVolumeSlider.current
+    val touchScreen = !LocalVelaPlatform.current.pointer
     val showControls = hovered || !playing || touchScreen
     val white = ExtraColors.onMedia
     val scrim = ExtraColors.mediaScrim

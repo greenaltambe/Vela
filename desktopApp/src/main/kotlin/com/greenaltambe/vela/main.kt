@@ -13,7 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import com.greenaltambe.vela.ui.platform.WindowControls
 import java.util.TimeZone

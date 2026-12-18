@@ -5,7 +5,7 @@ package com.greenaltambe.vela.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import com.greenaltambe.vela.ui.nav.Route
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import com.greenaltambe.vela.ui.platform.WindowControls
 import org.junit.Test
@@ -23,7 +23,7 @@ class PlayerReachabilityUiTest {
 
     private fun ComposeUiTest.show(f: Fixture, window: WindowControls?, desktop: Boolean) {
         f.navigator.push(Route.Video(FakeData.videos[0]))
-        setContent { CompositionLocalProvider(LocalWindowControls provides window, LocalVolumeSlider provides desktop) { AppUnderTest(f) } }
+        setContent { CompositionLocalProvider(LocalWindowControls provides window, LocalVelaPlatform provides (if (desktop) com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP else com.greenaltambe.vela.ui.platform.VelaPlatform.ANDROID)) { AppUnderTest(f) } }
         waitForIdle(); mainClock.advanceTimeBy(800); waitForIdle()
     }
 

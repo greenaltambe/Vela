@@ -133,7 +133,7 @@ fun SearchTextRow(
 ) {
     Row(
         modifier.fillMaxWidth().clip(segmentedShape(index, count)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onClick)
-            .heightIn(min = if (com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current) 48.dp else 56.dp).padding(start = Spacing.md, end = Spacing.xs),
+            .heightIn(min = if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) 48.dp else 56.dp).padding(start = Spacing.md, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

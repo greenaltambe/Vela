@@ -255,7 +255,7 @@ The back stack is kept in memory only. `MainActivity` creates a new `Navigator` 
 
 ### High
 
-**H1. Android is sometimes treated as desktop.** *(code only)*
+**H1. Android is sometimes treated as desktop.** **Fixed on `ui-revamp`.** *(code only)*
 `VelaSheet.kt:123` and `App.kt:19` take "`LocalWindowControls` is set" to mean desktop. `MainActivity.kt:278` sets it on Android too. As a result, a phone held sideways gets the desktop's anchored card instead of the side panel, and the desktop-only Interface size setting also scales phones. Other code uses `LocalVolumeSlider` as the desktop check. The comment in `PlatformUi.kt` says `LocalWindowControls` stays null on Android, which is wrong.
 *Fix:* the agreed `VelaPlatform` value, used everywhere.
 
@@ -263,7 +263,7 @@ The back stack is kept in memory only. `MainActivity` creates a new `Navigator` 
 Dialogs, dropdown menus, text buttons and icon buttons have no shared version that is really used (section 5). Any restyle has to touch dozens of files, and desktop density cannot be set in one place.
 *Fix:* the component plan.
 
-**H4. Status bar icons can be unreadable on Android.**
+**H4. Status bar icons can be unreadable on Android.** **Fixed on `ui-revamp`.**
 `MainActivity.kt:241` calls `enableEdgeToEdge()` with its defaults, which pick light or dark icons from the system's dark mode. Nothing adjusts them to the page. The Shorts screenshot shows it: on the light theme, the clock and signal icons are black on a black page. The same should happen on every page when Vela is set to Light and the phone to Dark, or the reverse. *(second case: code only)*
 *Fix:* set the icon colour from Vela's own theme, and to light over video and Shorts.
 

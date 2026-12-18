@@ -20,7 +20,7 @@ import androidx.compose.ui.window.Window
 import com.greenaltambe.vela.core.settings.SettingsStore
 import com.greenaltambe.vela.ui.IncognitoActions
 import com.greenaltambe.vela.ui.LocalIncognitoHost
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import com.greenaltambe.vela.ui.platform.WindowControls
 import com.greenaltambe.vela.ui.theme.AppTheme
@@ -92,7 +92,7 @@ fun DesktopWindow(
             window.addWindowListener(listener)
             onDispose { if (model.videoFullscreen) { model.videoFullscreen = false; window.graphicsConfiguration?.device?.let { d -> if (d.fullScreenWindow === window) d.fullScreenWindow = null } }; window.removeWindowListener(listener); if (model.awt === window) model.awt = null }
         }
-        CompositionLocalProvider(com.greenaltambe.vela.ui.nav.LocalTabPlayer provides model.selected.player, LocalSystemDark provides systemDark, LocalWindowControls provides controls, LocalVolumeSlider provides true, com.greenaltambe.vela.ui.platform.LocalBlankPointer provides blankPointer) {
+        CompositionLocalProvider(com.greenaltambe.vela.ui.nav.LocalTabPlayer provides model.selected.player, LocalSystemDark provides systemDark, LocalWindowControls provides controls, LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP, com.greenaltambe.vela.ui.platform.LocalBlankPointer provides blankPointer) {
             AppTheme(services.settings) {
                 Column(Modifier.fillMaxSize()) {
                     // A video in fullscreen has the whole window: no tabs then.

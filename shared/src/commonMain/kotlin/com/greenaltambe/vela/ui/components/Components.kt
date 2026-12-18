@@ -164,7 +164,7 @@ fun VideoCard(
     val cardShape = if (style == VideoCardStyle.VERTICAL && fullBleed) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.medium
 
     // On desktop a hover shows the whole title (the card cuts it at two lines). The tooltip box takes the caller's modifier, so the card inside does not repeat it.
-    val desktop = com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current
+    val desktop = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
     val inner = if (desktop) Modifier else modifier
     val card: @Composable () -> Unit = {
     if (style == VideoCardStyle.VERTICAL) {
@@ -398,7 +398,7 @@ fun VelaTopBar(
         actions = {
             actions()
             if (onSearch != null) {
-                if (com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current) TopBarSearchField(onSearch, "", Modifier.width(360.dp).padding(end = Spacing.sm))
+                if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) TopBarSearchField(onSearch, "", Modifier.width(360.dp).padding(end = Spacing.sm))
                 else IconButton(onClick = onSearch, modifier = Modifier.testTag("nav.search")) { Icon(AppIcons.search, "Search") }
             }
             if (onNotifications != null) IconButton(onClick = onNotifications, modifier = Modifier.testTag("nav.notifications")) {

@@ -448,6 +448,7 @@ private fun ShortsPages(
             onDescription = { commentsOpen = false; descriptionOpen = true },
         )
     }
+    com.greenaltambe.vela.ui.platform.DarkBehindStatusBar()
     Column(modifier.fillMaxSize().background(ExtraColors.mediaBackground)) {
         Box(Modifier.fillMaxWidth().weight(1f - 0.58f * open)) {
             VerticalPager(pager, Modifier.fillMaxSize().testTag("shorts.pager").oneShortPerScroll(pager, scope), beyondViewportPageCount = 0) { page ->

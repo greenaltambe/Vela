@@ -218,7 +218,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
 
     val searching = loading || ((type == SearchType.VIDEOS || type == SearchType.LIVE) && view.size < 8 && results.continuation != null && autoPages < 4)
     // Desktop: the top bar's search pill leads here, so the field starts as wide as the pill and grows to the row's width.
-    val desktop = com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current
+    val desktop = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
     // The page comes in with the app's one page motion (AppShell); the field has no entrance of its own.
     val fieldShare = 1f
     if (confirmClearSearches) androidx.compose.material3.AlertDialog(
@@ -358,7 +358,7 @@ private val SearchColumnMax = 720.dp
 @Composable
 private fun SearchStart(navigator: Navigator, history: List<String>, onFill: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
     // On desktop the recent searches are a centred list of reasonable width, not a stripe across the whole window.
-    val desktop = com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current
+    val desktop = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
     LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (history.isEmpty()) item { EmptyState("Search for videos, channels and topics.") }
         else {

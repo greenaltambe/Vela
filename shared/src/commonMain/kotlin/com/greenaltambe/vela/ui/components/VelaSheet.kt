@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import com.greenaltambe.vela.ui.platform.LocalWindowControls
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
@@ -120,7 +120,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
         )
         return
     }
-    if (LocalWindowControls.current != null) { AnchoredCard(onDismiss, modifier, title, content); return }
+    if (LocalVelaPlatform.current.pointer) { AnchoredCard(onDismiss, modifier, title, content); return }
     val density = LocalDensity.current
     val panelWidth = with(density) { (size.width * 0.38f).toDp() }.coerceIn(320.dp, 400.dp)
     val motion = LocalMotion.current

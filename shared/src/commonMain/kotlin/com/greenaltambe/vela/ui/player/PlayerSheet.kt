@@ -114,7 +114,7 @@ fun PlayerSheet(
 
     // Opening the mini player (swipe up or tap) while the phone is sideways goes straight to fullscreen: the cramped landscape page is never wanted there.
     val landscapeNow = androidx.compose.runtime.rememberUpdatedState(windowInfo.containerSize.width > windowInfo.containerSize.height)
-    val desktopWindow = com.greenaltambe.vela.ui.platform.LocalVolumeSlider.current // a desktop window is always wider than tall; that is not "phone turned sideways"
+    val desktopWindow = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer // a desktop window is always wider than tall; that is not "phone turned sideways"
     val controlsNow = androidx.compose.runtime.rememberUpdatedState(windowControls)
     LaunchedEffect(sheetState) {
         var wasOpen = sheetState.progress > 0.5f

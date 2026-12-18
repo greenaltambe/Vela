@@ -66,7 +66,7 @@ class NavigationUiTest {
     @Test fun theDesktopBarShowsTheRegionOnEveryPage() = runDesktopComposeUiTest(1280, 800) {
         val f = buildFixture(withDownloads = false)
         f.services.settings.set(com.greenaltambe.vela.core.settings.Settings.contentRegion, "IN")
-        setContent { androidx.compose.runtime.CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVolumeSlider provides true) { AppUnderTest(f) } }; waitForIdle()
+        setContent { androidx.compose.runtime.CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) { AppUnderTest(f) } }; waitForIdle()
         onNodeWithTag("topbar.region", useUnmergedTree = true).assertTextEquals("IN")
         screenshot("region-desktop")
         f.navigator.selectTab(Route.Library); waitForIdle()

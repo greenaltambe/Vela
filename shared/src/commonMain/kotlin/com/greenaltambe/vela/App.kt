@@ -16,13 +16,15 @@ fun App(services: AppServices, navigator: Navigator = remember { Navigator() }, 
     val cardSize = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.cardSize) }
     val scale = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.uiScale).factor }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val desktop = com.greenaltambe.vela.ui.platform.LocalWindowControls.current != null
+    val desktop = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current == com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP
     val scaled = remember(density, scale, desktop) { if (desktop && scale != 1f) androidx.compose.ui.unit.Density(density.density * scale, density.fontScale) else density }
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides scaled,
         com.greenaltambe.vela.ui.layout.LocalCardSizing provides remember(cardSize) { com.greenaltambe.vela.ui.layout.CardSizing(cardSize) },
     ) {
         AppTheme(services.settings) {
+            val dark = com.greenaltambe.vela.ui.theme.isDarkTheme()
+            com.greenaltambe.vela.ui.platform.SystemBarIcons(lightStatusIcons = dark || com.greenaltambe.vela.ui.platform.LocalSystemBars.current.overDark, lightNavigationIcons = dark)
             AppShell(services, navigator, startupAnimation, homeFeed, onSplashDone)
         }
     }

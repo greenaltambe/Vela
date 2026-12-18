@@ -43,7 +43,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -62,7 +62,7 @@ fun HScrollRow(
     content: LazyListScope.() -> Unit,
 ) {
     val state = rememberLazyListState()
-    val desktop = LocalVolumeSlider.current
+    val desktop = LocalVelaPlatform.current.pointer
     val scope = rememberCoroutineScope()
     Box(modifier) {
         LazyRow(
@@ -96,7 +96,7 @@ fun HScrollableRow(
     content: @Composable RowScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    val desktop = LocalVolumeSlider.current
+    val desktop = LocalVelaPlatform.current.pointer
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 

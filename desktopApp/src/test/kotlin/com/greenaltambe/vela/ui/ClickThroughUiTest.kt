@@ -7,7 +7,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import com.greenaltambe.vela.core.settings.LookSettings
 import com.greenaltambe.vela.ui.nav.Route
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -38,7 +38,7 @@ class ClickThroughUiTest {
 
     @Test fun theDesktopsBar() = runDesktopComposeUiTest(1280, 800) {
         val f = buildFixture(withDownloads = false); f.settings.set(LookSettings.translucentNavBar, true); f.navigator.selectTab(Route.Explore)
-        setContent { CompositionLocalProvider(LocalVolumeSlider provides true) { AppUnderTest(f) } }; waitForIdle()
+        setContent { CompositionLocalProvider(LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) { AppUnderTest(f) } }; waitForIdle()
         poke(f, Route.Explore, "explore.list", "topbar", listOf(260f, 340f, 980f, 1100f))
     }
 

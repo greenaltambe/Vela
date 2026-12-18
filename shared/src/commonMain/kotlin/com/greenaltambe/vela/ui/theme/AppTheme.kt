@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.core.settings.ThemeMode
 
@@ -27,6 +28,11 @@ fun AppTheme(settings: SettingsResolver, source: AppearanceSource = DefaultAppea
     val platformDark = LocalSystemDark.current
     AppTheme(appearance, platformDark ?: isSystemInDarkTheme(), content)
 }
+
+/** Whether what is on screen is dark: read from the colours, so it is right for the Theme setting, a system that follows the sun and pure black alike. */
+@Composable
+@androidx.compose.runtime.ReadOnlyComposable
+fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 /** The system's dark/light answer when the platform knows better than Compose's own check; null means "ask Compose". Provided by the desktop app. */
 val LocalSystemDark = androidx.compose.runtime.staticCompositionLocalOf<Boolean?> { null }

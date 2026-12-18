@@ -9,7 +9,7 @@ import androidx.compose.ui.test.*
 import com.greenaltambe.vela.core.settings.LookSettings
 import com.greenaltambe.vela.ui.look.ComponentIds
 import com.greenaltambe.vela.ui.nav.Route
-import com.greenaltambe.vela.ui.platform.LocalVolumeSlider
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import org.junit.Test
 import kotlin.test.assertTrue
 
@@ -24,7 +24,7 @@ class FrostedDesktopBarUiTest {
 
     private fun desktop(body: DesktopComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(1280, 800) {
         val f = buildFixture(withDownloads = false)
-        setContent { CompositionLocalProvider(LocalVolumeSlider provides true) { AppUnderTest(f) } }
+        setContent { CompositionLocalProvider(LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) { AppUnderTest(f) } }
         waitForIdle(); body(f)
     }
 
