@@ -21,6 +21,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A new look: white or warm near-black pages, near-black buttons, and red kept for progress, live and highlights. Text is set in Figtree and corners are rounder. Vela red and the other schemes are still in Settings > Customize.
 - Home is redrawn. On a phone the feed is a list of rows, so more videos fit on the screen, under a large Continue watching; on wider windows it is a tighter grid, and a row of videos is always full before Shorts or another group starts. Every section has a clear title, the filter sits next to "All", and cards show no channel picture: click the channel's name on desktop, or use the video's menu.
 - The three-dot video menu is redrawn. On a phone it is a floating sheet with Play next, Queue, Watch later and Download on top and the rest in two groups; on a desktop it is a menu beside the dots. Playlists, and hiding or blocking a channel, have their own step with a way back. The pull bar has the same room around it on every sheet.
+- "Go to channel" in that menu shows the channel's picture, or two, one behind the other, for a collaboration.
+- The Shorts among the videos on Home are smaller, so they no longer take up most of the screen.
 - Navigation is redrawn. On a phone the bottom bar is a pill that floats over the page, with icons only and a round Search button on the right; a soft highlight slides to the tab you choose. Tablets, desktop and a phone held sideways share one side bar.
 - Every page has a top bar of the same height, with the title in line with the page. On a phone it no longer shows the Vela mark.
 - The minimised video is a card that stands just above the bar, with the title, the channel and bigger buttons.

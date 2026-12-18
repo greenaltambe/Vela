@@ -296,14 +296,17 @@ private fun PictureBadge(text: String, color: Color, textColor: Color, modifier:
 
 private const val BADGE_SCALE = 1.3f
 
-/** A Short: a tall picture, its title under it. */
+@Composable
+private fun shelfShort(): Dp = LocalCardSizing.current.shelfShort(LocalWindowSize.current == WindowSizeClass.COMPACT)
+
+/** A Short in a shelf: a tall picture, cut a little at its top and bottom so that the shelf stays low, and its title under it. */
 @Composable
 fun VelaShortCard(video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val s = VelaTheme.styles.video
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val lines = if (largeText) 2 else 1
     Column(modifier.bleed(s.pressPadding).clip(s.pressShape).clickable(role = Role.Button, onClick = onClick).padding(s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(s.shape).background(VelaTheme.surfaces.field)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(s.shortRatio).clip(s.shape).background(VelaTheme.surfaces.field)) {
             AsyncImage(video.thumbnailUrl ?: "https://i.ytimg.com/vi/${video.id}/hq720.jpg", null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -372,7 +375,7 @@ fun VelaVideoShelf(
 /** A [VelaShelf] of Shorts. */
 @Composable
 fun VelaShortsShelf(title: String, videos: List<VideoSummary>, onOpen: (VideoSummary) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, onSeeAll: (() -> Unit)? = null, tag: String = "shelf") =
-    VelaShelf(title, videos, { it.id }, modifier, subtitle, onSeeAll, tag, LocalCardSizing.current.shortCard) { v, width -> VelaShortCard(v, { onOpen(v) }, Modifier.width(width).testTag("$tag.item")) }
+    VelaShelf(title, videos, { it.id }, modifier, subtitle, onSeeAll, tag, shelfShort()) { v, width -> VelaShortCard(v, { onOpen(v) }, Modifier.width(width).testTag("$tag.item")) }
 
 /** Stands in for a [VelaVideoCard] (or, with [row], a [VelaVideoRow]) while a list loads: the same shape and size, so nothing jumps when the video arrives. */
 @Composable
@@ -404,7 +407,7 @@ fun VelaShelfSkeleton(modifier: Modifier = Modifier, shorts: Boolean = false) = 
     val gap = VelaTheme.spacing.md
     val s = VelaTheme.styles.video
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = if (shorts) LocalCardSizing.current.shortCard else shelfCard(maxWidth, false)
+        val width = if (shorts) shelfShort() else shelfCard(maxWidth, false)
         val count = ((maxWidth + gutter) / (width + gap)).toInt() + 1
         Row(Modifier.bleed(gutter).clip(androidx.compose.ui.graphics.RectangleShape).layout { m, c ->
             // The last one runs past the edge, as the cards do.
@@ -413,7 +416,7 @@ fun VelaShelfSkeleton(modifier: Modifier = Modifier, shorts: Boolean = false) = 
         }, horizontalArrangement = Arrangement.spacedBy(gap)) {
             repeat(count) {
                 if (shorts) Column(Modifier.width(width).padding(vertical = s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(s.shape).shimmer()); SkeletonText(Modifier.fillMaxWidth())
+                    Box(Modifier.fillMaxWidth().aspectRatio(s.shortRatio).clip(s.shape).shimmer()); SkeletonText(Modifier.fillMaxWidth())
                 } else Column(Modifier.width(width).padding(vertical = s.pressPadding), verticalArrangement = Arrangement.spacedBy(s.textGap)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(s.shape).shimmer()); SkeletonText(Modifier.fillMaxWidth().padding(end = VelaTheme.spacing.lg))
                 }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -55,10 +56,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -180,11 +185,11 @@ internal fun ItemSheetBody(
                 Box(Modifier.padding(bottom = s.padding - s.gap).testTag("menu.subject")) { subject() }
                 if (quick.isNotEmpty()) QuickActions(quick, onDismiss)
             } else MenuRow(
-                VelaAction(page.title, AppIcons.back, tag = "menu.back") {}, { onOpen(null) }, s.rowHeight, s.icon, s.avatar, Modifier.clip(s.groupShape).semantics { heading() }, iconLabel = "Back", title = true,
+                VelaAction(page.title, AppIcons.back, tag = "menu.back") {}, { onOpen(null) }, s.rowHeight, s.icon, s.avatar, s.rowAvatar, Modifier.clip(s.groupShape).semantics { heading() }, iconLabel = "Back", title = true,
             )
             (page?.groups?.filter { it.isNotEmpty() } ?: groups).forEach { group ->
                 Column(Modifier.fillMaxWidth().clip(s.groupShape).background(VelaTheme.surfaces.sheetGroup).testTag("menu.group")) {
-                    group.forEach { a -> MenuRow(a, { if (a.page != null) onOpen(a.page.title) else { onDismiss(); a.onClick() } }, s.rowHeight, s.icon, s.avatar) }
+                    group.forEach { a -> MenuRow(a, { if (a.page != null) onOpen(a.page.title) else { onDismiss(); a.onClick() } }, s.rowHeight, s.icon, s.avatar, s.rowAvatar) }
                 }
             }
         }
@@ -232,7 +237,7 @@ private val AVATAR_ROOM = 8.dp
 
 /** A row of either form. Its icon or avatar is as far from the side as from the top of the row, so the first one sits evenly in its group's corner. */
 @Composable
-private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, avatar: Dp, modifier: Modifier = Modifier, iconLabel: String? = null, title: Boolean = false, source: MutableInteractionSource? = null) {
+private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, avatar: Dp, rowAvatar: Dp, modifier: Modifier = Modifier, iconLabel: String? = null, title: Boolean = false, source: MutableInteractionSource? = null) {
     val c = MaterialTheme.colorScheme
     val side = if (a.avatar != null) AVATAR_ROOM else (height - icon) / 2
     val end = (height - icon) / 2
@@ -243,6 +248,7 @@ private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, av
     ) {
         val ink = if (a.destructive) c.error else c.onSurface
         if (a.avatar != null) Avatar(a.label, size = avatar, url = a.avatar.url)
+        else if (a.pictures.isNotEmpty()) Box(Modifier.size(icon), contentAlignment = Alignment.Center) { RowPictures(a, rowAvatar) }
         else if (a.icon != null) Icon(a.icon, iconLabel, Modifier.size(icon).testTag("menu.icon"), tint = if (a.destructive) c.error else if (title) c.onSurface else c.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(a.label.colorEmoji(), style = if (title) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, color = ink)
@@ -252,6 +258,25 @@ private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, av
         else if (a.selected) Icon(AppIcons.check, "Selected", Modifier.size(icon), tint = c.primary)
     }
 }
+
+/** The round pictures of [a] in a square of [size], in the middle of where the icon would be: one fills it, of two the first lies in front with a gap around it. */
+@Composable
+private fun RowPictures(a: VelaAction, size: Dp) {
+    val place = Modifier.requiredSize(size).testTag("menu.pictures")
+    if (a.pictures.size == 1) { Box(place) { Avatar(a.label, size = size, url = a.pictures[0]) }; return }
+    val disc = size * STACKED
+    val solid = MaterialTheme.colorScheme.onSurface
+    // Drawn on a layer of its own, so that the gap shows the row behind it whatever its colour.
+    Box(place.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        Box(Modifier.align(Alignment.TopEnd)) { Avatar(a.label, size = disc, url = a.pictures[1]) }
+        Box(
+            Modifier.align(Alignment.BottomStart).drawBehind { drawCircle(solid, radius = this.size.minDimension / 2 + STACK_GAP.toPx(), blendMode = BlendMode.Clear) },
+        ) { Avatar(a.label, size = disc, url = a.pictures[0]) }
+    }
+}
+
+private const val STACKED = 0.72f
+private val STACK_GAP = 1.5.dp
 
 // ---- mouse: the menu beside the pointer ----
 
@@ -346,7 +371,7 @@ internal fun MenuCardBody(groups: List<List<VelaAction>>, onDismiss: () -> Unit,
                 var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 if (onOpen != null) LaunchedEffect(hovered) { if (hovered) { delay(HOVER_MS); if (a.page?.title != open) onOpen(a.page?.title, place) } }
                 MenuRow(
-                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar,
+                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar, s.rowAvatar,
                     Modifier.onPlaced { place = it }.clip(s.itemShape).background(if (a.page != null && a.page.title == open) VelaTheme.surfaces.field else Color.Transparent), source = source,
                 )
             }

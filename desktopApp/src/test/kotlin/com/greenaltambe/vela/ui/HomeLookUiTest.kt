@@ -332,6 +332,32 @@ class HomeLookUiTest {
         }
     }
 
+    /** "Go to channel" has the channel's own picture where the icon would be, two of them for a collaboration, and its words stay in line with the other rows. */
+    @Test fun goToChannelShowsWhoItIs() {
+        val one = feed.copy(videos = feed.videos.mapIndexed { i, v -> if (i == 0) v.copy(channels = crew.take(1)) else v })
+        for (platform in listOf(VelaPlatform.ANDROID, VelaPlatform.DESKTOP)) for (dark in listOf(false, true)) for ((name, page) in listOf("one" to one, "several" to withCrew())) {
+            val wide = platform == VelaPlatform.DESKTOP
+            home(Look("menu", if (wide) 1200 else 360, 900, platform, dark), Reads(page)) {
+                settle(); drawnPictures(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
+                val pictures = all("menu.pictures").single(); val row = all("video.menu.channel").single()
+                assertTrue(pictures.top >= row.top + 4 && pictures.bottom <= row.bottom - 4, "room above and below: $pictures in $row")
+                val icon = onAllNodes(hasTestTag("menu.icon") and hasAnyAncestor(hasTestTag("video.menu.share")), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+                assertEquals(icon.center.x, pictures.center.x, 1f, "in line with the icons")
+                assertEquals(all("video.menu.share").single().height, row.height, 1f, "as high as the other rows")
+                shot("${if (wide) "desktop" else "phone"}-who-$name-${if (dark) "dark" else "light"}")
+            }
+        }
+    }
+
+    /** The Shorts among the videos take about as much height as a video's card, not most of the screen. */
+    @Test fun aShortsShelfIsNoTallerThanItNeedsToBe() {
+        for (width in listOf(320, 360, 412)) home(Look("shorts", width, 793, VelaPlatform.ANDROID), Reads(feed)) {
+            settle(); drawnPictures(); onNodeWithTag("home.list").performScrollToNode(hasAnyDescendant(hasText("Shorts"))); settle(); shot("shelf-$width")
+            val card = all("home.group.shorts.item").ifEmpty { onAllNodes(SemanticsMatcher("a Short") { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }.orEmpty().let { it.startsWith("home") && it.endsWith(".item") } } and hasAnyAncestor(hasTestTag("home.list")), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot } }
+            assertTrue(card.any { it.height in 200f..280f && it.width < 140f }, "$card at $width")
+        }
+    }
+
     /** A page that still has the older cards, here the search results, has the same row and list. */
     @Test fun theOlderCardsMenuListsThemToo() {
         val source = object : com.greenaltambe.vela.extractor.Extractor by FakeExtractor() {

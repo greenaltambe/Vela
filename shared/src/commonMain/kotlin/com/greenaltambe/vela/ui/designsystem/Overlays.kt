@@ -57,12 +57,13 @@ import com.greenaltambe.vela.ui.theme.VelaTheme
 /**
  * Something to do, in a [VelaItemMenu], a [VelaMenu], a [VelaActionSheet], or as a button of a [VelaDialog] or [VelaInfoSheet]. [selected] marks the current choice,
  * [tag] names it for tests. In a [VelaItemMenu], [short] is its name on a tile, [page] the list it opens instead of doing something, and
- * [avatar] the picture that stands for it in place of an icon, such as a channel's.
+ * [avatar] the picture that stands for it in place of an icon, such as a channel's. [pictures] are small round ones where the icon would be, two of them one
+ * behind the other, for a row that keeps its place among rows with icons; without any the [icon] shows.
  */
 @Immutable
 class VelaAction(
     val label: String, val icon: ImageVector? = null, val supporting: String? = null, val destructive: Boolean = false, val enabled: Boolean = true,
-    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val onClick: () -> Unit = {},
+    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val pictures: List<String> = emptyList(), val onClick: () -> Unit = {},
 )
 
 /** The round picture of a person or channel; without a [url], the first letter of the action's name. */

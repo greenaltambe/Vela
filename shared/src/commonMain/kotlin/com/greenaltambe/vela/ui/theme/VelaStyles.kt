@@ -73,13 +73,13 @@ data class VelaSurfaces(
 @Immutable data class CardStyle(val shape: Shape, val padding: Dp, val outline: Dp)
 @Immutable data class FieldStyle(val minHeight: Dp, val shape: Shape)
 /** A menu beside the pointer. Its rows ([itemShape]) keep [padding] on every side, and their corners follow the menu's. */
-@Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp, val padding: Dp, val itemShape: Shape, val width: Dp, val avatar: Dp)
+@Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp, val padding: Dp, val itemShape: Shape, val width: Dp, val avatar: Dp, val rowAvatar: Dp)
 /**
  * The sheet of an item's actions. It floats [margin] away from the screen's edges and keeps [padding] inside, the same on every side; tiles and groups are [gap]
  * apart both ways, and their corners ([groupShape]) follow the sheet's.
  */
 @Immutable data class SheetStyle(
-    val margin: Dp, val padding: Dp, val gap: Dp, val shape: Shape, val groupShape: Shape, val rowHeight: Dp, val icon: Dp, val tileHeight: Dp, val picture: Dp, val handle: DpSize, val maxWidth: Dp, val avatar: Dp,
+    val margin: Dp, val padding: Dp, val gap: Dp, val shape: Shape, val groupShape: Shape, val rowHeight: Dp, val icon: Dp, val tileHeight: Dp, val picture: Dp, val handle: DpSize, val maxWidth: Dp, val avatar: Dp, val rowAvatar: Dp,
 )
 @Immutable data class DialogStyle(val shape: Shape, val maxWidth: Dp)
 @Immutable data class ToastStyle(val shape: Shape, val maxWidth: Dp, val shadow: Dp)
@@ -87,9 +87,9 @@ data class VelaSurfaces(
 
 /**
  * A video: its picture's [shape], the room between picture and text, and how far the highlight of a press reaches past both ([pressPadding], with corners that
- * follow the picture's). [progress] is the height of the watched line. [menu] is the round highlight of the three dots, [menuDots] the size of their icon.
+ * follow the picture's). [shortRatio] is the width of a Short's picture in a shelf to its height. [progress] is the height of the watched line. [menu] is the round highlight of the three dots, [menuDots] the size of their icon.
  */
-@Immutable data class VideoStyle(val shape: Shape, val textGap: Dp, val pressPadding: Dp, val pressShape: Shape, val progress: Dp, val badgeMargin: Dp, val badgeIcon: Dp, val menu: Dp, val menuDots: Dp)
+@Immutable data class VideoStyle(val shape: Shape, val textGap: Dp, val pressPadding: Dp, val pressShape: Shape, val progress: Dp, val badgeMargin: Dp, val badgeIcon: Dp, val menu: Dp, val menuDots: Dp, val shortRatio: Float)
 
 /** The bar at the top of a page, or of the whole window on a desktop. The profile picture ([avatar]) ends [endMargin] from the edge, in line with the page. */
 @Immutable data class TopBarStyle(val height: Dp, val avatar: Dp, val endMargin: Dp)
@@ -162,12 +162,12 @@ data class VelaStyles(
                 chip = ChipStyle(height = 32.dp, target = target, padding = 12.dp, shape = CircleShape, icon = 16.dp),
                 card = CardStyle(shape = shapes.large, padding = if (compact) 12.dp else 16.dp, outline = 1.dp),
                 field = FieldStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 40.dp), shape = shapes.small),
-                menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp, avatar = 28.dp),
-                sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = DpSize(40.dp, 4.dp), maxWidth = 480.dp, avatar = 36.dp),
+                menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp, avatar = 28.dp, rowAvatar = 24.dp),
+                sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = DpSize(40.dp, 4.dp), maxWidth = 480.dp, avatar = 36.dp, rowAvatar = 30.dp),
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),
                 toast = ToastStyle(shape = shapes.medium, maxWidth = 520.dp, shadow = 6.dp),
                 tooltip = TooltipStyle(shape = shapes.extraSmall, maxWidth = 320.dp, shadow = 4.dp),
-                video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp, menu = if (compact) 26.dp else 32.dp, menuDots = 20.dp),
+                video = VideoStyle(shape = shapes.small, textGap = 8.dp, pressPadding = 6.dp, pressShape = shapes.large, progress = 4.dp, badgeMargin = 6.dp, badgeIcon = 16.dp, menu = if (compact) 26.dp else 32.dp, menuDots = 20.dp, shortRatio = 2f / 3f),
                 topBar = TopBarStyle(height = if (mouse) 56.dp else 64.dp, avatar = 32.dp, endMargin = 16.dp),
                 bottomBar = BottomBarSizes(
                     height = 64.dp, sidePadding = 8.dp, pillHeight = 56.dp, namedPillHeight = 60.dp, inset = 4.dp, apart = 4.dp, nameRoom = 8.dp, maxTab = 88.dp, margin = 16.dp, gap = 8.dp, narrow = 340.dp, narrowMargin = 8.dp, narrowGap = 4.dp,

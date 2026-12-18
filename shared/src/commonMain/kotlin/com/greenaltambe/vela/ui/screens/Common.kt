@@ -129,6 +129,7 @@ private fun VideoMenuActions(
     val lists = remember(revision) { services.playlists.all().filter { !it.isReadOnly }.map { it to services.playlists.contains(it.id, video.id) } }
     val downloaded = remember(video.id) { services.downloads?.isDownloaded(video.id) == true }
     val channels = rememberChannels(services, video)
+    val pictures = channels.mapNotNull { it.avatarUrl }.ifEmpty { listOfNotNull(video.channelAvatarUrl) }.take(2)
     // Hiding and blocking are about the uploader: a collaboration's own name ("A and B") names them all.
     val uploader = video.channels.firstOrNull()?.name ?: video.channelName
     val channel = uploader.ifBlank { "this channel" }
@@ -169,7 +170,7 @@ private fun VideoMenuActions(
             if (share != null) share(video.title, link) else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
         },
         if (video.channelId.isNotBlank() || video.id.isNotBlank()) VelaAction(
-            "Go to channel", AppIcons.account, tag = "video.menu.channel",
+            "Go to channel", AppIcons.account, tag = "video.menu.channel", pictures = pictures,
             // A collaboration has several: they are listed, the uploader first.
             page = if (channels.size < 2) null else VelaActionPage("Go to channel", listOf(channels.map { c ->
                 VelaAction(c.name, supporting = c.subscribersText, avatar = com.greenaltambe.vela.ui.designsystem.VelaAvatar(c.avatarUrl), tag = "video.menu.channel.${c.id}") { openChannel(c.id, c.name) }
@@ -198,7 +199,7 @@ private fun VideoMenuActions(
 private fun rememberChannels(services: AppServices, video: VideoSummary): List<com.greenaltambe.vela.extractor.VideoChannel> {
     var channels by remember(video.id) { mutableStateOf(video.channels) }
     LaunchedEffect(video.id) {
-        if (channels.isEmpty() && !video.isShort) (services.extractor.videoChannels(video.id) as? com.greenaltambe.vela.extractor.ExtractorResult.Success)?.let { channels = it.value }
+        if ((channels.isEmpty() || (channels.none { it.avatarUrl != null } && video.channelAvatarUrl == null)) && !video.isShort) (services.extractor.videoChannels(video.id) as? com.greenaltambe.vela.extractor.ExtractorResult.Success)?.let { channels = it.value }
     }
     return channels
 }

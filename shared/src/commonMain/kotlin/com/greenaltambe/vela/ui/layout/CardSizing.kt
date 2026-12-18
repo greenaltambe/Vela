@@ -19,6 +19,8 @@ class CardSizing(val size: CardSize = CardSize.MEDIUM) {
     /** A card in a channel page's shelf. */
     val shelfCard: Dp get() = (BASE_GRID * r).dp
     val shortCard: Dp get() = (150f * r).dp
+    /** A Short in a shelf between videos: on a phone narrow enough that its picture is about as tall as a video's. */
+    fun shelfShort(phone: Boolean): Dp = ((if (phone) 120f else 150f) * r).dp
     val libraryMin: Dp get() = (156f * r).dp
     /** The width of the horizontal card's picture. */
     val listPictureMax: Dp get() = (168f * r).dp

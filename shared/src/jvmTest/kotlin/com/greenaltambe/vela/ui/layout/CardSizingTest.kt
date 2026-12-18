@@ -12,6 +12,7 @@ class CardSizingTest {
     @Test fun mediumKeepsTheOldWidths() {
         val c = CardSizing(CardSize.MEDIUM)
         assertEquals(280.dp, c.gridMin); assertEquals(280.dp, c.shelfCard); assertEquals(150.dp, c.shortCard)
+        assertEquals(120.dp, c.shelfShort(phone = true)); assertEquals(150.dp, c.shelfShort(phone = false))
         assertEquals(340.dp, c.carouselWidth(true)); assertEquals(320.dp, c.carouselWidth(false)); assertEquals(168.dp, c.listPictureMax)
     }
 
