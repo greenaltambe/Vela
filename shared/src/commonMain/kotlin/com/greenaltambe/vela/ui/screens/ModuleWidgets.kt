@@ -5,6 +5,9 @@ import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.ExtraColors
 import com.greenaltambe.vela.ui.theme.Spacing
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.greenaltambe.vela.ui.theme.LocalMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -124,9 +127,9 @@ fun ContributeSection(
     durationMs: Long,
     status: String?,
     onStatus: (String?) -> Unit,
+    onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var expanded by remember(videoId) { mutableStateOf(false) }
     var start by remember(videoId) { mutableStateOf<Long?>(null) }
     var end by remember(videoId) { mutableStateOf<Long?>(null) }
     var category by remember(videoId) { mutableStateOf(SegmentCategory.SPONSOR) }
@@ -134,16 +137,13 @@ fun ContributeSection(
     var confirmSegment by remember { mutableStateOf(false) }
     var confirmFrame by remember { mutableStateOf(false) }
 
-    // One card: a header row that opens it, then the two kinds of contribution, each with its own small heading and the same button family.
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.heightIn(min = Spacing.minTouch).padding(horizontal = Spacing.md).testTag("contribute.toggle"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            Text("Contribute", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-            Icon(if (expanded) AppIcons.chevronUp else AppIcons.chevronDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Stays on the page, not in a sheet over it: the start and the end are marked while the video runs.
+    Column(Modifier.fillMaxWidth().clip(VelaTheme.styles.card.shape).background(VelaTheme.surfaces.sheetGroup).testTag("contribute")) {
+        Row(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text("Contribute", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.close, "Close", onClose, Modifier.testTag("contribute.close"))
         }
-        if (expanded) Column(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("SponsorBlock segment", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
@@ -159,7 +159,7 @@ fun ContributeSection(
                     }
                     val s = start; val e = end
                     val valid = s != null && (category == SegmentCategory.POI_HIGHLIGHT || (e != null && e > s))
-                    PrimaryButton("Review and submit", { confirmSegment = true }, Modifier.weight(1f).testTag("contribute.review"), enabled = valid)
+                    PrimaryButton("Review", { confirmSegment = true }, Modifier.weight(1f).testTag("contribute.review"), enabled = valid)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

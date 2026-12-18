@@ -55,6 +55,8 @@ class LayoutInvariantsTest {
             val t = p.config.getOrNull(SemanticsProperties.TestTag)
             if (t?.startsWith("player.") == true || t == "card.thumbnail" || t == "subs.short") return true
             val role = p.config.getOrNull(SemanticsProperties.Role)
+            // The chosen part of a panel's switch is filled as a button is.
+            if (role == androidx.compose.ui.semantics.Role.Tab && p.config.getOrNull(SemanticsProperties.Selected) == true && t.orEmpty().startsWith("video.panel.")) return true
             if (role == androidx.compose.ui.semantics.Role.Button || role == androidx.compose.ui.semantics.Role.Checkbox || role == androidx.compose.ui.semantics.Role.Switch) return true
             p = p.parent
         }

@@ -133,8 +133,8 @@ fun PlayerSheet(
     // The mini player is a card above the navigation bar: the shell sets aside its room (a strip over the page) and tells us where it is, so the
     // sheet needs to know nothing of the bar, with a side bar or without. Before the first layout it lies along the bottom edge.
     val sizeClass = com.greenaltambe.vela.ui.layout.LocalWindowSize.current
-    // On a wide window the open page sits beside the rail (the same strip's left and width); in fullscreen, or on a phone, it covers the window.
-    val beside = sizeClass != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT && !isFullscreen
+    // On a wide window the open page sits beside the rail (the same strip's left and width, and what folding the bar frees); in fullscreen, or on a phone, it covers the window.
+    val beside = sizeClass != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT && !isFullscreen && !com.greenaltambe.vela.ui.layout.LocalPhoneSideways.current
     var rootLeftPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var rootTopPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val slot = miniSlot
@@ -153,8 +153,8 @@ fun PlayerSheet(
     val cardTopNow = { if (floating) pipPosNow().y else if (slot != null && slot.isSet) slot.top - rootTopPx else winH - bottomInsetPx - cardHeightPx - cardMarginPx }
     val cardWidthNow = { if (floating) pipWNow() else slotWidthNow() - cardMarginPx * 2 }
     val cardHeightNow = { if (floating) pipHNow() else cardHeightPx }
-    val expandedXNow = { if (beside) slotLeftNow() else 0f }
-    val expandedWNow = { if (beside) slotWidthNow() else winW }
+    val expandedXNow = { if (beside) slotLeftNow() - (slot?.reclaimed ?: 0f) else 0f }
+    val expandedWNow = { if (beside) slotWidthNow() + (slot?.reclaimed ?: 0f) else winW }
 
     // Each is a function of the progress `p` (0 collapsed .. 1 expanded); called from layout/draw lambdas only. The same morph for the bar and the window.
     val sheetXAt = { p: Float -> cardLeftNow() * (1f - p) + expandedXNow() * p }
@@ -239,8 +239,8 @@ fun PlayerSheet(
             val canDrag = if (isFullscreen) {
                 false
             } else if (currentP > 0.6f) {
-                // Expanded: drag down from the video player header area
-                down.position.y <= (topInsetPx + winW * 9f / 16f + with(density) { 32.dp.toPx() })
+                // Expanded: drag down from the picture, or just under it.
+                sheetState.openPicture.let { down.position.x >= it.left && down.position.x <= it.right && down.position.y <= it.bottom + with(density) { 32.dp.toPx() } }
             } else {
                 // Collapsed card: anywhere on the card
                 true

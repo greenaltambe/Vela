@@ -79,6 +79,7 @@ import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.player.SessionState
 import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.EmptyState
+import com.greenaltambe.vela.ui.components.formatCount
 import com.greenaltambe.vela.ui.components.formatViews
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
@@ -536,14 +537,15 @@ private fun ShortsPages(
         if (open > 0.01f && (comments != null || descriptionFor != null)) Box(Modifier.fillMaxWidth().weight(0.58f * open)) {
             val dv = items.firstOrNull { it.id == descriptionFor }
             if (descriptionFor != null && dv != null) DescriptionPanel(
-                title = dv.title.ifBlank { descriptionInfo?.title.orEmpty() }, info = descriptionInfo,
-                viewCount = descriptionInfo?.viewCount ?: dv.viewCount, likeCount = descriptionInfo?.likeCount, uploadedAt = descriptionInfo?.uploadDate ?: dv.uploadedAt,
-                channelName = descriptionInfo?.channelName?.takeIf { it.isNotBlank() } ?: dv.channelName, channelAvatarUrl = dv.channelAvatarUrl ?: descriptionInfo?.channelAvatarUrl,
-                chapters = emptyList(), captions = captionTracks, positionMs = player.positionMs,
-                onSeek = { ms: Long -> host?.session?.seekTo(ms) }, onOpenChapters = {},
-                onOpenChannel = { navigator.push(Route.Channel(descriptionInfo?.channelId?.takeIf { it.isNotBlank() } ?: dv.channelId, dv.channelName)) },
-                onSearchTag = { tag: String -> navigator.push(Route.Search(tag)) },
-                onDismiss = { descriptionOpen = false }, modifier = Modifier.fillMaxSize(), onOpenLink = navigator::openYoutubeLink,
+                VideoAbout(
+                    dv.id, dv.title.ifBlank { descriptionInfo?.title.orEmpty() }, descriptionInfo?.description.orEmpty(), descriptionInfo?.channelName?.takeIf { it.isNotBlank() } ?: dv.channelName,
+                    formatCount(descriptionInfo?.subscriberCount)?.let { "$it subscribers" }, descriptionInfo?.viewCount ?: dv.viewCount, descriptionInfo?.likeCount, descriptionInfo?.uploadDate ?: dv.uploadedAt, descriptionInfo?.tags.orEmpty(),
+                ),
+                AboutActions(
+                    onSeek = { ms -> host?.session?.seekTo(ms) }, onLink = navigator::openYoutubeLink,
+                    onChannel = { navigator.push(Route.Channel(descriptionInfo?.channelId?.takeIf { it.isNotBlank() } ?: dv.channelId, dv.channelName)) }, onTag = { navigator.push(Route.Search(it)) },
+                ),
+                captions = captionTracks, positionMs = player.positionMs, onDismiss = { descriptionOpen = false }, modifier = Modifier.fillMaxSize(),
             ) else if (comments != null) CommentsPanel(comments, canSort = services.extractor.capabilities.supportsCommentSort, onDismiss = { commentsOpen = false }, modifier = Modifier.fillMaxSize(), onSeek = { seconds -> host?.session?.seekTo(seconds * 1000) })
         }
     }

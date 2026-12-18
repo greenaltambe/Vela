@@ -39,8 +39,7 @@ import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.theme.SocialBadge
 
 /**
- * How links look in text from YouTube, as YouTube draws them: links, timestamps and hashtags in YouTube's blue (#3EA6FF on dark, #065FD4 on light),
- * not underlined; chips (a video, a channel, a social profile) on a quiet rounded background.
+ * How links look in text from YouTube: links, timestamps and hashtags in one colour (`Accent.link`), not underlined; chips (a video, a channel, a social profile) on a quiet rounded background.
  */
 class LinkLook(val link: Color, val chip: Color, val chipText: Color)
 
@@ -48,8 +47,9 @@ class LinkLook(val link: Color, val chip: Color, val chipText: Color)
 fun rememberLinkLook(): LinkLook {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
-    return remember(dark, scheme.onSurface) {
-        LinkLook(if (dark) com.greenaltambe.vela.ui.theme.YoutubeLinkColors.onDark else com.greenaltambe.vela.ui.theme.YoutubeLinkColors.onLight, scheme.onSurface.copy(alpha = if (dark) 0.10f else 0.05f), scheme.onSurface)
+    val link = com.greenaltambe.vela.ui.theme.Accent.link
+    return remember(dark, link, scheme.onSurface) {
+        LinkLook(link, scheme.onSurface.copy(alpha = if (dark) 0.10f else 0.05f), scheme.onSurface)
     }
 }
 

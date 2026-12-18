@@ -24,6 +24,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - "Go to channel" in that menu shows the channel's picture, or two, one behind the other, for a collaboration.
 - The Shorts among the videos on Home are smaller, so they no longer take up most of the screen.
 - Navigation is redrawn. On a phone the bottom bar is a pill that floats over the page, with icons only and a round Search button on the right; a soft highlight slides to the tab you choose. Tablets, desktop and a phone held sideways share one side bar.
+- The video page is redrawn. Under the title are the channel, five buttons that all fit on the screen (Like, Dislike, Save, Share, Download) and one card that shows the top comment and the current chapter. About, Comments and Chapters, or the chat of a live video, open in one panel under the picture, and you switch between them without closing it.
+- The page's less common actions, such as choosing a download's quality and Contribute, are in the three dots beside the title.
+- Download on the video page starts at once with your download settings; "Change" in the message picks another quality or the sound only. The button shows how far it is, and a tap pauses or cancels.
+- Your queue stands above Up next on the video page, with a handle to move each video, Shuffle and Clear. The Autoplay switch is there too.
+- A phone held sideways and not in full screen shows the video on the left and the rest of the page on the right.
+- Desktop: the side bar folds by itself beside an open video. Up next, Comments and Chapters share the right column, and the description opens under the title.
+- In full screen, About, Comments, Chapters and Next are in one dark panel beside the video.
+- Links and times in descriptions and comments are in the theme's red.
 - Every page has a top bar of the same height, with the title in line with the page. On a phone it no longer shows the Vela mark.
 - The minimised video is a card that stands just above the bar, with the title, the channel and bigger buttons.
 - Desktop: the floating video shows only the picture until the mouse is on it. It can be resized from any edge, and it remembers its corner and size on this device.
@@ -32,6 +40,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- When the next videos cannot be loaded, the video page says so and offers Retry.
 - Android: a menu opened while the phone is sideways is the side panel again, not the desktop's card, and the Interface size setting no longer scales phones.
 - Android: the clock and signal icons in the status bar are readable on Shorts, on the incognito bar, and when Vela's theme differs from the phone's.
 

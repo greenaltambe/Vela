@@ -33,6 +33,8 @@ val DefaultTypography: Typography = Typography().let { m ->
         bodyLarge = m.bodyLarge.set(FontWeight.Normal), bodyMedium = m.bodyMedium.set(FontWeight.Normal), bodySmall = m.bodySmall.set(FontWeight.Normal),
         labelLarge = m.labelLarge.set(FontWeight.SemiBold), labelMedium = m.labelMedium.set(FontWeight.Medium), labelSmall = m.labelSmall.set(FontWeight.Medium, size = 12.sp),
         titleMediumEmphasized = m.titleMedium.set(FontWeight.Bold),
+        // The title of the video that is playing: between a page's title and a section's.
+        titleLargeEmphasized = m.titleLarge.set(FontWeight.Bold, tight, 18.sp).copy(lineHeight = 23.sp),
     )
 }
 

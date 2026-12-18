@@ -226,7 +226,7 @@ fun Avatar(name: String, onClick: (() -> Unit)? = null, size: Dp = 36.dp, url: S
     Box(
         // The touch target is the full minimum size, but the press highlight is clipped to the circle (clip comes before clickable).
         Modifier.let { if (onClick != null) it.minimumInteractiveComponentSize() else it }
-            .size(size).clip(shape).let { if (onClick != null) it.clickable(onClick = onClick) else it }.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .size(size).clip(shape).let { if (onClick != null) it.clickable(onClick = onClick) else it }.background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
         if (url != null) AsyncImage(url, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)

@@ -9,7 +9,6 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -30,8 +29,9 @@ fun ChannelRow(
     avatar: @Composable () -> Unit,
     actions: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Fills the line, with the control at its end; otherwise it is only as wide as what is in it. */ wide: Boolean = true,
 ) {
-    val nameStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    val nameStyle = MaterialTheme.typography.titleSmall
     val subsStyle = MaterialTheme.typography.bodySmall
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val gap = Spacing.sm
@@ -54,10 +54,11 @@ fun ChannelRow(
         }.map { it.measure(Constraints(maxWidth = textW)) }
         val textH = textP.maxOfOrNull { it.height } ?: 0
         val height = maxOf(avatarH, textH, actionsH)
-        layout(maxW, height) {
+        val width = if (wide) maxW else minOf(maxW, avatarW + actionsW + 2 * gapPx + (textP.maxOfOrNull { it.width } ?: 0))
+        layout(width, height) {
             avatarP.forEach { it.place(0, (height - avatarH) / 2) }
             textP.forEach { it.place(avatarW + gapPx, (height - textH) / 2) }
-            actionsP.forEach { it.place(maxW - actionsW, (height - actionsH) / 2) }
+            actionsP.forEach { it.place(width - actionsW, (height - actionsH) / 2) }
         }
     }
 }

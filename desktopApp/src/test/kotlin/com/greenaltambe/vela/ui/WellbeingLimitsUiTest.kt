@@ -59,28 +59,24 @@ class WellbeingLimitsUiTest {
         f.navigator.replaceWithVideo(FakeData.videos[0]); waitForIdle()
         mainClock.advanceTimeBy(2_000); waitForIdle()
         waitUntil(timeoutMillis = 10_000) { has("video.title") }
-        assertTrue(onAllNodesWithText("Related", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(), "no related section")
+        assertTrue(onAllNodesWithText("Up next", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(), "no related section")
         assertEquals(0, relatedCalls.get())
     }
 
-    /** With related videos hidden, a wide window's right column shows the description instead of standing empty; it has no close button there. */
-    @Test fun hiddenRelatedLeavesTheDescriptionInTheRightColumn() = runDesktopComposeUiTest(1400, 1000) {
+    /** With related videos hidden, a wide window's right column has the comments instead of standing empty; it never has a close button. */
+    @Test fun hiddenRelatedLeavesTheCommentsInTheRightColumn() = runDesktopComposeUiTest(1400, 1000) {
         val f = fixture()
         setContent { AppUnderTest(f) }; waitForIdle()
         f.navigator.replaceWithVideo(FakeData.videos[0]); waitForIdle()
         mainClock.advanceTimeBy(2_000); waitForIdle()
-        waitUntil(timeoutMillis = 10_000) { has("video.title") }
-        assertTrue(!has("video.descriptionClose"), "with related shown, the column has the related videos")
+        waitUntil(timeoutMillis = 10_000) { has("video.side") }
+        assertTrue(!has("comments.sheet"), "with the next videos shown, the column has those")
         f.services.settings.set(Settings.hideRelated, true)
         mainClock.advanceTimeBy(1_000); waitForIdle()
-        waitUntil(timeoutMillis = 5_000) { has("video.description") || has("video.descriptionToggle") || has("video.channelCard") }
-        assertTrue(!has("video.descriptionClose"), "resting there: no close button")
-        assertTrue(!has("video.descriptionHandle"), "resting there: no handle")
-        // A swipe down on the header neither moves nor hides it.
-        val before = onNodeWithTag("video.descriptionSheet").fetchSemanticsNode().boundsInRoot.top
-        onNodeWithText("About this video").performTouchInput { swipeDown(startY = centerY, endY = centerY + 400f, durationMillis = 200) }
-        mainClock.advanceTimeBy(1_000); waitForIdle()
-        assertEquals(before, onNodeWithTag("video.descriptionSheet").fetchSemanticsNode().boundsInRoot.top)
+        waitUntil(timeoutMillis = 5_000) { has("comments.sheet") }
+        assertTrue(!has("video.side"))
+        assertTrue(!has("video.panel.close"), "it is part of the page: no close button")
+        assertTrue(!has("video.panel.handle"), "and no pull bar")
     }
 
     /** Over the Shorts limit with a Short playing: the question appears, as strict as chosen. */

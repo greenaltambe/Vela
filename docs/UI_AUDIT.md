@@ -277,16 +277,16 @@ Settings, Notifications and Channels use the large top bar (`Components.kt:379`)
 **M2. Single rows in a group lose their rounded corners.**
 A group with several rows has rounded outer corners, but a group with one row is nearly square. This shows on Settings (the account row, Customize) and on Notifications (days with one entry). The code passes the right position and count to `segmentedShapes`, so the cause is probably how Material handles a single item.
 
-**M3. The same video looks different on one page.** **Fixed on Home on `ui-revamp`**; other pages follow as they move over.
+**M3. The same video looks different on one page.** **Fixed on Home and the video page on `ui-revamp`**; other pages follow as they move over.
 Shelf cards are wider and have no channel picture. Grid cards are narrower and have one. Desktop Home and Search show them directly above each other. On the phone, shelf cards are inset with round corners, and the feed card below runs edge to edge with square ones.
 
 **M4. Row thumbnails have no common size.**
 On desktop, a channel playlist shows thumbnails about three times as wide as your own playlist does. This is the known bug T68: the 168 dp limit is ignored in wide windows.
 
-**M5. Errors and loading are handled differently per screen.** **Fixed on Home on `ui-revamp`.**
+**M5. Errors and loading are handled differently per screen.** **Fixed on Home and the video page on `ui-revamp`.**
 For errors, some screens offer a retry, some show red text, and Shorts uses the empty state. For loading, some show placeholders, some a spinner, and the playlist page a line of text (section 5).
 
-**M6. Repeated rows, menus, chips and dialogs.** **The three-dot video menu is fixed everywhere on `ui-revamp`**; the player, Shorts and profile menus follow with their screens. See section 6.
+**M6. Repeated rows, menus, chips and dialogs.** **The three-dot video menu is fixed everywhere on `ui-revamp`**; the video page's own rows, panels and questions use the shared parts too; the player, Shorts and profile menus follow with their screens. See section 6.
 
 **M7. Spacing and sizes drift.** 96 raw padding calls use values such as 1, 2, 6, 7, 10, 12 and 13 dp, next to a 4 / 8 / 16 / 24 scale. Button, row, icon and avatar sizes have no tokens, and neither has opacity.
 
@@ -294,7 +294,7 @@ For errors, some screens offer a retry, some show red text, and Shorts uses the 
 The theme never decides how Vela's text should look. It takes Material's defaults, so there is no defined style for a page title, section header, card title or supporting line. Each file picks a Material style and often changes its weight: 50 times in 20 files. Material 3 already has emphasised versions of every style (`titleMediumEmphasized` and so on), and none is used.
 *Fix:* a `VelaTypography.kt` in `ui/theme` that sets the normal and emphasised styles once, and names for the roles the app needs. Screens then stop setting `fontWeight`. Keeping the system font or choosing a brand font is a design choice to make there.
 
-**M9. Text at 200% is not tested.** *(code only)* `LayoutInvariantsTest` checks a list of pages at 130% font size, and nothing checks 200%. 14 files use fixed heights, which can cut off larger text. The phone screenshot of Library already cuts "Downloads" to "Downlo…".
+**M9. Text at 200% is not tested.** **Tested for Home, the navigation and the video page on `ui-revamp`.** *(code only)* `LayoutInvariantsTest` checks a list of pages at 130% font size, and nothing checks 200%. 14 files use fixed heights, which can cut off larger text. The phone screenshot of Library already cuts "Downloads" to "Downlo…".
 
 **M10. No dynamic colour.**
 *Decided 18 December 2026: add Material You as one more palette.* Android provides these colours from version 12 on, and Vela supports Android 7 and later. On older phones and on desktop the option should be hidden, and a synced or restored setting should fall back to Vela Red. It also has to work with the pure black option and the fixed colours over video.
@@ -333,7 +333,7 @@ Screens have calmer versions of their animations for `MotionTokens.reduced`, but
 
 **L6.** Downloads shows a storage bar with a filled segment when nothing is stored.
 
-**L7.** Layout limits are written outside the shared window sizes: 1000 dp twice in `VideoScreen.kt`, 500 dp in `AppShell.kt`, and 840 dp again in `PlaylistHeader.kt`. Settings pages are at most 1000 dp wide, and other lists 1040 dp.
+**L7.** **The video page's and the shell's limits are in `WindowSize.kt` on `ui-revamp`.** Layout limits are written outside the shared window sizes: 1000 dp twice in `VideoScreen.kt`, 500 dp in `AppShell.kt`, and 840 dp again in `PlaylistHeader.kt`. Settings pages are at most 1000 dp wide, and other lists 1040 dp.
 
 **L8.** The wrong start-up window colour with palettes other than Vela Red. *(code only)*
 
@@ -343,7 +343,7 @@ Screens have calmer versions of their animations for `MotionTokens.reduced`, but
 
 **L11.** `ThemeSourceScanTest` does not catch raw spacing, opacity, font weights, or corner radii written as named arguments (section 3).
 
-**L12.** Four very large files, led by `ChannelScreen.kt` with 1,289 lines. Split each one when its screen is moved to the new components.
+**L12.** **`VideoScreen.kt` is split on `ui-revamp`.** Four very large files, led by `ChannelScreen.kt` with 1,289 lines. Split each one when its screen is moved to the new components.
 
 ---
 

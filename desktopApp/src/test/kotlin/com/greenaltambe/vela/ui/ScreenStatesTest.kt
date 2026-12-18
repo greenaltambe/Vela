@@ -4,6 +4,7 @@ package com.greenaltambe.vela.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -66,10 +67,12 @@ class ScreenStatesTest {
                 onNodeWithTag("video.commentsButton", useUnmergedTree = true).performClick()
             }
             waitUntil("an error with Retry on $name after $mode", 10_000) { onAllNodesWithTagExists("error.retry") }
-            runCatching { onNodeWithTag("error.retry", useUnmergedTree = true).assertIsDisplayed() }.onFailure { throw AssertionError("Retry is not displayed on $name after $mode", it) }
+            runCatching { onAllNodesWithTag("error.retry", useUnmergedTree = true).onLast().assertIsDisplayed() }.onFailure { throw AssertionError("Retry is not displayed on $name after $mode", it) }
             flaky.mode = Mode.OK
-            onNodeWithTag("error.retry", useUnmergedTree = true).performClick()
-            waitUntil("the error is gone after Retry on $name after $mode", 10_000) { !onAllNodesWithTagExists("error.retry") }
+            onAllNodesWithTag("error.retry", useUnmergedTree = true).onLast().performClick()
+            // The next videos under the comments failed too and have a Retry of their own.
+            if (name.startsWith("video")) waitUntil("the comments are there after Retry after $mode", 10_000) { onAllNodesWithTagExists("comment.item") }
+            else waitUntil("the error is gone after Retry on $name after $mode", 10_000) { !onAllNodesWithTagExists("error.retry") }
             assertTrue(true, "$name after $mode")
         }
     }

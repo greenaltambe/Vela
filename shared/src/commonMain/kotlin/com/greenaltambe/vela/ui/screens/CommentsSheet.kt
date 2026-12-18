@@ -1,19 +1,30 @@
 package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.AppIcons
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.greenaltambe.vela.ui.components.colorEmoji
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.PanelPage
+import com.greenaltambe.vela.ui.designsystem.PanelPart
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaChip
+import com.greenaltambe.vela.ui.designsystem.VelaPanel
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
@@ -21,21 +32,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import com.greenaltambe.vela.ui.platform.PlatformBackHandler
 import com.greenaltambe.vela.library.DescriptionPart
 import com.greenaltambe.vela.library.parseDescription
@@ -45,10 +50,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import com.greenaltambe.vela.ui.player.playerVerticalSwipe
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
@@ -72,6 +74,11 @@ data class ReplyThread(val replies: List<Comment> = emptyList(), val next: Strin
 /** Loads the replies of a video's comments, a page at a time, and keeps them so a thread opens at once the second time. */
 class RepliesModel(private val services: AppServices, private val scope: CoroutineScope, private val videoId: String) {
     var threads by mutableStateOf<Map<String, ReplyThread>>(emptyMap()); private set
+
+    /** The comment whose replies are on screen, or null for the list. */
+    var shown by mutableStateOf<Comment?>(null); private set
+    fun show(c: Comment) { shown = c; open(c) }
+    fun close() { shown = null }
 
     /** Opening a thread loads its first page (once; a failed load is tried again). */
     fun open(c: Comment) { val t = threads[c.id]; if (t == null || (t.failed && !t.loading)) fetch(c, first = true) }
@@ -121,18 +128,16 @@ internal fun threadRows(replies: List<Comment>, maxDepth: Int = 4): List<ThreadR
 internal fun firstTimestamp(text: String): Long? = parseDescription(text).filterIsInstance<DescriptionPart.Time>().firstOrNull()?.seconds
 
 /**
- * The comments as a bottom panel in the app's look (rounded top, the Look's surface). It sits in the page *under the video* (the caller gives it
- * the room below the picture), so it never covers what is playing. The list is flat: picture, name (in a pill when it is the creator), age,
- * the text, likes and a replies button. That button opens the comment as a thread (like Reddit): the replies below it, answers to a name set
- * in under the reply they answer, and "Show more replies" appends to the same thread.
- * Order: Top and Newest come from YouTube (when the extractor can); Timed lists the loaded comments that mention a moment, in video order.
+ * The comments of a video: the order they are in, then a flat list. "14 replies" opens a comment as a thread (like Reddit): the replies below it, answers to a name
+ * set in under the reply they answer. Which one is open is kept in [replies], and the panel around this shows the way back ([repliesPage]).
+ * Order: Top and Newest come from YouTube (when the extractor can); "With a time" lists the loaded comments that mention a moment, in video order.
  */
 @Composable
-fun CommentsPanel(
+fun CommentsPart(
     comments: List<Comment>, state: ListState, hasMore: Boolean, loadingMore: Boolean,
     canSort: Boolean, sort: CommentSort, onSort: (CommentSort) -> Unit,
     replies: RepliesModel,
-    onLoadMore: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, onSeek: (Long) -> Unit = {}, totalCount: Long? = null,
+    onLoadMore: () -> Unit, padding: PaddingValues, /** Shows the open comment's replies instead of the list. */ inThread: Boolean, modifier: Modifier = Modifier, onSeek: (Long) -> Unit = {},
     /** The video's channel (its picture marks a comment the creator hearted, as in YouTube). */
     creatorName: String = "", creatorAvatarUrl: String? = null,
     /** Said under the order chips when the order shown is not the one asked for (or could not be loaded). */
@@ -140,76 +145,62 @@ fun CommentsPanel(
     /** The last "load more" failed: the button says so and tries again. */
     loadMoreFailed: Boolean = false,
 ) {
-    // Dragging the header (or the handle above it) down follows the finger and, past a short distance or a flick, dismisses the panel; otherwise it springs back.
-    var drag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val dismissAt = with(density) { 72.dp.toPx() }
-    var thread by remember { mutableStateOf<Comment?>(null) }
-    var timed by remember { mutableStateOf(false) }
-    PlatformBackHandler(enabled = thread != null) { thread = null }
+    if (inThread) {
+        // Kept while the thread fades away, when the model has already let go of it.
+        val open = remember { replies.shown }
+        PlatformBackHandler(enabled = replies.shown != null) { replies.close() }
+        if (open != null) ThreadView(open, replies, onSeek, creatorName, creatorAvatarUrl, modifier.fillMaxSize(), padding)
+        return
+    }
+    var timed by rememberSaveable { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    androidx.compose.runtime.LaunchedEffect(sort, timed) { listState.scrollToItem(0) }
+    var listed by rememberSaveable { mutableStateOf("$sort$timed") }
+    androidx.compose.runtime.LaunchedEffect(sort, timed) { if (listed != "$sort$timed") { listed = "$sort$timed"; listState.scrollToItem(0) } }
     val hasTimed = remember(comments) { comments.any { firstTimestamp(it.text) != null } }
     val shown = remember(comments, timed) { if (timed) comments.filter { firstTimestamp(it.text) != null }.sortedBy { firstTimestamp(it.text) } else comments }
-    Column(
-        modifier.graphicsLayer { translationY = drag }.clip(MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)).background(MaterialTheme.colorScheme.surfaceContainerLow).testTag("comments.sheet"),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().playerVerticalSwipe(
-                onDelta = { dy -> drag = (drag + dy).coerceAtLeast(0f) },
-                onEnd = { _, v -> if (drag > dismissAt || v > 900f) onDismiss() else scope.launch { androidx.compose.animation.core.animate(drag, 0f) { x, _ -> drag = x } } },
-            ),
-        ) {
-            com.greenaltambe.vela.ui.components.SheetHandle()
-            Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                val open = thread
-                if (open != null) {
-                    IconButton(onClick = { thread = null }, modifier = Modifier.testTag("comments.back")) { Icon(AppIcons.back, "Back to comments") }
-                    Text("Replies", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    formatCount(open.replyCount.toLong().takeIf { it > 0 })?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                } else {
-                    Text("Comments", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (comments.isNotEmpty()) Text(totalCount?.let { formatCount(it) } ?: (comments.size.toString() + if (hasMore) "+" else ""), Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = Spacing.sm, vertical = 2.dp).testTag("comments.count"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
-                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                IconButton(onClick = onDismiss, modifier = Modifier.testTag("comments.close")) { Icon(AppIcons.close, "Close comments") }
-            }
-            if (thread == null && sortNote != null) Text(sortNote, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs).testTag("comments.sortNote"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (thread == null && (canSort || hasTimed)) Row(Modifier.padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                com.greenaltambe.vela.ui.components.ExpressiveChip(!timed && sort == CommentSort.TOP, "Top", { timed = false; if (sort != CommentSort.TOP) onSort(CommentSort.TOP) }, Modifier.testTag("comments.sort"))
-                if (canSort) com.greenaltambe.vela.ui.components.ExpressiveChip(!timed && sort == CommentSort.NEWEST, "Newest", { timed = false; if (sort != CommentSort.NEWEST) onSort(CommentSort.NEWEST) }, Modifier.testTag("comments.sort.newest"))
-                if (hasTimed) com.greenaltambe.vela.ui.components.ExpressiveChip(timed, "Timed", { timed = true }, Modifier.testTag("comments.sort.timed"))
+    val space = VelaTheme.spacing
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val start = padding.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current)
+    LazyColumn(modifier.fillMaxSize().testTag("comments.sheet"), state = listState, contentPadding = PaddingValues(start = start, end = start, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
+        if (canSort || hasTimed) item(key = "order") {
+            FlowRow(Modifier.padding(bottom = space.xs), horizontalArrangement = Arrangement.spacedBy(space.sm)) {
+                VelaChip("Top", !timed && sort == CommentSort.TOP, { timed = false; if (sort != CommentSort.TOP) onSort(CommentSort.TOP) }, Modifier.testTag("comments.sort"))
+                if (canSort) VelaChip("Newest", !timed && sort == CommentSort.NEWEST, { timed = false; if (sort != CommentSort.NEWEST) onSort(CommentSort.NEWEST) }, Modifier.testTag("comments.sort.newest"))
+                if (hasTimed) VelaChip("With a time", timed, { timed = true }, Modifier.testTag("comments.sort.timed"))
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-        val open = thread
-        if (open != null) ThreadView(open, replies, onSeek, creatorName, creatorAvatarUrl, Modifier.fillMaxWidth().weight(1f))
-        else LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState, contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            when (state) {
-                ListState.Loading -> items(5, key = { "sk-$it" }) { i -> CommentSkeleton(avatar = 40.dp, lastLineWidth = if (i % 2 == 0) 0.6f else 0.8f) }
-                is ListState.Empty -> item { Text(state.message, Modifier.testTag("video.commentsStatus"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                is ListState.Error -> item { ErrorRow(state.message, state.onRetry) }
-                ListState.Ready -> {}
-            }
-            if (timed && shown.isEmpty() && state == ListState.Ready) item { Text("No loaded comment mentions a moment of the video yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            // While another order loads, the old comments would sit under the placeholders (scrolled out of sight, so nothing seemed to happen): show only the placeholders.
-            items(if (state == ListState.Loading) emptyList() else shown, key = { "c-${it.id}" }) { c ->
-                CommentRow(c, avatar = 40.dp, onSeek = onSeek, creatorName = creatorName, creatorAvatarUrl = creatorAvatarUrl, modifier = Modifier.testTag("comment.item"), onReplies = if (c.replyCount > 0 && c.repliesContinuation != null) ({ thread = c; replies.open(c) }) else null)
-            }
-            if (hasMore && state != ListState.Loading) item { TextButton(onClick = onLoadMore, enabled = !loadingMore, modifier = Modifier.testTag("video.moreComments")) { Text(if (loadingMore) "Loading…" else if (loadMoreFailed) "Could not load more. Try again" else "Load more comments", maxLines = 1) } }
+        if (sortNote != null) item(key = "note") { Text(sortNote, Modifier.padding(bottom = space.sm).testTag("comments.sortNote"), style = MaterialTheme.typography.bodySmall, color = quiet) }
+        when (state) {
+            ListState.Loading -> items(5, key = { "sk-$it" }) { i -> Box(Modifier.padding(vertical = space.sm)) { CommentSkeleton(avatar = COMMENT_AVATAR, lastLineWidth = if (i % 2 == 0) 0.6f else 0.8f) } }
+            is ListState.Empty -> item { Text(state.message, Modifier.padding(vertical = space.sm).testTag("video.commentsStatus"), style = MaterialTheme.typography.bodyMedium, color = quiet) }
+            is ListState.Error -> item { ErrorRow(state.message, state.onRetry) }
+            ListState.Ready -> {}
         }
+        if (timed && shown.isEmpty() && state == ListState.Ready) item { Text("No loaded comment mentions a moment of the video yet.", Modifier.padding(vertical = space.sm), style = MaterialTheme.typography.bodyMedium, color = quiet) }
+        // While another order loads, the old comments would sit under the placeholders (scrolled out of sight, so nothing seemed to happen): show only the placeholders.
+        items(if (state == ListState.Loading) emptyList() else shown, key = { "c-${it.id}" }) { c ->
+            CommentRow(
+                c, avatar = COMMENT_AVATAR, onSeek = onSeek, creatorName = creatorName, creatorAvatarUrl = creatorAvatarUrl, modifier = Modifier.padding(top = space.sm).testTag("comment.item"),
+                onReplies = if (c.replyCount > 0 && c.repliesContinuation != null) ({ replies.show(c) }) else null,
+            )
+        }
+        if (hasMore && state != ListState.Loading) item { VelaButton(if (loadingMore) "Loading…" else if (loadMoreFailed) "Could not load more. Try again" else "Load more comments", onLoadMore, Modifier.testTag("video.moreComments"), kind = ButtonKind.TEXT, enabled = !loadingMore) }
     }
 }
 
+private val COMMENT_AVATAR = 28.dp
+
+/** What the panel's heading says while a comment's replies are open. */
+fun repliesPage(replies: RepliesModel): PanelPage? = replies.shown?.let { c -> PanelPage(listOfNotNull("Replies", formatCount(c.replyCount.toLong().takeIf { it > 0 })).joinToString("  ")) { replies.close() } }
+
 /** A comment opened as a thread: the comment, then its replies with answers set in under the reply they answer, then "Show more replies". */
 @Composable
-internal fun ThreadView(root: Comment, replies: RepliesModel, onSeek: (Long) -> Unit, creatorName: String, creatorAvatarUrl: String?, modifier: Modifier) {
+internal fun ThreadView(root: Comment, replies: RepliesModel, onSeek: (Long) -> Unit, creatorName: String, creatorAvatarUrl: String?, modifier: Modifier, padding: PaddingValues = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.lg)) {
     val t = replies.threads[root.id] ?: ReplyThread(loading = true)
     val rows = remember(t.replies) { threadRows(t.replies) }
     val lines = remember(rows) { threadLines(rows) }
     val wake = Accent.colors
-    LazyColumn(modifier.testTag("comment.thread"), contentPadding = PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.lg)) {
+    LazyColumn(modifier.testTag("comment.thread"), contentPadding = padding) {
         item(key = "root") {
             // The comment the thread belongs to. A line leaves the foot of its picture and runs down to the replies.
             CommentRow(
@@ -231,7 +222,7 @@ internal fun ThreadView(root: Comment, replies: RepliesModel, onSeek: (Long) -> 
             }
         }
         if (t.failed) item { ErrorRow("Could not load the replies.", onRetry = { replies.open(root) }) }
-        if (t.next != null) item { TextButton(onClick = { replies.more(root) }, enabled = !t.loading, modifier = Modifier.testTag("comment.moreReplies")) { Text(if (t.loading) "Loading…" else "Show more replies", maxLines = 1) } }
+        if (t.next != null) item { VelaButton(if (t.loading) "Loading…" else "Show more replies", { replies.more(root) }, Modifier.testTag("comment.moreReplies"), kind = ButtonKind.TEXT, enabled = !t.loading) }
     }
 }
 
@@ -298,53 +289,53 @@ private fun Modifier.threadLines(info: RowLines?, wake: List<androidx.compose.ui
  */
 @Composable
 internal fun CommentRow(c: Comment, avatar: Dp, onSeek: (Long) -> Unit, onReplies: (() -> Unit)?, modifier: Modifier = Modifier, expanded: Boolean = false, creatorName: String = "", creatorAvatarUrl: String? = null, repliesCountOnly: Boolean = false) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val type = MaterialTheme.typography
+    val space = VelaTheme.spacing
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.smd)) {
         Avatar(c.author.removePrefix("@"), size = avatar, url = c.authorAvatarUrl)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (c.isPinned) Text("Pinned", Modifier.clip(CircleShape).background(Accent.brush).padding(horizontal = Spacing.sm, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onPrimary)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                val name = c.author.removePrefix("@")
-                if (c.isByCreator) Text("@$name", Modifier.weight(1f, fill = false).clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = Spacing.sm, vertical = 1.dp).testTag("comment.creator"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onPrimary)
-                else Text("@$name", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (c.publishedText.isNotEmpty()) Text("\u00B7 " + c.publishedText + if (c.isEdited) " \u00B7 edited" else "", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(space.xs), verticalAlignment = Alignment.CenterVertically) {
+                val name = c.author.removePrefix("@").colorEmoji()
+                if (c.isByCreator) Text(name, Modifier.weight(1f, fill = false).clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = space.sm).testTag("comment.creator"), style = type.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onPrimary)
+                else Text(name, Modifier.weight(1f, fill = false), style = type.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val about = listOfNotNull(c.publishedText.takeIf { it.isNotEmpty() }, "edited".takeIf { c.isEdited }, "pinned".takeIf { c.isPinned }).joinToString(", ")
+                if (about.isNotEmpty()) Text(about, style = type.bodySmall, maxLines = 1, softWrap = false, color = quiet)
             }
             // Links open and timestamps seek the video, as in the description.
             val look = rememberLinkLook()
             // Long comments are cut after a few lines, with "Read more" (as in YouTube).
-            var open by remember(c.id) { mutableStateOf(expanded) }
+            var open by rememberSaveable(c.id) { mutableStateOf(expanded) }
             var cut by remember(c.id) { mutableStateOf(false) }
             InAppLinks {
-                // As on YouTube, a comment's mentions and links are blue text, not chips.
+                // As on YouTube, a comment's mentions and links are coloured text, not chips.
                 LinkedText(
-                    remember(c.text, look) { richText(c.text, look, videoId = null, onSeek = onSeek, chips = false) }, look, style = MaterialTheme.typography.bodyMedium,
+                    remember(c.text, look) { richText(c.text, look, videoId = null, onSeek = onSeek, chips = false) }, look, style = type.bodyMedium,
                     maxLines = if (open) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow) cut = true },
                 )
             }
-            if (cut && !open) Text("Read more", Modifier.clickable { open = true }.testTag("comment.readMore"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // A flow, so a narrow screen puts the replies button on a second line instead of squeezing it.
-            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), itemVerticalAlignment = Alignment.CenterVertically) {
-                formatCount(c.likeCount.takeIf { it > 0 })?.let {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(AppIcons.like, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
+            if (cut && !open) Text("Read more", Modifier.clickable { open = true }.padding(vertical = space.xs).testTag("comment.readMore"), style = type.labelLarge, color = quiet)
+            val likes = formatCount(c.likeCount.takeIf { it > 0 })
+            val answers = if (c.replyCount > 0 && (onReplies != null || repliesCountOnly)) "${formatCount(c.replyCount.toLong())} ${if (c.replyCount == 1) "reply" else "replies"}" else null
+            // A flow, so a narrow screen puts the replies on a second line instead of squeezing them. The line is as high as a target, which is also the room to the next comment.
+            @OptIn(ExperimentalLayoutApi::class)
+            if (likes != null || answers != null || c.isHearted) FlowRow(horizontalArrangement = Arrangement.spacedBy(space.md), itemVerticalAlignment = Alignment.CenterVertically) {
+                if (likes != null) Row(Modifier.heightIn(min = LIKES_LINE).semantics(mergeDescendants = true) { contentDescription = "$likes likes" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.xs)) {
+                    Icon(AppIcons.like, null, Modifier.size(16.dp), tint = quiet)
+                    Text(likes, style = type.bodySmall, color = quiet, maxLines = 1)
                 }
                 if (c.isHearted) HeartedByCreator(creatorName, creatorAvatarUrl)
-            }
-            // The replies are the comment's own last line, apart from the likes: an icon and the count, bold in the accent.
-            if (onReplies != null) Row(
-                Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onReplies).heightIn(min = 36.dp).padding(end = Spacing.md).testTag("comment.repliesToggle"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Icon(AppIcons.comment, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("${c.replyCount} ${if (c.replyCount == 1) "reply" else "replies"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-            }
-            // A count the source gave no way to open (a post's comment without a replies token): shown, not tappable.
-            else if (repliesCountOnly && c.replyCount > 0) Text("${c.replyCount} ${if (c.replyCount == 1) "reply" else "replies"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (answers != null && onReplies != null) Box(Modifier.clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onReplies).heightIn(min = VelaTheme.styles.target).padding(horizontal = space.xs).testTag("comment.repliesToggle"), contentAlignment = Alignment.Center) {
+                    Text(answers, style = type.labelLarge, maxLines = 1)
+                }
+                // A count the source gave no way to open (a post's comment without a replies token): shown, not tappable.
+                else if (answers != null) Text(answers, style = type.bodySmall, color = quiet)
+            } else Spacer(Modifier.height(space.sm))
         }
     }
 }
+
+private val LIKES_LINE = 36.dp
 
 /** Loads and holds one video's comments for a [CommentsSheet] that is not part of the video page (the Shorts player). */
 class CommentsController(private val services: AppServices, private val scope: CoroutineScope, val videoId: String) {
@@ -391,14 +382,16 @@ class CommentsController(private val services: AppServices, private val scope: C
     fun select(order: CommentSort) { if (order == sort) return; previousSort = sort; note = null; sort = order; load(false) }
 }
 
-/** The panel for a [CommentsController]. */
+/** The comments on their own, as a panel under the picture (the Shorts player). */
 @Composable
-fun CommentsPanel(controller: CommentsController, canSort: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, onSeek: (Long) -> Unit = {}) = CommentsPanel(
-    controller.comments, controller.state, hasMore = controller.next != null, loadingMore = controller.loading,
-    canSort = canSort, sort = controller.sort, onSort = controller::select, replies = controller.replies,
-    onLoadMore = { controller.load(true) }, onDismiss = onDismiss, modifier = modifier, onSeek = onSeek, totalCount = controller.total,
-    sortNote = controller.note, loadMoreFailed = controller.moreFailed,
-)
+fun CommentsPanel(controller: CommentsController, canSort: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, onSeek: (Long) -> Unit = {}) =
+    VelaPanel(listOf(PanelPart("comments", "Comments")), "comments", {}, modifier, onClose = onDismiss, page = repliesPage(controller.replies), tag = "comments") { _, page, padding ->
+        CommentsPart(
+            controller.comments, controller.state, hasMore = controller.next != null, loadingMore = controller.loading,
+            canSort = canSort, sort = controller.sort, onSort = controller::select, replies = controller.replies,
+            onLoadMore = { controller.load(true) }, padding = padding, inThread = page != null, onSeek = onSeek, sortNote = controller.note, loadMoreFailed = controller.moreFailed,
+        )
+    }
 
 /** The creator's picture with a small red heart on its corner: what YouTube shows under a comment the creator hearted. */
 @Composable

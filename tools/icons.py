@@ -39,7 +39,7 @@ NAMES = {
     "ARROW_DOWN": ("arrow-down", "arrow_downward", "arrow_down"), "DISLIKE": ("thumbs-down", "thumb_down", "thumb_dislike"), "LINK": ("link", "link", "link"), "CLOUD": ("cloud", "cloud", "cloud"),
     "INCOGNITO": ("detective", "visibility_off", "incognito"), "SHORTS": ("lightning", "bolt", "flash"), "EXPLORE": ("compass", "explore", "compass_northwest"),
     "SKIP_NEXT": ("skip-forward", "skip_next", "next"), "SKIP_PREVIOUS": ("skip-back", "skip_previous", "previous"), "WATCH_LATER": ("clock", "schedule", "clock"),
-    "COMMENT": ("chat-text", "comment", "comment"), "AUDIO_TRACK": ("music-note", "music_note", "music_note_2"), "MENU": ("list", "menu", "navigation"),
+    "COMMENT": ("chat-text", "comment", "comment"), "AUDIO_TRACK": ("music-note", "music_note", "music_note_2"), "MENU": ("list", "menu", "navigation"), "DRAG_HANDLE": ("equals", "drag_handle", "re_order"),
     "NOTIFICATIONS_ACTIVE": ("bell-ringing", "notifications_active", "alert_urgent"), "NOTIFICATIONS_OFF": ("bell-slash", "notifications_off", "alert_off"), "CAST": ("screencast", "cast", "cast"),
     "TOPIC_GAMING": ("game-controller", "sports_esports", "games"), "TOPIC_PODCASTS": ("microphone", "podcasts", "mic"), "TOPIC_MUSIC": ("music-notes", "library_music", "music_note_1"),
     "TOPIC_NEWS": ("newspaper", "newspaper", "news"), "TOPIC_SPORTS": ("soccer-ball", "sports_soccer", "sport_soccer"), "TOPIC_MOVIES": ("film-slate", "movie", "movies_and_tv"),

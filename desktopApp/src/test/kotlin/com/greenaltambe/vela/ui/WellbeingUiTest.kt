@@ -30,8 +30,8 @@ class WellbeingUiTest {
     @Test fun byDefaultTheWideVideoPageShowsRelatedAndComments() = runDesktopComposeUiTest(1400, 1000) {
         val f = fixture()
         openVideo(f)
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Related", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("video.commentsButton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("video.panel.next", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("video.panel.comments", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun hiddenRelatedAndCommentsAreNeitherShownNorFetched() = runDesktopComposeUiTest(1400, 1000) {
@@ -40,8 +40,8 @@ class WellbeingUiTest {
         f.services.settings.set(Settings.hideComments, true)
         openVideo(f)
         mainClock.advanceTimeBy(2_000); waitForIdle()
-        assertTrue(onAllNodesWithText("Related", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(), "no related section")
-        assertTrue(onAllNodesWithTag("video.commentsButton", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(), "no comments card")
+        assertTrue(onAllNodesWithTag("video.panel.next", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() && onAllNodesWithText("Up next", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(), "no related section")
+        assertTrue(onAllNodesWithTag("video.panel.comments", useUnmergedTree = true).fetchSemanticsNodes().isEmpty(), "no comments")
         assertEquals(0, relatedCalls.get(), "related videos of this video were not asked for (Home's own shelves may ask for others)")
         assertEquals(0, commentCalls.get(), "comments were not asked for")
     }

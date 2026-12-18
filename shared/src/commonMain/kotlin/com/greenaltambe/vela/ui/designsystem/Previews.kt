@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -112,6 +112,9 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Menu") { MenuSamples() }
     Section("Toasts") { ToastSamples() }
     Section("Tooltips") { TooltipSamples() }
+    Section("Action tiles and bar") { ActionSamples() }
+    Section("Card of links") { LinkCardSample() }
+    Section("Panel with a switch") { PanelSample() }
     Section("Videos") { VideoSamples(); VideoShelfSamples(); VideoLoadingSamples() }
     Section("States") { EmptySamples(); ErrorSamples(); LoadingSamples() }
 }
@@ -144,6 +147,31 @@ private fun ChipSamples() = Wrap {
     var all by remember { mutableStateOf(true) }
     VelaChip("All", all, { all = true }); VelaChip("Unwatched", !all, { all = false }); VelaChip("Newest first", false, {}, opensMenu = true)
     VelaChip("Downloaded", false, {}, icon = AppIcons.downloaded); VelaChip("Live", false, {}, enabled = false)
+}
+
+@Composable
+private fun ActionSamples() = Stack {
+    val like = VelaAction("Like", AppIcons.like, short = "48K", selected = true) {}
+    val dislike = VelaAction("Dislike", AppIcons.dislike, short = "1.2K") {}
+    val save = VelaAction("Save", AppIcons.save) {}
+    val share = VelaAction("Share", AppIcons.share) {}
+    VelaActionTiles(listOf(like, dislike, save, share, VelaAction("Downloading", AppIcons.download, short = "42%", progress = 0.42f) {}))
+    VelaActionBar(listOf(like, dislike), listOf(VelaAction("Download", AppIcons.download) {}), listOf(save, share))
+}
+
+@Composable
+private fun LinkCardSample() = VelaLinkCard(
+    listOf(
+        VelaLink("Comments", AppIcons.comment, "1.2K", "\u201CA quiet, lovely film\u201D") {},
+        VelaLink("Chapters", AppIcons.playlist, "3 of 8", "Now: Raising the sail") {},
+    ),
+)
+
+@Composable
+private fun PanelSample() {
+    var shown by remember { mutableStateOf("comments") }
+    val parts = listOf(PanelPart("about", "About"), PanelPart("comments", "Comments"), PanelPart("chapters", "Chapters"))
+    VelaPanel(parts, shown, { shown = it }, Modifier.height(VelaTheme.styles.panel.width / 2), PanelForm.CARD, onClose = {}) { part, _, padding -> Text("What is in $part", Modifier.padding(padding)) }
 }
 
 /** Invented videos. They have no pictures here: previews load nothing. */

@@ -74,7 +74,7 @@ val DownloadHeights: List<Int?> = listOf(null, 2160, 1440, 1080, 720, 480, 360)
 /** Pick quality / audio-only for one or many videos, then queue them. Defaults come from the download settings. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, onDismiss: () -> Unit) {
+fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, /** A download these choices take the place of. */ replaces: Long? = null, onDismiss: () -> Unit) {
     val downloads = services.downloads ?: return
     var audioOnly by remember { mutableStateOf(services.settings.resolve(Settings.downloadsAudioOnlyDefault)) }
     var preferAvc by remember { mutableStateOf(services.settings.resolve(Settings.downloadsPreferAvc)) }
@@ -128,6 +128,7 @@ fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, onDismiss:
             com.greenaltambe.vela.ui.components.PrimaryButton(
                 "Download", onClick = {
                     services.player?.onBeforePlayback() // asks for the notification permission once on Android; no-op elsewhere
+                    replaces?.let { downloads.manager.remove(it) }
                     videos.forEach { downloads.manager.enqueue(DownloadRequest(it, audioOnly = audioOnly, maxHeight = height, preferAvc = preferAvc, subtitles = subtitles, incognito = services.isPrivate)) }
                     onDismiss()
                 },

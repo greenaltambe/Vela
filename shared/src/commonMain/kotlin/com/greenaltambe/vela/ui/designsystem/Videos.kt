@@ -83,7 +83,7 @@ import kotlin.time.Clock
 /** From here on text takes the room of the picture: a smaller picture beside it, and more lines before a title is cut. */
 private const val LARGE_TEXT = 1.5f
 
-private val largeText: Boolean @Composable @ReadOnlyComposable get() = LocalDensity.current.fontScale >= LARGE_TEXT
+internal val largeText: Boolean @Composable @ReadOnlyComposable get() = LocalDensity.current.fontScale >= LARGE_TEXT
 
 /** The columns of a grid of [VelaVideoCard]s in [width], with the gap between them. A [VelaShelf] over the grid takes the same, so its cards stand in line with it. */
 class VideoColumns(val count: Int, val gap: Dp, val card: Dp)
@@ -157,7 +157,7 @@ private val menuWidth: Dp @Composable @ReadOnlyComposable get() = VelaTheme.styl
 
 /** The place of a card's [VelaMoreButton]: the dots level with the title's first line and in line with the picture's end, the room to press reaching past both. */
 @Composable
-private fun MenuSlot(menu: @Composable () -> Unit) {
+internal fun MenuSlot(menu: @Composable () -> Unit) {
     val over = menuOverhang
     Box(Modifier.layout { measurable, constraints ->
         val p = measurable.measure(constraints)

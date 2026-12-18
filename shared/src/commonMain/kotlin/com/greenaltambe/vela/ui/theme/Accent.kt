@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 
 /** The accent as a brush, for the few places a brush (not a colour) is asked for: selected marks, progress fills, outlines. One solid colour: the theme's primary. */
@@ -19,6 +21,13 @@ object Accent {
     val seek: Color @Composable @ReadOnlyComposable get() = LocalSeekColor.current ?: LocalProgressColor.current ?: MaterialTheme.colorScheme.primary
     val seekBrush: Brush @Composable @ReadOnlyComposable get() = SolidColor(seek)
     val seekColors: List<Color> @Composable @ReadOnlyComposable get() = seek.let { listOf(it, it) }
+
+    /** Links and times in text, readable on the page: the palette's red where it has one, else YouTube's blue. */
+    val link: Color
+        @Composable @ReadOnlyComposable get() {
+            val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            return LocalSeekColor.current?.let { lerp(it, if (dark) Color.White else Color.Black, if (dark) 0.35f else 0.1f) } ?: if (dark) YoutubeLinkColors.onDark else YoutubeLinkColors.onLight
+        }
 
     val brush: Brush @Composable @ReadOnlyComposable get() = SolidColor(MaterialTheme.colorScheme.primary)
 

@@ -68,6 +68,9 @@ class PlayerSheetState(
     var windowHeightPx: Float = 2000f
     var windowWidthPx: Float = 1000f
 
+    /** Where the picture is on the open page, in the sheet's pixels: the page is pulled down there. The video page says so. */
+    var openPicture: androidx.compose.ui.unit.IntRect = androidx.compose.ui.unit.IntRect.Zero
+
     /** While the mini player is swiped away: how far it has been moved sideways and down (px). Both are 0 at rest. */
     val swipeX = Animatable(0f)
     val swipeY = Animatable(0f)

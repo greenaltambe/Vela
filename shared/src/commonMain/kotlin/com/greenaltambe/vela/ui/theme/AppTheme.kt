@@ -58,9 +58,23 @@ fun AppTheme(appearance: Appearance, systemDark: Boolean, content: @Composable (
         LocalMinimumInteractiveComponentSize provides Spacing.minTouch, LocalSpacing provides appearance.spacing,
         LocalVelaStyles provides remember(platform, appearance.shapes, appearance.density) { VelaStyles.of(platform, appearance.shapes, appearance.density) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
     ) {
-        MaterialExpressiveTheme(colorScheme = colors, motionScheme = if (motion.reduced) MotionScheme.standard() else MotionScheme.expressive(), shapes = appearance.shapes, typography = typography) {
+        CompositionLocalProvider(LocalDarkColors provides remember(appearance, dynamic) { lazy(LazyThreadSafetyMode.NONE) { appearance.withDynamic(dynamic).colors(true) } }) { MaterialExpressiveTheme(colorScheme = colors, motionScheme = if (motion.reduced) MotionScheme.standard() else MotionScheme.expressive(), shapes = appearance.shapes, typography = typography) {
             // Text with no colour of its own takes the content colour, which is black unless a Surface says otherwise.
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, content = content)
-        }
+        } }
+    }
+}
+
+/** The dark colours of the palette in use, worked out when something first asks for them. */
+private val LocalDarkColors = androidx.compose.runtime.staticCompositionLocalOf<Lazy<androidx.compose.material3.ColorScheme>?> { null }
+
+/** The app's dark colours whatever the theme is: for what stands beside a picture that fills the screen, where a white panel would be tiring. */
+@Composable
+fun DarkTheme(content: @Composable () -> Unit) {
+    val colors = LocalDarkColors.current?.value ?: MaterialTheme.colorScheme
+    MaterialTheme(colorScheme = colors, shapes = MaterialTheme.shapes, typography = MaterialTheme.typography) {
+        CompositionLocalProvider(
+            LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) }, androidx.compose.material3.LocalContentColor provides colors.onSurface, content = content,
+        )
     }
 }

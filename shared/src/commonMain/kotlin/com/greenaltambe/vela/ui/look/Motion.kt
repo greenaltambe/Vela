@@ -181,14 +181,15 @@ fun Modifier.shimmer(): Modifier {
 }
 
 /** One toast: [message] and an optional Undo. */
-class UndoToast(val message: String, val onUndo: (() -> Unit)?)
+class UndoToast(val message: String, val onUndo: (() -> Unit)?, val action: String = "Undo")
 
 /** Where undo toasts are raised from: `LocalUndoToasts.current.show("Corners → Round", undo)`. */
 @Stable
 class UndoToasts {
     var current by mutableStateOf<UndoToast?>(null)
         private set
-    fun show(message: String, onUndo: (() -> Unit)? = null) { current = UndoToast(message, onUndo) }
+    /** [action] is the word on its button, for a toast that offers something other than Undo. */
+    fun show(message: String, action: String = "Undo", onUndo: (() -> Unit)? = null) { current = UndoToast(message, onUndo, action) }
     fun dismiss() { current = null }
 }
 val LocalUndoToasts = compositionLocalOf { UndoToasts() }
@@ -211,7 +212,7 @@ fun UndoSnackbarHost(toasts: UndoToasts, modifier: Modifier = Modifier, seconds:
     val toast = toasts.current
     LaunchedEffect(toast) {
         if (toast == null) { host.currentSnackbarData?.dismiss(); return@LaunchedEffect }
-        val result = withTimeoutOrNull(seconds * 1000L) { host.showSnackbar(toast.message, actionLabel = if (toast.onUndo != null) "Undo" else null, duration = SnackbarDuration.Indefinite) }
+        val result = withTimeoutOrNull(seconds * 1000L) { host.showSnackbar(toast.message, actionLabel = if (toast.onUndo != null) toast.action else null, duration = SnackbarDuration.Indefinite) }
         if (result == SnackbarResult.ActionPerformed) toast.onUndo?.invoke()
         if (toasts.current === toast) toasts.dismiss()
     }

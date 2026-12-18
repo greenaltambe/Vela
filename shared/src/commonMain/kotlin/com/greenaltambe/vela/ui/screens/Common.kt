@@ -75,6 +75,9 @@ fun VideoMenu(
     /** On the shared cards, which have no channel picture: the dots keep to the card's edge, and the menu has "Go to channel". */ sharedCard: Boolean = false,
     /** Called after "Mark as watched" and after its Undo, for a list that shows what the history holds (Continue watching). */
     onMarkedWatched: (() -> Unit)? = null,
+    /** In the queue: take it out again. */ onRemoveFromQueue: (() -> Unit)? = null,
+    /** On the page of this very video, where its quick actions, the channel and sharing are in view already: what else the page offers. */ page: List<VelaAction>? = null,
+    /** The dots themselves, where they are not a card's. */ button: (@Composable (String, () -> Unit) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf(false) }
@@ -102,13 +105,14 @@ fun VideoMenu(
     }
     val show = { anchor = dots?.takeIf { it.isAttached }?.let { c -> androidx.compose.ui.unit.IntRect(c.positionInWindow().round(), c.size) }; open = true }
     Box(modifier.onGloballyPositioned { dots = it }) {
-        if (sharedCard) VelaMoreButton("More options for ${video.title}", show, Modifier.testTag("video.menu"))
+        if (button != null) button("More options for ${video.title}", show)
+        else if (sharedCard) VelaMoreButton("More options for ${video.title}", show, Modifier.testTag("video.menu"))
         else IconButton(onClick = show, modifier = Modifier.testTag("video.menu")) {
             Icon(AppIcons.more, "More options for ${video.title}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) VideoMenuActions(
             services, video, anchor, onDismiss = { open = false }, onDownload = { download = true }, onNewPlaylist = { creating = true }, onNotInterested, onHideChannel,
-            onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched,
+            onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched, onRemoveFromQueue, page,
         )
     }
 }
@@ -118,6 +122,7 @@ fun VideoMenu(
 private fun VideoMenuActions(
     services: AppServices, video: VideoSummary, anchor: androidx.compose.ui.unit.IntRect?, onDismiss: () -> Unit, onDownload: () -> Unit, onNewPlaylist: () -> Unit,
     onNotInterested: (() -> Unit)?, onHideChannel: (() -> Unit)?, onRemoveFromContinue: (() -> Unit)?, onRemoveFromHistory: (() -> Unit)?, onMarkedWatched: (() -> Unit)?,
+    onRemoveFromQueue: (() -> Unit)?, page: List<VelaAction>?,
 ) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -128,7 +133,7 @@ private fun VideoMenuActions(
     val revision = playlistRevision(services)
     val lists = remember(revision) { services.playlists.all().filter { !it.isReadOnly }.map { it to services.playlists.contains(it.id, video.id) } }
     val downloaded = remember(video.id) { services.downloads?.isDownloaded(video.id) == true }
-    val channels = rememberChannels(services, video)
+    val channels = if (page == null) rememberChannels(services, video) else video.channels
     val pictures = channels.mapNotNull { it.avatarUrl }.ifEmpty { listOfNotNull(video.channelAvatarUrl) }.take(2)
     // Hiding and blocking are about the uploader: a collaboration's own name ("A and B") names them all.
     val uploader = video.channels.firstOrNull()?.name ?: video.channelName
@@ -183,6 +188,7 @@ private fun VideoMenuActions(
         "Block channel", AppIcons.shield, "Left out of lists and search too", destructive = true, tag = "video.menu.block",
     ) { if (services.blocklist.blockChannel(video.channelId, uploader)) toasts.show("${uploader.ifBlank { "Channel" }} is blocked") { services.blocklist.unblockChannel(video.channelId) } }
     val less = listOfNotNull(
+        onRemoveFromQueue?.let { VelaAction("Remove from queue", AppIcons.close, tag = "queue.remove", onClick = it) },
         onRemoveFromContinue?.let { VelaAction("Remove from Continue watching", AppIcons.close, tag = "video.menu.removeContinue", onClick = it) },
         onRemoveFromHistory?.let { VelaAction("Remove from watch history", AppIcons.delete, tag = "video.menu.removeHistory", onClick = it) },
         if (noted) onNotInterested?.let { VelaAction("Not interested", AppIcons.close, tag = "video.menu.notInterested", onClick = it) } else null,
@@ -191,7 +197,10 @@ private fun VideoMenuActions(
             VelaAction("Hide from Home", AppIcons.home, "Still in search and Subscriptions", tag = "video.menu.hideChannel", onClick = onHideChannel), block,
         )))) else block,
     )
-    VelaItemMenu(onDismiss, quick, listOf(keep, less), Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
+    if (page != null) {
+        val inView = setOf("video.menu.save", "video.menu.share", "video.menu.channel")
+        VelaItemMenu(onDismiss, emptyList(), listOf(page, keep.filter { it.tag !in inView }, less).filter { it.isNotEmpty() }, Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
+    } else VelaItemMenu(onDismiss, quick, listOf(keep, less), Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
 }
 
 /** The channels [video] is by, the uploader first. A list that does not say (history, downloads, a channel's page) has them looked up, without the account, when its menu opens. */

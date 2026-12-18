@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -431,6 +432,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         val lifecycleState by lifecycle.currentStateFlow.collectAsState()
         CompositionLocalProvider(
             LocalWindowSize provides sizeClass, LocalWindowWidthDp provides maxWidth.value,
+            com.greenaltambe.vela.ui.layout.LocalPhoneSideways provides (rail && maxHeight.value < com.greenaltambe.vela.ui.layout.SHORT_WINDOW_DP && !com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer),
             com.greenaltambe.vela.ui.nav.LocalNavigator provides navigator,
             com.greenaltambe.vela.ui.nav.LocalScrollChrome provides scrollChrome,
             // Looping animations (shimmer) stop while the app is not on screen.
@@ -460,7 +462,16 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     else -> navigator.openTab(tab)
                 }
             }
-            val toggleSideBar: () -> Unit = { services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) }
+            // Beside the open video the side bar folds by itself, which leaves the setting alone; its button opens it there until the video is closed or minimised.
+            val sideways = com.greenaltambe.vela.ui.layout.LocalPhoneSideways.current
+            var openBesideVideo by remember { mutableStateOf(false) }
+            LaunchedEffect(sheetState.isExpanded) { if (!sheetState.isExpanded) openBesideVideo = false }
+            val videoFolds = rail && !sideways && !nav.railCollapsed && !openBesideVideo
+            val barFolded = nav.railCollapsed || sideways || (videoFolds && sheetState.isExpanded)
+            val toggleSideBar: () -> Unit = {
+                if (sheetState.isExpanded && !nav.railCollapsed) openBesideVideo = !openBesideVideo
+                else { if (sheetState.isExpanded) openBesideVideo = true; services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed, !nav.railCollapsed) }
+            }
             // The page behind see-through bars is shown blurred where the platform can (Android 12+, desktop); elsewhere the bars are just more opaque.
             val blurOk = remember { com.greenaltambe.vela.ui.platform.backdropBlurSupported() }
             val backdrop = com.greenaltambe.vela.ui.nav.rememberBarBackdrop()
@@ -483,16 +494,21 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             Row(Modifier.weight(1f).fillMaxWidth().then(if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier)) {
                 if (chrome && rail) {
                     // A phone turned sideways is short and narrow: it has the folded bar only.
-                    val sideways = !desktopBar && this@BoxWithConstraints.maxHeight < 500.dp
-                    val folded = nav.railCollapsed || sideways
+                    val folded = barFolded
+                    val barDensity = androidx.compose.ui.platform.LocalDensity.current
+                    val barStyle = com.greenaltambe.vela.ui.theme.VelaTheme.styles.sideBar
+                    var openWidth by remember { mutableStateOf(barStyle.width) }
+                    // While it is folded for the video it keeps the room of the open bar, so the page under the video is not laid out again.
+                    val reserved = folded && videoFolds
+                    androidx.compose.runtime.SideEffect { miniSlot.reclaimed = if (videoFolds) with(barDensity) { (openWidth - barStyle.foldedWidth).toPx() }.coerceAtLeast(0f) else 0f }
                     val links = if (nav.sideLibrary && !folded) com.greenaltambe.vela.ui.nav.rememberSideLinks(services, navigator, uiRoute) else emptyList()
-                    com.greenaltambe.vela.ui.designsystem.VelaSideBar(
+                    androidx.compose.foundation.layout.Box(if (reserved) Modifier.width(openWidth) else Modifier.onSizeChanged { if (!folded) openWidth = with(barDensity) { it.width.toDp() } }) { com.greenaltambe.vela.ui.designsystem.VelaSideBar(
                         navEntries(nav.tabs), nav.selected(uiRoute).takeIf { links.none { l -> l.selected } }, folded, onSelect = openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons, library = links,
                         footer = com.greenaltambe.vela.ui.designsystem.SideBarLink("settings", "Settings", com.greenaltambe.vela.ui.theme.AppIcons.settings, uiRoute.isSettingsPaneRoute()) { if (uiRoute.isSettingsPaneRoute()) navigator.push(uiRoute) else navigator.push(Route.Settings) },
                         // On a desktop the button is in the bar above.
                         onToggle = if (desktopBar || sideways) null else toggleSideBar,
                         modifier = Modifier.padding(top = if (underDesktopBar) com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.height else 0.dp),
-                    )
+                    ) }
                 }
                 // A page that does not run under the desktop's bar starts below it.
                 Column(Modifier.weight(1f).fillMaxHeight().padding(top = if (underDesktopBar && !shellBarRoute) com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.height else 0.dp)) {

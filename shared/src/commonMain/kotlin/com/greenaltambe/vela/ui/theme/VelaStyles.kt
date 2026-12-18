@@ -123,6 +123,25 @@ data class VelaSurfaces(
 )
 
 /**
+ * A line of actions as tiles with a word under each icon. [side] is the least room beside a word. With [even] all are of one width; otherwise a long word may take
+ * a little from the others before the tiles go on to a second line.
+ */
+@Immutable data class TileStyle(val height: Dp, val gap: Dp, val shape: Shape, val icon: Dp, val side: Dp, val even: Boolean)
+/**
+ * The panel that shows one part of the video page at a time, such as the comments. Its switch is drawn [switchHeight] high with the chosen part [inset] inside it.
+ * Over a full-screen picture it is a card with [shape], [margin] from the edges and [width] wide ([wideWidth] in a large window).
+ */
+@Immutable data class PanelStyle(val switchHeight: Dp, val inset: Dp, val segmentPadding: Dp, val shape: Shape, val margin: Dp, val width: Dp, val wideWidth: Dp, val picture: Dp)
+/**
+ * The video page. [top] is the room between the picture and the title, [gap] the one between its blocks. In two columns the page keeps [margin] to its edges, the
+ * second column is [sideColumn] wide, [columnGap] away, and the picture has [corner]s; [underPicture] is what stays free below the picture for the title and the buttons.
+ * On a phone held sideways the picture takes at most [sidewaysShare] of the width, and in one column at most [uprightShare] of the height.
+ */
+@Immutable data class VideoPageStyle(
+    val top: Dp, val gap: Dp, val avatar: Dp, val margin: Dp, val sideColumn: Dp, val columnGap: Dp, val corner: Dp, val underPicture: Dp, val sidewaysTop: Dp, val sidewaysUnder: Dp, val sidewaysShare: Float, val uprightShare: Float,
+)
+
+/**
  * How every shared component looks, as one value: worked out from the appearance (the user's settings) and the platform, read by the components in
  * `ui/designsystem`, and never passed by a screen. A new choice for the user is one typed setting and one line in [of]; no component changes.
  *
@@ -146,6 +165,9 @@ data class VelaStyles(
     val sideBar: SideBarStyle,
     val miniBar: MiniBarStyle,
     val floatingVideo: FloatingVideoStyle,
+    val tile: TileStyle,
+    val panel: PanelStyle,
+    val videoPage: VideoPageStyle,
     /** The smallest side of anything that can be pressed. */
     val target: Dp,
 ) {
@@ -179,6 +201,9 @@ data class VelaStyles(
                     button = 36.dp, target = target, play = 52.dp, inset = 8.dp, gap = 16.dp, margin = 16.dp, shape = RoundedCornerShape(14.dp), shadow = 8.dp,
                     minWidth = 240.dp, width = 360.dp, maxWidth = 720.dp, roomy = 300.dp, edge = if (mouse) 8.dp else 16.dp, corner = if (mouse) 24.dp else 40.dp,
                 ),
+                tile = TileStyle(height = if (compact) 52.dp else 60.dp, gap = 6.dp, shape = shapes.large, icon = 20.dp, side = 8.dp, even = false),
+                panel = PanelStyle(switchHeight = if (mouse) 36.dp else 40.dp, inset = 4.dp, segmentPadding = 11.dp, shape = shapes.extraLarge, margin = 8.dp, width = 344.dp, wideWidth = 400.dp, picture = 96.dp),
+                videoPage = VideoPageStyle(top = 14.dp, gap = if (compact) 8.dp else 12.dp, avatar = 36.dp, margin = 24.dp, sideColumn = 372.dp, columnGap = 24.dp, corner = 14.dp, underPicture = 176.dp, sidewaysTop = 12.dp, sidewaysUnder = 84.dp, sidewaysShare = 0.56f, uprightShare = 0.62f),
                 target = target,
             )
         }

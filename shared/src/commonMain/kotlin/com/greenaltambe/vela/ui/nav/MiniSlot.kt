@@ -25,6 +25,8 @@ class MiniSlot {
     var top by mutableFloatStateOf(Float.NaN)
     var left by mutableFloatStateOf(Float.NaN)
     var width by mutableFloatStateOf(Float.NaN)
+    /** How much nearer to the window's edge the open video page starts, in pixels: the side bar is folded beside it. Its room stays, so the page under it is not laid out again. */
+    var reclaimed by mutableFloatStateOf(0f)
     val isSet: Boolean get() = !top.isNaN() && !left.isNaN() && !width.isNaN()
 }
 
