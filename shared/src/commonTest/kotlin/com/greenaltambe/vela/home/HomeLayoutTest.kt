@@ -96,4 +96,14 @@ class HomeLayoutTest {
         assertEquals(plan(listOf(SUBSCRIPTIONS, BECAUSE)), plan(listOf(SUBSCRIPTIONS, BECAUSE)))
         assertEquals(listOf(SUBSCRIPTIONS to 3, BECAUSE to 8), plan(listOf(SUBSCRIPTIONS, BECAUSE)))
     }
+
+    @Test fun aRowOfVideosIsFullBeforeABlockFollowsIt() {
+        assertEquals(listOf(0, 3, 6), fullRows(listOf(0, 1, 5), 3, 24))
+        assertEquals(listOf(0, 1, 5), fullRows(listOf(0, 1, 5), 1, 24), "one column: where they asked to be")
+        assertEquals(listOf(0, 0, 4), fullRows(listOf(0, 0, 4), 4, 24), "two blocks above the feed stay there")
+    }
+
+    @Test fun blocksWithVideosBetweenThemKeepARowBetweenThem() = assertEquals(listOf(4, 8, 12), fullRows(listOf(1, 2, 12), 4, 24))
+
+    @Test fun aBlockPastWhatIsLoadedWaitsAtTheEnd() = assertEquals(listOf(4, 5), fullRows(listOf(3, 5), 4, 5))
 }

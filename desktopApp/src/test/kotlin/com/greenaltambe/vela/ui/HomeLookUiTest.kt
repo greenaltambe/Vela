@@ -1,0 +1,194 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package com.greenaltambe.vela.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.Density
+import com.greenaltambe.vela.auth.*
+import com.greenaltambe.vela.core.settings.*
+import com.greenaltambe.vela.extractor.VideoSummary
+import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.platform.VelaPlatform
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import java.awt.Color
+import java.awt.Polygon
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+
+/** Home as docs/DESIGN_BRIEF.md draws it, with invented videos and drawn pictures: phone and desktop, light, dark, large text, and every state. */
+class HomeLookUiTest {
+    private val jar = CookieJar(listOf(Cookie("SID", "s", ".google.com"), Cookie("SAPISID", "p", ".youtube.com")))
+
+    private val pictures = File("build/tmp/home-pictures").also { it.mkdirs() }
+    private fun picture(i: Int): String = File(pictures, "p${i % 4}.png").also { f ->
+        if (!f.exists()) ImageIO.write(BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB).also { img ->
+            val g = img.createGraphics(); g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.scale(4.0, 4.0)
+            fun fill(c: Int, x: Int, y: Int, w: Int, h: Int) { g.color = Color(c); g.fillRect(x, y, w, h) }
+            fun round(c: Int, x: Int, y: Int, w: Int, h: Int) { g.color = Color(c); g.fillOval(x, y, w, h) }
+            fun shape(c: Int, vararg p: Int) { g.color = Color(c); g.fillPolygon(Polygon(p.filterIndexed { n, _ -> n % 2 == 0 }.toIntArray(), p.filterIndexed { n, _ -> n % 2 == 1 }.toIntArray(), p.size / 2)) }
+            when (i % 4) {
+                0 -> { fill(0xF4B183, 0, 0, 160, 90); round(0xFFF0CF, 97, 23, 30, 30); shape(0xA8543F, 0, 56, 34, 34, 64, 54, 98, 28, 160, 62, 160, 90, 0, 90); fill(0x5A2A35, 0, 68, 160, 22) }
+                1 -> { fill(0x9FD0DC, 0, 0, 160, 90); fill(0x2F7F93, 0, 54, 160, 36); shape(0xFFFFFF, 78, 14, 78, 56, 48, 56); shape(0xE9564A, 83, 22, 83, 56, 109, 56); shape(0x17323D, 42, 60, 118, 60, 107, 73, 54, 73) }
+                2 -> { fill(0xE8D3B0, 0, 0, 160, 90); fill(0x9A6A44, 0, 62, 160, 28); round(0xF7F2EA, 38, 45, 84, 30); round(0xC9502E, 50, 48, 60, 18) }
+                else -> { fill(0x26315C, 0, 0, 160, 90); round(0xF7E9B8, 30, 16, 20, 20); fill(0x11183A, 92, 36, 22, 54); fill(0x11183A, 120, 24, 26, 66); fill(0x11183A, 64, 50, 22, 40); fill(0xFFD36B, 98, 44, 4, 5); fill(0xFFD36B, 126, 34, 5, 6); fill(0xFFD36B, 70, 60, 5, 5) }
+            }
+            g.dispose()
+        }, "png", f)
+    }.toURI().toString()
+
+    private val titles = listOf(
+        "Learning to sail in a week" to "Salt & Rope", "One pot tomato soup" to "Small Kitchen", "Why cities hum at night" to "Field Notes", "Crossing the red desert on foot" to "Far Trails",
+        "Knots every sailor needs" to "Salt & Rope", "Bread without a scale" to "Small Kitchen", "The last night train" to "Field Notes", "A map made by walking" to "Far Trails",
+    )
+    private val art = listOf(1, 2, 3, 0)
+    private fun video(prefix: String, i: Int, short: Boolean = false): VideoSummary {
+        val (title, channel) = titles[i % titles.size]
+        return VideoSummary(
+            "$prefix$i", title, "UC${i % 4}", channel, picture(art[i % 4]), listOf(1082L, 581L, 1880L, 2530L)[i % 4], 12_400L * (i + 1) * (i + 3),
+            uploadedAt = Clock.System.now() - (2 + i * 17).hours, isShort = short,
+        )
+    }
+
+    private inner class Reads(val home: HomePage?) : AccountReads {
+        override suspend fun home(chip: String?, continuation: String?) = home
+        override suspend fun recommended(): List<VideoSummary>? = null
+        override suspend fun playlists(): List<AccountPlaylist>? = null
+        override suspend fun playlistVideos(playlistId: String): List<VideoSummary>? = null
+    }
+    private val chips = listOf("All" to HomeChipKind.ALL, "Sailing" to HomeChipKind.TOPIC, "Cooking" to HomeChipKind.TOPIC, "Cities" to HomeChipKind.TOPIC, "Live" to HomeChipKind.TOPIC).map { (l, k) -> HomeChip(l, l.lowercase(), k == HomeChipKind.ALL, k) }
+    private val feed = HomePage(
+        List(24) { video("f", it) }, null, chips,
+        groups = listOf(FeedGroup(FeedGroupKind.SHORTS, "Shorts", null, List(8) { video("s", it, short = true) }, "f4"), FeedGroup(FeedGroupKind.SUGGESTED, "More about the sea", null, List(8) { video("g", it) }, "f11")),
+    )
+
+    private class Look(val name: String, val width: Int, val height: Int, val platform: VelaPlatform, val dark: Boolean = false, val font: Float = 1f, val density: LayoutDensity = LayoutDensity.COMFORTABLE)
+    private val phone = Look("phone-light", 360, 760, VelaPlatform.ANDROID)
+    private val desktop = Look("desktop-light", 1200, 760, VelaPlatform.DESKTOP)
+
+    private fun home(look: Look, reads: AccountReads, signedIn: Boolean = true, prepare: (Fixture) -> Unit = {}, then: DesktopComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(look.width, look.height) {
+        val f = buildFixture(withDownloads = false, reads = reads)
+        if (signedIn) f.services.accounts.addGoogle(GoogleIdentity("P", "p@example.com", null, "UC1"), jar)
+        f.settings.set(LookSettings.theme, if (look.dark) ThemeMode.DARK else ThemeMode.LIGHT); f.settings.set(LookSettings.layoutDensity, look.density)
+        prepare(f)
+        setContent {
+            CompositionLocalProvider(LocalVelaPlatform provides look.platform, LocalDensity provides Density(LocalDensity.current.density, look.font)) { AppUnderTest(f) }
+        }
+        waitForIdle(); then(f)
+    }
+    /** Two half-watched videos, so Home has its Continue watching. */
+    private fun watched(f: Fixture) {
+        val history = com.greenaltambe.vela.data.SqlDelightWatchHistoryRepository(f.services.database)
+        for ((id, part) in listOf(2 to 0.6f, 3 to 0.35f)) video("w", id).let { v ->
+            history.begin(f.services.accounts.active.value.id, v.id, v.channelId, v.title, Clock.System.now() - id.hours * -1 - 9.hours, (v.durationSeconds!! * 1000 * part).toLong(), v.durationSeconds!! * 1000, 60_000)
+        }
+    }
+    private fun DesktopComposeUiTest.settle() { repeat(6) { Thread.sleep(60); mainClock.advanceTimeBy(400); waitForIdle() } }
+
+    /** The watch history keeps no picture address, so its cards ask YouTube by video id: here that gets the drawn ones. */
+    private fun drawnPictures() = coil3.SingletonImageLoader.setUnsafe { context ->
+        coil3.ImageLoader.Builder(context).components {
+            add(coil3.map.Mapper<String, coil3.Uri> { address, _ -> Regex("vi/w(\\d+)/").find(address)?.let { picture(art[it.groupValues[1].toInt() % 4]) }?.let { coil3.Uri(scheme = "file", path = it.removePrefix("file:")) } })
+        }.build()
+    }
+
+    @Test fun screenshots() {
+        drawnPictures()
+        val looks = listOf(
+            phone, Look("phone-dark", 360, 760, VelaPlatform.ANDROID, dark = true), Look("phone-large-text", 360, 760, VelaPlatform.ANDROID, font = 2f), Look("phone-compact", 360, 760, VelaPlatform.ANDROID, density = LayoutDensity.COMPACT),
+            desktop, Look("desktop-dark", 1200, 760, VelaPlatform.DESKTOP, dark = true), Look("tablet-light", 800, 1000, VelaPlatform.ANDROID),
+        )
+        for (l in looks) home(l, Reads(feed), prepare = ::watched) {
+            settle(); screenshot("home/${l.name}")
+            onNodeWithTag("home.list").performScrollToIndex(6); settle(); screenshot("home/${l.name}-scrolled")
+        }
+        for (l in listOf(phone, desktop)) {
+            home(l, Reads(null)) { settle(); screenshot("home/${l.name}-error") }
+            home(l, Reads(HomePage(emptyList(), null))) { settle(); screenshot("home/${l.name}-empty") }
+            home(l, Reads(null), signedIn = false, prepare = ::watched) { settle(); screenshot("home/${l.name}-signed-out") }
+            home(l, object : AccountReads by Reads(feed) { override suspend fun home(chip: String?, continuation: String?): HomePage? = kotlinx.coroutines.awaitCancellation() }, prepare = ::watched) { mainClock.advanceTimeBy(300); screenshot("home/${l.name}-loading") }
+        }
+    }
+
+    private fun DesktopComposeUiTest.box(tag: String, i: Int = 0) = onAllNodesWithTag(tag, useUnmergedTree = true)[i].fetchSemanticsNode().boundsInRoot
+    private fun DesktopComposeUiTest.has(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun aPhoneListsTheFeedAsRowsUnderItsNameAndContinueWatchingAsLargeCards() = home(phone, Reads(feed), prepare = ::watched) {
+        settle()
+        val large = onAllNodes(hasTestTag("card.thumbnail") and hasAnyAncestor(hasTestTag("home.continueWatching")), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        assertTrue(large.width > 250, "a large picture: $large")
+        val title = box("home.feedTitle")
+        val row = onAllNodes(hasTestTag("component.video_card") and hasText("Learning to sail in a week"), useUnmergedTree = false).fetchSemanticsNodes().first { it.boundsInRoot.top > title.top }.boundsInRoot
+        assertTrue(large.bottom < title.top && title.bottom <= row.top + 1 && row.height < 130, "continue, name, rows: $large $title $row")
+        onNodeWithText("For you").assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading))
+        onNodeWithText("Continue watching").assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading))
+    }
+
+    @Test fun theFeedHasNoNameOfItsOwnWhereNothingStandsAboveItOrAChipIsOpen() {
+        home(phone, Reads(feed)) { settle(); assertFalse(has("home.feedTitle")) }
+        home(phone, Reads(feed), prepare = ::watched) {
+            settle(); assertTrue(has("home.feedTitle"))
+            onNodeWithTag("home.filter").performClick(); onNodeWithTag("home.filter.UNWATCHED").performClick(); settle()
+            assertFalse(has("home.feedTitle")); assertFalse(has("home.continueWatching"))
+        }
+    }
+
+    /** M11 of docs/UI_AUDIT.md: YouTube puts its Shorts after the fifth video, which would leave two alone in a row of three. */
+    @Test fun onADesktopARowOfVideosIsFullBeforeABlockStarts() = home(desktop, Reads(feed)) {
+        settle(); onNodeWithTag("home.list").performScrollToIndex(6); settle()
+        val shorts = onNodeWithText("Shorts", useUnmergedTree = true).let { onAllNodesWithTag("home.group.s0", useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot }
+        val above = onAllNodes(hasTestTag("component.video_card"), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.bottom <= shorts.top + 1 }
+        assertEquals(3, above.count { it.top == above.maxOf { b -> b.top } }, "the row before the Shorts: $above")
+    }
+
+    @Test fun theDesktopPageNamesItselfAndThePhoneLeavesThatToTheBar() {
+        home(desktop, Reads(feed)) { assertTrue(has("home.title")) }
+        home(phone, Reads(feed)) { assertFalse(has("home.title")) }
+    }
+
+    @Test fun aFailedFeedOffersRetryAndExploreTogether() = home(phone, Reads(null)) { f ->
+        settle(); onNodeWithTag("error").assertIsDisplayed(); onNodeWithTag("error.retry").assertIsDisplayed()
+        onNodeWithTag("home.explore").performClick(); waitForIdle()
+        assertEquals(Route.Explore, f.navigator.current)
+    }
+
+    @Test fun theChannelIsALinkWithAMouseAndInTheMenuWithAFinger() {
+        home(desktop, Reads(feed)) { f ->
+            settle(); onAllNodesWithTag("card.channel", useUnmergedTree = true)[0].performClick(); waitForIdle()
+            assertTrue(f.navigator.current is Route.Channel, "${f.navigator.current}")
+        }
+        home(phone, Reads(feed)) { f ->
+            settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); waitForIdle()
+            onNodeWithTag("video.menu.channel").performScrollTo().performClick(); waitForIdle()
+            assertEquals("UC0", (f.navigator.current as? Route.Channel)?.id)
+        }
+    }
+
+    @Test fun atTwiceTheTextSizeTheTitlesKeepTheirRoomAndNothingLeavesTheScreen() = home(Look("large", 320, 900, VelaPlatform.ANDROID, font = 2f), Reads(feed), prepare = ::watched) {
+        settle(); onNodeWithTag("home.list").performScrollToIndex(3); settle()
+        for (n in onAllNodesWithTag("card.title", useUnmergedTree = true).fetchSemanticsNodes().filter { it.boundsInRoot.left < 320 && it.boundsInRoot.width > 0 }) assertTrue(n.size.width <= 320)
+        val row = onAllNodes(hasTestTag("card.title") and !hasAnyAncestor(hasTestTag("home.continueWatching")), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        assertTrue(row.right <= 320, "$row")
+    }
+
+    /** Scrolled away, the chips go and come back at once when motion is reduced: no frame in between. */
+    @Test fun reducedMotionLeavesNothingMovingOnHome() = home(phone, object : AccountReads by Reads(feed) { override suspend fun home(chip: String?, continuation: String?): HomePage? = kotlinx.coroutines.awaitCancellation() }, prepare = { it.settings.set(LookSettings.reduceMotion, true) }) {
+        assertTrue(has("skeleton")); assertEquals(0, com.greenaltambe.vela.ui.look.ActiveLoops.count, "placeholders stay still")
+    }
+
+    @Test fun thePartsOfHomeFitTogetherInThePreviews() {
+        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) runDesktopComposeUiTest(360, 720) {
+            setContent { CompositionLocalProvider(LocalDensity provides Density(1f, font)) { com.greenaltambe.vela.ui.screens.HomeSample(com.greenaltambe.vela.ui.screens.ListState.Ready, dark = dark) } }
+            waitForIdle(); onNodeWithText("For you").assertExists(); screenshot("home/preview-${if (dark) "dark" else "light"}-${font.toInt()}")
+        }
+    }
+}

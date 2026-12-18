@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -371,6 +372,8 @@ fun VelaTopBar(
     translucent: Boolean = false,
     /** The "Region for content" code, shown small after the title: given where the title is the app's name. */
     region: String? = null,
+    /** False where the title starts at the page's margin with no mark of the app before it. */
+    mark: Boolean = true,
 ) {
     val back = if (LocalEmbeddedInPane.current) null else onBack
     val colors = if (!translucent) androidx.compose.material3.TopAppBarDefaults.topAppBarColors()
@@ -387,13 +390,14 @@ fun VelaTopBar(
         return
     }
     TopAppBar(
-        title = { TitleWithRegion(title, region) },
+        // Material starts the title 16 dp in; without the mark it stands in line with the page under it.
+        title = { Box(if (mark) Modifier else Modifier.offset(x = Spacing.gutter - Spacing.md)) { TitleWithRegion(title, region) } },
         modifier = modifier.testTag("topbar"),
         colors = colors,
         scrollBehavior = scrollBehavior,
         navigationIcon = {
             if (back != null) IconButton(onClick = back, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
-            else if (profile != null) com.greenaltambe.vela.ui.look.VelaMark(Modifier.padding(start = Spacing.md).testTag("topbar.logo"), size = 32.dp)
+            else if (profile != null && mark) com.greenaltambe.vela.ui.look.VelaMark(Modifier.padding(start = Spacing.md).testTag("topbar.logo"), size = 32.dp)
         },
         actions = {
             actions()

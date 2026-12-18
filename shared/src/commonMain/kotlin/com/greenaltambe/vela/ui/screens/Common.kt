@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 /** The "⋮" on a video row: Watch later and the user's playlists in a bottom sheet. */
 @Composable
-fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null, onMarkedWatched: (() -> Unit)? = null) {
+fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = Modifier, onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null, onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null, showChannel: Boolean = false, onMarkedWatched: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf(false) }
     if (download) DownloadDialog(services, listOf(video), onDismiss = { download = false })
@@ -78,6 +78,7 @@ fun VideoMenu(services: AppServices, video: VideoSummary, modifier: Modifier = M
                 onRemoveFromContinue = onRemoveFromContinue,
                 onRemoveFromHistory = onRemoveFromHistory,
                 onMarkedWatched = onMarkedWatched,
+                showChannel = showChannel,
             )
         }
     }
@@ -100,6 +101,8 @@ fun VideoMenuSheet(
     onRemoveFromHistory: (() -> Unit)? = null,
     /** Called after "Mark as watched" and after its Undo, for a list that shows what the history holds (Continue watching). */
     onMarkedWatched: (() -> Unit)? = null,
+    /** Offers "Go to channel": for cards whose channel cannot be pressed itself. */
+    showChannel: Boolean = false,
 ) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -174,6 +177,10 @@ fun VideoMenuSheet(
                         else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
                     }
                 }
+                if (showChannel && (video.channelId.isNotBlank() || video.id.isNotBlank())) VideoMenuSheetItem(
+                    icon = AppIcons.account, title = "Go to channel", modifier = Modifier.testTag("video.menu.channel"),
+                    onClick = { onDismiss(); navigator?.push(com.greenaltambe.vela.ui.nav.Route.Channel(video.channelId, video.channelName, if (video.channelId.isBlank()) video.id else "")) },
+                )
                 if (onRemoveFromContinue != null) VideoMenuSheetItem(
                     icon = AppIcons.close, title = "Remove from Continue watching", onClick = { onDismiss(); onRemoveFromContinue() }, modifier = Modifier.testTag("video.menu.removeContinue"),
                 )

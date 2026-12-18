@@ -525,7 +525,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                                 onNotifications = ({ navigator.push(Route.Notifications) }), unread = notifUnread,
                                 profile = { ProfileButton(services) { profileOpen = true } },
                                 translucent = frosted,
-                                region = regionCode.takeIf { uiRoute == Route.Home },
+                                region = regionCode.takeIf { uiRoute == Route.Home }, mark = uiRoute != Route.Home,
                             )
                         }
                         if (profileOpen) ProfileMenu(services, navigator) { profileOpen = false }
@@ -623,7 +623,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
 }
 
 fun routeTitle(route: Route): String = when (route) {
-    Route.Home -> "Vela"
+    Route.Home -> "Home"
     Route.Shorts, is Route.ShortsPlayer -> "Shorts"
     is Route.ChannelPlaylist -> route.title.ifBlank { "Playlist" }
     Route.Subscriptions -> "Subscriptions"

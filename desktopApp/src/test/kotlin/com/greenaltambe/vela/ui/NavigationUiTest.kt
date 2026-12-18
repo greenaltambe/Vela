@@ -43,6 +43,7 @@ class NavigationUiTest {
 
     @Test fun theAppMarkIsOnTheLeftAndTheProfileButtonOnTheRight() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false)
+        f.navigator.selectTab(Route.Library)   // Home's bar starts with the page's name instead
         setContent { AppUnderTest(f) }; waitForIdle()
         val logo = onNodeWithTag("topbar.logo").fetchSemanticsNode().boundsInRoot.center.x
         val profile = onNodeWithTag("profile.button").fetchSemanticsNode().boundsInRoot.center.x
@@ -56,7 +57,7 @@ class NavigationUiTest {
         f.services.settings.set(com.greenaltambe.vela.core.settings.Settings.contentRegion, "GB"); waitForIdle()
         onNodeWithTag("topbar.region", useUnmergedTree = true).assertTextEquals("GB")
         val region = onNodeWithTag("topbar.region", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val title = onNodeWithText("Vela", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val title = onNode(hasText("Home") and hasAnyAncestor(hasTestTag("topbar")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(region.left >= title.right && region.center.y < title.center.y, "raised, after the name: $region against $title")
         screenshot("region-phone")
         f.navigator.selectTab(Route.Library); waitForIdle()

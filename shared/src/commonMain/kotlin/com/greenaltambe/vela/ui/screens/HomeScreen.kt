@@ -10,19 +10,10 @@ import com.greenaltambe.vela.core.settings.shortsEnabled
 import com.greenaltambe.vela.auth.FeedGroupKind
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
-import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,20 +24,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.data.WatchRecord
-import com.greenaltambe.vela.extractor.ExtractorResult
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.extractor.videoPagedList
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
-import com.greenaltambe.vela.ui.components.HScrollRow
-import com.greenaltambe.vela.ui.components.SectionHeader
 import com.greenaltambe.vela.ui.components.formatDuration
+import com.greenaltambe.vela.ui.components.formatLeft
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaSectionHeader
+import com.greenaltambe.vela.ui.designsystem.VelaShelfSkeleton
+import com.greenaltambe.vela.ui.designsystem.VelaShortsShelf
+import com.greenaltambe.vela.ui.designsystem.VelaVideoShelf
+import com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton
+import com.greenaltambe.vela.ui.designsystem.easeSize
+import com.greenaltambe.vela.ui.layout.LocalWindowSize
+import com.greenaltambe.vela.ui.layout.WindowSizeClass
+import com.greenaltambe.vela.ui.look.VelaMotion
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import androidx.compose.runtime.collectAsState
@@ -56,15 +64,12 @@ import com.greenaltambe.vela.core.settings.LookSettings
 import com.greenaltambe.vela.home.HomeDismissed
 import com.greenaltambe.vela.home.HomeFilter
 import com.greenaltambe.vela.home.ShelfData
-import com.greenaltambe.vela.home.matchesTopic
 import com.greenaltambe.vela.home.withoutDismissed
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.home.MIN_SHELF_VIDEOS
 import com.greenaltambe.vela.home.isNewSince
 import com.greenaltambe.vela.home.planSlots
 import com.greenaltambe.vela.ui.components.CardExtras
-import com.greenaltambe.vela.ui.components.CarouselSkeleton
-import com.greenaltambe.vela.ui.components.ShortsCarousel
 import com.greenaltambe.vela.ui.components.VideoCarousel
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
@@ -404,7 +409,11 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     } else if (services.isPrivate) listOf(Injection(0, "incognito", "home-incognito") {
         IncognitoHomeCard(onSearch = { navigator.push(Route.Search("")) }, onExplore = { navigator.selectTab(Route.Explore) })
     }) + shelfInjections
-    else shelfInjections
+    // The feed has a name where something else stands above it, so it is clear where that ends. Not while a chip or a filter says what the list is.
+    else if (!filtering && shelfInjections.any { it.afterVideos == 0 && (it.key != HomeShelf.CONTINUE.name || continueWatching.isNotEmpty()) } && (shown.isNotEmpty() || state == ListState.Loading)) {
+        val (above, between) = shelfInjections.partition { it.afterVideos == 0 }
+        above + Injection(0, "feed-title", "section") { VelaSectionHeader("For you", Modifier.testTag("home.feedTitle")) } + between
+    } else shelfInjections
 
     // A chip whose matches are not among what is loaded: an empty list has no last card to ask for more, so ask here, a few pages at most, behind placeholders;
     // then say plainly that nothing matches, with the way back.
@@ -423,41 +432,51 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     // The chips stay put above the list while it scrolls, so a filter is always one tap away.
     val hideOnScroll = remember(settingsRevision) { services.settings.resolve(LookSettings.hideChipsOnScroll) }
     val scrolledAway = hideOnScroll && com.greenaltambe.vela.ui.nav.LocalScrollChrome.current?.hidden == true
-    val chromeEnter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)) + androidx.compose.animation.fadeIn()
-    val chromeExit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)) + androidx.compose.animation.fadeOut()
+    val motion = com.greenaltambe.vela.ui.theme.LocalMotion.current
+    val enter = if (motion.reduced) EnterTransition.None else expandVertically(VelaMotion.tween(motion)) + fadeIn(VelaMotion.tween(motion))
+    val exit = if (motion.reduced) ExitTransition.None else shrinkVertically(VelaMotion.tween(motion)) + fadeOut(VelaMotion.tween(motion, VelaMotion.Level.QUICK))
+    // On a phone the app's bar names the page; the desktop's bar holds the app's name and the search, so the page names itself.
+    val ownTitle = LocalWindowSize.current != WindowSizeClass.COMPACT && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
     // With see-through bars the shell gives Home the whole page and a top inset, and hosts the strip itself inside the frosted top area (one surface with the top bar).
     val topExtras = com.greenaltambe.vela.ui.nav.LocalTopExtras.current
     val overlay = topExtras?.active == true
     val header: @Composable () -> Unit = {
-        if (showChips) androidx.compose.animation.AnimatedVisibility(!scrolledAway, enter = chromeEnter, exit = chromeExit) {
-            HomeChips(
-                chips, chipLabel, { openLocal(null); selectChip(it) }, accountFeedOn() && youtubeChips, filter, { filter = it }, hiddenChips, Modifier.padding(top = Spacing.sm),
+        if (showChips || ownTitle) AnimatedVisibility(!scrolledAway, enter = enter, exit = exit) {
+          Column {
+            if (ownTitle) Text(
+                "Home", Modifier.padding(horizontal = Spacing.gutter).padding(top = VelaTheme.spacing.md, bottom = VelaTheme.spacing.sm).semantics { heading() }.testTag("home.title"),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (showChips) HomeChips(
+                chips, chipLabel, { openLocal(null); selectChip(it) }, accountFeedOn() && youtubeChips, filter, { filter = it }, hiddenChips, if (ownTitle) Modifier.padding(bottom = VelaTheme.spacing.sm) else Modifier,
                 own = if (incognitoHome) null else OwnFeedChips(localFeeds, local?.id, { openLocal(it) }, { newFeed = true }, { editFeed = it }),
                 youtube = if (actions == null || !youtubeChips) null else YouTubeFeedChips(
                     onNew = if (chips.any { it.kind == com.greenaltambe.vela.auth.HomeChipKind.CREATE_CUSTOM_FEED }) ({ newYouTubeFeed = true }) else null,
                     onEdit = { editYouTubeFeed = it },
                 ),
             )
+          }
         }
         // What the feed has to say sits here, under the chips, not as a list item: a first item that appears after the list has loaded would land above the videos, out of sight.
-        note?.takeIf { local == null }?.let {
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(top = Spacing.sm)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))
-                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
-            ) {
-                Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("home.note"))
-            }
+        var said by remember { mutableStateOf("") }
+        note?.let { said = it }
+        AnimatedVisibility(note != null && local == null, enter = enter, exit = exit) {
+            Text(
+                said,
+                Modifier.padding(horizontal = Spacing.gutter, vertical = VelaTheme.spacing.xs).fillMaxWidth().clip(MaterialTheme.shapes.small).background(VelaTheme.surfaces.field)
+                    .padding(horizontal = VelaTheme.spacing.smd, vertical = VelaTheme.spacing.sm).semantics { liveRegion = LiveRegionMode.Polite }.testTag("home.note"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        if (feedFailed && feed.isEmpty && local == null) TextButton(onClick = { navigator.selectTab(Route.Explore) }, modifier = Modifier.padding(horizontal = Spacing.sm).testTag("home.explore")) { Text("Browse Explore") }
     }
     val list: @Composable (Modifier) -> Unit = { box ->
         com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; announceHidden = true; shelfTick++; load(more = false) }, modifier = box) {
             VideoCollection(
                 services, navigator, shown, listState, Modifier, testTag = "home.list", scroll = if (chipLabel == null) store?.scroll else null,
-                trailing = { v -> VideoMenu(services, v, onNotInterested = { notInterested(v) }, onHideChannel = { hideChannel(v) }) },
+                trailing = { v -> VideoMenu(services, v, showChannel = true, onNotInterested = { notInterested(v) }, onHideChannel = { hideChannel(v) }) },
                 injections = injections,
+                sharedCards = true,
+                errorAction = if (feedFailed && feed.isEmpty) VelaAction("Browse Explore", tag = "home.explore") { navigator.selectTab(Route.Explore) } else null,
                 skeletonCount = 3,
                 scrollToTopKey = Triple(filter, chipLabel, accountId),
                 sharedAvatars = subscribedAvatars,
@@ -466,8 +485,8 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
                 // The account feed pages by its own continuation and ends where YouTube's list ends; Trending is never appended to it.
                 onEndReached = { if (feed.videos.continuation != null && !loading && state == ListState.Ready) load(more = true) },
                 footer = if (canMore && !nothingYet) ({
-                    if (loading) com.greenaltambe.vela.ui.components.SkeletonCard(vertical = true, fullBleed = true)
-                    else TextButton(onClick = { load(more = true) }) { Text("Load more", maxLines = 1) }
+                    if (loading) VelaVideoSkeleton(row = true)
+                    else Box(Modifier.fillMaxWidth().padding(vertical = VelaTheme.spacing.sm), contentAlignment = Alignment.Center) { VelaButton("Load more", { load(more = true) }, kind = ButtonKind.SECONDARY) }
                 }) else null,
             )
         }
@@ -506,7 +525,7 @@ private fun ShelfBlock(
     extras: (VideoSummary) -> CardExtras, onNotInterested: (VideoSummary) -> Unit, onHideChannel: (VideoSummary) -> Unit,
 ) {
     LaunchedEffect(shelf, tick) { ensure() }
-    Box(Modifier.fillMaxWidth().animateContentSize()) {
+    Box(Modifier.fillMaxWidth().easeSize()) {
         if (shelf == HomeShelf.CONTINUE) {
             if (continueWatching.isNotEmpty()) ContinueBlock(continueWatching, channelNames, navigator, services, onContinueChanged)
             return@Box
@@ -514,7 +533,7 @@ private fun ShelfBlock(
         when (ui) {
             is ShelfUi.Ready -> ShelfContent(shelf, ui.data, services, navigator, dismissed, lastOpened, avatars, extras, onNotInterested, onHideChannel)
             ShelfUi.Gone -> {}
-            ShelfUi.Loading, null -> CarouselSkeleton(portrait = shelf == HomeShelf.SHORTS)
+            ShelfUi.Loading, null -> VelaShelfSkeleton(shorts = shelf == HomeShelf.SHORTS)
         }
     }
 }
@@ -535,15 +554,15 @@ private fun ShelfContent(
     val tag = "home.shelf.${shelf.name}"
     val seeAll = { navigator.push(when (shelf) { HomeShelf.SUBSCRIPTIONS -> Route.Subscriptions; HomeShelf.SHORTS -> Route.Shorts; else -> Route.HomeShelf(shelf.name) }) }
     if (shelf == HomeShelf.SHORTS) {
-        ShortsCarousel(title, shown, subtitle = subtitle, onSeeAll = seeAll, tag = tag, onOpen = { v -> navigator.push(Route.ShortsPlayer(v)) })
+        VelaShortsShelf(title, shown, { v -> navigator.push(Route.ShortsPlayer(v)) }, subtitle = subtitle, onSeeAll = seeAll, tag = tag)
         return
     }
     val marked: (VideoSummary) -> CardExtras = if (shelf == HomeShelf.SUBSCRIPTIONS) { v -> extras(v).let { if (isNewSince(v, lastOpened)) it.copy(badge = "New") else it } } else extras
-    VideoCarousel(
+    VelaVideoShelf(
         title, shown, subtitle = subtitle, onSeeAll = seeAll, tag = tag, extras = marked,
         onOpen = { v -> navigator.push(Route.Video(v)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
-        trailing = { v -> VideoMenu(services, v, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
+        menu = { v -> VideoMenu(services, v, showChannel = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
 }
 
@@ -557,14 +576,14 @@ private fun YouTubeGroup(
     val videos = remember(group.videos, avatars) { if (avatars.isEmpty()) group.videos else group.videos.map { v -> if (v.channelAvatarUrl == null) avatars[v.channelId]?.let { v.copy(channelAvatarUrl = it) } ?: v else v } }
     val tag = "home.group.${shown.key}"
     if (group.kind == FeedGroupKind.SHORTS) {
-        ShortsCarousel(group.title, videos, subtitle = group.subtitle, tag = tag, onOpen = { v -> navigator.push(Route.ShortsPlayer(v, following = videos.dropWhile { it.id != v.id }.drop(1), fromYouTubeRow = true)) })
+        VelaShortsShelf(group.title, videos, { v -> navigator.push(Route.ShortsPlayer(v, following = videos.dropWhile { it.id != v.id }.drop(1), fromYouTubeRow = true)) }, subtitle = group.subtitle, tag = tag)
         return
     }
-    VideoCarousel(
+    VelaVideoShelf(
         group.title, videos, subtitle = group.subtitle, tag = tag, extras = extras,
         onOpen = { v -> navigator.push(Route.Video(v)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
-        trailing = { v -> VideoMenu(services, v, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
+        menu = { v -> VideoMenu(services, v, showChannel = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
 }
 
@@ -572,11 +591,11 @@ private fun YouTubeGroup(
 @Composable
 private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, String>, navigator: Navigator, services: AppServices, onRemoved: () -> Unit) {
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
-    WatchRecordCarousel(
-        "Continue watching", records, navigator, tag = "home.continueWatching", onSeeAll = { navigator.push(Route.History) }, channelNames = channelNames,
-        trailing = { v ->
+    ContinueShelf(
+        records, navigator, tag = "home.continueWatching", channelNames = channelNames,
+        menu = { v ->
             VideoMenu(
-                services, v,
+                services, v, showChannel = true,
                 onRemoveFromContinue = {
                     if (services.history.dismissContinue(v.id)) {
                         onRemoved()
@@ -594,21 +613,38 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
     )
 }
 
+/** Started videos in the shared cards: how far each got as the line on its picture, and under the title the channel (where it is known) and what is left. */
+@Composable
+internal fun ContinueShelf(records: List<WatchRecord>, navigator: Navigator, tag: String, channelNames: Map<String, String> = emptyMap(), menu: (@Composable (VideoSummary) -> Unit)? = null) {
+    val videos = remember(records, channelNames) { records.map { it.toVideo(channelNames) } }
+    val byId = remember(records) { records.associateBy { it.videoId } }
+    VelaVideoShelf(
+        "Continue watching", videos, { v -> navigator.push(Route.Video(v)) }, tag = tag, onSeeAll = { navigator.push(Route.History) },
+        extras = { v -> CardExtras(watched = byId[v.id]?.watchedPart()) },
+        left = { v -> byId[v.id]?.let { formatLeft(it.durationMs - it.positionMs) } },
+        menu = menu,
+    )
+}
+
+private fun WatchRecord.toVideo(channelNames: Map<String, String>) =
+    VideoSummary(id = videoId, title = title, channelId = channelId, channelName = channelNames[channelId].orEmpty(), durationSeconds = durationMs.takeIf { it > 0 }?.div(1000))
+
+private fun WatchRecord.watchedPart(): Float? = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else null
+
 /** Watch-history rows as a carousel of the standard card: progress on the picture, "7:34 left" as the numbers; the history keeps no channel name, so only the channels you subscribe to show one (no picture). */
 @Composable
 fun WatchRecordCarousel(
     title: String, records: List<WatchRecord>, navigator: Navigator, tag: String, onSeeAll: (() -> Unit)? = null, channelNames: Map<String, String> = emptyMap(),
     trailing: @Composable ((VideoSummary) -> Unit)? = null,
 ) {
-    val videos = remember(records, channelNames) { records.map { r -> VideoSummary(id = r.videoId, title = r.title, channelId = r.channelId, channelName = channelNames[r.channelId].orEmpty(), durationSeconds = r.durationMs.takeIf { it > 0 }?.div(1000)) } }
+    val videos = remember(records, channelNames) { records.map { it.toVideo(channelNames) } }
     val byId = remember(records) { records.associateBy { it.videoId } }
     VideoCarousel(
         title, videos, tag = tag, onSeeAll = onSeeAll, showChannelAvatar = false,
         extras = { v ->
             val r = byId[v.id]
-            val fraction = r?.takeIf { it.durationMs > 0 }?.let { (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) }
             val left = r?.takeIf { it.durationMs > 0 && it.positionMs < it.durationMs }?.let { formatDuration((it.durationMs - it.positionMs) / 1000) }?.let { "$it left" }
-            CardExtras(watched = fraction, badge = left)
+            CardExtras(watched = r?.watchedPart(), badge = left)
         },
         onOpen = { v -> navigator.push(Route.Video(v)) },
         trailing = trailing,
@@ -630,5 +666,5 @@ fun HomeShelfScreen(services: AppServices, navigator: Navigator, shelfId: String
         state = if (loaded == null) ListState.Empty("Nothing to show here right now.") else ListState.Ready
     }
     val videos = rememberFiltered(services, data?.videos.orEmpty(), DeArrowSurface.FEED)
-    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId")
+    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId", trailing = { v -> VideoMenu(services, v, showChannel = true) }, sharedCards = true)
 }

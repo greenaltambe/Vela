@@ -16,12 +16,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.greenaltambe.vela.ui.designsystem.VelaSectionHeader
+import com.greenaltambe.vela.ui.designsystem.VelaVideoCard
+import com.greenaltambe.vela.ui.designsystem.VelaVideoRow
+import com.greenaltambe.vela.ui.designsystem.VelaVideoShelf
+import com.greenaltambe.vela.ui.designsystem.videoColumns
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
 import com.greenaltambe.vela.ui.components.EmptyState
-import com.greenaltambe.vela.ui.components.SectionHeader
-import com.greenaltambe.vela.ui.components.VideoCard
-import com.greenaltambe.vela.ui.components.VideoCarousel
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -48,10 +51,13 @@ fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = M
     val focus = remember(services.wellbeing.now.collectAsState().value) { services.wellbeing.focusNow() }
 
     // The same grid as Home's feed (cards of at least 280 dp, one column on a phone): a list row's picture grew far too large in a wide window.
+    val phone = com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+    val grid = videoColumns(maxWidth - Spacing.gutter * 2)
     LazyVerticalGrid(
-        GridCells.Adaptive(minSize = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.gridMin), modifier.fillMaxSize().testTag("home.calm"),
+        GridCells.Fixed(if (phone) 1 else grid.count), Modifier.fillMaxSize().testTag("home.calm"),
         contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(grid.gap), verticalArrangement = Arrangement.spacedBy(if (phone) VelaTheme.spacing.xs else VelaTheme.spacing.smd),
     ) {
         val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
         item(key = "note", span = full) {
@@ -61,20 +67,24 @@ fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = M
             )
         }
         if (continueWatching.isNotEmpty()) item(key = "continue", span = full) {
-            WatchRecordCarousel("Continue watching", continueWatching, navigator, tag = "calm.continue", onSeeAll = { navigator.push(Route.History) })
+            ContinueShelf(continueWatching, navigator, tag = "calm.continue")
         }
         if (shownLater.isNotEmpty()) item(key = "later", span = full) {
-            VideoCarousel("Watch later", shownLater, tag = "calm.watchLater", extras = extras, onSeeAll = { navigator.push(Route.Playlist(watchLaterId)) }, onOpen = { navigator.push(Route.Video(it)) })
+            VelaVideoShelf("Watch later", shownLater, { navigator.push(Route.Video(it)) }, tag = "calm.watchLater", extras = extras, onSeeAll = { navigator.push(Route.Playlist(watchLaterId)) })
         }
         if (shownNewest.isNotEmpty()) {
-            item(key = "subsHeader", span = full) { SectionHeader("New from your subscriptions") }
+            item(key = "subsHeader", span = full) { VelaSectionHeader("New from your subscriptions") }
             items(shownNewest, key = { "calm-${it.id}" }) { v ->
-                VideoCard(v, { navigator.push(Route.Video(v)) }, Modifier.testTag("calm.subscription"), style = com.greenaltambe.vela.ui.components.VideoCardStyle.VERTICAL, extras = extras(v),
-                    onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }, trailing = { VideoMenu(services, v) })
+                val open = { navigator.push(Route.Video(v)) }
+                val channel = { navigator.push(Route.Channel(v.channelId, v.channelName)) }
+                val menu: @Composable () -> Unit = { VideoMenu(services, v, showChannel = true) }
+                if (phone) VelaVideoRow(v, open, Modifier.testTag("calm.subscription"), extras(v), channel, menu = menu)
+                else VelaVideoCard(v, open, Modifier.testTag("calm.subscription"), extras(v), channel, menu = menu)
             }
         }
         if (continueWatching.isEmpty() && shownLater.isEmpty() && shownNewest.isEmpty()) item(key = "empty", span = full) {
             EmptyState(if (private) "Calm Home shows nothing in incognito: search for what you want to watch." else "Nothing to come back to yet. Subscribe to channels, or save videos to Watch later.")
         }
+    }
     }
 }

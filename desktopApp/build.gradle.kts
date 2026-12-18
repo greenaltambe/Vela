@@ -34,6 +34,7 @@ apply(from = rootProject.file("gradle/live-test.gradle.kts"))
 
 dependencies {
     // Offline UI tests: the real screens rendered at phone / tablet / desktop sizes with fake data (screenshots + layout assertions).
+    testImplementation(libs.coil.compose)
     testImplementation(compose.desktop.currentOs)
     testImplementation(compose.uiTest)
     testImplementation(libs.kotlin.test)

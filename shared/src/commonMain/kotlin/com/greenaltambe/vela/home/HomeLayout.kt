@@ -48,6 +48,22 @@ fun visibleGroups(groups: List<FeedGroup>, passed: Map<String, VideoSummary>, su
         if (left.size < MIN_SHELF_VIDEOS) null else ShownGroup(group.videos.first().id, group.copy(videos = left))
     }
 
+/**
+ * Where blocks go in a grid of [columns], given the places they ask for ([after], in order): a row of videos is filled before a block follows it, so no
+ * video is left alone in a wide row. Blocks that had videos between them keep at least a row between them. A block past the [loaded] videos waits at their
+ * end, and stays where it is when the rest of its row arrives.
+ */
+fun fullRows(after: List<Int>, columns: Int, loaded: Int): List<Int> {
+    var asked = 0
+    var last = 0
+    return after.map { a ->
+        val row = (a + columns - 1) / columns * columns
+        last = if (a == asked) last else maxOf(row, last + columns)
+        asked = a
+        minOf(last, loaded)
+    }
+}
+
 /** One thing set into the Home list after [afterVideos] of its videos. */
 sealed interface HomeBlock {
     val afterVideos: Int
