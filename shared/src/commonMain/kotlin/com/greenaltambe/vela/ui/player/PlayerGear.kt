@@ -76,7 +76,9 @@ internal fun PlayerSettings(host: PlayerHost, options: PlayerOptions, start: Lis
     val style = options.onCaptionStyle?.let { change ->
         VelaAction("Caption style", AppIcons.captions, value = options.captionStyle.size.label, page = VelaActionPage("Caption style") { CaptionStyleContent(options.captionStyle, change) }, tag = "player.settings.captionStyle")
     }
-    val subtitles = VelaActionPage(PlayerPages.CAPTIONS, listOf(
+    // The style first: a video can have so many languages that it would be out of sight below them.
+    val subtitles = VelaActionPage(PlayerPages.CAPTIONS, listOfNotNull(
+        style?.let { listOf(it) },
         listOf(VelaAction("Off", selected = caption == null, tag = "player.captions.off") { session.selectCaption(null) }) +
             captions.map { c -> VelaAction(c.label, selected = c == caption, tag = "player.captions.track") { session.selectCaption(c) } },
     ))

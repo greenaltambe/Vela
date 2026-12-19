@@ -59,8 +59,8 @@ internal fun ShortsMenus(
         VelaAction("Open as a video", AppIcons.fullscreen, short = "As a video", tag = "shorts.open") { session.stop(); navigator.push(Route.Video(video, null, asVideoPage = true)) },
     )
     val captions = VelaActionPage("Captions", listOf(
+        listOf(VelaAction("Caption style", AppIcons.captions, value = captionStyle.size.label, page = VelaActionPage("Caption style") { CaptionStyleContent(captionStyle, onCaptionStyle) }, tag = "shorts.captionStyle")),
         listOf(VelaAction("Off", selected = active == null) { session.selectCaption(null); onCaptionsOn(false) }) + tracks.map { t -> VelaAction(t.label, selected = active == t) { session.selectCaption(t); onCaptionsOn(true) } },
-        listOf(VelaAction("Caption style", AppIcons.tune, value = captionStyle.size.label, page = VelaActionPage("Caption style") { CaptionStyleContent(captionStyle, onCaptionStyle) })),
     ))
     val playing = listOf(
         if (tracks.isEmpty()) VelaAction("Captions", AppIcons.captions, value = "None", enabled = false, tag = "shorts.captionsMenu") else VelaAction("Captions", AppIcons.captions, value = active?.label ?: "Off", page = captions, tag = "shorts.captionsMenu"),

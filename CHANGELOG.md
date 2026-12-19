@@ -55,6 +55,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- Hold the captions button, or right-click it, and Caption style is the first row above the languages. It was only under More in the player's settings. Shorts have it in the same place.
 - A link to a Short from another app opens in the Shorts player, followed by more from that channel. It opened as a normal video.
 - Shorts in your history and playlists open in the Shorts player. This works for those added from this version on.
 - Beside a video that does not fill the player there is only black, also when the app opens with a paused video. The thumbnail could show there.

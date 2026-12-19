@@ -177,6 +177,17 @@ class PlayerLookUiTest {
         }
     }
 
+    /** Holding the button, or a right click on it, opens the languages, and the style is one tap from there. */
+    @Test fun theCaptionsButtonLeadsToTheStyle() {
+        for ((name, w, h) in listOf(Triple("phone", 360, 793), Triple("full", 800, 360), Triple("desktop", 1280, 800))) player(w, h, full = name == "full", touch = name != "desktop") {
+            val button = onNodeWithTag("player.captions", useUnmergedTree = true)
+            if (name == "desktop") button.performMouseInput { rightClick() } else button.performTouchInput { longClick() }
+            settle(); assertTrue(has("player.captions.track"), name); picture("hold-captions-$name")
+            tap("player.settings.captionStyle"); assertTrue(has("caption.preview") && has("caption.creatorStyle"), name); picture("hold-captions-style-$name")
+            tap("menu.back"); assertTrue(has("player.captions.track"), "Back goes to the languages")
+        }
+    }
+
     @Test fun withoutCaptionsThereIsNoButton() = player(360, 793, subtitles = false) {
         assertTrue(!has("player.captions")); tap("player.settings"); onNodeWithTag("player.settings.captions", useUnmergedTree = true).assertIsNotEnabled(); picture("upright-gear-no-captions")
     }
