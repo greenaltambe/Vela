@@ -1,5 +1,12 @@
 package com.greenaltambe.vela.ui.screens
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.greenaltambe.vela.ui.components.CardMenuRequest
+import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
+import com.greenaltambe.vela.ui.components.opensMenu
+import com.greenaltambe.vela.ui.designsystem.SelectionAction
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaNotice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -83,6 +90,11 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
     downloadFor?.let { DownloadDialog(services, it, onDismiss = { downloadFor = null; selected.clear() }) }
     val extras = rememberCardExtras(services, all)
 
+    // Watch later keeps what is still to be watched: the videos seen to the end can go in one step.
+    val finished = remember(all, revision) {
+        if (summary?.isWatchLater != true) emptyList()
+        else services.history.watchedPercents().let { seen -> all.filter { (seen[it.id] ?: 0) >= com.greenaltambe.vela.data.ResumeRule.FINISHED_PERCENT }.map { it.id } }
+    }
     fun toggle(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
     fun remove(ids: List<String>) {
         selected.clear()
@@ -110,8 +122,12 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
     }
     // The original of a saved playlist, or your own playlist on YouTube, has a link; Watch later and Liked videos are nobody else's to open.
     val shareable = saved?.sourceId ?: summary?.remoteId?.takeIf { it != "WL" && it != "LL" }
-    val header: @Composable () -> Unit = {
+    val header: @Composable (Boolean) -> Unit = { beside ->
         PlaylistHeader(
+            compact = !beside,
+            title = if (beside) null else summary?.name,
+            facts = if (beside) null else "${videos.size} video${if (videos.size == 1) "" else "s"}" + (summary?.takeIf { it.isSynced || it.isSaved }?.let { ", " + playlistState(it).substringBefore(" · ") } ?: ""),
+            coverIcon = if (summary?.isWatchLater == true) AppIcons.of(com.greenaltambe.vela.ui.theme.IconSlot.WATCH_LATER, false) else null,
             coverUrl = saved?.coverUrl ?: videos.firstOrNull()?.let { "https://i.ytimg.com/vi/${it.id}/hqdefault.jpg" },
             owner = saved?.ownerName,
             onOwner = saved?.ownerChannelId?.let { id -> { navigator.push(Route.Channel(id, saved.ownerName.orEmpty())) } },
@@ -144,43 +160,46 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
             summary?.name ?: "Playlist", Modifier, subtitle = "${videos.size} video${if (videos.size == 1) "" else "s"}" + (summary?.takeIf { it.isSynced || it.isSaved }?.let { " · " + playlistSupporting(it).substringBefore(" · ") } ?: ""), onBack = { navigator.back() }, listTag = "playlist.list",
             menu = buildList {
                 if (services.downloads != null && videos.isNotEmpty()) add(PageAction("Download all", "playlist.downloadAll") { downloadFor = videos })
+                if (summary?.isWatchLater == true && finished.isNotEmpty()) add(PageAction("Remove videos you finished", "playlist.removeFinished") { remove(finished) })
                 if (summary != null && (!readOnly || summary.isSaved)) add(PageAction("Sync settings", "playlist.syncSettings") { syncOpen = true })
                 if (synced) add(PageAction(if (summary?.syncState == com.greenaltambe.vela.data.PlaylistSync.ERROR) "Retry sync" else "Sync now", "playlist.syncNow") {
                     services.playlistService.launch { val r = if (summary?.syncState == com.greenaltambe.vela.data.PlaylistSync.ERROR) services.playlistService.retry(playlistId) else services.playlistService.syncPlaylist(playlistId); toasts.show(r.message ?: if (r.ok) "Synced" else "Could not sync"); localRevision++ }
                 })
             },
-            side = if (beside) header else null,
+            side = if (beside) ({ header(true) }) else null,
             selectionCount = selected.size, onClearSelection = { selected.clear() },
             selectionActions = {
                 IconButton(onClick = { selected.clear(); selected.addAll(videos.map { it.id }) }, modifier = Modifier.testTag("playlist.selectAll")) { Icon(AppIcons.check, "Select all") }
-                if (services.downloads != null) IconButton(onClick = { downloadFor = videos.filter { it.id in selected } }, modifier = Modifier.testTag("playlist.downloadSelected")) { Icon(AppIcons.download, "Download") }
-                if (!readOnly) IconButton(onClick = { remove(selected.toList()) }, modifier = Modifier.testTag("playlist.removeSelected")) { Icon(AppIcons.delete, "Remove from playlist") }
+            },
+            selectionBar = buildList {
+                add(SelectionAction("Save", AppIcons.save, "playlist.saveSelected") { addFor = videos.filter { it.id in selected } })
+                if (services.downloads != null) add(SelectionAction("Download", AppIcons.download, "playlist.downloadSelected") { downloadFor = videos.filter { it.id in selected } })
+                if (!readOnly) add(SelectionAction("Remove", AppIcons.delete, "playlist.removeSelected", destructive = true) { remove(selected.toList()) })
             },
         ) {
-            if (!beside) item(key = "actions") { header() }
+            if (!beside) item(key = "actions") { header(false) }
             if (summary != null && synced) {
                 val err = summary.syncState == com.greenaltambe.vela.data.PlaylistSync.ERROR
                 if (err || summary.pendingCount > 0 || summary.syncState == com.greenaltambe.vela.data.PlaylistSync.LINKING) item(key = "syncstate") {
-                    Row(Modifier.fillMaxWidth().padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SyncBadge(summary)
-                        Text(
-                            if (err) "Sync failed: ${summary.syncError ?: "try again"}" else if (summary.syncState == com.greenaltambe.vela.data.PlaylistSync.LINKING) "Syncing, ${summary.pendingCount} left" else "${summary.pendingCount} change${if (summary.pendingCount == 1) "" else "s"} waiting to reach YouTube",
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).testTag("playlist.syncState"),
-                        )
-                        if (err) com.greenaltambe.vela.ui.components.SecondaryButton("Retry", {
+                    VelaNotice(
+                        if (err) "Sync failed: ${summary.syncError ?: "try again"}" else if (summary.syncState == com.greenaltambe.vela.data.PlaylistSync.LINKING) "Syncing, ${summary.pendingCount} left" else "${summary.pendingCount} change${if (summary.pendingCount == 1) "" else "s"} waiting to sync",
+                        Modifier.padding(bottom = Spacing.sm).testTag("playlist.syncState"),
+                        if (err) VelaAction("Retry", tag = "playlist.retry") {
                             services.playlistService.launch { val r = services.playlistService.retry(playlistId); toasts.show(r.message ?: if (r.ok) "Synced" else "Could not sync"); localRevision++ }
-                        }, modifier = Modifier.testTag("playlist.retry"))
-                    }
+                        } else null,
+                        busy = summary.syncState == com.greenaltambe.vela.data.PlaylistSync.LINKING,
+                    )
                 }
                 if (summary.overflowCount > 0) item(key = "overflow") {
-                    Row(Modifier.fillMaxWidth().padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Text("${summary.overflowCount} video${if (summary.overflowCount == 1) "" else "s"} did not fit on YouTube (its limit is ${com.greenaltambe.vela.data.YOUTUBE_PLAYLIST_LIMIT}). They are kept here.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).testTag("playlist.overflowNote"))
-                        com.greenaltambe.vela.ui.components.SecondaryButton("Add the rest to another playlist", { overflowOpen = true }, modifier = Modifier.testTag("playlist.overflowAction"))
-                    }
+                    VelaNotice(
+                        "${summary.overflowCount} video${if (summary.overflowCount == 1) "" else "s"} did not fit on YouTube (its limit is ${com.greenaltambe.vela.data.YOUTUBE_PLAYLIST_LIMIT}). They are kept here.",
+                        Modifier.padding(bottom = Spacing.sm).testTag("playlist.overflowNote"),
+                        VelaAction("Add the rest to another playlist", tag = "playlist.overflowAction") { overflowOpen = true },
+                    )
                 }
             }
             if (saved?.unavailableSince != null) item(key = "unavailable") {
-            Text("This playlist is no longer available on YouTube. This is the copy kept here.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.sm).testTag("playlist.unavailable"))
+            VelaNotice("This playlist is no longer available on YouTube. This is the copy kept here.", Modifier.padding(bottom = Spacing.sm).testTag("playlist.unavailable"))
         }
         if (all.size > 1) item(key = "sort") {
             SortChip(sort, com.greenaltambe.vela.data.PlaylistVideoSort.entries, { it.label }, "playlist.sort", Modifier.padding(bottom = Spacing.sm)) {
@@ -191,34 +210,32 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
             EmptyState(if (saved == null) "This playlist is empty. Add videos from the ⋮ menu on any video." else if (reading) "Reading the playlist…" else "No videos here yet. Choose Refresh to read it from YouTube.")
         }
             itemsIndexed(videos, key = { _, v -> "p-${v.id}" }, contentType = { _, _ -> "video" }) { index, v ->
-                var menu by remember { mutableStateOf(false) }
                 val position = all.indexOfFirst { it.id == v.id }
-                MediaRow(
-                    v.title, v.thumbnailUrl ?: "https://i.ytimg.com/vi/${v.id}/mqdefault.jpg",
-                    onClick = { if (selected.isNotEmpty()) toggle(v.id) else navigator.openFrom(videos, v, com.greenaltambe.vela.ui.nav.ShortsFrom(summary?.name ?: "Playlist", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST)) }, onLongClick = { toggle(v.id) },
-                    duration = com.greenaltambe.vela.ui.components.formatDuration(v.durationSeconds), progress = extras(v).watched, selected = v.id in selected,
-                    supporting = listOfNotNull(v.channelName.takeIf { it.isNotBlank() }, com.greenaltambe.vela.ui.components.formatViews(v.viewCount), "Not on YouTube".takeIf { v.id in notOnYouTube }),
-                    modifier = Modifier.testTag("playlist.row"),
-                    trailing = {
-                        Box {
-                            IconButton(onClick = { menu = true }, modifier = Modifier.testTag("playlist.itemMenu")) { Icon(AppIcons.more, "Options") }
-                            DropdownMenu(menu, { menu = false }) {
-                                ShareMenuItem(v, onDone = { menu = false })
-                                com.greenaltambe.vela.ui.IncognitoMenuItem(services, v) { menu = false }
-                                val ordered = sort == com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST
-                                if (summary?.isLocal == true && !ordered && all.size > 1) DropdownMenuItem(
-                                    text = { Text("Sorted by ${sort.label.lowercase()}: show playlist order to move videos") }, leadingIcon = { Icon(AppIcons.arrowUp, null) },
-                                    onClick = { menu = false; services.playlists.setSort(playlistId, com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST); localRevision++ },
-                                    modifier = Modifier.testTag("playlist.showOrder"),
-                                )
-                                if (ordered && summary?.isLocal == true && position > 1) DropdownMenuItem(text = { Text("Move to top") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, 0); localRevision++ })
-                                if (ordered && summary?.isLocal == true && position > 0) DropdownMenuItem(text = { Text("Move up") }, leadingIcon = { Icon(AppIcons.arrowUp, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position - 1); localRevision++ })
-                                if (ordered && summary?.isLocal == true && position < all.lastIndex) DropdownMenuItem(text = { Text("Move down") }, leadingIcon = { Icon(AppIcons.arrowDown, null) }, onClick = { menu = false; services.playlists.move(playlistId, position, position + 1); localRevision++ })
-                                if (!readOnly) DropdownMenuItem(text = { Text("Remove from playlist") }, leadingIcon = { Icon(AppIcons.delete, null) }, onClick = { menu = false; remove(listOf(v.id)) }, modifier = Modifier.testTag("playlist.remove"))
-                            }
-                        }
-                    },
-                )
+                val ordered = sort == com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST
+                // This page's own actions on a video: where it stands in a playlist of your own, and taking it out.
+                val moves = buildList {
+                    if (summary?.isLocal == true && !ordered && all.size > 1) add(VelaAction("Show playlist order", AppIcons.arrowUp, supporting = "Sorted by ${sort.label.lowercase()}, so videos cannot be moved", tag = "playlist.showOrder") { services.playlists.setSort(playlistId, com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST); localRevision++ })
+                    if (ordered && summary?.isLocal == true && position > 1) add(VelaAction("Move to top", AppIcons.arrowUp, tag = "playlist.moveTop") { services.playlists.move(playlistId, position, 0); localRevision++ })
+                    if (ordered && summary?.isLocal == true && position > 0) add(VelaAction("Move up", AppIcons.arrowUp, tag = "playlist.moveUp") { services.playlists.move(playlistId, position, position - 1); localRevision++ })
+                    if (ordered && summary?.isLocal == true && position < all.lastIndex) add(VelaAction("Move down", AppIcons.arrowDown, tag = "playlist.moveDown") { services.playlists.move(playlistId, position, position + 1); localRevision++ })
+                }
+                val request = remember { CardMenuRequest() }
+                CompositionLocalProvider(LocalCardMenuRequest provides request) {
+                    MediaRow(
+                        v.title, v.thumbnailUrl ?: "https://i.ytimg.com/vi/${v.id}/mqdefault.jpg",
+                        onClick = { if (selected.isNotEmpty()) toggle(v.id) else navigator.openFrom(videos, v, com.greenaltambe.vela.ui.nav.ShortsFrom(summary?.name ?: "Playlist", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST)) }, onLongClick = { toggle(v.id) },
+                        duration = com.greenaltambe.vela.ui.components.formatDuration(v.durationSeconds), progress = extras(v).watched, selected = v.id in selected,
+                        supporting = listOfNotNull(v.channelName.takeIf { it.isNotBlank() }, com.greenaltambe.vela.ui.components.formatViews(v.viewCount), "Not on YouTube".takeIf { v.id in notOnYouTube }),
+                        modifier = Modifier.opensMenu(request).testTag("playlist.row"),
+                        trailing = {
+                            VideoMenu(
+                                services, v, before = moves,
+                                last = if (readOnly) emptyList() else listOf(VelaAction("Remove from playlist", AppIcons.delete, destructive = true, tag = "playlist.remove") { remove(listOf(v.id)) }),
+                                button = { label, show -> IconButton(onClick = show, modifier = Modifier.testTag("playlist.itemMenu")) { Icon(AppIcons.more, label) } },
+                            )
+                        },
+                    )
+                }
             }
         }
     }

@@ -64,6 +64,8 @@ fun LibraryScaffold(
     selectionCount: Int = 0,
     onClearSelection: () -> Unit = {},
     selectionActions: @Composable RowScope.() -> Unit = {},
+    /** What selecting does, as a bar of named actions at the foot of the page, where the thumb is. [selectionActions] then keeps only Select all. */
+    selectionBar: List<com.greenaltambe.vela.ui.designsystem.SelectionAction> = emptyList(),
     listTag: String,
     state: LazyListState = rememberLazyListState(),
     /** A column of its own to the left of the list (a playlist's header on a wide window). */
@@ -73,6 +75,12 @@ fun LibraryScaffold(
     content: LazyListScope.() -> Unit,
 ) {
     PlatformBackHandler(enabled = selectionCount > 0, onBack = onClearSelection)
+    // The selection bar takes the bottom bar's place while rows are chosen.
+    val cover = com.greenaltambe.vela.ui.nav.LocalBarCover.current
+    val barShown = selectionCount > 0 && selectionBar.isNotEmpty()
+    val barRoom = com.greenaltambe.vela.ui.theme.VelaTheme.styles.bottomBar.let { it.namedPillHeight + it.margin * 2 }
+    androidx.compose.runtime.DisposableEffect(cover) { onDispose { cover.covered = false; cover.room = 0.dp } }
+    androidx.compose.runtime.SideEffect { cover.covered = barShown; cover.room = if (barShown) barRoom else 0.dp }
     val bar: @Composable (Boolean) -> Unit = { translucent ->
         // One bar for both states, so choosing a row does not change the bar's height and nothing under it jumps: the title, the back button and the
         // actions cross-fade between "History" and "2 selected".
@@ -135,6 +143,7 @@ fun LibraryScaffold(
                 list(Modifier.weight(1f).fillMaxHeight())
             }
             if (headingOf != null && com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current) FloatingHeading(state, headingOf)
+            if (barShown) com.greenaltambe.vela.ui.designsystem.VelaSelectionBar(selectionBar, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

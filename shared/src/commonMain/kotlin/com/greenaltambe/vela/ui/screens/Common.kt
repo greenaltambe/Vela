@@ -78,6 +78,8 @@ fun VideoMenu(
     /** In the queue: take it out again. */ onRemoveFromQueue: (() -> Unit)? = null,
     /** On the page of this very video, where its quick actions, the channel and sharing are in view already: what else the page offers. */ page: List<VelaAction>? = null,
     /** The dots themselves, where they are not a card's. */ button: (@Composable (String, () -> Unit) -> Unit)? = null,
+    /** A page's own actions on this video: [before] stands as a group under the quick actions (moving it in a playlist), [last] ends the menu (taking it out of this list). */
+    before: List<VelaAction> = emptyList(), last: List<VelaAction> = emptyList(),
 ) {
     var open by remember { mutableStateOf(false) }
     var download by remember { mutableStateOf(false) }
@@ -112,7 +114,7 @@ fun VideoMenu(
         }
         if (open) VideoMenuActions(
             services, video, anchor, onDismiss = { open = false }, onDownload = { download = true }, onNewPlaylist = { creating = true }, onNotInterested, onHideChannel,
-            onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched, onRemoveFromQueue, page,
+            onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched, onRemoveFromQueue, page, before, last,
         )
     }
 }
@@ -122,7 +124,7 @@ fun VideoMenu(
 private fun VideoMenuActions(
     services: AppServices, video: VideoSummary, anchor: androidx.compose.ui.unit.IntRect?, onDismiss: () -> Unit, onDownload: () -> Unit, onNewPlaylist: () -> Unit,
     onNotInterested: (() -> Unit)?, onHideChannel: (() -> Unit)?, onRemoveFromContinue: (() -> Unit)?, onRemoveFromHistory: (() -> Unit)?, onMarkedWatched: (() -> Unit)?,
-    onRemoveFromQueue: (() -> Unit)?, page: List<VelaAction>?,
+    onRemoveFromQueue: (() -> Unit)?, page: List<VelaAction>?, before: List<VelaAction>, last: List<VelaAction>,
 ) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -194,8 +196,8 @@ private fun VideoMenuActions(
     )
     if (page != null) {
         val inView = setOf("video.menu.save", "video.menu.share", "video.menu.channel")
-        VelaItemMenu(onDismiss, emptyList(), listOf(page, keep.filter { it.tag !in inView }, less).filter { it.isNotEmpty() }, Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
-    } else VelaItemMenu(onDismiss, quick, listOf(keep, less), Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
+        VelaItemMenu(onDismiss, emptyList(), listOf(page, before, keep.filter { it.tag !in inView }, less + last).filter { it.isNotEmpty() }, Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
+    } else VelaItemMenu(onDismiss, quick, listOf(before, keep, less + last), Modifier.testTag("video.menu.sheet"), anchor, "Options for ${video.title}") { VelaVideoSubject(video) }
 }
 
 /** The channels [video] is by, the uploader first. A list that does not say (history, downloads, a channel's page) has them looked up, without the account, when its menu opens. */

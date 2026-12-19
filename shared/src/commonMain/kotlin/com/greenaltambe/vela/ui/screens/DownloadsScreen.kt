@@ -2,6 +2,16 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.clip
+import com.greenaltambe.vela.ui.components.CardMenuRequest
+import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
+import com.greenaltambe.vela.ui.components.opensMenu
+import com.greenaltambe.vela.ui.designsystem.SelectionAction
+import com.greenaltambe.vela.ui.designsystem.VelaNotice
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaActionPage
@@ -135,8 +145,10 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
     val subtitle = listOfNotNull("${formatBytes(used)} used", free?.let { "${formatBytes(it)} free" }, if (cap > 0) "cap ${cap.toInt()} GB" else null).joinToString(" · ")
 
     val visible = items.filter { it.id !in removal.hidden }
+    // What needs you (a failed or paused video) comes first: the state is what the page is for.
+    val needs = visible.filter { it.state == DownloadState.PAUSED || it.state == DownloadState.FAILED }
     val running = visible.filter { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.MERGING }
-    val queued = visible.filter { it.state == DownloadState.QUEUED || it.state == DownloadState.PAUSED || it.state == DownloadState.FAILED }
+    val queued = visible.filter { it.state == DownloadState.QUEUED }
     val done = visible.filter { it.state == DownloadState.COMPLETED }
     fun toggle(id: Long) { if (id in selected) selected.remove(id) else selected.add(id) }
     fun delete(ids: List<Long>) {
@@ -145,7 +157,7 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
     }
 
     val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
-    val groups = listOf("Downloading" to running, "Waiting" to queued, "Saved" to done)
+    val groups = listOf("Needs you" to needs, "Downloading" to running, "Waiting" to queued, "Saved" to done)
     val savedVideos = remember(done) { done.map { VideoSummary(it.videoId, it.title, it.channelId, "") } }
     val watched = rememberCardExtras(services, savedVideos)
     com.greenaltambe.vela.ui.components.LibraryScaffold(
@@ -160,30 +172,32 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
         selectionCount = selected.size, onClearSelection = { selected.clear() },
         selectionActions = {
             androidx.compose.material3.IconButton(onClick = { selected.clear(); selected.addAll(visible.map { it.id }) }, modifier = Modifier.testTag("downloads.selectAll")) { androidx.compose.material3.Icon(AppIcons.check, "Select all") }
-            androidx.compose.material3.IconButton(onClick = { delete(selected.toList()) }, modifier = Modifier.testTag("downloads.deleteSelected")) { androidx.compose.material3.Icon(AppIcons.delete, "Delete") }
         },
+        selectionBar = listOf(SelectionAction("Delete", AppIcons.delete, "downloads.deleteSelected", destructive = true) { delete(selected.toList()) }),
     ) {
         item(key = "storage-bar") {
-            androidx.compose.material3.LinearWavyProgressIndicator(
-                progress = { fraction.toFloat().coerceIn(0.02f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.sm).testTag("downloads.storage"),
-                color = if (cap > 0 && used > cap * 1024L * 1024 * 1024) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
+            val over = cap > 0 && used > cap * 1024L * 1024 * 1024
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = Spacing.sm).clip(VelaTheme.styles.field.shape).background(VelaTheme.surfaces.field).padding(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Text(if (cap > 0) "${formatBytes(used)} of your ${cap.toInt()} GB limit" else "${formatBytes(used)} used", style = MaterialTheme.typography.titleSmall)
+                androidx.compose.material3.LinearWavyProgressIndicator(
+                    progress = { fraction.toFloat().coerceIn(0.02f, 1f) },
+                    modifier = Modifier.fillMaxWidth().testTag("downloads.storage"),
+                    color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                )
+                free?.let { Text("${formatBytes(it)} free on this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         }
-        // Why nothing is moving, with the two ways out: allow mobile data, or open the download settings.
+        // Why nothing is moving: one quiet line, with Use mobile data when Wi-Fi is the reason. Download settings is in the three dots.
         waiting?.let { why ->
             item(key = "waiting") {
-                Column(
-                    Modifier.fillMaxWidth().padding(bottom = Spacing.sm).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.tertiaryContainer).padding(Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    Text(why, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.testTag("downloads.waiting"))
-                    if (why.contains("Wi-Fi")) Text("Downloads are set to Wi-Fi only. They start by themselves when you connect.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        if (why.contains("Wi-Fi")) com.greenaltambe.vela.ui.components.PrimaryButton("Use mobile data", onClick = { services.settings.set(Settings.downloadsWifiOnly, false) }, modifier = Modifier.testTag("downloads.allowMobile"))
-                        com.greenaltambe.vela.ui.components.SecondaryButton("Download settings", onClick = { navigator.push(Route.SettingsPage("downloads", highlight = Settings.downloadsWifiOnly.key)) }, modifier = Modifier.testTag("downloads.settings"))
-                    }
-                }
+                VelaNotice(
+                    why, Modifier.padding(bottom = Spacing.sm).testTag("downloads.waiting"),
+                    if (why.contains("Wi-Fi")) VelaAction("Use mobile data", tag = "downloads.allowMobile") { services.settings.set(Settings.downloadsWifiOnly, false) }
+                    else VelaAction("Settings", tag = "downloads.settings") { navigator.push(Route.SettingsPage("downloads", highlight = Settings.downloadsWifiOnly.key)) },
+                )
             }
         }
         if (visible.isEmpty()) item(key = "empty") { EmptyState("Nothing downloaded yet. Use Download on a video page or in its ⋮ menu.") }
@@ -201,44 +215,49 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
 @Composable
 private fun DownloadRow(services: AppServices, navigator: Navigator, item: DownloadItem, selected: Boolean, selecting: Boolean, toggle: () -> Unit, onDelete: () -> Unit, watched: (VideoSummary) -> com.greenaltambe.vela.ui.components.CardExtras) {
     val manager = services.downloads!!.manager
-    var menu by remember { mutableStateOf(false) }
     val stored = remember(item.id, item.state) { if (item.state == DownloadState.COMPLETED) services.downloads.repo.offlineData(item.id)?.thumbnailPath else null }
     // The saved copy when there is one (works offline), otherwise YouTube's picture for the id.
     val picture = stored?.let { if (it.startsWith("/")) "file://$it" else it } ?: "https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg"
     val playable = item.state == DownloadState.COMPLETED
     val failed = item.state == DownloadState.FAILED
-    com.greenaltambe.vela.ui.components.MediaRow(
-        item.title, picture,
-        onClick = { if (selecting) toggle() else if (playable) navigator.push(Route.Video(VideoSummary(item.videoId, item.title, item.channelId, ""))) },
-        onLongClick = toggle,
-        // While downloading: how much is downloaded (primary colour); once there: how much was watched (the usual red), as on every other list.
-        progress = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) item.progress else if (playable) watched(VideoSummary(item.videoId, item.title, item.channelId, "")).watched else null,
-        progressColor = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) MaterialTheme.colorScheme.primary else null,
-        selected = selected, dimmed = !playable,
-        supporting = listOf(statusLine(item)), supportingColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag("downloads.row"),
-        overlay = {
-            if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.MERGING) androidx.compose.material3.LoadingIndicator(Modifier.align(Alignment.Center).size(36.dp))
-        },
-        trailing = {
-            // The one action that fits the state; Play is a tap on the row.
-            val action: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>? = when (item.state) {
-                DownloadState.QUEUED, DownloadState.DOWNLOADING -> Triple(AppIcons.pause, "Pause") { manager.pause(item.id) }
-                DownloadState.PAUSED -> Triple(AppIcons.play, "Resume") { manager.resume(item.id) }
-                DownloadState.FAILED -> Triple(AppIcons.refresh, "Retry") { manager.retry(item.id) }
-                else -> null
-            }
-            action?.let { (icon, label, run) ->
-                androidx.compose.material3.FilledTonalIconButton(onClick = run, shapes = androidx.compose.material3.IconButtonDefaults.shapes(), modifier = Modifier.testTag("downloads.${label.lowercase()}")) { androidx.compose.material3.Icon(icon, label) }
-            }
-            Box {
-                androidx.compose.material3.IconButton(onClick = { menu = true }, modifier = Modifier.testTag("downloads.rowMenu")) { androidx.compose.material3.Icon(AppIcons.more, "Options") }
-                androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(if (playable) "Delete download" else "Cancel and remove") }, leadingIcon = { androidx.compose.material3.Icon(AppIcons.delete, null) }, onClick = { menu = false; onDelete() }, modifier = Modifier.testTag("downloads.delete"))
+    val video = VideoSummary(item.videoId, item.title, item.channelId, "")
+    // A right click, or a tap on a video that is not there yet, opens the menu that the three dots would.
+    val request = remember { CardMenuRequest() }
+    CompositionLocalProvider(LocalCardMenuRequest provides request) {
+        com.greenaltambe.vela.ui.components.MediaRow(
+            item.title, picture,
+            onClick = { if (selecting) toggle() else if (playable) navigator.push(Route.Video(video)) else request.count++ },
+            onLongClick = toggle,
+            // While downloading: how much is downloaded (primary colour); once there: how much was watched (the usual red), as on every other list.
+            progress = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) item.progress else if (playable) watched(video).watched else null,
+            progressColor = if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PAUSED) MaterialTheme.colorScheme.primary else null,
+            selected = selected, dimmed = !playable,
+            supporting = listOf(statusLine(item)), supportingColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.opensMenu(request).testTag("downloads.row"),
+            overlay = {
+                if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.MERGING) androidx.compose.material3.LoadingIndicator(Modifier.align(Alignment.Center).size(36.dp))
+            },
+            trailing = {
+                // One slot of one size for every row, so the rows line up: the one action that fits the state while the video is not there, the three dots once it is.
+                val action: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>? = when (item.state) {
+                    DownloadState.QUEUED, DownloadState.DOWNLOADING -> Triple(AppIcons.pause, "Pause") { manager.pause(item.id) }
+                    DownloadState.PAUSED -> Triple(AppIcons.play, "Resume") { manager.resume(item.id) }
+                    DownloadState.FAILED -> Triple(AppIcons.refresh, "Retry") { manager.retry(item.id) }
+                    else -> null
                 }
-            }
-        },
-    )
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    VideoMenu(
+                        services, video,
+                        last = listOf(VelaAction(if (playable) "Delete download" else "Cancel and remove", AppIcons.delete, supporting = if (playable) "Frees ${formatBytes(item.bytesTotal ?: item.bytesDone)}" else null, destructive = true, tag = "downloads.remove") { onDelete() }),
+                        button = { label, show ->
+                            if (action != null) androidx.compose.material3.FilledTonalIconButton(onClick = action.third, shapes = androidx.compose.material3.IconButtonDefaults.shapes(), modifier = Modifier.testTag("downloads.${action.second.lowercase()}")) { androidx.compose.material3.Icon(action.first, action.second) }
+                            else androidx.compose.material3.IconButton(onClick = show, modifier = Modifier.testTag("downloads.rowMenu")) { androidx.compose.material3.Icon(AppIcons.more, label) }
+                        },
+                    )
+                }
+            },
+        )
+    }
 }
 
 internal fun statusLine(item: DownloadItem): String = when (item.state) {

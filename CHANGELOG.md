@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- History, Downloads, Watch later and playlists are redrawn. Choosing videos shows a bar at the foot with Save, Download and Remove, under your thumb. A video's three dots open the same menu as everywhere else, with Remove from playlist, Move and Delete download at its end. Downloads has a storage card, a short line about why nothing moves, what needs you first, and one round button in the same place on every row. Playlists have a small cover beside the name and notices in one line. Watch later has a clock cover and Remove videos you finished.
 - Library is redrawn: three shortcuts (History, Downloads, Watch later), the Recently watched shelf, and playlists as rows with a stacked cover on a phone and as cards on a big screen. Each playlist has one menu with Play all, Shuffle, Download, Share, Rename, Sync settings and Delete. New playlist opens as a sheet, and the sync line says when your account was last synced.
 - Color schemes "Open water" (the new default) and, on Android 12 and later, "Material You", which takes its colours from your wallpaper.
 - Settings > Customize > Size: Text size (Small to Very large, on top of the system's) and Density (comfortable or compact: lower rows and narrower margins, still big enough to tap). Both stay on the device when you sync. Card size and Interface size are there now too.

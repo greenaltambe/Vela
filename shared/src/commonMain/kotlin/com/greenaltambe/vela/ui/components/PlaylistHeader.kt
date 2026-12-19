@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -77,25 +79,44 @@ fun PlaylistHeader(
     onOwner: (() -> Unit)? = null,
     facts: String? = null,
     description: String? = null,
+    /** On a phone: a small cover beside the facts, so the videos start higher on the page. */
+    compact: Boolean = false,
+    /** What stands in the cover's place when there is no picture, such as the clock of Watch later. */
+    coverIcon: ImageVector? = null,
 ) {
     Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).testTag(ComponentIds.PLAYLIST_HEADER)) {
         CoverWash(coverUrl, Modifier.matchParentSize())
         Column(Modifier.fillMaxWidth().padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (coverUrl != null) AsyncImage(
-                coverUrl, null, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)
-                    // A plain frame stands in until the picture is there (or when it cannot be had).
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("playlist.cover"),
-                contentScale = ContentScale.Crop,
-            )
-            if (title != null) Text(title.colorEmoji(), style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.title"))
-            if (owner != null) Row(
-                Modifier.clip(MaterialTheme.shapes.medium).let { if (onOwner != null) it.clickable(onClick = onOwner) else it }.heightIn(min = Spacing.minTouch).testTag("playlist.owner"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Avatar(owner, size = 28.dp, url = ownerAvatarUrl)
-                Text(owner, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = Spacing.sm))
+            if (compact) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.width(112.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("playlist.cover"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (coverUrl != null) AsyncImage(coverUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else if (coverIcon != null) Icon(coverIcon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (title != null) Text(title.colorEmoji(), style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.title"))
+                    if (owner != null) Text(owner, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.let { if (onOwner != null) it.clickable(onClick = onOwner) else it }.testTag("playlist.owner"))
+                    if (facts != null) Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.facts"))
+                }
+            } else {
+                if (coverUrl != null) AsyncImage(
+                    coverUrl, null, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)
+                        // A plain frame stands in until the picture is there (or when it cannot be had).
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("playlist.cover"),
+                    contentScale = ContentScale.Crop,
+                )
+                if (title != null) Text(title.colorEmoji(), style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.title"))
+                if (owner != null) Row(
+                    Modifier.clip(MaterialTheme.shapes.medium).let { if (onOwner != null) it.clickable(onClick = onOwner) else it }.heightIn(min = Spacing.minTouch).testTag("playlist.owner"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Avatar(owner, size = 28.dp, url = ownerAvatarUrl)
+                    Text(owner, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = Spacing.sm))
+                }
+                if (facts != null) Text(facts, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.facts"))
             }
-            if (facts != null) Text(facts, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.facts"))
             PrimaryButton("Play all", onClick = actions.playAll.onClick, enabled = actions.playAll.enabled, modifier = Modifier.fillMaxWidth().testTag("playlist.playAll"))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 actions.save?.let { save ->

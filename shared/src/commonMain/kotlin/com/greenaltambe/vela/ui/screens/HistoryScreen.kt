@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -48,6 +47,14 @@ import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.MediaRow
 import com.greenaltambe.vela.ui.components.MediaRowSkeleton
 import com.greenaltambe.vela.ui.components.PageAction
+import com.greenaltambe.vela.ui.components.CardMenuRequest
+import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
+import com.greenaltambe.vela.ui.components.opensMenu
+import com.greenaltambe.vela.ui.designsystem.SelectionAction
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaNotice
+import androidx.compose.runtime.CompositionLocalProvider
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
@@ -132,9 +139,11 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         selectionCount = selected.size, onClearSelection = { selected.clear() },
         selectionActions = {
             IconButton(onClick = { selected.clear(); selected.addAll(records.map { it.videoId }.distinct()) }, modifier = Modifier.testTag("history.selectAll")) { Icon(AppIcons.check, "Select all") }
-            IconButton(onClick = { saveFor = records.filter { it.videoId in selected }.map(::summary).distinctBy { it.id } }, modifier = Modifier.testTag("history.saveSelected")) { Icon(AppIcons.save, "Save to a playlist") }
-            if (services.downloads != null) IconButton(onClick = { downloadFor = records.filter { it.videoId in selected }.map(::summary).distinctBy { it.id } }, modifier = Modifier.testTag("history.downloadSelected")) { Icon(AppIcons.download, "Download") }
-            IconButton(onClick = { delete(selected.toList()) }, modifier = Modifier.testTag("history.deleteSelected")) { Icon(AppIcons.delete, "Remove from history") }
+        },
+        selectionBar = buildList {
+            add(SelectionAction("Save", AppIcons.save, "history.saveSelected") { saveFor = records.filter { it.videoId in selected }.map(::summary).distinctBy { it.id } })
+            if (services.downloads != null) add(SelectionAction("Download", AppIcons.download, "history.downloadSelected") { downloadFor = records.filter { it.videoId in selected }.map(::summary).distinctBy { it.id } })
+            add(SelectionAction("Remove", AppIcons.delete, "history.deleteSelected", destructive = true) { delete(selected.toList()) })
         },
     ) {
         if (searching) item(key = "search") {
@@ -170,23 +179,19 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         }
     }
 
-    if (confirmClear) AlertDialog(
-        onDismissRequest = { confirmClear = false },
-        title = { Text("Clear all watch history?") },
-        text = { Text(if (services.syncService.config.value.isSetUp && com.greenaltambe.vela.sync.SyncKind.HISTORY in services.syncService.config.value.kinds) "This clears your watch history here and, through Sync, on your other devices too. Automatic backups keep the last copies." else "This only removes the history on this device.") },
-        confirmButton = { TextButton(onClick = { services.syncService.markIntentionalDelete(); services.history.clear(); revision++; confirmClear = false }, modifier = Modifier.testTag("history.clearConfirm")) { Text("Clear") } },
-        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+    if (confirmClear) VelaDialog(
+        "Clear all watch history?", { confirmClear = false },
+        VelaAction("Clear", destructive = true, tag = "history.clearConfirm") { services.syncService.markIntentionalDelete(); services.history.clear(); revision++; confirmClear = false },
+        text = if (services.syncService.config.value.isSetUp && com.greenaltambe.vela.sync.SyncKind.HISTORY in services.syncService.config.value.kinds) "This clears your watch history here and, through Sync, on your other devices too. Automatic backups keep the last copies." else "This only removes the history on this device.",
     )
     saveFor?.let { list -> SaveManySheet(services, list, onDismiss = { saveFor = null; selected.clear() }) }
     downloadFor?.let { list -> DownloadDialog(services, list, onDismiss = { downloadFor = null; selected.clear() }) }
 }
 
-/** A status line about reading the account's history: a quiet tonal card inside the list, never a popup. */
+/** A status line about reading the account's history: one quiet notice inside the list, never a popup. */
 @Composable
 private fun AccountNote(text: String, tag: String) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs).testTag(tag)) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm))
-    }
+    VelaNotice(text, Modifier.padding(vertical = Spacing.xs).testTag(tag))
 }
 
 private const val ACCOUNT_HEADING = "From your YouTube account"
@@ -207,24 +212,17 @@ private fun HistoryRow(
     services: AppServices, navigator: Navigator, r: WatchRecord, watched: Float?, selected: Boolean, selecting: Boolean,
     toggle: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
     val v = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000, isShort = r.isShort)
-    MediaRow(
-        r.title, "https://i.ytimg.com/vi/${r.videoId}/mqdefault.jpg",
-        onClick = { if (selecting) toggle() else onOpen() }, onLongClick = toggle,
-        duration = com.greenaltambe.vela.ui.components.formatDuration(r.durationMs / 1000), progress = watched, selected = selected,
-        supporting = listOf(com.greenaltambe.vela.ui.components.formatAge(r.watchedAt, services.clock.now())?.let { "Watched $it" } ?: ""),
-        modifier = Modifier.testTag("history.row"),
-        trailing = {
-            Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("history.rowMenu")) { Icon(AppIcons.more, "Options") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("Remove from history") }, leadingIcon = { Icon(AppIcons.delete, null) }, onClick = { menu = false; onRemove() }, modifier = Modifier.testTag("history.remove"))
-                    com.greenaltambe.vela.ui.IncognitoMenuItem(services, v) { menu = false }
-                    DropdownMenuItem(text = { Text("Save to playlist") }, leadingIcon = { Icon(AppIcons.save, null) }, onClick = { menu = false; onSave() })
-                    if (services.downloads != null) DropdownMenuItem(text = { Text("Download") }, leadingIcon = { Icon(AppIcons.download, null) }, onClick = { menu = false; onDownload() })
-                }
-            }
-        },
-    )
+    // A right click on the row opens the same menu as its three dots.
+    val request = remember { CardMenuRequest() }
+    CompositionLocalProvider(LocalCardMenuRequest provides request) {
+        MediaRow(
+            r.title, "https://i.ytimg.com/vi/${r.videoId}/mqdefault.jpg",
+            onClick = { if (selecting) toggle() else onOpen() }, onLongClick = toggle,
+            duration = com.greenaltambe.vela.ui.components.formatDuration(r.durationMs / 1000), progress = watched, selected = selected,
+            supporting = listOf(com.greenaltambe.vela.ui.components.formatAge(r.watchedAt, services.clock.now())?.let { "Watched $it" } ?: ""),
+            modifier = Modifier.opensMenu(request).testTag("history.row"),
+            trailing = { VideoMenu(services, v, onRemoveFromHistory = onRemove, button = { label, show -> IconButton(onClick = show, modifier = Modifier.testTag("history.rowMenu")) { Icon(AppIcons.more, label) } }) },
+        )
+    }
 }
