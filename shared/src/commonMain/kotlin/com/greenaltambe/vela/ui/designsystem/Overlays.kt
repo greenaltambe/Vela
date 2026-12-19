@@ -59,12 +59,12 @@ import com.greenaltambe.vela.ui.theme.VelaTheme
  * [tag] names it for tests. In a [VelaItemMenu], [short] is its name on a tile, [page] the list it opens instead of doing something, and
  * [avatar] the picture that stands for it in place of an icon, such as a channel's. [pictures] are small round ones where the icon would be, two of them one
  * behind the other, for a row that keeps its place among rows with icons; without any the [icon] shows. On a tile, [progress] puts a ring in the icon's place: how
- * much is done, or NaN while that is not known.
+ * much is done, or NaN while that is not known. With [checked] the row is a switch, and pressing it leaves the menu open.
  */
 @Immutable
 class VelaAction(
     val label: String, val icon: ImageVector? = null, val supporting: String? = null, val destructive: Boolean = false, val enabled: Boolean = true,
-    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val pictures: List<String> = emptyList(), val progress: Float? = null, val onClick: () -> Unit = {},
+    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val pictures: List<String> = emptyList(), val progress: Float? = null, val checked: Boolean? = null, val onClick: () -> Unit = {},
 )
 
 /** The round picture of a person or channel; without a [url], the first letter of the action's name. */
@@ -106,18 +106,19 @@ internal fun DialogCard(
 
 /** A sheet to read, with one or two things to do at the bottom in reach of the thumb. The first of [actions] is the main one. */
 @Composable
-fun VelaInfoSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, actions: List<VelaAction> = emptyList(), content: @Composable ColumnScope.() -> Unit) =
-    VelaSheet(onDismiss, modifier, title) { InfoSheetBody(title, actions, content) }
+fun VelaInfoSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, actions: List<VelaAction> = emptyList(), /** What it is about, in one quiet line. */ about: String? = null, content: @Composable ColumnScope.() -> Unit) =
+    VelaSheet(onDismiss, modifier, title) { InfoSheetBody(title, actions, about, content) }
 
 @Composable
-internal fun ColumnScope.InfoSheetBody(title: String, actions: List<VelaAction>, content: @Composable ColumnScope.() -> Unit) {
+internal fun ColumnScope.InfoSheetBody(title: String, actions: List<VelaAction>, about: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val space = VelaTheme.spacing
-    SheetTitle(title)
+    val under = if (com.greenaltambe.vela.ui.components.LocalSheetPanel.current) space.sm else space.md
+    SheetTitle(title, about)
     Column(
-        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = space.md),
+        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = if (actions.isEmpty()) under else space.md),
         verticalArrangement = Arrangement.spacedBy(space.smd), content = content,
     )
-    if (actions.isNotEmpty()) Column(Modifier.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = space.md), verticalArrangement = Arrangement.spacedBy(space.sm)) {
+    if (actions.isNotEmpty()) Column(Modifier.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = under), verticalArrangement = Arrangement.spacedBy(space.sm)) {
         actions.forEachIndexed { i, a ->
             VelaButton(a.label, a.onClick, a.tagged().fillMaxWidth(), if (i == 0) ButtonKind.PRIMARY else ButtonKind.SECONDARY, a.icon, a.enabled, a.destructive)
         }
@@ -146,12 +147,15 @@ internal fun ColumnScope.ActionSheetBody(actions: List<VelaAction>, onDismiss: (
 }
 
 @Composable
-private fun SheetTitle(title: String) {
+private fun SheetTitle(title: String, about: String? = null) {
     val space = VelaTheme.spacing
     // Sideways and on desktop the sheet has a Close button in this corner.
     val side = VelaTheme.styles.row.padding
     val end = if (LocalSheetPanel.current) space.xl * 2 else side
-    Text(title, Modifier.fillMaxWidth().padding(start = side, end = end, bottom = space.smd).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxWidth().padding(start = side, end = end, bottom = space.smd)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        if (about != null) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** More choices than this are a list to search in. */

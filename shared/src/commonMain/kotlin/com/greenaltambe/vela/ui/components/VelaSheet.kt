@@ -129,7 +129,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
             modifier = modifier,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = VelaTheme.surfaces.floating,
             contentColor = MaterialTheme.colorScheme.onSurface,
             dragHandle = { SheetHandle() },
             content = content,
@@ -155,7 +155,7 @@ fun VelaSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, title: Strin
                 Box(
                     modifier.width(panelWidth).fillMaxHeight()
                         .clip(panelShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .background(VelaTheme.surfaces.floating)
                         .pointerInput(Unit) { detectTapGestures { } }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.End))
                         .imePadding()
@@ -212,12 +212,13 @@ private fun AnchoredCard(onDismiss: () -> Unit, modifier: Modifier, title: Strin
         AnimatedVisibility(visible, enter = if (motion.reduced) fadeIn() else fadeIn() + scaleIn(initialScale = 0.96f)) {
             androidx.compose.material3.Surface(
                 modifier.width(360.dp).heightIn(max = maxHeight).semantics { if (title != null) paneTitle = title },
-                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = MaterialTheme.shapes.large, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface,
                 shadowElevation = 12.dp, tonalElevation = 0.dp,
             ) {
                 Box {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSheetPanel provides true) {
-                        Column(Modifier.padding(vertical = 24.dp), content = content)
+                        // The content brings the rest of the room under it, so the last row is as far from the edge as from the sides.
+                        Column(Modifier.padding(top = 24.dp, bottom = 8.dp), content = content)
                     }
                     IconButton(onDismiss, Modifier.align(Alignment.TopEnd).size(48.dp).testTag("sheet.close")) { Icon(AppIcons.close, "Close") }
                 }

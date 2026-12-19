@@ -25,6 +25,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The Shorts among the videos on Home are smaller, so they no longer take up most of the screen.
 - Navigation is redrawn. On a phone the bottom bar is a pill that floats over the page, with icons only and a round Search button on the right; a soft highlight slides to the tab you choose. Tablets, desktop and a phone held sideways share one side bar.
 - The video page is redrawn. Under the title are the channel, five buttons that all fit on the screen (Like, Dislike, Save, Share, Download) and one card that shows the top comment and the current chapter. About, Comments and Chapters, or the chat of a live video, open in one panel under the picture, and you switch between them without closing it.
+- Subscribe on the video page keeps its place and shape when you press it. It then shows a bell; a tap opens the notification choices and Unsubscribe.
+- Save, Share and the download options on the video page are redrawn like the other menus. Share opens as a small sheet, or as a menu on a desktop.
+- A collaboration names its channels on the video page. A tap lists them all, each with its own Subscribe, and About shows each one with its picture.
 - The page's less common actions, such as choosing a download's quality and Contribute, are in the three dots beside the title.
 - Download on the video page starts at once with your download settings; "Change" in the message picks another quality or the sound only. The button shows how far it is, and a tap pauses or cancels.
 - Your queue stands above Up next on the video page, with a handle to move each video, Shuffle and Clear. The Autoplay switch is there too.

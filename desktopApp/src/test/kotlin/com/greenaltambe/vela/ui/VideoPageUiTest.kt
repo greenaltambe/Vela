@@ -191,4 +191,73 @@ class VideoPageUiTest {
     }
 
     @Test fun theRareThingsAreInTheThreeDots() = page(360, 793, f = fixture().also { it.settings.set(Settings.showContribute, true) }) { tap("video.more"); picture("phone-menu"); assertTrue(has("video.download.options")); tap("contribute.toggle"); picture("phone-contribute"); tap("contribute.close"); assertTrue(!has("contribute.close")) }
+
+    private val crew = listOf(
+        VideoChannel("UCboat", "Harbour Workshop", null, "318K subscribers"), VideoChannel("UCknot", "Rope and Rig", null, "94K subscribers"), VideoChannel("UCcanal", "Slow Water", null, "12K subscribers"),
+    )
+    private fun crewed(n: Int) = object : Boats() { override suspend fun videoChannels(videoId: String): ExtractorResult<List<VideoChannel>> = ExtractorResult.Success(crew.take(n)) }
+
+    @Test fun subscribingKeepsTheButtonInItsPlaceAndShape() = page(360, 793) { f ->
+        val before = box("video.subscribe"); picture("buttons-subscribe")
+        tap("video.subscribe")
+        assertTrue(f.services.subscriptions.isSubscribed("UCboat"))
+        val after = box("video.subscribed"); picture("buttons-subscribed")
+        assertTrue(near(before.height, after.height) && near(before.right, after.right) && near(before.top, after.top), "$before $after")
+        tap("video.subscribed"); picture("buttons-bell")
+        for (l in listOf("ALL", "PERSONALIZED", "NONE")) assertTrue(has("channel.bell.$l"))
+        assertTrue(box("channel.bell.NONE").bottom < box("video.unsubscribe").top, "the harsh one is last")
+        tap("channel.bell.NONE"); assertEquals(com.greenaltambe.vela.data.NotifyLevel.NONE, f.services.subscriptions.notifyLevel("UCboat"))
+        picture("buttons-bell-off")
+        tap("video.subscribed"); tap("video.unsubscribe"); assertTrue(!f.services.subscriptions.isSubscribed("UCboat") && has("video.subscribe"))
+    }
+
+    @Test fun theBellOnADesktop() = page(1280, 800) { tap("video.subscribe"); tap("video.subscribed"); picture("buttons-bell-desktop"); 
+        val button = box("video.subscribed"); assertTrue(box("channel.bell.ALL").top > button.bottom || box("video.unsubscribe").bottom < button.top, "the menu does not cover its button") }
+
+    @Test fun theChannelsHighlightHasRoomOnEverySide() = page(360, 793) {
+        val who = box("video.channelRow"); val name = box("video.channel"); val button = box("video.subscribe")
+        assertTrue(who.left < 16f && who.left >= 0f, "it reaches past the picture: $who")
+        assertTrue(who.right > name.right && who.right <= button.left, "and ends before the button: $who $name $button")
+    }
+
+    @Test fun autoplayIsSwitchedByItsWholeLine() = page(360, 1200) { f ->
+        val before = f.settings.resolve(Settings.autoplayNext)
+        tap("video.upnext.autoplay"); assertEquals(!before, f.settings.resolve(Settings.autoplayNext))
+    }
+
+    @Test fun everySheetOfThePage() {
+        for (dark in listOf(false, true)) page(360, 793, dark = dark) { f ->
+            val d = if (dark) "-dark" else ""
+            tap("video.save"); picture("buttons-save$d"); assertTrue(has("video.save.new"))
+            onNodeWithTag("video.save.sheet", useUnmergedTree = true).assertExists()
+        }
+        page(360, 793) { f -> f.controller.seekTo(95_000); settle(); tap("video.share"); tap("video.share.atTime"); picture("buttons-share"); assertTrue(has("video.share.copy"), "a switch leaves the sheet open") }
+        page(360, 793, dark = true) { tap("video.share"); picture("buttons-share-dark") }
+        page(360, 793) {
+            tap("video.more"); tap("video.download.options"); picture("buttons-download")
+            tap("download.audioOnly"); assertTrue(!has("download.preferAvc") && has("download.confirm")); picture("buttons-download-sound")
+        }
+        page(1280, 800) { tap("video.share"); picture("buttons-share-desktop") }
+        page(1280, 800) { tap("video.save"); picture("buttons-save-desktop") }
+    }
+
+    @Test fun aCollaborationNamesItsChannels() {
+        page(360, 793, f = fixture(extractor = crewed(2))) { f ->
+            onNodeWithText("Harbour Workshop and Rope and Rig", useUnmergedTree = true).assertExists(); picture("buttons-collab")
+            tap("video.channelRow"); assertTrue(has("video.channels.UCknot")); picture("buttons-collab-list")
+            tap("video.channels.subscribe.UCknot"); assertTrue(f.services.subscriptions.isSubscribed("UCknot") && !f.services.subscriptions.isSubscribed("UCboat"))
+            tap("video.channels.UCknot"); assertEquals("UCknot", (f.navigator.current as Route.Channel).id)
+        }
+        page(360, 793, f = fixture(extractor = crewed(3))) {
+            onNodeWithText("Harbour Workshop and 2 more", useUnmergedTree = true).assertExists()
+            tap("video.titleBlock"); assertEquals(3, all("video.channelCard").size)
+            onAllNodesWithTag("video.channelCard", useUnmergedTree = true).onLast().performScrollTo(); settle(); picture("buttons-collab-about")
+        }
+        page(1280, 800, f = fixture(extractor = crewed(3))) { picture("buttons-collab-desktop") }
+    }
+
+    @Test fun aLoneChannelIsShownWithItsPictureInAbout() = page(360, 793) {
+        tap("video.titleBlock"); assertEquals(1, all("video.channelCard").size)
+        onNodeWithTag("video.channelCard", useUnmergedTree = true).performScrollTo(); settle(); picture("buttons-about")
+    }
 }

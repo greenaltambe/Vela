@@ -1,8 +1,9 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.VelaInfoSheet
+import com.greenaltambe.vela.ui.designsystem.VelaActionGroup
+import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.theme.AppIcons
-import com.greenaltambe.vela.ui.theme.Spacing
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,9 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.ui.player.PlayerMenuRow
-import com.greenaltambe.vela.ui.player.PlayerMenuSheet
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 
 /**
@@ -45,20 +43,16 @@ fun SaveSheet(services: AppServices, video: VideoSummary, onMessage: (note: Stri
         }
     }
 
-    PlayerMenuSheet("Save to", onDismiss, subtitle = video.title) {
-        // One row per playlist (Watch later included): a check marks the ones that hold the video, a tap adds or takes it out, and a synced one says so.
-        // Making a new playlist is the first row, so it is in reach however long the list is.
-        PlayerMenuRow("New playlist", selected = false, onClick = { creating = true }, index = 0, leading = AppIcons.add, modifier = Modifier.testTag("video.save.new"))
-        if (lists.isEmpty()) Text("No playlists yet.", Modifier.padding(horizontal = Spacing.gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        lists.forEachIndexed { i, list ->
+    // A check marks the playlists that hold the video; a tap adds it or takes it out. Making a new one comes first, so it is in reach however long the list is.
+    VelaInfoSheet("Save to", onDismiss, Modifier.testTag("video.save.sheet"), about = video.title) {
+        VelaActionGroup(listOf(VelaAction("New playlist", AppIcons.add, tag = "video.save.new") { creating = true }))
+        if (lists.isEmpty()) Text("No playlists yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else VelaActionGroup(lists.map { list ->
             val has = remember(revision, serviceRevision, list.id) { services.playlists.contains(list.id, video.id) }
-            PlayerMenuRow(
-                list.name, selected = has, index = i, leading = if (list.isWatchLater) AppIcons.watchLater else AppIcons.playlist,
-                supporting = playlistSupporting(list),
-                onClick = { toggleInPlaylist(scope, services, toasts, list, video, has) { revision++; onChanged() } },
-                modifier = Modifier.testTag(if (list.isWatchLater) "video.saveWatchLater" else "video.save.row"),
-            )
-        }
+            VelaAction(
+                list.name, if (list.isWatchLater) AppIcons.watchLater else AppIcons.playlist, playlistSupporting(list), selected = has, tag = if (list.isWatchLater) "video.saveWatchLater" else "video.save.row",
+            ) { toggleInPlaylist(scope, services, toasts, list, video, has) { revision++; onChanged() } }
+        })
     }
 }
 
@@ -80,25 +74,17 @@ fun SaveManySheet(services: AppServices, videos: List<VideoSummary>, onDismiss: 
         }
         onDismiss()
     }
-    PlayerMenuSheet(if (videos.size == 1) "Save to" else "Save ${videos.size} videos to", onDismiss, subtitle = videos.firstOrNull()?.title?.takeIf { videos.size == 1 }) {
-        if (lists.isEmpty()) Text("No playlists yet.", Modifier.padding(horizontal = Spacing.gutter), style = MaterialTheme.typography.bodyMedium)
-        lists.forEachIndexed { i, list ->
-            PlayerMenuRow(
-                list.name, selected = false, index = i, leading = if (list.isWatchLater) AppIcons.watchLater else AppIcons.playlist,
-                supporting = playlistSupporting(list),
-                onClick = {
-                    services.playlistService.launch {
-                        val r = services.playlistService.add(list.id, videos)
-                        toasts.show(if (!r.ok) r.message ?: "Could not save to ${list.name}" else "Saved ${videos.size} to ${list.name}" + (if (r.pending) ". It will reach YouTube later." else ""))
-                    }
-                    onDismiss()
-                },
-                modifier = Modifier.testTag("history.saveTo"),
-            )
-        }
-        androidx.compose.material3.FilledTonalButton(
-            onClick = { creating = true }, shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-            modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).testTag("history.saveNew"),
-        ) { Text("New playlist", maxLines = 1) }
+    VelaInfoSheet(if (videos.size == 1) "Save to" else "Save ${videos.size} videos to", onDismiss, about = videos.firstOrNull()?.title?.takeIf { videos.size == 1 }) {
+        VelaActionGroup(listOf(VelaAction("New playlist", AppIcons.add, tag = "history.saveNew") { creating = true }))
+        if (lists.isEmpty()) Text("No playlists yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else VelaActionGroup(lists.map { list ->
+            VelaAction(list.name, if (list.isWatchLater) AppIcons.watchLater else AppIcons.playlist, playlistSupporting(list), tag = "history.saveTo") {
+                services.playlistService.launch {
+                    val r = services.playlistService.add(list.id, videos)
+                    toasts.show(if (!r.ok) r.message ?: "Could not save to ${list.name}" else "Saved ${videos.size} to ${list.name}" + (if (r.pending) ". It will reach YouTube later." else ""))
+                }
+                onDismiss()
+            }
+        })
     }
 }

@@ -153,14 +153,15 @@ fun VelaPanel(
 private val CLOSE_AT = 72.dp
 private const val FLICK = 900f
 
-/** Shows whether a line of a page is on, where a full-size switch would outweigh the words. The line itself is what is pressed. */
+/** Shows whether a line of a page is on, where a full-size switch would outweigh the words. The line itself is what is pressed; with its [source] the knob shows the press. */
 @Composable
-fun VelaSmallSwitch(checked: Boolean, modifier: Modifier = Modifier) = Switch(
+fun VelaSmallSwitch(checked: Boolean, modifier: Modifier = Modifier, source: MutableInteractionSource? = null) = Switch(
     checked, null,
     modifier.layout { measurable, constraints ->
         val p = measurable.measure(constraints)
         layout((p.width * SMALL).toInt(), (p.height * SMALL).toInt()) { p.placeWithLayer(0, 0) { scaleX = SMALL; scaleY = SMALL; transformOrigin = TransformOrigin(0f, 0f) } }
     },
+    interactionSource = source,
 )
 
 private const val SMALL = 0.78f
@@ -215,6 +216,8 @@ fun VelaLinkCard(links: List<VelaLink>, modifier: Modifier = Modifier, /** For a
     if (links.isEmpty()) return
     val s = VelaTheme.styles.row
     val c = MaterialTheme.colorScheme
+    // Icons and pictures stand in places of one width, so the words of all rows begin on one line.
+    val lead = if (links.any { it.avatar != null }) AVATAR else ICON
     Column(modifier.fillMaxWidth().clip(VelaTheme.styles.card.shape).then(if (outlined) Modifier.border(VelaTheme.cardBorder, VelaTheme.styles.card.shape) else Modifier.background(VelaTheme.surfaces.sheetGroup))) {
         links.forEachIndexed { i, l ->
             if (i > 0) HorizontalDivider(color = VelaTheme.surfaces.cardOutline)
@@ -223,7 +226,8 @@ fun VelaLinkCard(links: List<VelaLink>, modifier: Modifier = Modifier, /** For a
                     .padding(start = VelaTheme.styles.card.padding, end = VelaTheme.spacing.smd, top = VelaTheme.spacing.sm, bottom = VelaTheme.spacing.sm),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd),
             ) {
-                if (l.avatar != null) Avatar(l.title, size = s.icon, url = l.avatar.url) else if (l.icon != null) Icon(l.icon, null, Modifier.size(ICON), tint = c.onSurface)
+                if (l.avatar != null) Avatar(l.title, size = AVATAR, url = l.avatar.url)
+                else if (l.icon != null) Box(Modifier.size(lead), contentAlignment = Alignment.Center) { Icon(l.icon, null, Modifier.size(ICON), tint = c.onSurface) }
                 Column(Modifier.weight(1f)) {
                     Text(
                         buildAnnotatedString {
@@ -241,3 +245,4 @@ fun VelaLinkCard(links: List<VelaLink>, modifier: Modifier = Modifier, /** For a
 }
 
 private val ICON = 20.dp
+private val AVATAR = 28.dp

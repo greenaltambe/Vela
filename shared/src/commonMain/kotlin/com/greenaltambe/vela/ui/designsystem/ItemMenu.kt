@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.designsystem
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -189,7 +190,7 @@ internal fun ItemSheetBody(
             )
             (page?.groups?.filter { it.isNotEmpty() } ?: groups).forEach { group ->
                 Column(Modifier.fillMaxWidth().clip(s.groupShape).background(VelaTheme.surfaces.sheetGroup).testTag("menu.group")) {
-                    group.forEach { a -> MenuRow(a, { if (a.page != null) onOpen(a.page.title) else { onDismiss(); a.onClick() } }, s.rowHeight, s.icon, s.avatar, s.rowAvatar) }
+                    group.forEach { a -> MenuRow(a, { if (a.page != null) onOpen(a.page.title) else { if (a.checked == null) onDismiss(); a.onClick() } }, s.rowHeight, s.icon, s.avatar, s.rowAvatar) }
                 }
             }
         }
@@ -217,8 +218,12 @@ private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, av
     val c = MaterialTheme.colorScheme
     val side = if (a.avatar != null) AVATAR_ROOM else (height - icon) / 2
     val end = (height - icon) / 2
+    val touches = source ?: remember { MutableInteractionSource() }
+    val ripple = androidx.compose.foundation.LocalIndication.current
     Row(
-        modifier.then(a.tagged()).fillMaxWidth().clickable(source ?: remember { MutableInteractionSource() }, androidx.compose.foundation.LocalIndication.current, enabled = a.enabled, role = Role.Button, onClick = onClick)
+        modifier.then(a.tagged()).fillMaxWidth().then(
+            if (a.checked != null) Modifier.toggleable(a.checked, touches, ripple, a.enabled, Role.Switch) { onClick() } else Modifier.clickable(touches, ripple, enabled = a.enabled, role = Role.Button, onClick = onClick),
+        )
             .heightIn(min = if (a.avatar != null) avatar + AVATAR_ROOM * 2 else height).padding(start = side, end = end, top = VelaTheme.spacing.xs, bottom = VelaTheme.spacing.xs).alpha(if (a.enabled) 1f else DISABLED_ALPHA),
         horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -231,24 +236,36 @@ private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, av
             if (a.supporting != null) Text(a.supporting, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }
         if (a.page != null) Icon(AppIcons.chevronRight, null, Modifier.offset(x = icon * CHEVRON_REST).size(icon).testTag("menu.chevron"), tint = c.onSurfaceVariant)
+        else if (a.checked != null) VelaSmallSwitch(a.checked)
         else if (a.selected) Icon(AppIcons.check, "Selected", Modifier.size(icon), tint = c.primary)
     }
 }
 
-/** The round pictures of [a] in a square of [size], in the middle of where the icon would be: one fills it, of two the first lies in front with a gap around it. */
+/** The round pictures of [a] in the middle of where the icon would be. */
 @Composable
-private fun RowPictures(a: VelaAction, size: Dp) {
-    val place = Modifier.requiredSize(size).testTag("menu.pictures")
-    if (a.pictures.size == 1) { Box(place) { Avatar(a.label, size = size, url = a.pictures[0]) }; return }
+private fun RowPictures(a: VelaAction, size: Dp) = VelaAvatars(a.pictures.map { a.label to it }, size, Modifier.testTag("menu.pictures"))
+
+/** The round pictures of one or more people (a name and an address each) in a square of [size]: one fills it, of more the first two show, the first in front with a gap around it. */
+@Composable
+fun VelaAvatars(people: List<Pair<String, String?>>, size: Dp, modifier: Modifier = Modifier) {
+    val place = modifier.requiredSize(size)
+    if (people.size < 2) { Box(place) { people.firstOrNull()?.let { (name, url) -> Avatar(name, size = size, url = url) } }; return }
     val disc = size * STACKED
     val solid = MaterialTheme.colorScheme.onSurface
     // Drawn on a layer of its own, so that the gap shows the row behind it whatever its colour.
     Box(place.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        Box(Modifier.align(Alignment.TopEnd)) { Avatar(a.label, size = disc, url = a.pictures[1]) }
+        Box(Modifier.align(Alignment.TopEnd)) { Avatar(people[1].first, size = disc, url = people[1].second) }
         Box(
             Modifier.align(Alignment.BottomStart).drawBehind { drawCircle(solid, radius = this.size.minDimension / 2 + STACK_GAP.toPx(), blendMode = BlendMode.Clear) },
-        ) { Avatar(a.label, size = disc, url = a.pictures[0]) }
+        ) { Avatar(people[0].first, size = disc, url = people[0].second) }
     }
+}
+
+/** Rows that belong together in a sheet, on one tinted card. Pressing one leaves the sheet open; what it does is up to the row. */
+@Composable
+fun VelaActionGroup(actions: List<VelaAction>, modifier: Modifier = Modifier) {
+    val s = VelaTheme.styles.sheet
+    Column(modifier.fillMaxWidth().clip(s.groupShape).background(VelaTheme.surfaces.sheetGroup)) { actions.forEach { a -> MenuRow(a, a.onClick, s.rowHeight, s.icon, s.avatar, s.rowAvatar) } }
 }
 
 private const val STACKED = 0.72f
@@ -259,6 +276,12 @@ private val STACK_GAP = 1.5.dp
 /** Where a menu of [size] goes: to the right of [anchor], or to its left where there is no room, level with its top as far as the window allows. */
 internal fun menuPlace(anchor: IntRect, size: IntSize, window: IntSize, gap: Int): IntOffset {
     val right = anchor.right + gap
+    // A button with a word has its menu under it, or over it where there is no room; beside three dots is where the dots can still be seen.
+    if (anchor.height > 0 && anchor.width > anchor.height * 3 / 2) {
+        val under = anchor.bottom + gap
+        val y = if (under + size.height + gap <= window.height) under else anchor.top - gap - size.height
+        return IntOffset(anchor.left.coerceIn(gap, (window.width - size.width - gap).coerceAtLeast(gap)), y.coerceIn(gap, (window.height - size.height - gap).coerceAtLeast(gap)))
+    }
     val x = if (right + size.width + gap <= window.width) right else anchor.left - gap - size.width
     return IntOffset(x.coerceIn(gap, (window.width - size.width - gap).coerceAtLeast(gap)), anchor.top.coerceIn(gap, (window.height - size.height - gap).coerceAtLeast(gap)))
 }
@@ -347,7 +370,7 @@ internal fun MenuCardBody(groups: List<List<VelaAction>>, onDismiss: () -> Unit,
                 var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 if (onOpen != null) LaunchedEffect(hovered) { if (hovered) { delay(HOVER_MS); if (a.page?.title != open) onOpen(a.page?.title, place) } }
                 MenuRow(
-                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar, s.rowAvatar,
+                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { if (a.checked == null) onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar, s.rowAvatar,
                     Modifier.onPlaced { place = it }.clip(s.itemShape).background(if (a.page != null && a.page.title == open) VelaTheme.surfaces.field else Color.Transparent), source = source,
                 )
             }

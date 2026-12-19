@@ -366,10 +366,10 @@ class PlayerPolishTest {
 
     private val longName = "A".repeat(10) + " Extremely Long Channel Name Of A Creator Who Never Does"
 
-    @Test fun theSubscribedStateIsOneSmallPillNotTwoWideButtons() = channelCase("Mia", 360, 1f) {
+    @Test fun theSubscribedStateIsOneButtonOnTheNamesRow() = channelCase("Mia", 360, 1f) {
         onNodeWithTag("video.subscribed").assertIsDisplayed()
         assertTrue(runCatching { onNodeWithTag("channel.bell", useUnmergedTree = true).assertIsDisplayed() }.isFailure, "the separate bell button is gone")
-        assertTrue(sizeOf("video.subscribed").first <= 80f, "the pill is ${sizeOf("video.subscribed").first} dp wide")
+        assertTrue(sizeOf("video.subscribed").first <= 150f, "the pill is ${sizeOf("video.subscribed").first} dp wide")
         assertTrue(controlOnTheNamesRow())
     }
 

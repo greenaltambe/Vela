@@ -138,7 +138,7 @@ data class VelaSurfaces(
  * On a phone held sideways the picture takes at most [sidewaysShare] of the width, and in one column at most [uprightShare] of the height.
  */
 @Immutable data class VideoPageStyle(
-    val top: Dp, val gap: Dp, val avatar: Dp, val margin: Dp, val sideColumn: Dp, val columnGap: Dp, val corner: Dp, val underPicture: Dp, val sidewaysTop: Dp, val sidewaysUnder: Dp, val sidewaysShare: Float, val uprightShare: Float,
+    val top: Dp, val gap: Dp, val avatar: Dp, /** The height of the Subscribe button. */ val control: Dp, val margin: Dp, val sideColumn: Dp, val columnGap: Dp, val corner: Dp, val underPicture: Dp, val sidewaysTop: Dp, val sidewaysUnder: Dp, val sidewaysShare: Float, val uprightShare: Float,
 )
 
 /**
@@ -203,7 +203,7 @@ data class VelaStyles(
                 ),
                 tile = TileStyle(height = if (compact) 52.dp else 60.dp, gap = 6.dp, shape = shapes.large, icon = 20.dp, side = 8.dp, even = false),
                 panel = PanelStyle(switchHeight = if (mouse) 36.dp else 40.dp, inset = 4.dp, segmentPadding = 11.dp, shape = shapes.extraLarge, margin = 8.dp, width = 344.dp, wideWidth = 400.dp, picture = 96.dp),
-                videoPage = VideoPageStyle(top = 14.dp, gap = if (compact) 8.dp else 12.dp, avatar = 36.dp, margin = 24.dp, sideColumn = 372.dp, columnGap = 24.dp, corner = 14.dp, underPicture = 176.dp, sidewaysTop = 12.dp, sidewaysUnder = 84.dp, sidewaysShare = 0.56f, uprightShare = 0.62f),
+                videoPage = VideoPageStyle(top = 14.dp, gap = if (compact) 8.dp else 12.dp, avatar = 36.dp, control = if (mouse) 36.dp else 40.dp, margin = 24.dp, sideColumn = 372.dp, columnGap = 24.dp, corner = 14.dp, underPicture = 176.dp, sidewaysTop = 12.dp, sidewaysUnder = 84.dp, sidewaysShare = 0.56f, uprightShare = 0.62f),
                 target = target,
             )
         }

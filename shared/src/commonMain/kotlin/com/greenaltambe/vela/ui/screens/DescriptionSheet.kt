@@ -2,6 +2,8 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.VelaAvatar
+import com.greenaltambe.vela.extractor.VideoChannel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,8 +82,7 @@ fun AboutPart(about: VideoAbout, actions: AboutActions, padding: PaddingValues, 
         DescriptionText(about, actions)
         VelaLinkCard(listOfNotNull(
             actions.onTranscript?.let { VelaLink("Transcript", AppIcons.captions, supporting = "Read along, or tap a line to go there", tag = "video.transcriptCard", onClick = it) },
-            VelaLink(about.channelName, AppIcons.account, supporting = about.subscribers ?: "Open the channel", tag = "video.channelCard", onClick = actions.onChannel),
-        ))
+        ) + about.channels.map { c -> VelaLink(c.name, supporting = c.subscribersText ?: "Open the channel", avatar = VelaAvatar(c.avatarUrl), tag = "video.channelCard") { actions.onChannel(c) } })
         VideoTags(about.tags, actions.onTag)
     }
 }
@@ -89,13 +90,13 @@ fun AboutPart(about: VideoAbout, actions: AboutActions, padding: PaddingValues, 
 /** What [AboutPart] shows. The description is the raw one, which keeps the address behind each link. */
 @Immutable
 class VideoAbout(
-    val id: String, val title: String, val description: String, val channelName: String, val subscribers: String? = null, val views: Long? = null, val likes: Long? = null, val uploadedAt: Instant? = null,
+    val id: String, val title: String, val description: String, /** Who it is by: several for a collaboration. */ val channels: List<VideoChannel>, val views: Long? = null, val likes: Long? = null, val uploadedAt: Instant? = null,
     val tags: List<String> = emptyList(),
 )
 
 /** [onLink] opens an address inside the app and says whether it could; the system gets the others. [onTranscript] is null without captions. */
 @Stable
-class AboutActions(val onSeek: (Long) -> Unit, val onLink: (String) -> Boolean, val onChannel: () -> Unit, val onTag: (String) -> Unit, val onTranscript: (() -> Unit)? = null)
+class AboutActions(val onSeek: (Long) -> Unit, val onLink: (String) -> Boolean, val onChannel: (VideoChannel) -> Unit, val onTag: (String) -> Unit, val onTranscript: (() -> Unit)? = null)
 
 @Composable
 private fun VideoNumbers(about: VideoAbout) {
@@ -147,7 +148,7 @@ internal fun VideoTags(tags: List<String>, onTag: (String) -> Unit, modifier: Mo
 @Composable
 fun DescriptionPanel(about: VideoAbout, actions: AboutActions, captions: List<CaptionTrack>, positionMs: Long, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     var transcript by remember(about.id) { mutableStateOf(false) }
-    val here = remember(actions, captions) { AboutActions(actions.onSeek, { l -> actions.onLink(l).also { if (it) onDismiss() } }, { actions.onChannel(); onDismiss() }, { actions.onTag(it); onDismiss() }, if (captions.isEmpty()) null else ({ transcript = true })) }
+    val here = remember(actions, captions) { AboutActions(actions.onSeek, { l -> actions.onLink(l).also { if (it) onDismiss() } }, { actions.onChannel(it); onDismiss() }, { actions.onTag(it); onDismiss() }, if (captions.isEmpty()) null else ({ transcript = true })) }
     com.greenaltambe.vela.ui.platform.PlatformBackHandler(transcript) { transcript = false }
     VelaPanel(listOf(PanelPart("about", "About")), "about", {}, modifier, onClose = onDismiss, page = if (transcript) PanelPage("Transcript") { transcript = false } else null, tag = "about") { _, page, padding ->
         if (page != null) TranscriptPart(captions, positionMs, actions.onSeek, padding) else AboutPart(about, here, padding)

@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.extractor.VideoChannel
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.clickable
@@ -412,10 +413,19 @@ fun VideoScreen(
     val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
     val channelName = info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName
     val subscribers = formatCount(info?.subscriberCount)?.let { "$it subscribers" }
-    val openChannel: () -> Unit = { (info?.channelId?.takeIf { it.isNotBlank() } ?: video.channelId).let { id -> navigator.push(Route.Channel(id, channelName, if (id.isBlank()) video.id else "")) } }
-    val about = VideoAbout(video.id, shownTitle, info?.description.orEmpty(), channelName, subscribers, info?.viewCount ?: video.viewCount, info?.likeCount, info?.uploadDate ?: video.uploadedAt, info?.tags.orEmpty())
+    // The picture: the one the listing carried, else the video's own details, else the channel's picture from your subscriptions (a library or history entry has none).
+    val avatarUrl = video.channelAvatarUrl ?: info?.channelAvatarUrl ?: remember(info?.channelId, video.channelId) { services.subscriptions.all().firstOrNull { it.channelId == (info?.channelId?.takeIf { c -> c.isNotBlank() } ?: video.channelId) }?.avatarUrl }
+    // Most listings name every channel of a collaboration; where one does not, the watch page is asked, without the account.
+    var listed by remember(video.id) { mutableStateOf(video.channels) }
+    LaunchedEffect(video.id, info != null) { if (offline == null && info != null && listed.isEmpty() && !video.isShort) (services.extractor.videoChannels(video.id) as? ExtractorResult.Success)?.let { listed = it.value } }
+    // The channel id the video's own details give (a real UC… id) beats what a listing carried, which can be empty or a @handle: the account rejects those with HTTP 400.
+    val channels = if (listed.size > 1) listed else listOf(VideoChannel(info?.channelId?.takeIf { it.isNotBlank() } ?: video.channelId, channelName, avatarUrl ?: listed.firstOrNull()?.avatarUrl, subscribers))
+    var channelsOpen by remember(video.id) { mutableStateOf(false) }
+    val openOne: (VideoChannel) -> Unit = { c -> navigator.push(Route.Channel(c.id, c.name, if (c.id.isBlank()) video.id else "")) }
+    val openChannel: () -> Unit = { if (channels.size > 1) channelsOpen = true else openOne(channels[0]) }
+    val about = VideoAbout(video.id, shownTitle, info?.description.orEmpty(), channels, info?.viewCount ?: video.viewCount, info?.likeCount, info?.uploadDate ?: video.uploadedAt, info?.tags.orEmpty())
     val aboutActions = AboutActions(
-        onSeek = { ms -> host?.session?.seekTo(ms) }, onLink = navigator::openYoutubeLink, onChannel = openChannel, onTag = { navigator.push(Route.Search(it)) },
+        onSeek = { ms -> host?.session?.seekTo(ms) }, onLink = navigator::openYoutubeLink, onChannel = openOne, onTag = { navigator.push(Route.Search(it)) },
         onTranscript = if (captionTracks.isEmpty()) null else ({ transcript = true }),
     )
 
@@ -569,14 +579,17 @@ fun VideoScreen(
             }
         }
         }
-        if (saveMenu) SaveSheet(
-            services, video, onMessage = { note, error -> actionNote = note; actionError = error },
-            onChanged = { saveRevision++ }, onDismiss = { saveMenu = false },
-        )
-        if (shareOpen) ShareSheet(
-            videoId = video.id, title = shownTitle, positionMs = host.controllerState.value.positionMs,
-            onDone = { message -> actionError = null; if (message != null) actionNote = message; shareOpen = false }, onDismiss = { shareOpen = false },
-        )
+        // Dark like the panel, so a sheet over a film does not light up the room.
+        DarkTheme {
+            if (saveMenu) SaveSheet(
+                services, video, onMessage = { note, error -> actionNote = note; actionError = error },
+                onChanged = { saveRevision++ }, onDismiss = { saveMenu = false },
+            )
+            if (shareOpen) ShareSheet(
+                video = video.copy(title = shownTitle), positionMs = host.controllerState.value.positionMs,
+                onDone = { message -> actionError = null; if (message != null) actionNote = message; shareOpen = false }, onDismiss = { shareOpen = false },
+            )
+        }
         return
     }
 
@@ -611,18 +624,12 @@ fun VideoScreen(
     LaunchedEffect(infoError) { if (infoError != null) actionToasts.show("Some details couldn't be loaded right now.") }
     val loadingInfo = info == null && infoError == null
     val meta = listOfNotNull(formatViews(info?.viewCount ?: video.viewCount), formatAge(info?.uploadDate ?: video.uploadedAt, services.clock.now()) ?: video.publishedText?.takeIf { it.isNotBlank() }).joinToString(", ")
-    // The picture: the one the listing carried, else the video's own details, else the channel's picture from your subscriptions (a library or history entry has none).
-    val avatarUrl = video.channelAvatarUrl ?: info?.channelAvatarUrl ?: remember(info?.channelId, video.channelId) { services.subscriptions.all().firstOrNull { it.channelId == (info?.channelId?.takeIf { c -> c.isNotBlank() } ?: video.channelId) }?.avatarUrl }
-    // The channel id the video's own details give (a real UC… id) beats what a listing carried, which can be empty or a @handle: the account rejects those with HTTP 400.
-    val subscribeTo = info?.channelId?.takeIf { it.startsWith("UC") } ?: video.channelId
-    val toggleSubscription: () -> Unit = { changeSubscription(subscribeTo, video.channelName, video.channelAvatarUrl ?: info?.channelAvatarUrl, !subscribed) { subscribed = it } }
-    // Subscribe is a word button; once subscribed it becomes a bell and chevron pill whose menu holds the notification level and Unsubscribe.
-    val subscribe: @Composable (Modifier) -> Unit = { m ->
-        val motion = com.greenaltambe.vela.ui.theme.LocalMotion.current
-        androidx.compose.animation.AnimatedContent(subscribed, transitionSpec = { androidx.compose.animation.fadeIn(VelaMotion.tween(motion, VelaMotion.Level.QUICK)) togetherWith androidx.compose.animation.fadeOut(VelaMotion.tween(motion, VelaMotion.Level.QUICK)) }, label = "subscribe") { on ->
-            if (on) SubscribedPill(services, subscribeTo, onUnsubscribe = toggleSubscription) else SubscribeButton(false, onClick = toggleSubscription, modifier = m.testTag("video.subscribe"))
-        }
+    val toggleSubscription: () -> Unit = { changeSubscription(channels[0].id, channelName, avatarUrl, !subscribed) { subscribed = it } }
+    val subscribe: @Composable (Modifier, Boolean) -> Unit = { m, tight ->
+        if (channels.size > 1) SubscribePill(channels.all { c -> remember(c.id, channelsOpen) { services.subscriptions.isSubscribed(c.id) } }, { channelsOpen = true }, m.testTag("video.subscribe"))
+        else SubscribeControl(services, channels[0], subscribed, toggleSubscription, m, tight)
     }
+    if (channelsOpen) ChannelsSheet(services, channels, { channelsOpen = false }) { c -> channelsOpen = false; openOne(c) }
 
     // The viewer's own like and dislike need the account; the counts are Return YouTube Dislike's. With it off or out of reach the words stand there.
     fun rate(target: VideoRating) {
@@ -670,13 +677,13 @@ fun VideoScreen(
                 VelaLink("Comments", AppIcons.comment, if (comments.isEmpty()) null else commentTotal?.let { formatCount(it) } ?: "${comments.size}${if (commentsNext != null) "+" else ""}", taste?.let { "\u201C$it\u201D" }, tag = "video.commentsButton") { show(p) }
             }
             VideoPart.CHAT -> VelaLink(if (liveNow) "Live chat" else "Chat replay", AppIcons.comment, supporting = chat.lines.lastOrNull()?.let { "${it.author.removePrefix("@")}: ${it.text}" } ?: if (liveNow) "See what others are writing" else "Follows the video", tag = "video.chat.toggle") { show(p) }
-            VideoPart.CHAPTERS -> VelaLink("Chapters", AppIcons.playlist, current?.let { "${chapters.indexOf(it) + 1} of ${chapters.size}" } ?: "${chapters.size}", current?.let { "Now: ${it.title}" }, tag = "video.chaptersButton") { show(p) }
+            VideoPart.CHAPTERS -> VelaLink("Chapters", AppIcons.menu, current?.let { "${chapters.indexOf(it) + 1} of ${chapters.size}" } ?: "${chapters.size}", current?.let { "Now: ${it.title}" }, tag = "video.chaptersButton") { show(p) }
             else -> null
         }
     }
     // The page under the title: the same on a phone held upright and beside the picture on one held sideways.
     val page: LazyListScope.() -> Unit = {
-        item(key = "channel") { VideoChannel(channelName, subscribers, avatarUrl, openChannel, action = subscribe) }
+        item(key = "channel") { VideoChannel(channels, openChannel, control = subscribe) }
         item(key = "actions") { VideoTiles(pageActions) }
         if (contributing && canContribute) item(key = "contribute") { contribute() }
         if (links.isNotEmpty()) item(key = "links") { VelaLinkCard(links) }
@@ -701,7 +708,7 @@ fun VideoScreen(
         onChanged = { saveRevision++ }, onDismiss = { saveMenu = false },
     )
     if (shareOpen) ShareSheet(
-        videoId = video.id, title = shownTitle, positionMs = host?.controllerState?.value?.positionMs ?: position,
+        video = video.copy(title = shownTitle), positionMs = host?.controllerState?.value?.positionMs ?: position,
         onDone = { message -> actionError = null; if (message != null) actionNote = message; shareOpen = false }, onDismiss = { shareOpen = false },
     )
 
@@ -785,7 +792,7 @@ fun VideoScreen(
                     PageArea(under, progressNow) {
                         LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsState, PaddingValues(start = space.smd, end = space.smd, top = pageStyle.top, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) {
                             item(key = "title") { WideTitle(shownTitle, { aboutOpen = !aboutOpen }) }
-                            item(key = "actions") { VideoActionLine(pageActions, channelName, subscribers, avatarUrl, openChannel, menu = dots, subscribe = { subscribe(Modifier) }) }
+                            item(key = "actions") { VideoActionLine(pageActions, channels, openChannel, menu = dots, control = subscribe) }
                             if (contributing && canContribute) item(key = "contribute") { contribute() }
                             item(key = "about") { VideoDescriptionCard(about, aboutActions, meta, loadingInfo, aboutOpen, { aboutOpen = it }) }
                         }

@@ -2,6 +2,8 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.components.listHeading
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
@@ -81,60 +83,24 @@ fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, /** A down
     var subtitles by remember { mutableStateOf(services.settings.resolve(Settings.downloadsSubtitles)) }
     var height by remember { mutableStateOf(services.settings.resolve(Settings.downloadsDefaultQuality).height) }
 
-    // A bottom sheet, like every other menu: what to download at the top, the choices as big targets, one clear button at the bottom.
-    com.greenaltambe.vela.ui.player.PlayerMenuSheet(
-        title = if (videos.size == 1) "Download" else "Download ${videos.size} videos", onDismiss = onDismiss,
-        subtitle = if (videos.size == 1) videos.first().title else null,
+    val start = VelaAction("Download", AppIcons.download, tag = "download.confirm") {
+        services.player?.onBeforePlayback() // asks for the notification permission once on Android; no-op elsewhere
+        replaces?.let { downloads.manager.remove(it) }
+        videos.forEach { downloads.manager.enqueue(DownloadRequest(it, audioOnly = audioOnly, maxHeight = height, preferAvc = preferAvc, subtitles = subtitles, incognito = services.isPrivate)) }
+        onDismiss()
+    }
+    com.greenaltambe.vela.ui.designsystem.VelaInfoSheet(
+        if (videos.size == 1) "Download" else "Download ${videos.size} videos", onDismiss, Modifier.testTag("download.sheet"), listOf(start), about = if (videos.size == 1) videos.first().title else null,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Audio only", style = MaterialTheme.typography.bodyLarge)
-                    Text("Just the sound: a much smaller file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                androidx.compose.material3.Switch(audioOnly, { audioOnly = it }, Modifier.testTag("download.audioOnly"))
-            }
-            Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Subtitles", style = MaterialTheme.typography.bodyLarge)
-                    Text("Keep the available subtitles for offline viewing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                androidx.compose.material3.Switch(subtitles, { subtitles = it }, Modifier.testTag("download.subtitles"))
-            }
-            if (!audioOnly) {
-                Text("Highest quality", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                com.greenaltambe.vela.ui.player.ChoiceChipGrid(
-                    options = DownloadHeights, isSelected = { it == height }, label = { if (it == null) "Best" else "${it}p" }, onSelect = { height = it },
-                    columns = 4, tag = { "download.quality.${it ?: "best"}" },
-                )
-                Row(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Prefer H.264", style = MaterialTheme.typography.bodyLarge)
-                        Text("Plays on every device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    androidx.compose.material3.Switch(preferAvc, { preferAvc = it }, Modifier.testTag("download.preferAvc"))
-                }
-            }
-            if (services.isPrivate) Text("Downloads stay in your library after incognito.", Modifier.testTag("download.incognitoNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            com.greenaltambe.vela.ui.components.PrimaryButton(
-                "Download", onClick = {
-                    services.player?.onBeforePlayback() // asks for the notification permission once on Android; no-op elsewhere
-                    replaces?.let { downloads.manager.remove(it) }
-                    videos.forEach { downloads.manager.enqueue(DownloadRequest(it, audioOnly = audioOnly, maxHeight = height, preferAvc = preferAvc, subtitles = subtitles, incognito = services.isPrivate)) }
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth().testTag("download.confirm"),
-            )
+        if (!audioOnly) FlowRow(horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm)) {
+            DownloadHeights.forEach { h -> com.greenaltambe.vela.ui.designsystem.VelaChip(if (h == null) "Best" else "${h}p", h == height, { height = h }, Modifier.testTag("download.quality.${h ?: "best"}")) }
         }
+        com.greenaltambe.vela.ui.designsystem.VelaActionGroup(listOfNotNull(
+            VelaAction("Sound only", AppIcons.audioTrack, "A much smaller file", checked = audioOnly, tag = "download.audioOnly") { audioOnly = !audioOnly },
+            VelaAction("Subtitles", AppIcons.captions, "Kept for watching offline", checked = subtitles, tag = "download.subtitles") { subtitles = !subtitles },
+            if (audioOnly) null else VelaAction("Prefer H.264", AppIcons.tune, "Plays on every device", checked = preferAvc, tag = "download.preferAvc") { preferAvc = !preferAvc },
+        ))
+        if (services.isPrivate) Text("Downloads stay in your library after incognito.", Modifier.testTag("download.incognitoNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

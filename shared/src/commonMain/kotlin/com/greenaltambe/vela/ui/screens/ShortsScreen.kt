@@ -538,12 +538,16 @@ private fun ShortsPages(
             val dv = items.firstOrNull { it.id == descriptionFor }
             if (descriptionFor != null && dv != null) DescriptionPanel(
                 VideoAbout(
-                    dv.id, dv.title.ifBlank { descriptionInfo?.title.orEmpty() }, descriptionInfo?.description.orEmpty(), descriptionInfo?.channelName?.takeIf { it.isNotBlank() } ?: dv.channelName,
-                    formatCount(descriptionInfo?.subscriberCount)?.let { "$it subscribers" }, descriptionInfo?.viewCount ?: dv.viewCount, descriptionInfo?.likeCount, descriptionInfo?.uploadDate ?: dv.uploadedAt, descriptionInfo?.tags.orEmpty(),
+                    dv.id, dv.title.ifBlank { descriptionInfo?.title.orEmpty() }, descriptionInfo?.description.orEmpty(),
+                    listOf(com.greenaltambe.vela.extractor.VideoChannel(
+                        descriptionInfo?.channelId?.takeIf { it.isNotBlank() } ?: dv.channelId, descriptionInfo?.channelName?.takeIf { it.isNotBlank() } ?: dv.channelName,
+                        dv.channelAvatarUrl ?: descriptionInfo?.channelAvatarUrl, formatCount(descriptionInfo?.subscriberCount)?.let { "$it subscribers" },
+                    )),
+                    descriptionInfo?.viewCount ?: dv.viewCount, descriptionInfo?.likeCount, descriptionInfo?.uploadDate ?: dv.uploadedAt, descriptionInfo?.tags.orEmpty(),
                 ),
                 AboutActions(
                     onSeek = { ms -> host?.session?.seekTo(ms) }, onLink = navigator::openYoutubeLink,
-                    onChannel = { navigator.push(Route.Channel(descriptionInfo?.channelId?.takeIf { it.isNotBlank() } ?: dv.channelId, dv.channelName)) }, onTag = { navigator.push(Route.Search(it)) },
+                    onChannel = { navigator.push(Route.Channel(it.id, it.name)) }, onTag = { navigator.push(Route.Search(it)) },
                 ),
                 captions = captionTracks, positionMs = player.positionMs, onDismiss = { descriptionOpen = false }, modifier = Modifier.fillMaxSize(),
             ) else if (comments != null) CommentsPanel(comments, canSort = services.extractor.capabilities.supportsCommentSort, onDismiss = { commentsOpen = false }, modifier = Modifier.fillMaxSize(), onSeek = { seconds -> host?.session?.seekTo(seconds * 1000) })

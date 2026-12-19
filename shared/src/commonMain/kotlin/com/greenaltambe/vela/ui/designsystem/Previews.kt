@@ -70,6 +70,7 @@ internal fun Sample(platform: VelaPlatform = VelaPlatform.ANDROID, content: @Com
 @VelaPreviews @Composable private fun DialogPreview() = Sample { DialogSamples() }
 @VelaPreviews @Composable private fun InfoSheetPreview() = Sample { InfoSheetSamples() }
 @VelaPreviews @Composable private fun ActionSheetPreview() = Sample { ActionSheetSamples() }
+@VelaPreviews @Composable private fun ActionGroupPreview() = Sample { ActionGroupSamples() }
 @VelaPreviews @Composable private fun ItemMenuPreview() = Sample { ItemMenuSamples() }
 @VelaPreviews @Composable private fun MenuPreview() = Sample { MenuSamples() }
 @VelaPreviews @Composable private fun ToastPreview() = Sample { ToastSamples() }
@@ -108,6 +109,7 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Dialogs") { DialogSamples() }
     Section("Info sheet") { InfoSheetSamples() }
     Section("Action sheet") { ActionSheetSamples() }
+    Section("Sheet with rows") { ActionGroupSamples() }
     Section("An item's menu") { ItemMenuSamples() }
     Section("Menu") { MenuSamples() }
     Section("Toasts") { ToastSamples() }
@@ -298,6 +300,15 @@ private fun sampleActions() = listOf(
 
 @Composable
 private fun ActionSheetSamples() = SheetSample { ActionSheetBody(sampleActions(), {}, "Harbour at dawn", null) }
+
+/** A sheet that stays open: rows on a card, some of them switches. */
+@Composable
+private fun ActionGroupSamples() = SheetSample {
+    var subtitles by remember { mutableStateOf(true) }
+    InfoSheetBody("Download", listOf(VelaAction("Download", AppIcons.download) {}), "Harbour at dawn") {
+        VelaActionGroup(listOf(VelaAction("Subtitles", AppIcons.captions, "Kept for watching offline", checked = subtitles) { subtitles = !subtitles }, VelaAction("Watch later", AppIcons.watchLater, selected = true) {}))
+    }
+}
 
 @Composable
 private fun sampleGroups() = listOf(

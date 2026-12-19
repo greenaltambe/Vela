@@ -33,13 +33,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.extractor.VideoChannel
 import com.greenaltambe.vela.extractor.plainDescription
-import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.designsystem.MenuSlot
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaActionBar
 import com.greenaltambe.vela.ui.designsystem.VelaActionTiles
+import com.greenaltambe.vela.ui.designsystem.VelaAvatars
 import com.greenaltambe.vela.ui.designsystem.VelaLink
 import com.greenaltambe.vela.ui.designsystem.VelaLinkCard
 import com.greenaltambe.vela.ui.designsystem.VelaSmallSwitch
@@ -83,18 +84,32 @@ private fun ShapeLine(share: Float, height: Dp) = Box(Modifier.fillMaxWidth(shar
 private val TITLE_LINE = 20.dp
 private val TEXT_LINE = 12.dp
 
-/** Who the video is by. [action] is Subscribe, or the pill that stands there once subscribed; with large text it has a line of its own. */
+/**
+ * Who the video is by, with the control that stands at the end of the line. [tight] is its narrower form, for a long name; with large text the control has a line of its
+ * own. A collaboration names its first two channels, or the first and how many more, and shows two pictures.
+ */
 @Composable
-fun VideoChannel(name: String, subscribers: String?, avatarUrl: String?, onOpen: () -> Unit, modifier: Modifier = Modifier, action: @Composable (Modifier) -> Unit) {
-    val large = largeText
-    val row = @Composable { m: Modifier, end: @Composable () -> Unit ->
-        ChannelRow(name, subscribers, avatar = { Avatar(name, size = VelaTheme.styles.videoPage.avatar, url = avatarUrl) }, actions = end, modifier = m.clip(VelaTheme.styles.video.pressShape).clickable(role = Role.Button, onClick = onOpen))
+fun VideoChannel(channels: List<VideoChannel>, onOpen: () -> Unit, modifier: Modifier = Modifier, wide: Boolean = true, control: @Composable (Modifier, Boolean) -> Unit) {
+    val large = largeText && wide
+    val row = @Composable { m: Modifier, end: Boolean ->
+        ChannelRow(
+            channelNames(channels), if (channels.size > 1) "${channels.size} channels" else channels.firstOrNull()?.subscribersText,
+            avatar = { VelaAvatars(channels.map { it.name to it.avatarUrl }, VelaTheme.styles.videoPage.avatar) },
+            actions = { tight -> if (end) control(Modifier, tight) }, probe = { if (end) SubscribePill(true, {}, bell = AppIcons.notifications) }, onOpen = onOpen, modifier = m, wide = wide,
+        )
     }
-    if (!large) { row(modifier.fillMaxWidth()) { action(Modifier) }; return }
+    if (!large) { row(modifier.then(if (wide) Modifier.fillMaxWidth() else Modifier), true); return }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm)) {
-        row(Modifier.fillMaxWidth()) {}
-        action(Modifier.fillMaxWidth())
+        row(Modifier.fillMaxWidth(), false)
+        control(Modifier.fillMaxWidth(), false)
     }
+}
+
+internal fun channelNames(channels: List<VideoChannel>): String = when (channels.size) {
+    0 -> ""
+    1 -> channels[0].name
+    2 -> "${channels[0].name} and ${channels[1].name}"
+    else -> "${channels[0].name} and ${channels.size - 1} more"
 }
 
 /** What the viewer can do with the video. The counts of likes and dislikes are Return YouTube Dislike's; without them the words stand there. */
@@ -108,13 +123,10 @@ fun VideoTiles(actions: VideoActions, modifier: Modifier = Modifier) = VelaActio
 /** On a wide window the channel and the buttons share a line, or take two where the picture's column is narrow. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VideoActionLine(actions: VideoActions, name: String, subscribers: String?, avatarUrl: String?, onOpen: () -> Unit, modifier: Modifier = Modifier, menu: @Composable () -> Unit, subscribe: @Composable () -> Unit) {
+fun VideoActionLine(actions: VideoActions, channels: List<VideoChannel>, onOpen: () -> Unit, modifier: Modifier = Modifier, menu: @Composable () -> Unit, control: @Composable (Modifier, Boolean) -> Unit) {
     val gap = VelaTheme.spacing.sm
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(gap), itemVerticalAlignment = Alignment.CenterVertically) {
-        ChannelRow(
-            name, subscribers, avatar = { Avatar(name, size = VelaTheme.styles.videoPage.avatar, url = avatarUrl) }, actions = subscribe, wide = false,
-            modifier = Modifier.padding(end = gap).clip(VelaTheme.styles.video.pressShape).clickable(role = Role.Button, onClick = onOpen),
-        )
+        VideoChannel(channels, onOpen, Modifier.padding(end = gap), wide = false, control = control)
         VelaActionBar(listOf(actions.like, actions.dislike), listOfNotNull(actions.download), listOf(actions.save, actions.share), Modifier.testTag("video.actions"), last = menu)
     }
 }
@@ -178,15 +190,17 @@ internal fun cut(text: String, length: Int): String = if (text.length <= length)
 @Composable
 fun UpNextHeader(autoplay: Boolean, onAutoplay: (Boolean) -> Unit, modifier: Modifier = Modifier, named: Boolean = true) {
     val type = MaterialTheme.typography
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(modifier.fillMaxWidth().heightIn(min = VelaTheme.styles.target), verticalAlignment = Alignment.CenterVertically) {
         if (named) Text("Up next", Modifier.weight(1f).semantics { heading() }, style = type.titleMediumEmphasized)
         Row(
-            (if (named) Modifier else Modifier.weight(1f)).clip(VelaTheme.styles.button.shape).toggleable(autoplay, role = Role.Switch, onValueChange = onAutoplay).heightIn(min = VelaTheme.styles.target).testTag("video.upnext.autoplay"),
+            // The words can be pressed too, and the knob alone shows it.
+            (if (named) Modifier else Modifier.weight(1f)).toggleable(autoplay, source, indication = null, role = Role.Switch, onValueChange = onAutoplay).heightIn(min = VelaTheme.styles.target).testTag("video.upnext.autoplay"),
             horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (named) Text("Autoplay", style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Text("Play the next video by itself", Modifier.weight(1f), style = type.titleSmall)
-            VelaSmallSwitch(autoplay)
+            VelaSmallSwitch(autoplay, source = source)
         }
     }
 }

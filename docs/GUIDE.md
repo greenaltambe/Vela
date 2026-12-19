@@ -80,7 +80,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   **Videos** come in two forms, both in `ui/designsystem/Videos.kt`: `VelaVideoRow` in a phone's lists, and `VelaVideoCard` in grids and in the sideways `VelaShelf`. They lie on the page without a card or a channel picture. Home is the model for the other lists: a screen moves over by giving `VideoCollection` `sharedCards = true`, which also brings the matching placeholders and the full-page empty and error states (`VelaVideoShelf` replaces `VideoCarousel`). `HomePreviews.kt` shows the page in every state. When the last list has moved, `VideoCard`, `VideoCarousel` and the parameter go.
   **Menus and sheets.** What is inside decides the form, not the space that is left:
   - *Things to do with one item* (a three-dot menu): `VelaItemMenu`. With touch it is a floating sheet, with a mouse a menu beside the dots or at the pointer after a right click. Both take the same actions in the same order.
-  - *Something to read or fill in*: `VelaInfoSheet`, with at most two buttons.
+  - *Something to read or fill in, or where several things are changed in one visit*: `VelaInfoSheet`, with at most two buttons. It stays open; its rows are a `VelaActionGroup`.
   - *Two to six short choices*: `VelaMenu` at the chip or button.
   - *A question*: `VelaDialog`.
 
@@ -107,6 +107,10 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   - A part that is switched off, or that the video does not have, is missing from the switch and from the card. On a live video Chat stands in the place of Comments.
   - The side bar folds by itself beside an open video on a wide window and leaves the setting alone. It keeps its room in the layout (`MiniSlot.reclaimed`), so the page under the video is not laid out again.
   - What is rarely needed (download options, the original title, Contribute) is in the three dots beside the title.
+  - Menus of the page: the subscription (the bell's three levels, Unsubscribe last), Share, the three dots and a running download are action sheets. Save to playlist, Download options and the channels of a collaboration are bottom sheets. Deleting a download, a new playlist and sending a contribution are dialogs. An action with `checked` is a switch and leaves its menu open, such as "Start at" in Share.
+  - `SubscribeControl` is one button that keeps its place, height and shape: near black to subscribe, then in the tiles' quiet colour with a bell for the level. Where a long name needs the room, the word gives way to an arrow.
+  - A highlight reaches the same distance past its content on every side and never covers another control. A line with a switch at its end, such as Autoplay, has no highlight: the whole line switches and the knob shows the press.
+  - A collaboration shows two pictures and "A and B" or "A and 2 more". The row and Subscribe open `ChannelsSheet`; About lists every channel. Where a list did not carry the channels, the page asks `Extractor.videoChannels`, without the account.
   - `VideoPageUiTest` checks all of this at each size and writes pictures of it.
 - **A Shorts shelf stays low.** Its pictures are 2:3 (`VideoStyle.shortRatio`) and 120 dp wide on a phone (`CardSizing.shelfShort`), so a picture is about as tall as a video's in a shelf. Grids of Shorts alone keep 9:16.
 - **Motion is short and can be switched off.** Every animation takes its numbers from `VelaMotion` and `LocalMotion`; nothing loops except loading placeholders. `LocalMotion.current.reduced` is true with the Reduce motion setting or Android's "Remove animations": then nothing slides and placeholders stay still. `Modifier.easeSize()` does this for a block that changes its height.

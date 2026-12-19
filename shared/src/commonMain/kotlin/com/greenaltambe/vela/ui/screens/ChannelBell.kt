@@ -2,12 +2,47 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.LocalMotion
+import com.greenaltambe.vela.ui.theme.IconSlot
+import com.greenaltambe.vela.ui.player.rememberPlayerHaptics
+import com.greenaltambe.vela.ui.player.HapticKind
+import com.greenaltambe.vela.ui.look.VelaMotion
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
+import com.greenaltambe.vela.ui.designsystem.VelaInfoSheet
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.PlatformTarget
+import com.greenaltambe.vela.ui.components.Avatar
+import com.greenaltambe.vela.extractor.VideoChannel
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.unit.dp
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,47 +58,100 @@ import com.greenaltambe.vela.data.NotifyLevel
 import com.greenaltambe.vela.ui.theme.AppIcons
 
 /**
- * The subscribed state as ONE small pill (bell + chevron) instead of a wide "Subscribed" button next to a bell: it leaves the channel name the room.
- * The bell shows the channel's notification level; tapping the pill opens the level choice (All, Personalized, None) and Unsubscribe.
+ * Subscribe on the video page: one button that keeps its place and shape. Near black it asks; once subscribed it is as quiet as the tiles under it, and its bell shows
+ * how much the channel may notify. Pressed then, it opens what can be done with the subscription. [tight] drops the word for the arrow of a menu, where a long name needs the room.
  */
 @Composable
-fun SubscribedPill(services: AppServices, channelId: String, onUnsubscribe: () -> Unit, modifier: Modifier = Modifier) {
-    var level by remember(channelId) { mutableStateOf(services.subscriptions.notifyLevel(channelId)) }
+fun SubscribeControl(services: AppServices, channel: VideoChannel, subscribed: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, tight: Boolean = false) {
+    var level by remember(channel.id, subscribed) { mutableStateOf(services.subscriptions.notifyLevel(channel.id)) }
     var open by remember { mutableStateOf(false) }
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val real = services.personalizedIsReal()
     val change = rememberBellChange(services)
-    val haptics = com.greenaltambe.vela.ui.player.rememberPlayerHaptics()
-    Box(modifier) {
-        androidx.compose.material3.Surface(
-            onClick = { haptics.click(); open = true }, shape = androidx.compose.foundation.shape.CircleShape,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.testTag("video.subscribed"),
+    Box(Modifier.onGloballyPositioned { place = it }, propagateMinConstraints = true) {
+        SubscribePill(
+            subscribed, { if (subscribed) open = true else onToggle() }, modifier.testTag(if (subscribed) "video.subscribed" else "video.subscribe"), level.bell(), tight,
+            if (subscribed) "Subscribed, notifications: ${level.shownLabel(real)}" else null,
+        )
+        if (open) VelaItemMenu(
+            { open = false }, emptyList(),
+            listOf(bellChoices(level, real) { l -> change(channel.id, l) { now -> level = now } }, listOf(VelaAction("Unsubscribe", AppIcons.close, destructive = true, tag = "video.unsubscribe", onClick = onToggle))),
+            Modifier.testTag("channel.bell.sheet"), place?.inWindow(), "Subscription to ${channel.name}",
+        ) { ChannelSubject(channel) }
+    }
+}
+
+/** The look of every Subscribe button on the video page: near black with the word, or quiet once [subscribed], with an optional [bell]. */
+@Composable
+fun SubscribePill(subscribed: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, bell: ImageVector? = null, tight: Boolean = false, spoken: String? = null) {
+    val haptics = rememberPlayerHaptics()
+    val c = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
+    val s = VelaTheme.styles.button
+    val fill by animateColorAsState(if (subscribed) VelaTheme.surfaces.sheetGroup else c.primary, VelaMotion.tween(motion), label = "subscribe")
+    val ink by animateColorAsState(if (subscribed) c.onSurface else c.onPrimary, VelaMotion.tween(motion), label = "subscribe text")
+    PlatformTarget {
+        Surface(
+            { haptics.perform(if (subscribed) HapticKind.TICK else HapticKind.CONFIRM); onClick() },
+            modifier.semantics { if (spoken != null) contentDescription = spoken }, shape = s.shape, color = fill, contentColor = ink,
         ) {
-            androidx.compose.foundation.layout.Row(
-                Modifier.androidx_pillPadding(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.greenaltambe.vela.ui.theme.Spacing.xs),
-            ) {
-                Icon(when (level) { NotifyLevel.ALL -> AppIcons.notificationsActive; NotifyLevel.PERSONALIZED -> AppIcons.notifications; NotifyLevel.NONE -> AppIcons.notificationsOff }, "Subscribed, notifications: ${level.shownLabel(real)}", Modifier.androidx_size(22))
-                Icon(AppIcons.chevronDown, null, Modifier.androidx_size(18))
+            AnimatedContent(
+                subscribed, contentAlignment = Alignment.Center, label = "subscribe word",
+                transitionSpec = { fadeIn(VelaMotion.tween(motion)) togetherWith fadeOut(VelaMotion.tween(motion, VelaMotion.Level.QUICK)) using SizeTransform(clip = false) { _, _ -> VelaMotion.tween(motion) } },
+            ) { on ->
+                Row(
+                    Modifier.heightIn(min = VelaTheme.styles.videoPage.control).padding(horizontal = VelaTheme.spacing.md), horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (on && bell != null) Icon(bell, null, Modifier.size(s.icon))
+                    if (on && bell != null && tight) Icon(AppIcons.chevronDown, null, Modifier.size(s.icon))
+                    else Text(if (on) "Subscribed" else "Subscribe", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                }
             }
-        }
-        DropdownMenu(open, { open = false }) {
-            NotifyLevel.entries.forEach { l ->
-                DropdownMenuItem(
-                    text = { BellChoice(l, real, l == level) },
-                    leadingIcon = { Icon(when (l) { NotifyLevel.ALL -> AppIcons.notificationsActive; NotifyLevel.PERSONALIZED -> AppIcons.notifications; NotifyLevel.NONE -> AppIcons.notificationsOff }, null) },
-                    onClick = { open = false; change(channelId, l) { now -> level = now } },
-                    modifier = Modifier.testTag("channel.bell.${l.name}"),
-                )
-            }
-            androidx.compose.material3.HorizontalDivider()
-            DropdownMenuItem(text = { Text("Unsubscribe") }, leadingIcon = { Icon(AppIcons.close, null) }, onClick = { open = false; onUnsubscribe() }, modifier = Modifier.testTag("video.unsubscribe"))
         }
     }
 }
 
-private fun Modifier.androidx_pillPadding(): Modifier = this.then(Modifier.padding(horizontal = 16.dp, vertical = 13.dp))
-private fun Modifier.androidx_size(dp: Int): Modifier = this.then(Modifier.size(dp.dp))
+/** Every channel of a collaboration: press one to open it, or subscribe to any of them here. */
+@Composable
+fun ChannelsSheet(services: AppServices, channels: List<VideoChannel>, onDismiss: () -> Unit, onOpen: (VideoChannel) -> Unit) {
+    val change = rememberSubscriptionChange(services)
+    VelaInfoSheet("Channels in this video", onDismiss, Modifier.testTag("video.channels")) {
+        Column(Modifier.fillMaxWidth().clip(VelaTheme.styles.sheet.groupShape).background(VelaTheme.surfaces.sheetGroup)) {
+            channels.forEach { c ->
+                var on by remember(c.id) { mutableStateOf(services.subscriptions.isSubscribed(c.id)) }
+                Row(
+                    Modifier.testTag("video.channels.${c.id}").fillMaxWidth().clickable(role = Role.Button) { onOpen(c) }.padding(VelaTheme.spacing.smd),
+                    horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChannelSubject(c, Modifier.weight(1f))
+                    SubscribePill(on, { change(c.id, c.name, c.avatarUrl, !on) { on = it } }, Modifier.testTag("video.channels.subscribe.${c.id}"))
+                }
+            }
+        }
+    }
+}
+
+private fun LayoutCoordinates.inWindow(): IntRect? = if (isAttached) IntRect(positionInWindow().round(), size) else null
+
+/** A channel as the subject of a menu or a row: its picture, name and subscribers. */
+@Composable
+private fun ChannelSubject(channel: VideoChannel, modifier: Modifier = Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically) {
+    Avatar(channel.name, size = VelaTheme.styles.videoPage.avatar, url = channel.avatarUrl)
+    Column {
+        Text(channel.name, style = MaterialTheme.typography.titleSmall)
+        if (channel.subscribersText != null) Text(channel.subscribersText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun NotifyLevel.bellSlot() = when (this) { NotifyLevel.ALL -> IconSlot.NOTIFICATIONS_ACTIVE; NotifyLevel.PERSONALIZED -> IconSlot.NOTIFICATIONS; NotifyLevel.NONE -> IconSlot.NOTIFICATIONS_OFF }
+
+@Composable
+private fun NotifyLevel.bell(): ImageVector = AppIcons.of(bellSlot())
+
+/** How much a channel may notify, as the rows of a menu. */
+@Composable
+private fun bellChoices(level: NotifyLevel, real: Boolean, onChange: (NotifyLevel) -> Unit): List<VelaAction> =
+    NotifyLevel.entries.map { l -> VelaAction(l.shownLabel(real), l.bell(), l.explanation(real), selected = l == level, tag = "channel.bell.${l.name}") { onChange(l) } }
 
 /**
  * The bell next to Subscribe: how much this channel may notify (All, Personalized, None). Signed in it is the same bell as on YouTube (changed there
@@ -75,22 +163,17 @@ fun ChannelBell(services: AppServices, channelId: String, modifier: Modifier = M
     var open by remember { mutableStateOf(false) }
     val real = services.personalizedIsReal()
     val change = rememberBellChange(services)
-    Box(modifier) {
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Box(modifier.onGloballyPositioned { place = it }) {
         // The right half of the connected pair that starts with the Subscribe button.
         com.greenaltambe.vela.ui.components.ActionChip(
-            when (level) { NotifyLevel.ALL -> AppIcons.notificationsActive; NotifyLevel.PERSONALIZED -> AppIcons.notifications; NotifyLevel.NONE -> AppIcons.notificationsOff },
+            level.bell(),
             "", { open = true }, Modifier.testTag("channel.bell"), position = if (connected) com.greenaltambe.vela.ui.components.ActionPosition.TRAILING else com.greenaltambe.vela.ui.components.ActionPosition.ALONE,
         )
-        DropdownMenu(open, { open = false }) {
-            NotifyLevel.entries.forEach { l ->
-                DropdownMenuItem(
-                    text = { BellChoice(l, real, l == level) },
-                    leadingIcon = { Icon(when (l) { NotifyLevel.ALL -> AppIcons.notificationsActive; NotifyLevel.PERSONALIZED -> AppIcons.notifications; NotifyLevel.NONE -> AppIcons.notificationsOff }, null) },
-                    onClick = { open = false; change(channelId, l) { now -> level = now; onChanged(now) } },
-                    modifier = Modifier.testTag("channel.bell.${l.name}"),
-                )
-            }
-        }
+        if (open) VelaItemMenu(
+            { open = false }, emptyList(), listOf(bellChoices(level, real) { l -> change(channelId, l) { now -> level = now; onChanged(now) } }),
+            Modifier.testTag("channel.bell.sheet"), place?.inWindow(), "Notifications",
+        ) { Text("Notifications from this channel", style = MaterialTheme.typography.titleSmall) }
     }
 }
 
@@ -109,14 +192,6 @@ fun NotifyLevel.explanation(real: Boolean): String = when (this) {
     NotifyLevel.ALL -> "Every new video, here and as a system notification."
     NotifyLevel.PERSONALIZED -> if (real) "Only the videos YouTube picks for you, here and as a system notification." else "Every new video, listed in Notifications only."
     NotifyLevel.NONE -> "No notifications."
-}
-
-@Composable
-private fun BellChoice(level: NotifyLevel, real: Boolean, current: Boolean) {
-    androidx.compose.foundation.layout.Column {
-        Text(level.shownLabel(real) + if (current) "  ✓" else "")
-        Text(level.explanation(real), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }
 
 /**

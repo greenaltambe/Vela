@@ -1,5 +1,10 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.VelaMenu
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.foundation.shape.CircleShape
@@ -147,24 +152,22 @@ fun ContributeSection(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("SponsorBlock segment", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
-                    SecondaryButton("Mark start" + (start?.let { " (${formatTimestamp(it / 1000)})" } ?: ""), { start = positionMs }, Modifier.weight(1f).testTag("contribute.markStart"))
-                    SecondaryButton("Mark end" + (end?.let { " (${formatTimestamp(it / 1000)})" } ?: ""), { end = positionMs }, Modifier.weight(1f).testTag("contribute.markEnd"))
+                    VelaButton("Mark start" + (start?.let { " (${formatTimestamp(it / 1000)})" } ?: ""), { start = positionMs }, Modifier.weight(1f).testTag("contribute.markStart"), ButtonKind.SECONDARY)
+                    VelaButton("Mark end" + (end?.let { " (${formatTimestamp(it / 1000)})" } ?: ""), { end = positionMs }, Modifier.weight(1f).testTag("contribute.markEnd"), ButtonKind.SECONDARY)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
-                        SecondaryButton(category.label, { menu = true }, Modifier.fillMaxWidth())
-                        DropdownMenu(menu, { menu = false }) {
-                            SegmentCategory.entries.forEach { c -> DropdownMenuItem(text = { Text(c.label) }, onClick = { category = c; menu = false }) }
-                        }
+                        VelaButton(category.label, { menu = true }, Modifier.fillMaxWidth(), ButtonKind.SECONDARY)
+                        VelaMenu(menu, { menu = false }, SegmentCategory.entries.map { c -> VelaAction(c.label, selected = c == category) { category = c } })
                     }
                     val s = start; val e = end
                     val valid = s != null && (category == SegmentCategory.POI_HIGHLIGHT || (e != null && e > s))
-                    PrimaryButton("Review", { confirmSegment = true }, Modifier.weight(1f).testTag("contribute.review"), enabled = valid)
+                    VelaButton("Review", { confirmSegment = true }, Modifier.weight(1f).testTag("contribute.review"), enabled = valid)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("DeArrow thumbnail", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SecondaryButton("Use the frame at ${formatTimestamp(positionMs / 1000)}", { confirmFrame = true }, Modifier.fillMaxWidth().testTag("contribute.frame"), enabled = durationMs > 0)
+                VelaButton("Use the frame at ${formatTimestamp(positionMs / 1000)}", { confirmFrame = true }, Modifier.fillMaxWidth().testTag("contribute.frame"), ButtonKind.SECONDARY, enabled = durationMs > 0)
             }
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("contribute.status")) }
         }
@@ -173,43 +176,35 @@ fun ContributeSection(
     if (confirmSegment) {
         val s = start ?: 0L
         val e = if (category == SegmentCategory.POI_HIGHLIGHT) s else (end ?: s)
-        AlertDialog(
-            onDismissRequest = { confirmSegment = false },
-            title = { Text("Submit this segment?") },
-            text = { Text("${category.label}: ${formatTimestamp(s / 1000)}${if (category == SegmentCategory.POI_HIGHLIGHT) "" else " to ${formatTimestamp(e / 1000)}"}\n\nIt is sent to the SponsorBlock server, where other users review it. Check the times first.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSegment = false
-                    scope.launch {
-                        onStatus("Sending...")
-                        onStatus(when (val r = modules.sponsorBlock.submit(category, s, e, durationMs)) {
-                            SubmitOutcome.Sent -> "Segment sent. Thank you."
-                            is SubmitOutcome.Failed -> "Not sent: ${r.message}"
-                        })
-                    }
-                }, modifier = Modifier.testTag("contribute.confirmSegment")) { Text("Send") }
+        VelaDialog(
+            "Submit this segment?", { confirmSegment = false },
+            VelaAction("Send", tag = "contribute.confirmSegment") {
+            confirmSegment = false
+            scope.launch {
+                onStatus("Sending...")
+                onStatus(when (val r = modules.sponsorBlock.submit(category, s, e, durationMs)) {
+                    SubmitOutcome.Sent -> "Segment sent. Thank you."
+                    is SubmitOutcome.Failed -> "Not sent: ${r.message}"
+                })
+            }
             },
-            dismissButton = { TextButton(onClick = { confirmSegment = false }) { Text("Cancel") } },
+            text = "${category.label}: ${formatTimestamp(s / 1000)}${if (category == SegmentCategory.POI_HIGHLIGHT) "" else " to ${formatTimestamp(e / 1000)}"}\n\nIt is sent to the SponsorBlock server, where other users review it. Check the times first.",
         )
     }
     if (confirmFrame) {
-        AlertDialog(
-            onDismissRequest = { confirmFrame = false },
-            title = { Text("Suggest this frame?") },
-            text = { Text("The frame at ${formatTimestamp(positionMs / 1000)} is suggested to DeArrow as this video's thumbnail. Others vote on it.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmFrame = false
-                    scope.launch {
-                        onStatus("Sending...")
-                        onStatus(when (val r = modules.dearrow.submitThumbnail(videoId, positionMs, durationMs, modules.sponsorBlock.userId())) {
-                            is ApiResult.Ok -> "Thumbnail suggestion sent."
-                            is ApiResult.Failed -> "Not sent: ${r.message}"
-                        })
-                    }
-                }, modifier = Modifier.testTag("contribute.confirmFrame")) { Text("Send") }
+        VelaDialog(
+            "Suggest this frame?", { confirmFrame = false },
+            VelaAction("Send", tag = "contribute.confirmFrame") {
+            confirmFrame = false
+            scope.launch {
+                onStatus("Sending...")
+                onStatus(when (val r = modules.dearrow.submitThumbnail(videoId, positionMs, durationMs, modules.sponsorBlock.userId())) {
+                    is ApiResult.Ok -> "Thumbnail suggestion sent."
+                    is ApiResult.Failed -> "Not sent: ${r.message}"
+                })
+            }
             },
-            dismissButton = { TextButton(onClick = { confirmFrame = false }) { Text("Cancel") } },
+            text = "The frame at ${formatTimestamp(positionMs / 1000)} is suggested to DeArrow as this video's thumbnail. Others vote on it.",
         )
     }
 }
