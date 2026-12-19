@@ -33,7 +33,7 @@ class AgeRestrictedWiringLiveTest {
 
     private fun wiring(locator: BinaryLocator, signedIn: Boolean, jar: CookieJar?): DesktopWiring {
         val db = createDatabase(JvmDatabaseDriverFactory(File.createTempFile("vela-live", ".db").also { it.deleteOnExit() }.path))
-        val w = buildDesktopWiring(db, SettingsResolver(SqlDelightSettingsStore(db)), InMemorySecretStore(), SystemProcessRunner(), DiagnosticsLog(), locator)
+        val w = buildDesktopWiring(db, SettingsResolver(SqlDelightSettingsStore(db)), InMemorySecretStore(), SystemProcessRunner(), DiagnosticsLog(), locator = locator)
         if (signedIn) w.accounts.addGoogle(GoogleIdentity("Test", "t@example.invalid", null, "UCtest"), jar!!)
         return w
     }
