@@ -19,6 +19,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A click on the picture with a mouse pauses and plays.
 - Shorts: Subscribe beside the channel's name, and a progress line you can hold and drag.
 - Shorts on a desktop: pause and volume on the picture, and arrows for the previous and next Short.
+- Subscriptions: "You are up to date" stands where your last visit ended. An incognito visit does not move it.
+- Subscriptions: hold a channel in the row, or right-click it, for its notifications, its groups and Unsubscribe. Hold a group to edit or delete it.
+- The list of all your channels can be sorted by name, by the newest video, or by who has been quiet for long, and each channel says when its newest video came out.
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
@@ -43,6 +46,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - In full screen, About, Comments, Chapters and Next are in one dark panel beside the video. About has the page's own buttons: Like, Dislike, Save, Share and Download.
 - Shorts are redrawn. On a phone nothing lies on the bottom bar any more, the buttons are plain icons, and a tap on the title shows what the Short is about. About and Comments share one panel, and the three dots open the same menu as for other videos, with captions and speed in it. Sideways and on a desktop the buttons stand beside the picture.
 - A Short opened from a list, such as search results, a playlist, your history or the row on Home, is followed by the other Shorts of that list. Where the bottom bar was, an arrow leads back, with the list's name and what comes next.
+- Subscriptions is redrawn. The videos stand under Today, Yesterday, This week and Earlier and begin much higher on the page, with the Shorts after the first few. Channels with something new come first in the row and have a ring. "All" at its end opens every channel, and with a group chosen it is Edit.
+- All channels is a place to find one: the search and the list come first. Sync, import and the notifications for all are in the three dots, or beside the title on a desktop. A tap on a bell turns that channel off or on.
+- Unsubscribing from the channel list happens at once and can be undone, with the notification level it had. Deleting a group works the same way.
+- The group editor has the group's channels on top and Save under your thumb.
+- Coming back to Subscriptions, the page is where you left it.
+- Desktop: Subscriptions says when it last looked for videos, beside its refresh button. The floating button is gone there.
 - Speed, caption style, volume boost and the download menus follow the new design.
 - The Skip button for sponsors and other segments has a place of its own in every size of the player. It is there in full screen too.
 - The replies of a comment have a small, even highlight, and "Show more comments" is a clear button under the last one.

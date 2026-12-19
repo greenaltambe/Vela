@@ -31,11 +31,11 @@ class RefreshHandle { var action: (() -> Unit)? = null }
 val LocalRefreshHandle = staticCompositionLocalOf<RefreshHandle?> { null }
 
 /**
- * Pull to refresh on touch screens. On desktop there is no pulling, so the page gets a refresh button in its corner and answers Ctrl+R instead.
+ * Pull to refresh on touch screens. On desktop there is no pulling, so the page gets a refresh button in its corner and answers Ctrl+R instead; with [button] false it has one of its own.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RefreshBox(isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun RefreshBox(isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, button: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     if (!LocalVelaPlatform.current.pointer) {
         val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
         // Material's expressive pull-to-refresh: the loading indicator morphs as you pull and keeps going while it refreshes.
@@ -55,7 +55,7 @@ fun RefreshBox(isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier 
     }
     Box(modifier) {
         content()
-        IconButton(
+        if (button) IconButton(
             onClick = onRefresh, enabled = !isRefreshing,
             modifier = Modifier
                 .align(Alignment.BottomEnd)

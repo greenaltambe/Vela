@@ -44,7 +44,7 @@ class GroupEditorSearchUiTest {
         onNodeWithTag("group.channel.id-Alpha Science").assertIsOn()
         onNodeWithText("Select shown").performClick(); waitForIdle()
         onNodeWithTag("group.channel.id-Gamma Science").assertIsOn()
-        onNodeWithText("2 channels in this group").assertExists()
+        onNodeWithText("2 channels").assertExists()
         sheetScreenshot("group-editor-search")
 
         onNodeWithTag("group.search.field").performTextReplacement("nothing like this"); waitForIdle()
@@ -70,6 +70,6 @@ class GroupEditorSearchUiTest {
         sheetScreenshot("group-editor-selected")
         onNodeWithTag("group.selectedOnly").performClick(); waitForIdle()
         onNodeWithTag("group.channel.id-Beta Cooking").assertExists()
-        onNodeWithText("1 channel in this group").assertExists()
+        onNodeWithText("1 channel").assertExists()
     }
 }

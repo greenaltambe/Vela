@@ -75,12 +75,12 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   3. `ui/designsystem`: the shared components (`VelaButton`, `VelaListItem`, `VelaDialog` and so on). They take no colour, size or shape as a parameter;
   4. screens, which only say what they need: `VelaButton("Save", onSave)`.
 
-  To change how buttons look everywhere, change `ButtonStyle` in `VelaStyles.of`. For a new choice in Customize, add one setting and read it there; Text size and Density are examples. Density reaches the shared components, the page margins and everything that reads `VelaTheme.spacing`; a screen that still uses the fixed `Spacing.md` follows once it moves over. The settings pages, Home and the video page are on the shared components. Screens still use some older components and move over one at a time.
+  To change how buttons look everywhere, change `ButtonStyle` in `VelaStyles.of`. For a new choice in Customize, add one setting and read it there; Text size and Density are examples. Density reaches the shared components, the page margins and everything that reads `VelaTheme.spacing`; a screen that still uses the fixed `Spacing.md` follows once it moves over. The settings pages, Home, Subscriptions, Shorts and the video page are on the shared components. Screens still use some older components and move over one at a time.
 
   **Videos** come in two forms, both in `ui/designsystem/Videos.kt`: `VelaVideoRow` in a phone's lists, and `VelaVideoCard` in grids and in the sideways `VelaShelf`. They lie on the page without a card or a channel picture. Home is the model for the other lists: a screen moves over by giving `VideoCollection` `sharedCards = true`, which also brings the matching placeholders and the full-page empty and error states (`VelaVideoShelf` replaces `VideoCarousel`). `HomePreviews.kt` shows the page in every state. When the last list has moved, `VideoCard`, `VideoCarousel` and the parameter go.
   **Menus and sheets.** What is inside decides the form, not the space that is left:
   - *Things to do with one item* (a three-dot menu): `VelaItemMenu`. With touch it is a floating sheet, with a mouse a menu beside the dots or at the pointer after a right click. Both take the same actions in the same order.
-  - *Something to read or fill in, or where several things are changed in one visit*: `VelaInfoSheet`, with at most two buttons. It stays open; its rows are a `VelaActionGroup`.
+  - *Something to read or fill in, or where several things are changed in one visit*: `VelaInfoSheet`, with at most two buttons. It stays open; its rows are a `VelaActionGroup`. One that is filled in (`form`) has its buttons side by side, the main one on the right, and its list takes the fields along when it scrolls, so that a low screen or the keyboard leaves room for the rows.
   - *Two to six short choices*: `VelaMenu` at the chip or button.
   - *A question*: `VelaDialog`.
 
@@ -121,6 +121,15 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   - The skip button of SponsorBlock never shares a place with another control: above the row of buttons where there is room, and in a small picture in that row, where the chapter gives way to it. `PlayerLookUiTest` checks it in ten layouts.
   - The wide view (the button or the T key, `Navigator.wideVideo`) gives the picture the whole width of a two-column window. The panel then opens beside it from a button in the player.
   - The straight progress line is the default; the other styles are still in Customize. `PlayerLookUiTest` checks every mode and writes pictures of it.
+
+  **Subscriptions** (`SubscriptionsScreen.kt`; the rules without drawing are in `feed/SubscriptionDays.kt`) is for what is new, and "Channels" (`AllChannelsScreen.kt`) for finding a channel.
+  - The order is: group chips, the row of channels (`VelaFaces`), then the videos under their day. The header scrolls away with the list. The place at the end of the row stays in view: All channels, or Edit with a group chosen.
+  - What stands between the videos (day headings, Shorts, the "up to date" line) is worked out by `feedMarks` and handed to `VideoCollection(marks)`. In a grid, a day with fewer videos than a row shares its heading with the next, so no row is left half empty for it.
+  - `SubscriptionVisits` keeps where the last visit ended. A visit ends after 30 minutes away. Only `saw` writes, and it must not be called in incognito. The value stays on the device.
+  - `Subscription.newestAt` is noted at each refresh. It is for "Newest 3 days ago" and the sort order, which the feed alone cannot answer once old videos have left it.
+  - A channel has one menu everywhere on these pages (`ChannelMenu`), from a hold, a right click or its dots. What has no dots of its own gets its menu with `Modifier.onHold`.
+  - Where the page was (group, place in the list) is in `Navigator.subscriptionsStore`, because a page is forgotten when another one opens over it.
+  - `SubscriptionsLookUiTest` checks the page and writes pictures of it, with channels and pictures that are invented (`DrawnPictures`).
 
   **Shorts** (`ShortsScreen.kt` for the feed and the page, `ShortsPage.kt` for its pieces, sizes in `ShortsStyle`) have three layouts:
   - A phone upright: the picture starts under the status bar and the bottom bar stands in the dark room below it. On a screen too short for both, the bar lies over the picture and everything on it keeps above the bar. Shorts and their bar are dark there in every theme.
@@ -332,7 +341,7 @@ With Delay or Lock, loosening or switching off a limit takes effect only the nex
 | W5 | Search first: Vela opens on an empty search page | not built |
 | W6 | Focus mode: a switch or a daily schedule that hides related videos, comments and the full Home (each optional) | built |
 | W7 | Stop after N videos: playback and the queue stop after 1, 2 or 3 videos that start by themselves, then ask; choosing a video restarts the count | built |
-| W8 | Caught-up line on Subscriptions | not built |
+| W8 | Caught-up line on Subscriptions | built |
 | W9 | Pause before the feed (a few seconds with "never mind") | later |
 | W10 | Intention at start (something specific, or relaxing) | later |
 | W11 | Daily time limit for all watching | later |

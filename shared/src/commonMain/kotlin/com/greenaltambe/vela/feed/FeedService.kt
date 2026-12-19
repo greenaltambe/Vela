@@ -49,11 +49,13 @@ class FeedService(
     private val _failures = MutableStateFlow<Map<String, String>>(emptyMap())
     val failures: StateFlow<Map<String, String>> = _failures
 
-    private var lastRefreshAt: kotlin.time.Instant? = null
+    private val _checkedAt = MutableStateFlow<kotlin.time.Instant?>(null)
+    /** When the channels were last asked for new videos; null before the first time since the app started. */
+    val checkedAt: StateFlow<kotlin.time.Instant?> = _checkedAt
 
     /** Refreshes only if the last refresh is older than [maxAgeMs] (or there was none): coming back to the page must not refetch every channel. */
     suspend fun refreshIfStale(maxAgeMs: Long = 15 * 60_000L) {
-        val last = lastRefreshAt
+        val last = _checkedAt.value
         if (last != null && (clock.now() - last).inWholeMilliseconds < maxAgeMs) return
         refresh()
     }
@@ -122,9 +124,11 @@ class FeedService(
             }
             val merged = withDurations(mergeFeed(cached, fresh))
             cache.replaceAll(merged)
+            // Kept with the channel: the feed holds only the newest videos of all channels together, so a quiet one drops out of it.
+            subscriptions.setNewest(buildMap { fresh.forEach { e -> e.publishedAt?.let { at -> if (at <= now) put(e.video.channelId, maxOf(at, get(e.video.channelId) ?: at)) } } })
             _entries.value = merged
             _failures.value = failures
-            lastRefreshAt = clock.now()
+            _checkedAt.value = clock.now()
           }
         } finally {
             _refreshing.value = false

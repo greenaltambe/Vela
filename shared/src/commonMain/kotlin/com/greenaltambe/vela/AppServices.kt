@@ -197,6 +197,8 @@ class AppServices(
         ?: com.greenaltambe.vela.wellbeing.WellbeingGuard(settings, homeStore, { clock.now().toEpochMilliseconds() }, utcOffsetMinutes, shortsUsage)
     /** The active account's subscription groups. */
     val subscriptionGroups get() = com.greenaltambe.vela.feed.SubscriptionGroups(homeStore, activeId)
+    /** What the active account has seen of the Subscriptions page. Never written in incognito. */
+    val subscriptionVisits get() = com.greenaltambe.vela.feed.SubscriptionVisits(homeStore, activeId)
     /** The feeds the active account made from rules, shown as chips on Home. */
     val localFeeds get() = com.greenaltambe.vela.feed.LocalFeeds(homeStore, activeId)
     /** Fills one of [localFeeds]. */

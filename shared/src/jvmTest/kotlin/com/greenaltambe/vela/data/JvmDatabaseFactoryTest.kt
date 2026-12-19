@@ -49,8 +49,25 @@ class JvmDatabaseFactoryTest {
         assertEquals(1, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA foreign_keys"))
     }
 
+    /** Takes a current database back to what version 17 looked like: a channel does not know when its newest video came out. */
+    private fun SqlDriver.dropVersion17Changes() { execute(null, "ALTER TABLE Subscription DROP COLUMN newestAt", 0) }
+
+    @Test
+    fun versionSeventeenChannelsTakeTheirNewestVideoFromTheFeed() {
+        val v17 = JvmDatabaseDriverFactory(file).create()
+        v17.dropVersion17Changes()
+        v17.execute(null, "PRAGMA user_version = 17", 0)
+        for (c in listOf("UC1", "UC2")) v17.execute(null, "INSERT INTO Subscription(accountId, channelId, channelName, subscribedAt) VALUES ('a1','$c','$c',1)", 0)
+        for ((v, at) in listOf("x" to 5000, "y" to 9000)) v17.execute(null, "INSERT INTO FeedItem(accountId, videoId, channelId, channelName, title, publishedAt, fetchedAt) VALUES ('a1','$v','UC1','UC1','t',$at,1)", 0)
+        v17.close()
+
+        val subs = SubscriptionRepository(createDatabase(JvmDatabaseDriverFactory(file)), "a1")
+        assertEquals(listOf(9000L, null), subs.all().map { it.newestAt?.toEpochMilliseconds() })
+        assertEquals(VelaDatabase.Schema.version, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA user_version"))
+    }
+
     /** Takes a current database back to what version 16 looked like: nothing says which videos are Shorts. */
-    private fun SqlDriver.dropVersion16Changes() { for (t in listOf("WatchHistory", "PlaylistItem")) execute(null, "ALTER TABLE $t DROP COLUMN isShort", 0) }
+    private fun SqlDriver.dropVersion16Changes() { dropVersion17Changes(); for (t in listOf("WatchHistory", "PlaylistItem")) execute(null, "ALTER TABLE $t DROP COLUMN isShort", 0) }
 
     @Test
     fun versionSixteenRowsAreNotShortsAndNewOnesSayWhatTheyAre() {

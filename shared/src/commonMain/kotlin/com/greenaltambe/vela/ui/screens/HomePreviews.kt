@@ -66,7 +66,7 @@ fun HomeSample(state: ListState, signedIn: Boolean = true, desktop: Boolean = fa
             val problem = state is ListState.Error || state is ListState.Empty
             SharedCardList(
                 if (signedIn && state == ListState.Ready) (0..2).flatMap { n -> sampleVideos.map { it.copy(id = it.id + n) } } else emptyList(), state, if (problem) listOf(started) else listOf(started, next),
-                useGrid = desktop, rememberLazyGridState(), rememberLazyListState(), Modifier, "home.sample", null, null, 3, VelaAction("Browse Explore") {}, null,
+                useGrid = desktop, rememberLazyGridState(), rememberLazyListState(), Modifier, "home.sample", null, null, 3, VelaAction("Browse Explore") {}, null, null,
             ) { v, m -> if (desktop) VelaVideoCard(v, {}, m) { SampleMenu() } else VelaVideoRow(v, {}, m) { SampleMenu() } }
         }
     }

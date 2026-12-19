@@ -444,10 +444,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     val header: @Composable () -> Unit = {
         if (showChips || ownTitle) AnimatedVisibility(!scrolledAway, enter = enter, exit = exit) {
           Column {
-            if (ownTitle) Text(
-                "Home", Modifier.padding(horizontal = Spacing.gutter).padding(top = VelaTheme.spacing.md, bottom = VelaTheme.spacing.sm).semantics { heading() }.testTag("home.title"),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            if (ownTitle) com.greenaltambe.vela.ui.designsystem.VelaPageTitle("Home", Modifier.padding(horizontal = Spacing.gutter).padding(top = VelaTheme.spacing.md, bottom = VelaTheme.spacing.sm).testTag("home.title"))
             if (showChips) HomeChips(
                 chips, chipLabel, { openLocal(null); selectChip(it) }, accountFeedOn() && youtubeChips, filter, { filter = it }, hiddenChips, if (ownTitle) Modifier.padding(bottom = VelaTheme.spacing.sm) else Modifier,
                 own = if (incognitoHome) null else OwnFeedChips(localFeeds, local?.id, { openLocal(it) }, { newFeed = true }, { editFeed = it }),

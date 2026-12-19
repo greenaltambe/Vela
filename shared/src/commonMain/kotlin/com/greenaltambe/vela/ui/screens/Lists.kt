@@ -51,7 +51,7 @@ import com.greenaltambe.vela.ui.nav.Route
 sealed interface ListState {
     data object Loading : ListState
     data object Ready : ListState
-    data class Empty(val message: String, val actionLabel: String? = null, val onAction: (() -> Unit)? = null) : ListState
+    data class Empty(val message: String, val actionLabel: String? = null, val title: String? = null, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val other: com.greenaltambe.vela.ui.designsystem.VelaAction? = null, val onAction: (() -> Unit)? = null) : ListState
     data class Error(val message: String, val onRetry: (() -> Unit)?) : ListState
 }
 
@@ -115,6 +115,8 @@ fun VideoCollection(
     sharedCards: Boolean = false,
     /** With [sharedCards]: somewhere else to go, beside Retry, when the list could not be loaded. */
     errorAction: com.greenaltambe.vela.ui.designsystem.VelaAction? = null,
+    /** With [sharedCards]: blocks that depend on the number of columns, such as headings. They stand exactly where they say, also when that ends a row early. */
+    marks: ((columns: Int) -> List<Injection>)? = null,
 ) {
     val size = LocalWindowSize.current
     val listState = androidx.compose.foundation.lazy.rememberLazyListState(scroll?.index ?: 0, scroll?.offset ?: 0)
@@ -159,7 +161,7 @@ fun VideoCollection(
 
     if (sharedCards) {
         SharedCardList(
-            videos, state, injections, useGrid, gridState, listState, modifier, testTag, header, footer, skeletonCount, errorAction,
+            videos, state, injections, useGrid, gridState, listState, modifier, testTag, header, footer, skeletonCount, errorAction, marks,
             onEnd = if (onEndReached == null) null else { v -> if (v.id == prefetchId) LaunchedEffect(videos.size) { onEndReached() } },
         ) { v, m ->
             val menu: (@Composable () -> Unit)? = trailing?.let { t -> { t(v) } }
@@ -227,7 +229,7 @@ fun VideoCollection(
 internal fun SharedCardList(
     videos: List<VideoSummary>, state: ListState, injections: List<Injection>, useGrid: Boolean, gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     listState: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier, testTag: String, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
-    skeletonCount: Int, errorAction: com.greenaltambe.vela.ui.designsystem.VelaAction?, onEnd: (@Composable (VideoSummary) -> Unit)?, card: @Composable (VideoSummary, Modifier) -> Unit,
+    skeletonCount: Int, errorAction: com.greenaltambe.vela.ui.designsystem.VelaAction?, marks: ((Int) -> List<Injection>)? = null, onEnd: (@Composable (VideoSummary) -> Unit)?, card: @Composable (VideoSummary, Modifier) -> Unit,
 ) {
     val space = VelaTheme.spacing
     val gutter = Spacing.gutter
@@ -236,14 +238,14 @@ internal fun SharedCardList(
     val problemFirst = state is ListState.Error || state is ListState.Empty
     val stateBlock: @Composable () -> Unit = {
         when (state) {
-            is ListState.Empty -> com.greenaltambe.vela.ui.designsystem.EmptyState(state.message, actionLabel = state.actionLabel, onAction = state.onAction)
+            is ListState.Empty -> com.greenaltambe.vela.ui.designsystem.EmptyState(state.message, actionLabel = state.actionLabel, onAction = state.onAction, title = state.title, icon = state.icon ?: com.greenaltambe.vela.ui.theme.AppIcons.info, other = state.other)
             is ListState.Error -> com.greenaltambe.vela.ui.designsystem.ErrorState(state.message, state.onRetry, other = errorAction)
             else -> {}
         }
     }
     if (useGrid) androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = videoColumns(maxWidth - gutter * 2)
-        val placed = remember(injections, videos.size, grid.count) { fullRows(injections.map { it.afterVideos }, grid.count, videos.size).zip(injections) { at, i -> if (at == i.afterVideos) i else Injection(at, i.key, i.contentType, i.content) } }
+        val placed = remember(injections, videos.size, grid.count) { fullRows(injections.map { it.afterVideos }, grid.count, videos.size).zip(injections) { at, i -> if (at == i.afterVideos) i else Injection(at, i.key, i.contentType, i.content) } } + marks?.invoke(grid.count).orEmpty()
         val rows = remember(videos, placed.map { it.key to it.afterVideos }) { listRows(videos, placed) }
         LazyVerticalGrid(
             GridCells.Fixed(grid.count), Modifier.fillMaxSize().testTag(testTag), state = gridState, contentPadding = padding,
@@ -264,7 +266,8 @@ internal fun SharedCardList(
             if (rows.rest.isNotEmpty()) footer?.let { full("list-footer", "footer", it) }
         }
     } else {
-        val rows = remember(videos, injections.map { it.key to it.afterVideos }) { listRows(videos, injections) }
+        val placed = injections + marks?.invoke(1).orEmpty()
+        val rows = remember(videos, placed.map { it.key to it.afterVideos }) { listRows(videos, placed) }
         LazyColumn(modifier.fillMaxSize().testTag(testTag), state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(space.xs)) {
             fun block(key: String, type: String, content: @Composable () -> Unit) = item(key = key, contentType = type) { Box(Modifier.fillMaxWidth().eased(motion) { place, fade -> animateItem(fadeInSpec = null, placementSpec = place, fadeOutSpec = fade) }) { content() } }
             header?.let { block("list-header", "header", it) }

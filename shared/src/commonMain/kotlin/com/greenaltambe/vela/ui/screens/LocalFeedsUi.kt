@@ -85,9 +85,9 @@ internal fun LocalFeedPane(
         current == null -> ListState.Loading
         shown.isNotEmpty() -> ListState.Ready
         current.videos.isEmpty() && current.failed -> ListState.Error("\"${feed.name}\" could not be loaded right now.") { tick++ }
-        current.videos.isNotEmpty() && filter != HomeFilter.ALL -> ListState.Empty("Nothing here matches \"${filter.label}\".", "Show all", onShowAll)
+        current.videos.isNotEmpty() && filter != HomeFilter.ALL -> ListState.Empty("Nothing here matches \"${filter.label}\".", "Show all", onAction = onShowAll)
         loading -> ListState.Loading
-        else -> ListState.Empty("Nothing matches the rules of \"${feed.name}\" right now.", "Change the rules", onEdit)
+        else -> ListState.Empty("Nothing matches the rules of \"${feed.name}\" right now.", "Change the rules", onAction = onEdit)
     }
     RefreshBox(isRefreshing = loading && current != null, onRefresh = { tick++ }, modifier = modifier) {
         VideoCollection(services, navigator, shown, state, testTag = "home.localList", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Home", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scrollToTopKey = key to filter, trailing = { v -> VideoMenu(services, v, sharedCard = true) }, sharedCards = true)

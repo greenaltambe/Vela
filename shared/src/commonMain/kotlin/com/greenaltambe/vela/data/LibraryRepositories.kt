@@ -7,14 +7,14 @@ import com.greenaltambe.vela.library.ImportedChannel
 import kotlin.time.Instant
 
 /** Anything the UI needs to open a channel from a list. */
-data class SubscribedChannel(val channelId: String, val name: String, val avatarUrl: String?, val subscribedAt: Instant)
+data class SubscribedChannel(val channelId: String, val name: String, val avatarUrl: String?, val subscribedAt: Instant, /** When its newest video came out, as far as the feed has seen. */ val newestAt: Instant? = null)
 
 /** Subscriptions kept on this device under [accountId]; the account id is what later lets a real account sync them. */
 class SubscriptionRepository(private val db: VelaDatabase, private val accountId: String = LOCAL_ACCOUNT) {
     private val q get() = db.subscriptionQueries
 
     fun all(): List<SubscribedChannel> = q.selectForAccount(accountId).executeAsList()
-        .map { SubscribedChannel(it.channelId, it.channelName, it.avatarUrl, Instant.fromEpochMilliseconds(it.subscribedAt)) }
+        .map { SubscribedChannel(it.channelId, it.channelName, it.avatarUrl, Instant.fromEpochMilliseconds(it.subscribedAt), it.newestAt?.let(Instant::fromEpochMilliseconds)) }
 
     fun isSubscribed(channelId: String): Boolean = q.isSubscribed(accountId, channelId).executeAsOne() > 0
 
@@ -30,6 +30,9 @@ class SubscriptionRepository(private val db: VelaDatabase, private val accountId
 
     /** One level for every channel at once. */
     fun setAllNotifyLevels(level: NotifyLevel) { q.setAllNotifyLevels(level.name, accountId) }
+
+    /** Notes when the newest video of each of these channels came out. */
+    fun setNewest(newest: Map<String, Instant>) = q.transaction { for ((id, at) in newest) q.setNewest(at.toEpochMilliseconds(), accountId, id) }
 
     fun setNotifyLevel(channelId: String, level: NotifyLevel) { q.setNotifyLevel(level.name, accountId, channelId) }
 

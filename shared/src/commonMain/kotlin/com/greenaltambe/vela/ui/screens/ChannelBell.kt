@@ -131,7 +131,7 @@ fun ChannelsSheet(services: AppServices, channels: List<VideoChannel>, onDismiss
     }
 }
 
-private fun LayoutCoordinates.inWindow(): IntRect? = if (isAttached) IntRect(positionInWindow().round(), size) else null
+internal fun LayoutCoordinates.inWindow(): IntRect? = if (isAttached) IntRect(positionInWindow().round(), size) else null
 
 /** A channel as the subject of a menu or a row: its picture, name and subscribers. */
 @Composable
@@ -146,19 +146,19 @@ private fun ChannelSubject(channel: VideoChannel, modifier: Modifier = Modifier)
 private fun NotifyLevel.bellSlot() = when (this) { NotifyLevel.ALL -> IconSlot.NOTIFICATIONS_ACTIVE; NotifyLevel.PERSONALIZED -> IconSlot.NOTIFICATIONS; NotifyLevel.NONE -> IconSlot.NOTIFICATIONS_OFF }
 
 @Composable
-private fun NotifyLevel.bell(): ImageVector = AppIcons.of(bellSlot())
+internal fun NotifyLevel.bell(): ImageVector = AppIcons.of(bellSlot())
 
 /** How much a channel may notify, as the rows of a menu. */
 @Composable
-private fun bellChoices(level: NotifyLevel, real: Boolean, onChange: (NotifyLevel) -> Unit): List<VelaAction> =
-    NotifyLevel.entries.map { l -> VelaAction(l.shownLabel(real), l.bell(), l.explanation(real), selected = l == level, tag = "channel.bell.${l.name}") { onChange(l) } }
+internal fun bellChoices(level: NotifyLevel, real: Boolean, /** They are a page of a larger menu, which a choice goes back to. */ stays: Boolean = false, onChange: (NotifyLevel) -> Unit): List<VelaAction> =
+    NotifyLevel.entries.map { l -> VelaAction(l.shownLabel(real), l.bell(), l.explanation(real), selected = l == level, stays = stays, tag = "channel.bell.${l.name}") { onChange(l) } }
 
 /**
  * The bell next to Subscribe: how much this channel may notify (All, Personalized, None). Signed in it is the same bell as on YouTube (changed there
  * too, read back by the subscription sync) and Personalized is YouTube's own selection; signed out Personalized is "In app only". Shown only while subscribed.
  */
 @Composable
-fun ChannelBell(services: AppServices, channelId: String, modifier: Modifier = Modifier, connected: Boolean = true, onChanged: (NotifyLevel) -> Unit = {}) {
+fun ChannelBell(services: AppServices, channelId: String, modifier: Modifier = Modifier) {
     var level by remember(channelId) { mutableStateOf(services.subscriptions.notifyLevel(channelId)) }
     var open by remember { mutableStateOf(false) }
     val real = services.personalizedIsReal()
@@ -168,10 +168,10 @@ fun ChannelBell(services: AppServices, channelId: String, modifier: Modifier = M
         // The right half of the connected pair that starts with the Subscribe button.
         com.greenaltambe.vela.ui.components.ActionChip(
             level.bell(),
-            "", { open = true }, Modifier.testTag("channel.bell"), position = if (connected) com.greenaltambe.vela.ui.components.ActionPosition.TRAILING else com.greenaltambe.vela.ui.components.ActionPosition.ALONE,
+            "", { open = true }, Modifier.testTag("channel.bell"), position = com.greenaltambe.vela.ui.components.ActionPosition.TRAILING,
         )
         if (open) VelaItemMenu(
-            { open = false }, emptyList(), listOf(bellChoices(level, real) { l -> change(channelId, l) { now -> level = now; onChanged(now) } }),
+            { open = false }, emptyList(), listOf(bellChoices(level, real) { l -> change(channelId, l) { now -> level = now } }),
             Modifier.testTag("channel.bell.sheet"), place?.inWindow(), "Notifications",
         ) { Text("Notifications from this channel", style = MaterialTheme.typography.titleSmall) }
     }
@@ -216,7 +216,7 @@ fun changeBell(services: AppServices, toasts: com.greenaltambe.vela.ui.look.Undo
 }
 
 @Composable
-private fun rememberBellChange(services: AppServices): (String, NotifyLevel, (NotifyLevel) -> Unit) -> Unit {
+internal fun rememberBellChange(services: AppServices): (String, NotifyLevel, (NotifyLevel) -> Unit) -> Unit {
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
     val own = androidx.compose.runtime.rememberCoroutineScope()
     val scope = LocalAccountScope.current ?: own

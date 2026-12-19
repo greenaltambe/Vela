@@ -133,6 +133,20 @@ fun VelaSwitchRow(
     )
 }
 
+/** A row of a list to choose several things from, such as the channels of a group. */
+@Composable
+fun VelaCheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, supporting: String? = null, leading: (@Composable () -> Unit)? = null) =
+    RowBody(title, modifier.toggleable(checked, role = Role.Checkbox, onValueChange = onChange), supporting, null, leading = leading, trailing = { androidx.compose.material3.Checkbox(checked, null) })
+
+/** The name of a page that has to say it itself, where no bar does (a desktop's bar holds the app's name and the search), with what belongs to the whole page at its end. */
+@Composable
+fun VelaPageTitle(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) = Row(
+    modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    trailing?.invoke()
+}
+
 @Composable
 internal fun RowBody(
     title: String, modifier: Modifier, supporting: String?, icon: ImageVector?, enabled: Boolean = true, destructive: Boolean = false,

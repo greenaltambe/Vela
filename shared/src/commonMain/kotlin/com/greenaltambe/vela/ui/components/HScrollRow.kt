@@ -59,9 +59,9 @@ fun HScrollRow(
     contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
     /** A swipe settles on a card (the next one peeks in at the edge), instead of coasting to any position. */
     snap: Boolean = false,
+    state: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
-    val state = rememberLazyListState()
     val desktop = LocalVelaPlatform.current.pointer
     val scope = rememberCoroutineScope()
     Box(modifier) {
@@ -237,7 +237,6 @@ internal fun Modifier.sideScrollByPointer(state: androidx.compose.foundation.ges
                 if (event.type != PointerEventType.Scroll) continue
                 val change = event.changes.first()
                 val delta = change.scrollDelta
-                println("SCROLLDBG delta=$delta shift=${event.keyboardModifiers.isShiftPressed} consumed=${change.isConsumed} canFwd=${state.canScrollForward} canBack=${state.canScrollBackward}")
                 val dx = when {
                     abs(delta.x) > abs(delta.y) -> delta.x
                     event.keyboardModifiers.isShiftPressed -> delta.y

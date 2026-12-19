@@ -1,0 +1,3 @@
+-- 17 -> 18: a subscription remembers when the channel's newest video came out (null = not known yet). The feed itself is trimmed, so a quiet channel is not in it.
+ALTER TABLE Subscription ADD COLUMN newestAt INTEGER;
+UPDATE Subscription SET newestAt = (SELECT MAX(publishedAt) FROM FeedItem WHERE FeedItem.accountId = Subscription.accountId AND FeedItem.channelId = Subscription.channelId);

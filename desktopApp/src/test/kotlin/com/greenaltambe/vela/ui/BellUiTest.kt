@@ -34,13 +34,20 @@ class BellUiTest {
         waitForIdle()
     }
 
+    /** The dots of the first channel, then its notifications. The menu is closed first where it is open. */
+    private fun ComposeUiTest.openBell() {
+        if (onAllNodesWithTag("subs.menu").fetchSemanticsNodes().isNotEmpty()) { onAllNodes(isRoot()).onLast().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }; waitForIdle() }
+        if (onAllNodesWithTag("subs.menu").fetchSemanticsNodes().isEmpty()) { onAllNodesWithTag("subs.channelMenu").onFirst().performClick(); waitForIdle() }
+        onNodeWithTag("subs.menu.bell").performClick(); waitForIdle()
+    }
+
     @Test fun signedOutPersonalizedIsInAppOnlyAndNothingIsSent() = runDesktopComposeUiTest(800, 1200) {
         val actions = Recording()
         val f = buildFixture(withDownloads = false, actions = actions)
         openChannels(f)
+        openBell()
         onAllNodesWithText("In app only", substring = true).onFirst().assertExists()
         assertTrue(onAllNodesWithText("Personalized", substring = true).fetchSemanticsNodes().isEmpty(), "no 'Personalized' while signed out")
-        onAllNodesWithTag("channel.bell").onFirst().performClick(); waitForIdle()
         onNodeWithText("Every new video, listed in Notifications only.").assertExists()
         onNodeWithTag("channel.bell.ALL").performClick(); waitForIdle()
         assertEquals(NotifyLevel.ALL, f.services.subscriptions.notifyLevel("UCbell"))
@@ -52,15 +59,15 @@ class BellUiTest {
         val f = buildFixture(withDownloads = false, actions = actions)
         f.services.accounts.addGoogle(GoogleIdentity("Bell Person", "bell@example.com", null, "UCme"), jar)
         openChannels(f)
+        openBell()
         onAllNodesWithText("Personalized", substring = true).onFirst().assertExists()
-        onAllNodesWithTag("channel.bell").onFirst().performClick(); waitForIdle()
         onNodeWithText("Only the videos YouTube picks for you, here and as a system notification.").assertExists()
         onNodeWithTag("channel.bell.NONE").performClick(); waitForIdle()
         waitUntil(timeoutMillis = 3_000) { actions.calls.isNotEmpty() }
         assertEquals(listOf("bell UCbell NONE"), actions.calls)
         assertEquals(NotifyLevel.NONE, f.services.subscriptions.notifyLevel("UCbell"))
         actions.answer = ActionResult.Failed("Account traffic is paused.")
-        onAllNodesWithTag("channel.bell").onFirst().performClick(); waitForIdle()
+        openBell()
         onNodeWithTag("channel.bell.ALL").performClick(); waitForIdle()
         waitUntil(timeoutMillis = 3_000) { actions.calls.size == 2 && f.services.subscriptions.notifyLevel("UCbell") == NotifyLevel.NONE }
         assertEquals(NotifyLevel.NONE, f.services.subscriptions.notifyLevel("UCbell"), "the refused change was put back")
@@ -72,6 +79,7 @@ class BellUiTest {
         f.services.accounts.addGoogle(GoogleIdentity("Bell Person", "bell@example.com", null, "UCme"), jar)
         f.services.subscriptions.subscribe("UCbell2", "Second", null, Clock.System.now())
         openChannels(f)
+        onNodeWithTag("subs.more").performClick(); waitForIdle(); onNodeWithTag("subs.notifyAll").performClick(); waitForIdle()
         onNodeWithTag("subs.notifyAll.ALL").performClick(); waitForIdle()
         onNodeWithText("Set 2 channels to All?").assertExists()
         assertTrue(actions.calls.isEmpty(), "nothing before the answer")

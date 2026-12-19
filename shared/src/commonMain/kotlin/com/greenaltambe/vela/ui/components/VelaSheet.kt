@@ -26,6 +26,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -78,13 +81,40 @@ class CardMenuRequest { var count by mutableStateOf(0) }
 val LocalCardMenuRequest = compositionLocalOf<CardMenuRequest?> { null }
 
 /** A right click on the card asks [request] for its menu. The click goes no further. */
-fun Modifier.opensMenu(request: CardMenuRequest): Modifier = pointerInput(request) {
-    awaitPointerEventScope {
-        while (true) {
-            val e = awaitPointerEvent(PointerEventPass.Initial)
-            if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; request.count++ }
-        }
+fun Modifier.opensMenu(request: CardMenuRequest): Modifier = pointerInput(request) { onRightClick { request.count++ } }
+
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.onRightClick(action: () -> Unit) = awaitPointerEventScope {
+    while (true) {
+        val e = awaitPointerEvent(PointerEventPass.Initial)
+        if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; action() }
     }
+}
+
+/** Holding this, or a right click on it, does [action], such as opening its menu; a plain press still does what it did. For what has no three dots of its own. [label] says it to screen readers. */
+fun Modifier.onHold(label: String, action: () -> Unit): Modifier = composed {
+    val latest by androidx.compose.runtime.rememberUpdatedState(action)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    semantics { onLongClick(label) { latest(); true } }
+        .pointerInput(Unit) { onRightClick { latest() } }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                // Null when the finger still rests where it came down by then.
+                val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (change == null || !change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    }
+                    true
+                }
+                if (ended == null) {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    latest()
+                    // Letting go is not a press.
+                    do { val e = awaitPointerEvent(PointerEventPass.Initial); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed })
+                }
+            }
+        }
 }
 
 /** Remembers where the pointer last pressed (see [SheetAnchor]). Observes only: nothing is consumed. */
@@ -108,9 +138,9 @@ fun sheetIsPanel(widthPx: Int, heightPx: Int): Boolean = widthPx > heightPx
 
 /** The most height a list inside a sheet should take: [max], and never more than about half of the window (a landscape phone is under 400 dp tall). */
 @Composable
-fun sheetListMaxHeight(max: Dp = 420.dp): Dp {
+fun sheetListMaxHeight(max: Dp = 420.dp, /** Of the window. */ share: Float = 0.55f): Dp {
     val h = LocalWindowInfo.current.containerSize.height
-    val half = with(LocalDensity.current) { (h * 0.55f).toDp() }
+    val half = with(LocalDensity.current) { (h * share).toDp() }
     return if (h <= 0) max else minOf(max, half.coerceAtLeast(160.dp))
 }
 

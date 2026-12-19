@@ -114,14 +114,15 @@ fun VelaTextField(
  * a [VelaMenu] with its choices, such as the sort order.
  */
 @Composable
-fun VelaChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, opensMenu: Boolean = false, enabled: Boolean = true) {
+fun VelaChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, opensMenu: Boolean = false, enabled: Boolean = true, /** Says what it does where it has only an [icon] and no word. */ iconLabel: String? = null) {
     val s = VelaTheme.styles.chip
     val c = MaterialTheme.colorScheme
     PlatformTarget {
         FilterChip(
-            selected, onClick, { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            selected, onClick,
+            { if (label.isEmpty() && icon != null) Icon(icon, iconLabel, Modifier.size(s.icon)) else Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier.heightIn(min = s.height), enabled = enabled, shape = s.shape, border = null, contentPadding = PaddingValues(horizontal = s.padding),
-            leadingIcon = icon?.let { i -> { Icon(i, null, Modifier.size(s.icon)) } },
+            leadingIcon = icon?.takeIf { label.isNotEmpty() }?.let { i -> { Icon(i, null, Modifier.size(s.icon)) } },
             trailingIcon = if (opensMenu) ({ Icon(AppIcons.chevronDown, null, Modifier.size(s.icon)) }) else null,
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = VelaTheme.surfaces.field, labelColor = c.onSurface, iconColor = c.onSurfaceVariant, disabledContainerColor = VelaTheme.surfaces.field.copy(alpha = DISABLED_ALPHA),

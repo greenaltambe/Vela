@@ -65,6 +65,10 @@ internal fun Sample(platform: VelaPlatform = VelaPlatform.ANDROID, content: @Com
 @VelaPreviews @Composable private fun TopBarPreview() = Sample { TopBarSamples() }
 @VelaPreviews @Composable private fun CardPreview() = Sample { CardSamples() }
 @VelaPreviews @Composable private fun ListItemPreview() = Sample { ListItemSamples() }
+@VelaPreviews @Composable private fun FacesPreview() = Sample { FacesSamples() }
+@VelaPreviews @Composable private fun PageTitlePreview() = Sample { PageTitleSamples() }
+@VelaPreviews @Composable private fun FormSheetPreview() = Sample { FormSheetSamples() }
+@VelaPreviews @Composable private fun NoticePreview() = Sample { NoticeSamples() }
 @VelaPreviews @Composable private fun SwitchRowPreview() = Sample { SwitchRowSamples() }
 @VelaPreviews @Composable private fun ChoiceRowsPreview() = Sample { ChoiceRowSamples() }
 @VelaPreviews @Composable private fun DialogPreview() = Sample { DialogSamples() }
@@ -104,10 +108,13 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Mini player") { MiniPlayerSample() }
     Section("Cards") { CardSamples() }
     Section("List items") { ListItemSamples() }
+    Section("Channels in a row") { FacesSamples() }
+    Section("Title of a page") { PageTitleSamples() }
     Section("Switch rows") { SwitchRowSamples() }
     Section("Choices and sliders") { ChoiceRowSamples() }
     Section("Dialogs") { DialogSamples() }
     Section("Info sheet") { InfoSheetSamples() }
+    Section("Sheet to fill in") { FormSheetSamples() }
     Section("Action sheet") { ActionSheetSamples() }
     Section("Sheet with rows") { ActionGroupSamples() }
     Section("An item's menu") { ItemMenuSamples() }
@@ -118,7 +125,7 @@ private fun Gallery() = Column(Modifier.testTag("gallery"), verticalArrangement 
     Section("Card of links") { LinkCardSample() }
     Section("Panel with a switch") { PanelSample() }
     Section("Videos") { VideoSamples(); VideoShelfSamples(); VideoLoadingSamples() }
-    Section("States") { EmptySamples(); ErrorSamples(); LoadingSamples() }
+    Section("States") { EmptySamples(); ErrorSamples(); LoadingSamples(); NoticeSamples() }
 }
 
 @Composable
@@ -353,3 +360,26 @@ private fun ErrorSamples() = ErrorState("The video list could not be loaded. Che
 
 @Composable
 private fun LoadingSamples() = LoadingState(message = "Looking for new videos")
+
+@Composable
+private fun FacesSamples() = VelaFaces(
+    listOf("Salt & Rope", "Small Kitchen", "Field Notes", "Far Trails", "Bakehouse", "Clay & Fire").mapIndexed { i, n -> VelaFace("$i", n, null, marked = i < 2) }, {}, end = VelaAction("All", AppIcons.subscriptions) {}, tag = "sample.faces", // names are cut: they are whole in the menu
+)
+
+@Composable
+private fun PageTitleSamples() = VelaPageTitle("Subscriptions") { VelaRoundButton(AppIcons.refresh, "Refresh", {}, size = VelaTheme.styles.target) }
+
+/** A sheet that is filled in: the main button is on the right, under the thumb. */
+@Composable
+private fun FormSheetSamples() = SheetSample {
+    InfoSheetBody("Edit group", listOf(VelaAction("Save") {}, VelaAction("Delete group", destructive = true) {}), form = true) {
+        VelaTextField("On the water", {}, "Name")
+        VelaCheckRow("Salt & Rope", true, {}); VelaCheckRow("Harbour Radio", false, {})
+    }
+}
+
+@Composable
+private fun NoticeSamples() = Stack {
+    VelaNotice("3 channels could not be checked", action = VelaAction("Try again") {})
+    VelaDividerLabel("You are up to date", icon = AppIcons.check)
+}

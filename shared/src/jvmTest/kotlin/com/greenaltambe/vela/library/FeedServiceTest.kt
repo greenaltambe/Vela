@@ -74,6 +74,16 @@ class FeedServiceTest {
         assertEquals(setOf("a"), s.entries.value.map { it.video.channelId }.toSet())
     }
 
+    @Test fun aRefreshNotesEachChannelsNewestVideoAndWhenItAsked() = runTest {
+        subscribe("a", "b")
+        val s = service()
+        assertEquals(null, s.checkedAt.value)
+        s.refresh()
+        assertTrue(s.checkedAt.value != null)
+        val newest = s.entries.value.groupBy { it.video.channelId }.mapValues { (_, e) -> e.mapNotNull { it.publishedAt }.max() }
+        assertEquals(newest, subs.all().filter { it.newestAt != null }.associate { it.channelId to it.newestAt!! })
+    }
+
     @Test fun newestFirstByPublishDate() = runTest {
         subscribe("a")
         val s = service()

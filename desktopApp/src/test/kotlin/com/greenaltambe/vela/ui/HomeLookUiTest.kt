@@ -19,15 +19,10 @@ import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.platform.VelaPlatform
 import org.junit.Test
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import java.awt.Color
-import java.awt.Polygon
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
-import java.io.File
-import javax.imageio.ImageIO
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
@@ -35,22 +30,7 @@ import kotlin.time.Duration.Companion.hours
 class HomeLookUiTest {
     private val jar = CookieJar(listOf(Cookie("SID", "s", ".google.com"), Cookie("SAPISID", "p", ".youtube.com")))
 
-    private val pictures = File("build/tmp/home-pictures").also { it.mkdirs() }
-    private fun picture(i: Int): String = File(pictures, "p${i % 4}.png").also { f ->
-        if (!f.exists()) ImageIO.write(BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB).also { img ->
-            val g = img.createGraphics(); g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.scale(4.0, 4.0)
-            fun fill(c: Int, x: Int, y: Int, w: Int, h: Int) { g.color = Color(c); g.fillRect(x, y, w, h) }
-            fun round(c: Int, x: Int, y: Int, w: Int, h: Int) { g.color = Color(c); g.fillOval(x, y, w, h) }
-            fun shape(c: Int, vararg p: Int) { g.color = Color(c); g.fillPolygon(Polygon(p.filterIndexed { n, _ -> n % 2 == 0 }.toIntArray(), p.filterIndexed { n, _ -> n % 2 == 1 }.toIntArray(), p.size / 2)) }
-            when (i % 4) {
-                0 -> { fill(0xF4B183, 0, 0, 160, 90); round(0xFFF0CF, 97, 23, 30, 30); shape(0xA8543F, 0, 56, 34, 34, 64, 54, 98, 28, 160, 62, 160, 90, 0, 90); fill(0x5A2A35, 0, 68, 160, 22) }
-                1 -> { fill(0x9FD0DC, 0, 0, 160, 90); fill(0x2F7F93, 0, 54, 160, 36); shape(0xFFFFFF, 78, 14, 78, 56, 48, 56); shape(0xE9564A, 83, 22, 83, 56, 109, 56); shape(0x17323D, 42, 60, 118, 60, 107, 73, 54, 73) }
-                2 -> { fill(0xE8D3B0, 0, 0, 160, 90); fill(0x9A6A44, 0, 62, 160, 28); round(0xF7F2EA, 38, 45, 84, 30); round(0xC9502E, 50, 48, 60, 18) }
-                else -> { fill(0x26315C, 0, 0, 160, 90); round(0xF7E9B8, 30, 16, 20, 20); fill(0x11183A, 92, 36, 22, 54); fill(0x11183A, 120, 24, 26, 66); fill(0x11183A, 64, 50, 22, 40); fill(0xFFD36B, 98, 44, 4, 5); fill(0xFFD36B, 126, 34, 5, 6); fill(0xFFD36B, 70, 60, 5, 5) }
-            }
-            g.dispose()
-        }, "png", f)
-    }.toURI().toString()
+    private fun picture(i: Int) = DrawnPictures.video(i)
 
     private val titles = listOf(
         "Learning to sail in a week" to "Salt & Rope", "One pot tomato soup" to "Small Kitchen", "Why cities hum at night" to "Field Notes", "Crossing the red desert on foot" to "Far Trails",

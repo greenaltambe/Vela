@@ -96,6 +96,7 @@ class Navigator(start: Route = Route.Home) {
     val videoPageCache = com.greenaltambe.vela.ui.screens.VideoPageCache()
     val shortsFeed = com.greenaltambe.vela.ui.screens.ShortsFeedStore()
     val exploreStore = com.greenaltambe.vela.ui.screens.ExploreStore()
+    val subscriptionsStore = com.greenaltambe.vela.ui.screens.SubscriptionsStore()
     val channelStore = com.greenaltambe.vela.ui.screens.ChannelStore()
     val playlistStore = com.greenaltambe.vela.ui.screens.PlaylistStore()
     val searchStore = com.greenaltambe.vela.ui.screens.SearchStore()
@@ -112,7 +113,7 @@ class Navigator(start: Route = Route.Home) {
     fun refreshPage() { videoPageCache.clear(); searchStore.clear(); channelStore.clear(); playlistStore.clear(); pageRefresh++ }
 
     /** Throws away everything the pages loaded, so each is built and fetched again (incognito turned on or off). */
-    fun forgetPages() { shortsFeed.clear(); exploreStore.clear(); playlistStore.fill = null; refreshPage() }
+    fun forgetPages() { shortsFeed.clear(); exploreStore.clear(); subscriptionsStore.clear(); playlistStore.fill = null; refreshPage() }
 
     /** Set while the app-wide incognito was on for this page stack: what it visited then must not be reachable afterwards. */
     var touchedIncognito = false

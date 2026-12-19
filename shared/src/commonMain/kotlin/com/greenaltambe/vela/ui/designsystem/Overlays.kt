@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -107,19 +108,24 @@ internal fun DialogCard(
 
 /** A sheet to read, with one or two things to do at the bottom in reach of the thumb. The first of [actions] is the main one. */
 @Composable
-fun VelaInfoSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, actions: List<VelaAction> = emptyList(), /** What it is about, in one quiet line. */ about: String? = null, content: @Composable ColumnScope.() -> Unit) =
-    VelaSheet(onDismiss, modifier, title) { InfoSheetBody(title, actions, about, content) }
+fun VelaInfoSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, actions: List<VelaAction> = emptyList(), /** What it is about, in one quiet line. */ about: String? = null,
+    /** For a sheet to fill in: its two [actions] share a line, the main one at the end, and stay above the keyboard. */ form: Boolean = false,
+    /** False when the [content] has a long list that scrolls by itself. */ scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit,
+) = VelaSheet(onDismiss, modifier, title) { InfoSheetBody(title, actions, about, form, scrolls, content) }
 
 @Composable
-internal fun ColumnScope.InfoSheetBody(title: String, actions: List<VelaAction>, about: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun ColumnScope.InfoSheetBody(title: String, actions: List<VelaAction>, about: String? = null, form: Boolean = false, scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val space = VelaTheme.spacing
     val under = if (com.greenaltambe.vela.ui.components.LocalSheetPanel.current) space.sm else space.md
     SheetTitle(title, about)
     Column(
-        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = if (actions.isEmpty()) under else space.md),
+        Modifier.weight(1f, fill = false).then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = if (actions.isEmpty()) under else space.md),
         verticalArrangement = Arrangement.spacedBy(space.smd), content = content,
     )
-    if (actions.isNotEmpty()) Column(Modifier.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = under), verticalArrangement = Arrangement.spacedBy(space.sm)) {
+    val keyboard = if (form) Modifier.imePadding() else Modifier
+    if (form && !largeText) Row(keyboard.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = under), horizontalArrangement = Arrangement.spacedBy(space.sm)) {
+        actions.asReversed().forEach { a -> VelaButton(a.label, a.onClick, a.tagged().weight(1f), if (a === actions.first()) ButtonKind.PRIMARY else ButtonKind.SECONDARY, a.icon, a.enabled, a.destructive) }
+    } else if (actions.isNotEmpty()) Column(keyboard.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = under), verticalArrangement = Arrangement.spacedBy(space.sm)) {
         actions.forEachIndexed { i, a ->
             VelaButton(a.label, a.onClick, a.tagged().fillMaxWidth(), if (i == 0) ButtonKind.PRIMARY else ButtonKind.SECONDARY, a.icon, a.enabled, a.destructive)
         }

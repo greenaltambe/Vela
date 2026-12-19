@@ -70,6 +70,8 @@ data class VelaSurfaces(
 @Immutable data class RowStyle(val minHeight: Dp, val padding: Dp, val verticalPadding: Dp, val icon: Dp)
 /** [height] is what is drawn, [target] what can be pressed. */
 @Immutable data class ChipStyle(val height: Dp, val target: Dp, val padding: Dp, val shape: Shape, val icon: Dp)
+/** A row of people or channels: round pictures of [picture] with a name under each, [width] apart. A [ring] marks one with something new, [ringGap] away from its picture. The row fades over [fade] before the button at its end. */
+@Immutable data class FacesStyle(val picture: Dp, val width: Dp, val ring: Dp, val ringGap: Dp, val fade: Dp)
 @Immutable data class CardStyle(val shape: Shape, val padding: Dp, val outline: Dp)
 @Immutable data class FieldStyle(val minHeight: Dp, val shape: Shape)
 /** A menu beside the pointer. Its rows ([itemShape]) keep [padding] on every side, and their corners follow the menu's. */
@@ -179,6 +181,7 @@ data class VelaStyles(
     val button: ButtonStyle,
     val row: RowStyle,
     val chip: ChipStyle,
+    val faces: FacesStyle,
     val card: CardStyle,
     val field: FieldStyle,
     val menu: MenuStyle,
@@ -211,6 +214,7 @@ data class VelaStyles(
                 button = ButtonStyle(minHeight = pick(48.dp, 48.dp, 40.dp, 36.dp), padding = pick(22.dp, 18.dp, 18.dp, 14.dp), shape = CircleShape, icon = if (mouse) 18.dp else 20.dp),
                 row = RowStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 36.dp), padding = if (compact) 12.dp else 16.dp, verticalPadding = pick(10.dp, 6.dp, 6.dp, 4.dp), icon = if (mouse) 20.dp else 24.dp),
                 chip = ChipStyle(height = 32.dp, target = target, padding = 12.dp, shape = CircleShape, icon = 16.dp),
+                faces = FacesStyle(picture = 48.dp, width = 64.dp, ring = 2.dp, ringGap = 2.dp, fade = 20.dp),
                 card = CardStyle(shape = shapes.large, padding = if (compact) 12.dp else 16.dp, outline = 1.dp),
                 field = FieldStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 40.dp), shape = shapes.small),
                 menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp, avatar = 28.dp, rowAvatar = 24.dp),
