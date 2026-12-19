@@ -1,68 +1,88 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.greenaltambe.vela.ui.screens
 
-import com.greenaltambe.vela.ui.designsystem.VelaTextField
-import com.greenaltambe.vela.ui.theme.AppIcons
-import androidx.compose.foundation.shape.CircleShape
-import com.greenaltambe.vela.ui.theme.Spacing
-import com.greenaltambe.vela.ui.theme.Accent
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.toShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.material3.Checkbox
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.greenaltambe.vela.AppServices
+import com.greenaltambe.vela.auth.PlaylistResult
+import com.greenaltambe.vela.core.settings.Settings
+import com.greenaltambe.vela.data.PlaylistListSort
 import com.greenaltambe.vela.data.PlaylistSummary
+import com.greenaltambe.vela.data.PlaylistSync
 import com.greenaltambe.vela.data.WatchRecord
-import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.library.groupHistoryByDay
-import com.greenaltambe.vela.ui.components.CardExtras
-import com.greenaltambe.vela.ui.components.EmptyState
-import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.SectionHeader
-import com.greenaltambe.vela.ui.components.SecondaryButton
-import com.greenaltambe.vela.ui.components.VideoCard
-import com.greenaltambe.vela.ui.components.VideoCardStyle
+import com.greenaltambe.vela.data.sortPlaylists
+import com.greenaltambe.vela.ui.components.CardMenuRequest
+import com.greenaltambe.vela.ui.components.formatAge
+import com.greenaltambe.vela.ui.components.opensMenu
+import com.greenaltambe.vela.ui.designsystem.EmptyState
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaChip
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaInfoSheet
+import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
+import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
+import com.greenaltambe.vela.ui.designsystem.VelaNotice
+import com.greenaltambe.vela.ui.designsystem.VelaTextField
+import com.greenaltambe.vela.ui.designsystem.largeText
+import com.greenaltambe.vela.ui.layout.LocalCardSizing
+import com.greenaltambe.vela.ui.layout.LocalWindowSize
+import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.look.ComponentIds
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.platform.LocalShare
+import com.greenaltambe.vela.ui.theme.Accent
+import com.greenaltambe.vela.ui.theme.AppIcons
+import com.greenaltambe.vela.ui.theme.ExtraColors
+import com.greenaltambe.vela.ui.theme.Spacing
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** A tappable row with a title and an optional second line; at least 48 dp tall. */
 @Composable
@@ -76,66 +96,98 @@ fun ListRow(title: String, modifier: Modifier = Modifier, subtitle: String? = nu
     }
 }
 
+/** The Library page: three shortcuts, what was watched lately, and the playlists, with Watch later as a shortcut of its own because it is the one list everyone has. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     var localRevision by remember { mutableStateOf(0) }
     val revision = localRevision + playlistRevision(services)
     val settingsRevision by services.settings.revision.collectAsState()
-    val order = remember(settingsRevision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.libraryPlaylistOrder) }
-    val playlists = remember(revision, order) { com.greenaltambe.vela.data.sortPlaylists(services.playlists.all(), order) }
+    val order = remember(settingsRevision) { services.settings.resolve(Settings.libraryPlaylistOrder) }
+    val everything = remember(revision, order) { sortPlaylists(services.playlists.all(), order) }
+    val watchLater = everything.firstOrNull { it.isWatchLater }
+    // Liked videos stays first; the rest follow the chosen order.
+    val playlists = remember(everything) { everything.filter { !it.isWatchLater }.sortedBy { if (it.remoteId == "LL") 0 else 1 } }
     var creating by remember { mutableStateOf(false) }
     var syncing by remember { mutableStateOf<PlaylistSummary?>(null) }
     var renaming by remember { mutableStateOf<PlaylistSummary?>(null) }
     var deleting by remember { mutableStateOf<PlaylistSummary?>(null) }
-    var syncNote by remember { mutableStateOf<String?>(null) }
+    var menuFor by remember { mutableStateOf<PlaylistSummary?>(null) }
+    var downloadFor by remember { mutableStateOf<List<com.greenaltambe.vela.extractor.VideoSummary>?>(null) }
+    var syncBusy by remember { mutableStateOf(false) }
+    var syncFailure by remember { mutableStateOf<String?>(null) }
     var libraryError by remember { mutableStateOf<String?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
+    val compact = LocalWindowSize.current == WindowSizeClass.COMPACT
 
     // Recently watched, for the row under the shortcuts: read off the main thread, a skeleton-less empty row until it answers.
     val recent: List<WatchRecord> = rememberAsync(revision, keepWhileLoading = true, first = { emptyList<WatchRecord>() }, compute = { services.history.recent(60).distinctBy { it.videoId }.take(14) })
-    val progress = rememberAsync(revision, keepWhileLoading = true, first = { emptyMap<String, Float>() }, compute = { services.history.progress() })
+
+    val signedIn = services.reads != null && services.accounts.active.value.isSignedIn
+    fun syncNow() {
+        syncBusy = true; syncFailure = null
+        scope.launch { val r = services.playlistService.syncNow(); syncBusy = false; syncFailure = r.failure; localRevision++ }
+    }
 
     // The whole width, from the left (a capped, centred column left empty bands either side of it on a wide desktop window).
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.libraryMin), Modifier.fillMaxSize().testTag("library.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        LazyVerticalGrid(
+            if (compact) GridCells.Fixed(1) else GridCells.Adaptive(minSize = LocalCardSizing.current.libraryMin), Modifier.fillMaxSize().testTag("library.list"),
+            contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md),
         ) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    ShortcutTile("History", "On this device", AppIcons.history, { navigator.push(Route.History) }, Modifier.weight(1f).testTag("library.history"))
-                    if (services.downloads != null) ShortcutTile("Downloads", "Saved offline", AppIcons.downloaded, { navigator.push(Route.Downloads) }, Modifier.weight(1f).testTag("library.downloads"))
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                val tiles = buildList<LibraryTileData> {
+                    add(LibraryTileData("History", "On this device", AppIcons.history, "library.history") { navigator.push(Route.History) })
+                    if (services.downloads != null) add(LibraryTileData("Downloads", "Saved offline", AppIcons.downloaded, "library.downloads") { navigator.push(Route.Downloads) })
+                    if (watchLater != null) add(LibraryTileData("Watch later", countOf(watchLater.itemCount), AppIcons.watchLater, "library.watchLater") { navigator.push(Route.Playlist(watchLater.id)) })
+                }
+                if (compact && largeText) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { tiles.forEach { LibraryTile(it, false, Modifier.fillMaxWidth()) } }
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md)) { tiles.forEach { LibraryTile(it, compact, Modifier.weight(1f)) } }
+            }
+            if (recent.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                WatchRecordCarousel("Recently watched", recent, navigator, tag = "library.recent", onSeeAll = { navigator.push(Route.History) })
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                // With large text the title has its own line, so it is never squeezed out by the chips.
+                val title = @Composable { m: Modifier -> Text("Playlists", m.semantics { heading() }, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                val chips = @Composable {
+                    if (playlists.size > 2) SortChip(order, PlaylistListSort.entries, { it.label }, "library.sort") { services.settings.set(Settings.libraryPlaylistOrder, it) }
+                    VelaChip(if (compact) "New" else "New playlist", false, { creating = true }, Modifier.testTag("library.newPlaylist"), AppIcons.add)
+                }
+                if (largeText) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    title(Modifier)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
+                } else Row(Modifier.fillMaxWidth().heightIn(min = VelaTheme.styles.target), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    title(Modifier.weight(1f)); chips()
                 }
             }
-            if (services.reads != null && services.accounts.active.value.isSignedIn) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            if (signedIn) item(span = { GridItemSpan(maxLineSpan) }) {
+                val last = playlists.mapNotNull { it.lastSyncedAt }.maxOrNull()?.let { Instant.fromEpochMilliseconds(it) }
                 val waiting = services.playlistService.waitingChanges()
-                ShortcutTile("Sync with YouTube", syncNote ?: "Reads your synced playlists from your account and sends what is waiting${if (waiting > 0) " ($waiting change${if (waiting == 1) "" else "s"})" else ""}. Tick \"Sync\" on a playlist's menu to sync it.", AppIcons.cloud, {
-                    syncNote = "Syncing…"
-                    scope.launch { val r = services.playlistService.syncNow(); syncNote = r.failure ?: "Brought in ${r.added} new, ${r.alreadyHad} already here"; localRevision++ }
-                }, Modifier.fillMaxWidth().testTag("library.syncAccount"))
-            }
-            if (recent.isNotEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                com.greenaltambe.vela.ui.screens.WatchRecordCarousel("Recently watched", recent, navigator, tag = "library.recent", onSeeAll = { navigator.push(Route.History) })
-            }
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SectionHeader("Playlists") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (playlists.size > 2) SortChip(order, com.greenaltambe.vela.data.PlaylistListSort.entries, { it.label }, "library.sort") { services.settings.set(com.greenaltambe.vela.core.settings.Settings.libraryPlaylistOrder, it) }
-                    TextButton(onClick = { creating = true }, modifier = Modifier.testTag("library.newPlaylist")) { Text("New playlist", maxLines = 1) }
+                val message = when {
+                    syncBusy -> "Syncing with YouTube"
+                    syncFailure != null -> syncFailure!!
+                    else -> (formatAge(last, Clock.System.now())?.let { "Synced with YouTube $it" } ?: "Not synced with YouTube yet") + if (waiting > 0) ", $waiting change${if (waiting == 1) "" else "s"} waiting" else ""
                 }
-            } }
+                val action = if (syncBusy) null else VelaAction(if (syncFailure != null) "Try again" else "Sync now", tag = "library.syncAccount") { syncNow() }
+                VelaNotice(message, Modifier.testTag("library.syncNote"), action, busy = syncBusy)
+            }
+            if (playlists.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState("Make one for what you want to find again, or sync the ones on your YouTube account.", Modifier.fillMaxWidth(), "New playlist", { creating = true }, "No playlists yet", AppIcons.playlist)
+            }
             gridItems(playlists, key = { it.id }) { p ->
-                // Liked videos belongs to the like button (open and play only); Watch later keeps its name and cannot be deleted but can be synced.
-                val editable = !p.isReadOnly
-                // The cover is the first video's picture; an empty playlist gets the palette gradient and its icon.
+                // The cover is the first video's picture; an empty playlist gets a tonal cover and its icon.
                 val cover = remember(p.id, revision) { services.playlists.items(p.id).firstOrNull()?.videoId }
-                PlaylistCard(p, cover, editable, onOpen = { navigator.push(Route.Playlist(p.id)) }, onRename = { renaming = p }, onDelete = { deleting = p }, onSync = { syncing = p })
+                if (compact) PlaylistRow(p, cover, onOpen = { navigator.push(Route.Playlist(p.id)) }, onMenu = { menuFor = p })
+                else PlaylistCard(p, cover, onOpen = { navigator.push(Route.Playlist(p.id)) }, onMenu = { menuFor = p })
             }
         }
     }
 
     libraryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = com.greenaltambe.vela.ui.nav.LocalTopBarInset.current).padding(horizontal = Spacing.gutter).testTag("library.error")) }
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
-    fun report(r: com.greenaltambe.vela.auth.PlaylistResult, done: String? = null) {
+    fun report(r: PlaylistResult, done: String? = null) {
         if (!r.ok) libraryError = r.message else { libraryError = null; (r.message ?: done)?.let { toasts.show(it) } }
         localRevision++
     }
@@ -152,85 +204,172 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         val done = if (p.isSaved) (if (on) "Saved to your YouTube library" else "Kept on this device") else if (on) "Syncing with YouTube" else "Stopped syncing"
         scope.launch { report(services.playlistService.setSynced(p.id, on), done) }
     } }
+    downloadFor?.let { DownloadDialog(services, it, onDismiss = { downloadFor = null }) }
     deleting?.takeIf { it.isSaved }?.let { p -> RemoveSavedDialog(services, p, onDismiss = { deleting = null }) { fromAccount -> deleting = null; scope.launch { report(services.playlistService.delete(p.id, fromAccount)) } } }
     deleting?.takeIf { !it.isSaved }?.let { p ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete \"${p.name}\"?", maxLines = 2) },
-            text = { Text(deleteWarning(p), modifier = Modifier.testTag("library.deleteText")) },
-            confirmButton = { TextButton(onClick = {
-                deleting = null
-                scope.launch { report(services.playlistService.delete(p.id)) }
-            }, modifier = Modifier.testTag("library.deleteConfirm")) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        VelaDialog(
+            "Delete \"${p.name}\"?", { deleting = null },
+            VelaAction("Delete", destructive = true, tag = "library.deleteConfirm") { deleting = null; scope.launch { report(services.playlistService.delete(p.id)) } },
+        ) { Text(deleteWarning(p), Modifier.testTag("library.deleteText"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+
+    val share = LocalShare.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    menuFor?.let { p ->
+        val videos = remember(p.id, revision) { services.playlists.items(p.id).map { it.toSummary() } }
+        // Your own playlist on YouTube, or the original of a saved one, has a link; Watch later and Liked videos are nobody else's to open.
+        val shareable = p.sourceId ?: p.remoteId?.takeIf { it != "WL" && it != "LL" }
+        val close = { menuFor = null }
+        val quick = listOfNotNull(
+            VelaAction("Play all", AppIcons.play, enabled = videos.isNotEmpty(), tag = "playlist.playAll") { close(); navigator.playAll(videos) },
+            VelaAction("Shuffle", AppIcons.shuffle, enabled = videos.size > 1, tag = "playlist.shuffle") { close(); navigator.playAll(videos.shuffled()) },
+            if (services.downloads != null) VelaAction("Download", AppIcons.download, enabled = videos.isNotEmpty(), tag = "playlist.download") { close(); downloadFor = videos } else null,
+            shareable?.let { remote ->
+                VelaAction("Share", AppIcons.share, tag = "playlist.share") {
+                    close()
+                    val link = com.greenaltambe.vela.library.playlistLink(remote)
+                    if (share != null) share(p.name, link) else { clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); toasts.show("Link copied") }
+                }
+            },
         )
+        val groups = when {
+            p.isSaved -> listOf(
+                listOf(VelaAction("Sync settings", AppIcons.cloud, tag = "playlist.syncSettings") { close(); syncing = p }),
+                listOf(VelaAction("Remove from library", AppIcons.delete, destructive = true, tag = "playlist.removeSaved") { close(); deleting = p }),
+            )
+            p.isReadOnly -> emptyList()
+            else -> listOf(
+                listOfNotNull(
+                    VelaAction("Rename", AppIcons.edit, tag = "playlist.rename") { close(); renaming = p },
+                    VelaAction("Sync settings", AppIcons.cloud, tag = "playlist.syncSettings") { close(); syncing = p },
+                ),
+                listOf(VelaAction("Delete", AppIcons.delete, destructive = true, tag = "playlist.delete") { close(); deleting = p }),
+            )
+        }
+        val cover = remember(p.id, revision) { p.coverUrl ?: videos.firstOrNull()?.id?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" } }
+        VelaItemMenu(close, quick, groups, Modifier.testTag("library.menu"), title = p.name) { PlaylistSubject(p, cover) }
     }
 }
+
+private fun countOf(n: Int) = "$n video${if (n == 1) "" else "s"}"
 
 @Composable
 private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { VelaTextField(name, { name = it }, "Name", fieldTag = "library.nameField") },
-        confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("library.nameOk")) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    VelaInfoSheet(
+        title, onDismiss, Modifier.testTag("library.renameSheet"), form = true,
+        actions = listOf(VelaAction("Save", enabled = name.isNotBlank(), tag = "library.nameOk") { onConfirm(name) }, VelaAction("Cancel", onClick = onDismiss)),
+    ) { VelaTextField(name, { name = it }, "Name", fieldTag = "library.nameField") }
 }
 
-/** A big rounded shortcut (History, Downloads, ...): an icon on the palette gradient, a title and a line under it. */
+private class LibraryTileData(val title: String, val note: String, val icon: ImageVector, val tag: String, val onClick: () -> Unit)
+
+/** A shortcut of the page: the icon on the palette's circle and its name. [stacked] puts them one over the other, so three share a phone's width; otherwise the name is beside the icon. */
 @Composable
-private fun ShortcutTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onClick).padding(Spacing.md),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(Accent.brush), contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimary) }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun LibraryTile(t: LibraryTileData, stacked: Boolean, modifier: Modifier = Modifier) {
+    val shape = MaterialTheme.shapes.extraLarge
+    val icon = @Composable { Box(Modifier.size(44.dp).clip(CircleShape).background(Accent.brush), contentAlignment = Alignment.Center) { Icon(t.icon, null, tint = MaterialTheme.colorScheme.onPrimary) } }
+    val words = @Composable { align: androidx.compose.ui.text.style.TextAlign ->
+        Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
+        Text(t.note, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
+    }
+    val base = modifier.clip(shape).background(VelaTheme.surfaces.card).clickable(role = Role.Button, onClick = t.onClick).testTag(t.tag)
+    if (stacked) Column(base.padding(vertical = Spacing.md, horizontal = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        icon(); words(androidx.compose.ui.text.style.TextAlign.Center)
+    } else Row(base.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        icon(); Column(Modifier.weight(1f)) { words(androidx.compose.ui.text.style.TextAlign.Start) }
+    }
+}
+
+/** What a playlist looks like on its cover: its first video, or a tonal cover with the icon of a list, of Watch later or of liking. */
+@Composable
+private fun CoverPicture(p: PlaylistSummary, videoId: String?, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Box(modifier.clip(VelaTheme.styles.video.shape).background(c.surfaceContainerHighest)) {
+        val url = videoId?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" }
+        if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Icon(if (p.remoteId == "LL") AppIcons.like else AppIcons.playlist, null, Modifier.align(Alignment.Center).size(28.dp), tint = c.onSurfaceVariant)
+        if (url != null) Row(
+            Modifier.align(Alignment.BottomEnd).padding(Spacing.xs).clip(MaterialTheme.shapes.extraSmall).background(ExtraColors.mediaScrim).padding(horizontal = Spacing.xs, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(AppIcons.playlist, null, Modifier.size(12.dp), tint = ExtraColors.onMedia)
+            Text("${p.itemCount}", style = MaterialTheme.typography.labelSmall, color = ExtraColors.onMedia, maxLines = 1)
         }
     }
 }
 
-/** A playlist as a large rounded card: the cover picture (or the palette gradient) on top, name and count on the card's own surface underneath, options in the corner. */
+/** The cover with a second one peeking out behind it: this is a list of videos, not one. */
 @Composable
-private fun PlaylistCard(p: PlaylistSummary, coverVideoId: String?, editable: Boolean, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit) {
-    val surface = MaterialTheme.colorScheme.surfaceContainerLow
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(surface).clickable(onClick = onOpen).testTag(ComponentIds.PLAYLIST_ROW)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            if (coverVideoId != null) coil3.compose.AsyncImage("https://i.ytimg.com/vi/$coverVideoId/mqdefault.jpg", null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else {
-                // An expressive badge: the icon on a scalloped shape.
-                val badge = androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape()
-                Box(Modifier.align(Alignment.Center).size(72.dp).clip(badge).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                    Icon(if (p.isWatchLater) AppIcons.watchLater else AppIcons.playlist, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
-            if (editable || p.isSaved) {
-                var menu by remember { mutableStateOf(false) }
-                Box(Modifier.align(Alignment.TopEnd).padding(Spacing.xs)) {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.clip(CircleShape).background(surface.copy(alpha = 0.85f))) { Icon(AppIcons.more, "Playlist options", tint = MaterialTheme.colorScheme.onSurface) }
-                    DropdownMenu(menu, { menu = false }) {
-                        if (p.isSaved) {
-                            DropdownMenuItem(text = { Text("Sync settings") }, onClick = { menu = false; onSync() }, modifier = Modifier.testTag("playlist.syncSettings"))
-                            DropdownMenuItem(text = { Text("Remove from library") }, onClick = { menu = false; onDelete() }, modifier = Modifier.testTag("playlist.removeSaved"))
-                        } else {
-                            if (!p.isWatchLater) DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
-                            DropdownMenuItem(text = { Text("Sync settings") }, onClick = { menu = false; onSync() }, modifier = Modifier.testTag("playlist.syncSettings"))
-                            if (!p.isWatchLater) DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
-                        }
-                    }
-                }
-            }
+private fun StackedCover(p: PlaylistSummary, videoId: String?, modifier: Modifier = Modifier) {
+    Box(modifier.aspectRatio(16f / 9f)) {
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth(0.86f).fillMaxHeight().clip(VelaTheme.styles.video.shape).background(MaterialTheme.colorScheme.outlineVariant))
+        CoverPicture(p, videoId, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.86f))
+    }
+}
+
+@Composable
+private fun PlaylistDetail(p: PlaylistSummary, modifier: Modifier = Modifier, count: Boolean = true) {
+    val failed = p.isSynced && p.syncState == PlaylistSync.ERROR
+    val text = if (count) "${countOf(p.itemCount)}, ${playlistState(p)}" else playlistState(p)
+    val line = @Composable {
+        Text(text, style = MaterialTheme.typography.bodySmall, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (p.isSynced || p.onAccount) Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) { SyncBadge(p); line() }
+    else Box(modifier) { line() }
+}
+
+/** A playlist in a phone's list: the cover, the name over its count and state, and the three dots. Holding it or a right click opens the same menu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlaylistRow(p: PlaylistSummary, coverVideoId: String?, onOpen: () -> Unit, onMenu: () -> Unit) {
+    val request = remember { CardMenuRequest() }
+    LaunchedEffect(request.count) { if (request.count > 0) onMenu() }
+    Row(
+        Modifier.fillMaxWidth().clip(VelaTheme.styles.video.pressShape).combinedClickable(role = Role.Button, onLongClickLabel = "Options", onLongClick = onMenu, onClick = onOpen).opensMenu(request).testTag(ComponentIds.PLAYLIST_ROW),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.smd),
+    ) {
+        StackedCover(p, coverVideoId, Modifier.width(LocalCardSizing.current.rowPicture * if (largeText) 0.8f else 1f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 3 else 2, overflow = TextOverflow.Ellipsis)
+            PlaylistDetail(p)
         }
-        Column(Modifier.fillMaxWidth().padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(p.name, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                SyncBadge(p)
-                Text(playlistSupporting(p), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        VelaMoreButton("Playlist options", onMenu)
+    }
+}
+
+/** A playlist on a wide screen: the cover over the name, the count and the state, and the three dots. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlaylistCard(p: PlaylistSummary, coverVideoId: String?, onOpen: () -> Unit, onMenu: () -> Unit) {
+    val request = remember { CardMenuRequest() }
+    LaunchedEffect(request.count) { if (request.count > 0) onMenu() }
+    Column(
+        Modifier.fillMaxWidth().clip(VelaTheme.styles.video.pressShape).combinedClickable(role = Role.Button, onLongClickLabel = "Options", onLongClick = onMenu, onClick = onOpen).opensMenu(request).testTag(ComponentIds.PLAYLIST_ROW),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        StackedCover(p, coverVideoId, Modifier.fillMaxWidth())
+        // The card's rounded press shape cuts its corners, so the last line keeps clear of them.
+        Row(Modifier.padding(bottom = Spacing.smd), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(countOf(p.itemCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                PlaylistDetail(p, count = false)
             }
+            VelaMoreButton("Playlist options", onMenu)
+        }
+    }
+}
+
+/** What the playlist's menu is about: its cover, its name and where it lives. */
+@Composable
+private fun PlaylistSubject(p: PlaylistSummary, coverUrl: String?) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.smd), verticalAlignment = Alignment.CenterVertically) {
+        val id = coverUrl?.substringAfter("/vi/", "")?.substringBefore("/")?.takeIf { it.isNotBlank() }
+        if (!largeText) StackedCover(p, id, Modifier.width(VelaTheme.styles.sheet.picture))
+        Column(Modifier.weight(1f)) {
+            Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(playlistSupporting(p), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

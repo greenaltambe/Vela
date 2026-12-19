@@ -54,7 +54,7 @@ class PlaylistSortUiTest {
         assertEquals(listOf("s1", "s2", "s3"), f.services.playlists.items(id).map { it.videoId }, "the stored order is unchanged")
     }
 
-    @Test fun theLibraryCanListPlaylistsByNameWithWatchLaterStillFirst() = runDesktopComposeUiTest(1280, 1400) {
+    @Test fun theLibraryCanListPlaylistsByNameAndWatchLaterIsAShortcutNotARow() = runDesktopComposeUiTest(1280, 1400) {
         val f = buildFixture(withDownloads = false)
         val now = kotlin.time.Clock.System.now()
         f.services.playlists.create("zebra crossings", now)
@@ -69,13 +69,13 @@ class PlaylistSortUiTest {
                 .flatMap { it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() } }.firstOrNull()?.text.orEmpty()
         }
         val before = names()
-        assertEquals("Watch later", before.first())
+        assertTrue("Watch later" !in before, "Watch later is a shortcut of its own: $before")
+        onNodeWithTag("library.watchLater").assertExists()
         assertTrue(before.indexOf("zebra crossings") < before.indexOf("Apples"), "oldest first by default: $before")
         onNodeWithTag("library.sort").performScrollTo().performClick(); waitForIdle()
         onNodeWithTag("library.sort.name").performClick(); waitForIdle()
         val after = names()
-        assertEquals("Watch later", after.first(), "$after")
-        assertTrue(after.indexOf("Apples") < after.indexOf("zebra crossings"), "A to Z: $after")
+                assertTrue(after.indexOf("Apples") < after.indexOf("zebra crossings"), "A to Z: $after")
         assertEquals(PlaylistListSort.NAME, f.services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.libraryPlaylistOrder))
     }
 }

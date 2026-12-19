@@ -133,6 +133,12 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   - Where the page was (group, place in the list) is in `Navigator.subscriptionsStore`, because a page is forgotten when another one opens over it.
   - `SubscriptionsLookUiTest` checks the page and writes pictures of it, with channels and pictures that are invented (`DrawnPictures`).
 
+  **Library** (`LibraryScreens.kt`) is three shortcuts (History, Downloads, Watch later), the Recently watched shelf, a sync line (signed in only) and the playlists.
+  - Watch later is a shortcut and not a row of the list, because it is the one list everyone has; Liked videos stays first among the rows. A playlist is a row with a stacked cover and a count badge on a phone and a card in the grid on wider windows.
+  - A playlist has one menu (`VelaItemMenu`: Play all, Shuffle, Download, Share, then Rename and Sync settings, then Delete last), from its dots, a hold or a right click. Delete still asks first.
+  - New playlist and Rename are `VelaInfoSheet(form = true)`. The sync line reads "Synced with YouTube 5 minutes ago" with Sync now, which is the same action as before and keeps the account's safety limits.
+  - `LibraryLookUiTest` writes pictures of it (phone, dark, 200% text, desktop, menu, new playlist).
+
   **Shorts** (`ShortsScreen.kt` for the feed and the page, `ShortsPage.kt` for its pieces, sizes in `ShortsStyle`) have three layouts:
   - A phone upright: the picture starts under the status bar and the bottom bar stands in the dark room below it. On a screen too short for both, the bar lies over the picture and everything on it keeps above the bar. Shorts and their bar are dark there in every theme.
   - A phone sideways: the words and the buttons stand beside the picture and the side bar goes away.

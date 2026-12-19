@@ -32,6 +32,9 @@ import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.data.PlaylistSummary
 import com.greenaltambe.vela.data.PlaylistSync
 import com.greenaltambe.vela.data.YOUTUBE_PLAYLIST_LIMIT
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaInfoSheet
+import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
 import com.greenaltambe.vela.ui.designsystem.VelaTextField
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -42,9 +45,11 @@ import kotlinx.coroutines.launch
 fun playlistRevision(services: AppServices): Int = services.playlistService.revision.collectAsState().value
 
 /** The second line shown for a playlist everywhere (Library card, Save sheet row): where it lives and what is going on. */
-fun playlistSupporting(p: PlaylistSummary): String {
-    val count = "${p.itemCount} video${if (p.itemCount == 1) "" else "s"}"
-    val state = when {
+fun playlistSupporting(p: PlaylistSummary): String = "${playlistState(p)} · ${p.itemCount} video${if (p.itemCount == 1) "" else "s"}"
+
+/** Where a playlist lives and what is going on with it, without its count. */
+fun playlistState(p: PlaylistSummary): String =
+    when {
         p.isSaved -> if (p.unavailableSince != null) "Saved, no longer on YouTube" else if (p.onAccount) "Saved, on YouTube" else "Saved"
         !p.isSynced -> "On this device"
         p.syncState == PlaylistSync.ERROR -> "Sync failed, tap to retry"
@@ -53,8 +58,6 @@ fun playlistSupporting(p: PlaylistSummary): String {
         p.overflowCount > 0 -> "${p.overflowCount} not on YouTube"
         else -> "Synced with YouTube"
     }
-    return "$state · $count"
-}
 
 /** The cloud mark of a synced playlist (nothing for a local one). */
 @Composable
@@ -85,17 +88,24 @@ fun SyncCheckbox(services: AppServices, checked: Boolean, onChange: (Boolean) ->
     }
 }
 
-/** A new playlist: a name and the sync box (which starts as the setting says). */
+/** A new playlist: a name and, for an account, the switch for making it on YouTube too (which starts as the setting says). */
 @Composable
 fun NewPlaylistDialog(services: AppServices, onDismiss: () -> Unit, onCreate: (name: String, synced: Boolean) -> Unit) {
     var name by remember { mutableStateOf("") }
     var synced by remember { mutableStateOf(services.settings.resolve(Settings.libraryNewPlaylistSync) && services.playlistService.syncAvailable) }
-    AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("New playlist") },
-        text = { Column { VelaTextField(name, { name = it }, "Name", fieldTag = "library.nameField"); SyncCheckbox(services, synced, { synced = it }) } },
-        confirmButton = { TextButton(onClick = { onCreate(name.trim(), synced && services.playlistService.syncAvailable) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("library.nameOk")) { Text("Create") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    val reason = services.playlistService.unavailableReason()
+    VelaInfoSheet(
+        "New playlist", onDismiss, Modifier.testTag("library.newSheet"), form = true,
+        actions = listOf(
+            VelaAction("Create", enabled = name.isNotBlank(), tag = "library.nameOk") { onCreate(name.trim(), synced && services.playlistService.syncAvailable) },
+            VelaAction("Cancel", onClick = onDismiss),
+        ),
+    ) {
+        VelaTextField(name, { name = it }, "Name", fieldTag = "library.nameField")
+        if (services.accounts.active.value.kind == AccountKind.GOOGLE) {
+            VelaSwitchRow("Sync with my YouTube account", synced && reason == null, { synced = it }, Modifier.testTag("playlist.syncCheckbox"), supporting = reason ?: "Made there as a private playlist", enabled = reason == null)
+        }
+    }
 }
 
 /** An existing playlist's sync settings: the same box. Turning it off never deletes anything on YouTube. */
