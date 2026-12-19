@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.components
 
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.background
@@ -159,10 +160,10 @@ fun CarouselSkeleton(modifier: Modifier = Modifier, portrait: Boolean = false) {
 
 /** A strip of chips (filters, topics, sort orders): the same scroller as the carousels, running through the gutters, no snapping. */
 @Composable
-fun ChipRow(modifier: Modifier = Modifier, bleed: Boolean = true, content: LazyListScope.() -> Unit) {
+fun ChipRow(modifier: Modifier = Modifier, bleed: Boolean = true, state: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(), content: LazyListScope.() -> Unit) {
     val gutter = Spacing.gutter
     // [bleed]: the parent is padded by the gutter (a list's content padding), so the row reaches through it; otherwise the row sits in the full width and only pads itself.
-    HScrollRow(if (bleed) modifier.bleed(gutter) else modifier, Arrangement.spacedBy(Spacing.sm), PaddingValues(horizontal = gutter), content = content)
+    HScrollRow(if (bleed) modifier.bleed(gutter) else modifier, Arrangement.spacedBy(Spacing.sm), PaddingValues(horizontal = gutter), state = state, content = content)
 }
 
 /** A row of channels (picture and name): same carousel header and scroller, narrow tiles. */
@@ -184,5 +185,19 @@ fun ChannelCarousel(
             Avatar(c.name, size = 64.dp, url = c.avatarUrl)
             Text(c.name.colorEmoji(), Modifier.padding(horizontal = Spacing.xs), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
+    }
+}
+
+/** Scrolls [state]'s row just far enough that item [index] is whole in view, with the gutter beside it; nothing happens when it already is. */
+suspend fun bringIntoView(state: androidx.compose.foundation.lazy.LazyListState, index: Int) {
+    val info = state.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+    if (item == null) { state.animateScrollToItem(index); return }
+    val margin = info.beforeContentPadding.toFloat()
+    val start = item.offset - margin
+    val end = item.offset + item.size - (info.viewportEndOffset - info.afterContentPadding)
+    when {
+        start < 0 -> state.animateScrollBy(start.toFloat())
+        end > 0 -> state.animateScrollBy(end.toFloat())
     }
 }

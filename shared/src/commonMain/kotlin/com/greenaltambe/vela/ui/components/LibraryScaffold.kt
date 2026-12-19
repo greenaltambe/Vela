@@ -38,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.greenaltambe.vela.ui.screens.inWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -110,15 +112,7 @@ fun LibraryScaffold(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (sel) selectionActions() else {
                             barActions()
-                            if (menu.isNotEmpty()) {
-                                var open by remember { mutableStateOf(false) }
-                                Box {
-                                    IconButton(onClick = { open = true }, modifier = Modifier.testTag("library.menu")) { Icon(AppIcons.more, "More options") }
-                                    DropdownMenu(open, { open = false }) {
-                                        menu.forEach { a -> DropdownMenuItem(text = { Text(a.label, maxLines = 1) }, onClick = { open = false; a.onClick() }, modifier = Modifier.testTag(a.tag)) }
-                                    }
-                                }
-                            }
+                            if (menu.isNotEmpty()) PageMenuButton(menu, title, "library.menu")
                         }
                     }
                 }
@@ -183,5 +177,19 @@ class DeferredRemoval<K>(private val scope: kotlinx.coroutines.CoroutineScope, p
             if (keys.all { it in hidden }) commit()
             hidden.removeAll(keys.toSet())
         }
+    }
+}
+
+/** The overflow button of a page's top bar. Its [menu] opens as the app's action menu: a card at the button with a mouse, a sheet with a thumb. [tag] names the button. */
+@Composable
+fun PageMenuButton(menu: List<PageAction>, title: String?, tag: String, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    var place by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    Box(modifier.onGloballyPositioned { place = it }) {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag(tag)) { Icon(AppIcons.more, "More options") }
+        if (open) com.greenaltambe.vela.ui.designsystem.VelaItemMenu(
+            { open = false }, emptyList(), listOf(menu.map { a -> com.greenaltambe.vela.ui.designsystem.VelaAction(a.label, tag = a.tag) { a.onClick() } }),
+            Modifier.testTag("$tag.sheet"), place?.inWindow(), title,
+        ) { Text(title ?: "Options", style = androidx.compose.material3.MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }

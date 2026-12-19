@@ -26,6 +26,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -303,11 +305,14 @@ fun ChannelScreen(
     }
 
     // [clear]: on the frosted strip, which paints its own background and edge line. The tabs are the chips Home and Explore use.
+    val chipState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Swiping the pages moves the chosen tab; its chip follows into view, however far along the strip it is.
+    LaunchedEffect(tabIndex) { com.greenaltambe.vela.ui.components.bringIntoView(chipState, tabIndex) }
     val tabRow: @Composable (Boolean, Modifier) -> Unit = { clear, place ->
         com.greenaltambe.vela.ui.components.ChipRow(
             place.fillMaxWidth().onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }.testTag("channel.tabs")
                 .background(if (clear) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background).padding(vertical = Spacing.xs),
-            bleed = false,
+            bleed = false, state = chipState,
         ) {
             items(tabs.size) { index ->
                 val t = tabs[index]
@@ -378,7 +383,7 @@ fun ChannelScreen(
                     }
                     if (landing == null) {
                         // Until the landing arrives the tab list is only a placeholder (loading those tabs could hit ones this channel does not have).
-                        items(3) { SkeletonCard(vertical = true, fullBleed = com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT, modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) }
+                        items(3) { com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton(Modifier.padding(horizontal = Spacing.gutter), row = com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) }
                     } else if (tab != null && feed != null) {
                         channelTabItems(
                             services = services, navigator = navigator, tab = tab, feed = feed, extras = tabExtras,
@@ -440,7 +445,10 @@ fun ChannelScreen(
     // Post Detail Sheet with comments
     activePostDetail?.let { post ->
         com.greenaltambe.vela.ui.components.VelaSheet({ activePostDetail = null }, Modifier.testTag("channel.postDetailSheet")) {
-            InAppLinks(onOpened = { activePostDetail = null }) { PostDetailContent(services, navigator, post, onDismiss = { activePostDetail = null }) }
+            // About three quarters of the screen, not all of it: the page stays in view behind the comments.
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.75f)) {
+                InAppLinks(onOpened = { activePostDetail = null }) { PostDetailContent(services, navigator, post, onDismiss = { activePostDetail = null }) }
+            }
         }
     }
 }
@@ -455,17 +463,9 @@ private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, 
         actions = {
             // Once the header has scrolled away its Subscribe goes with it, so the bar keeps one.
             if (onSubscribe != null) AnimatedVisibility(showTitle, enter = fadeIn(), exit = fadeOut()) {
-                SubscribeButton(subscribed, onSubscribe, Modifier.heightIn(min = 40.dp).testTag("channel.subscribe.bar"))
+                ChannelSubscribeButton(subscribed, onSubscribe, Modifier.testTag("channel.subscribe.bar"))
             }
-            if (menu.isNotEmpty()) {
-                var open by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { open = true }, modifier = Modifier.testTag("channel.menu")) { Icon(AppIcons.more, "More options") }
-                    DropdownMenu(open, { open = false }) {
-                        menu.forEach { a -> DropdownMenuItem(text = { Text(a.label, maxLines = 1) }, onClick = { open = false; a.onClick() }, modifier = Modifier.testTag(a.tag)) }
-                    }
-                }
-            }
+            if (menu.isNotEmpty()) com.greenaltambe.vela.ui.components.PageMenuButton(menu, name, "channel.menu")
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = fill, scrolledContainerColor = fill),
         modifier = Modifier.testTag("topbar"),
@@ -523,14 +523,8 @@ private fun ChannelHeader(
         }
 
         // The wide Subscribe button, as on YouTube: the full width under the description, the bell beside it once subscribed.
-        Row(Modifier.fillMaxWidth().animateContentSize(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween), verticalAlignment = Alignment.CenterVertically) {
-            SubscribeButton(
-                subscribed, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("channel.subscribe"),
-                position = if (subscribed) ActionPosition.LEADING else ActionPosition.ALONE,
-                onClick = {
-                    changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange)
-                },
-            )
+        Row(Modifier.fillMaxWidth().animateContentSize(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            ChannelSubscribeButton(subscribed, { changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange) }, Modifier.weight(1f).testTag("channel.subscribe"))
             AnimatedVisibility(subscribed, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + fadeOut()) { ChannelBell(services, channelId) }
         }
 
@@ -548,17 +542,15 @@ private fun AutoDownloadRow(services: AppServices, channelId: String, name: Stri
             exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 500f)) + fadeOut(),
         ) {
             var auto by remember(channelId) { mutableStateOf(services.autoDownloadRules.ruleFor(channelId)?.enabled == true) }
-            Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.md, vertical = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Text("Download new videos automatically", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                Switch(auto, {
+            com.greenaltambe.vela.ui.designsystem.VelaSwitchRow(
+                "Download new videos automatically", auto,
+                {
                     auto = it
                     if (it) services.autoDownloadRules.upsert(com.greenaltambe.vela.downloads.AutoDownloadRule(channelId, name, sinceMs = services.clock.now().toEpochMilliseconds()))
                     else services.autoDownloadRules.ruleFor(channelId)?.let { r -> services.autoDownloadRules.upsert(r.copy(enabled = false)) }
-                }, modifier = Modifier.testTag("channel.autoDownload"))
-            }
+                },
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainer).testTag("channel.autoDownload"),
+            )
         }
 
 }
@@ -596,12 +588,8 @@ private fun ChannelIdentityColumn(
                 Text("More", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
-        Row(Modifier.animateContentSize(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween), verticalAlignment = Alignment.CenterVertically) {
-            SubscribeButton(
-                subscribed, modifier = Modifier.heightIn(min = 48.dp).testTag("channel.subscribe"),
-                position = if (subscribed) ActionPosition.LEADING else ActionPosition.ALONE,
-                onClick = { changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange) },
-            )
+        Row(Modifier.animateContentSize(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            ChannelSubscribeButton(subscribed, { changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange) }, Modifier.testTag("channel.subscribe"))
             AnimatedVisibility(subscribed, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + fadeOut()) { ChannelBell(services, channelId) }
         }
         AutoDownloadRow(services, channelId, name, subscribed)
@@ -742,7 +730,7 @@ private fun LazyListScope.channelTabItems(
     }
     // Loading skeleton / error / empty
     if (feed.state == ListState.Loading && feed.items.isEmpty() && feed.shelves.isEmpty()) {
-        items(4) { SkeletonCard(vertical = true, fullBleed = false, modifier = side.padding(vertical = Spacing.sm)) }
+        items(4) { com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton(side.padding(vertical = Spacing.sm), row = columns == 1) }
     }
     if (feed.state is ListState.Error && feed.items.isEmpty() && feed.shelves.isEmpty()) {
         item(key = "error") { val err = feed.state as ListState.Error; Box(side.padding(top = Spacing.md)) { ErrorRow(err.message, err.onRetry) } }
@@ -769,12 +757,12 @@ private fun LazyListScope.channelTabItems(
     feed.shelves.forEachIndexed { si, shelf ->
         val isShortsShelf = shelf.title.contains("Short", ignoreCase = true) ||
             (shelf.items.isNotEmpty() && shelf.items.all { it is ChannelItem.Video && it.summary.isShort })
-        item(key = "shelf-$si-title") { Box(side.padding(top = Spacing.md)) { SectionHeader(shelf.title) } }
+        item(key = "shelf-$si-title") { com.greenaltambe.vela.ui.designsystem.VelaSectionHeader(shelf.title, side.padding(top = Spacing.md)) }
         item(key = "shelf-$si-row") {
             HScrollRow(motion, contentPadding = PaddingValues(horizontal = gutter)) {
                 items(shelf.items) { item ->
                     if (isShortsShelf && item is ChannelItem.Video) {
-                        Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shortCard).padding(end = Spacing.sm)) { ShortCard(video = item.summary, onClick = { openShort(navigator, shelf.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId, ownerName) }) }
+                        Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shortCard).padding(end = Spacing.sm)) { com.greenaltambe.vela.ui.designsystem.VelaShortCard(item.summary, { openShort(navigator, shelf.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId, ownerName) }) }
                     } else {
                         Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shelfCard).padding(end = Spacing.sm)) { ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, inHorizontalShelf = item is ChannelItem.Post, inShelf = true, extras = extras) }
                     }
@@ -785,11 +773,12 @@ private fun LazyListScope.channelTabItems(
 
     // Top-level items
     if (tab.kind == ChannelTabKind.SHORTS) {
-        val chunked = feed.items.filterIsInstance<ChannelItem.Video>().chunked(2)
+        val perRow = if (columns > 1) columns * 2 else 2
+        val chunked = feed.items.filterIsInstance<ChannelItem.Video>().chunked(perRow)
         items(chunked.size, key = { "shorts-$it" }) { i ->
             Row(side.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                for (item in chunked[i]) Box(Modifier.weight(1f)) { ShortCard(video = item.summary, onClick = { openShort(navigator, feed.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId, ownerName) }) }
-                if (chunked[i].size < 2) Spacer(Modifier.weight(1f))
+                for (item in chunked[i]) Box(Modifier.weight(1f)) { com.greenaltambe.vela.ui.designsystem.VelaShortCard(item.summary, { openShort(navigator, feed.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId, ownerName) }) }
+                repeat(perRow - chunked[i].size) { Spacer(Modifier.weight(1f)) }
             }
         }
     } else {
@@ -798,7 +787,7 @@ private fun LazyListScope.channelTabItems(
             when (val r = rows[i]) {
                 is ChannelRow.Videos -> Row(side.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(columnGap)) {
                     r.videos.forEach { v ->
-                        val menu: @Composable () -> Unit = { VideoMenu(services, v) }
+                        val menu: @Composable () -> Unit = { VideoMenu(services, v, sharedCard = true) }
                         val open = { navigator.push(Route.Video(v)) }
                         // On a channel's own page every video is by that channel, so only a video by someone else names its channel.
                         val channel: (() -> Unit)? = if (v.channelId.isNotBlank() && v.channelId != ownerId) ({ navigator.push(Route.Channel(v.channelId, v.channelName, "")) }) else null
@@ -808,6 +797,10 @@ private fun LazyListScope.channelTabItems(
                         }
                     }
                     repeat(columns - r.videos.size) { Spacer(Modifier.weight(1f)) }
+                }
+                is ChannelRow.Playlists -> Row(side.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(columnGap)) {
+                    r.lists.forEach { pl -> Box(Modifier.weight(1f)) { CourseOrPlaylistCard(pl, vertical = true, onClick = { navigator.push(Route.ChannelPlaylist(pl.id, pl.title)) }) } }
+                    repeat(columns - r.lists.size) { Spacer(Modifier.weight(1f)) }
                 }
                 is ChannelRow.Other -> Box(side.padding(top = Spacing.sm)) { ChannelItemCard(services, navigator, r.item, onOpenPostDetail, ownerId, extras = extras) }
             }
@@ -820,7 +813,7 @@ private fun LazyListScope.channelTabItems(
             if (!feed.refreshedNotice) LaunchedEffect(feed.nextToken, feed.items.size) { if (!feed.loading && feed.state == ListState.Ready) onLoad(true, feed.selectedFilter) }
             Box(motion.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
                 if (feed.loading) LoadingSpinner(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                else TextButton(onClick = { onLoad(true, feed.selectedFilter) }, modifier = Modifier.testTag("channel.loadMore")) { Text("Load more") }
+                else com.greenaltambe.vela.ui.designsystem.VelaButton("Load more", { onLoad(true, feed.selectedFilter) }, Modifier.testTag("channel.loadMore"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT)
             }
         }
     }
@@ -840,6 +833,7 @@ private fun openShort(navigator: Navigator, list: List<VideoSummary>, id: String
 /** A row of the channel's list: up to a grid row of videos, drawn with Home's cards, or one other item (a playlist, a post). */
 private sealed interface ChannelRow {
     class Videos(val videos: List<VideoSummary>) : ChannelRow
+    class Playlists(val lists: List<PlaylistRef>) : ChannelRow
     class Other(val item: ChannelItem) : ChannelRow
 }
 
@@ -847,9 +841,15 @@ private sealed interface ChannelRow {
 private fun channelRows(items: List<ChannelItem>, columns: Int): List<ChannelRow> {
     val rows = ArrayList<ChannelRow>()
     var run = ArrayList<VideoSummary>()
+    var lists = ArrayList<PlaylistRef>()
     fun flush() { run.chunked(columns.coerceAtLeast(1)).forEach { rows += ChannelRow.Videos(it) }; run = ArrayList() }
-    for (item in items) if (item is ChannelItem.Video) run += item.summary else { flush(); rows += ChannelRow.Other(item) }
-    flush()
+    fun flushLists() { lists.chunked(columns.coerceAtLeast(1)).forEach { rows += ChannelRow.Playlists(it) }; lists = ArrayList() }
+    for (item in items) when {
+        item is ChannelItem.Video -> { flushLists(); run += item.summary }
+        item is ChannelItem.Playlist && columns > 1 -> { flush(); lists += item.playlist }
+        else -> { flush(); flushLists(); rows += ChannelRow.Other(item) }
+    }
+    flush(); flushLists()
     return rows
 }
 
@@ -867,24 +867,12 @@ private fun ChannelItemCard(
 ) {
     when (item) {
         is ChannelItem.Video -> {
-            val inset = with(androidx.compose.ui.platform.LocalDensity.current) { Spacing.xs.roundToPx() }
-            VideoCard(
-                video = item.summary,
-                onClick = { navigator.push(Route.Video(item.summary)) },
-                extras = extras(item.summary),
-                showChannelAvatar = false,
-                // On the channel's own page the name under every title is noise; a video by another channel (a collab shelf) keeps it.
-                showChannelName = item.summary.channelId.isNotBlank() && item.summary.channelId != ownerId,
-                // As on YouTube's own channel page: a list of rows (picture left, title and numbers right, the three-dot menu at the end); shelves keep tall cards.
-                style = if (inShelf) VideoCardStyle.VERTICAL else VideoCardStyle.HORIZONTAL,
-                // The card pads its row by Spacing.xs and the menu button has 14 dp of room around its dots, so on the page's gutters the picture sat 4 dp in on the left and the
-                // dots 18 dp in on the right. Pull the row out by the first (left only) and the dots by the second, so both edges line up with the gutter.
-                modifier = if (inShelf) Modifier else Modifier.layout { m: androidx.compose.ui.layout.Measurable, c: androidx.compose.ui.unit.Constraints ->
-                    val w = c.maxWidth + inset
-                    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
-                    layout(c.maxWidth, p.height) { p.place(-inset, 0) }
-                },
-                trailing = { VideoMenu(services, item.summary, if (inShelf) Modifier else Modifier.offset(x = 18.dp)) },
+            val v = item.summary
+            // Only shelves reach here (the lists draw their videos in rows), on the shared card.
+            com.greenaltambe.vela.ui.designsystem.VelaVideoCard(
+                v, { navigator.push(Route.Video(v)) }, Modifier, extras(v),
+                onChannelClick = if (v.channelId.isNotBlank() && v.channelId != ownerId) ({ navigator.push(Route.Channel(v.channelId, v.channelName, "")) }) else null,
+                menu = { VideoMenu(services, v, sharedCard = true) },
             )
         }
         is ChannelItem.Playlist -> {
@@ -902,38 +890,44 @@ private fun ChannelItemCard(
 @Composable
 internal fun PlaylistRow(p: PlaylistRef, onClick: () -> Unit) = CourseOrPlaylistCard(p, onClick = onClick)
 
-/** The widest a playlist's picture gets in a list (a phone's is a third of the row, well under it). */
-private val PlaylistPictureMax = 340.dp
-
-/** Playlist row as on YouTube: the picture with two strips behind it (a stack), a count badge, the title, "channel · Playlist" and a three-dot menu. */
+/**
+ * A playlist as the library shows one: in a list the picture (a stack, with its count) at the start, the title and the numbers, and the three dots through
+ * [com.greenaltambe.vela.ui.designsystem.VelaRowEnd] so the row's two sides are the same; [vertical] (a shelf, a grid) is the picture over the text.
+ */
 @Composable
 private fun CourseOrPlaylistCard(p: PlaylistRef, vertical: Boolean = false, onClick: () -> Unit) {
     val share = com.greenaltambe.vela.ui.platform.LocalShare.current
     var menu by remember { mutableStateOf(false) }
-    // In a shelf the card is tall like the videos beside it: the picture takes the whole width instead of a third of a 280 dp box.
+    var place by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    val dots: @Composable () -> Unit = {
+        Box(Modifier.onGloballyPositioned { place = it }) { com.greenaltambe.vela.ui.designsystem.VelaMoreButton("More options for ${p.title}", { menu = true }, Modifier.testTag("playlist.menu")) }
+    }
+    if (menu) {
+        val actions = listOfNotNull(
+            com.greenaltambe.vela.ui.designsystem.VelaAction("Open playlist", AppIcons.playlist, tag = "playlist.menu.open") { onClick() },
+            share?.let { s -> com.greenaltambe.vela.ui.designsystem.VelaAction("Share", AppIcons.share, tag = "playlist.menu.share") { s(p.title, "https://www.youtube.com/playlist?list=${p.id}") } },
+        )
+        com.greenaltambe.vela.ui.designsystem.VelaItemMenu({ menu = false }, emptyList(), listOf(actions), Modifier.testTag("playlist.menu.sheet"), place?.inWindow(), p.title) {
+            Text(p.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    val press = VelaTheme.styles.video.pressShape
     if (vertical) {
-        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(Spacing.xs).testTag("channel.playlist")) {
+        Column(Modifier.fillMaxWidth().clip(press).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).testTag("channel.playlist"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PlaylistStack(p, Modifier.fillMaxWidth())
-            Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Top) {
-                PlaylistInfo(p, Modifier.weight(1f))
-                PlaylistMenuButton(p, menu, { menu = it }, onClick, share)
-            }
+            Row(Modifier.padding(bottom = Spacing.smd), verticalAlignment = Alignment.Top) { PlaylistInfo(p, Modifier.weight(1f)); dots() }
         }
         return
     }
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(Spacing.xs).testTag("channel.playlist"),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top,
-    ) {
-        // A little over a third of the row, but never wider than PlaylistPictureMax: with only fillMaxWidth(0.36f) the cap had no effect (the fixed
-        // width it hands down wins over a later widthIn), so on a wide window the search page showed a picture far bigger than the channel page's.
-        PlaylistStack(p, Modifier.layout { measurable, constraints ->
-            val w = minOf(constraints.maxWidth * 0.36f, PlaylistPictureMax.toPx()).toInt()
-            val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixedWidth(w))
-            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        })
-        PlaylistInfo(p, Modifier.weight(1f).padding(top = 10.dp))
-        Box(Modifier.padding(top = Spacing.xs)) { PlaylistMenuButton(p, menu, { menu = it }, onClick, share) }
+    Row(Modifier.fillMaxWidth().testTag("channel.playlist"), verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier.weight(1f).clip(press).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.smd), verticalAlignment = Alignment.Top,
+        ) {
+            PlaylistStack(p, Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.rowPicture * if (com.greenaltambe.vela.ui.designsystem.largeText) 0.8f else 1f))
+            PlaylistInfo(p, Modifier.weight(1f).padding(top = Spacing.sm))
+        }
+        com.greenaltambe.vela.ui.designsystem.VelaRowEnd { dots() }
     }
 }
 
@@ -971,40 +965,6 @@ private fun PlaylistInfo(p: PlaylistRef, modifier: Modifier) {
                 p.videoCount?.let { Text("$it videos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
-}
-
-@Composable
-private fun PlaylistMenuButton(p: PlaylistRef, open: Boolean, setOpen: (Boolean) -> Unit, onClick: () -> Unit, share: ((String, String) -> Unit)?) {
-    Box {
-            IconButton(onClick = { setOpen(true) }, modifier = Modifier.testTag("playlist.menu")) { Icon(AppIcons.more, "More options for ${p.title}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            DropdownMenu(open, { setOpen(false) }) {
-                DropdownMenuItem(text = { Text("Open playlist") }, onClick = { setOpen(false); onClick() })
-                if (share != null) DropdownMenuItem(text = { Text("Share") }, onClick = { setOpen(false); share(p.title, "https://www.youtube.com/playlist?list=${p.id}") })
-            }
-        }
-}
-
-/** Vertical 9:16 card for YouTube Shorts in channel shelves or the Shorts tab. */
-@Composable
-private fun ShortCard(video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(MaterialTheme.shapes.small).clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("card.thumbnail")) {
-            val shown = video.thumbnailUrl ?: if (video.id.isNotBlank()) "https://i.ytimg.com/vi/${video.id}/frame0.jpg" else null
-            if (shown != null) AsyncImage(shown, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-            val statText = video.viewCount?.let { formatViews(it) } ?: video.publishedText
-            if (statText != null) {
-                Text(
-                    statText,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.xs).clip(MaterialTheme.shapes.extraSmall).background(ExtraColors.mediaScrim.copy(alpha = 0.8f)).padding(horizontal = Spacing.sm, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall, color = ExtraColors.onMedia, maxLines = 1,
-                )
-            }
-        }
-        Text(video.title.colorEmoji(), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp).testTag("card.title"))
-    }
 }
 
 /** Community post: a tonal card with the author, the text (long ones fold), the attachment, likes and a Comments button. */
@@ -1088,7 +1048,7 @@ private fun PostCard(
                     Text(att.video.title.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { navigator.push(Route.Video(att.video)) }.padding(Spacing.sm))
                 } else {
-                    VideoCard(att.video, { navigator.push(Route.Video(att.video)) }, extras = rememberCardExtras(services, listOf(att.video))(att.video), showChannelAvatar = false, style = VideoCardStyle.HORIZONTAL, containerShape = com.greenaltambe.vela.ui.settings.segmentedShape(0, 1))
+                    com.greenaltambe.vela.ui.designsystem.VelaVideoRow(att.video, { navigator.push(Route.Video(att.video)) }, Modifier, rememberCardExtras(services, listOf(att.video))(att.video))
                 }
             }
             is PostAttachment.Playlist -> CourseOrPlaylistCard(att.playlist) { navigator.push(Route.ChannelPlaylist(att.playlist.id, att.playlist.title)) }
@@ -1102,7 +1062,7 @@ private fun PostCard(
                     Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.weight(1f))
-                if (showComments) FilledTonalButton(onClick = onOpenDetail, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("channel.postComments")) { Text("Comments") }
+                if (showComments) com.greenaltambe.vela.ui.designsystem.VelaButton("Comments", onOpenDetail, Modifier.testTag("channel.postComments"), com.greenaltambe.vela.ui.designsystem.ButtonKind.SECONDARY)
             }
         }
         viewer?.let { (urls, index) -> ImageViewer(urls, index) { viewer = null } }
@@ -1116,7 +1076,7 @@ private fun SortAndFilterBar(
     selectedOption: ChannelFilterOption?,
     onSelect: (ChannelFilterOption) -> Unit,
 ) {
-    HScrollRow(Modifier.testTag("channel.sort"), contentPadding = PaddingValues(horizontal = Spacing.gutter)) {
+    com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("channel.sort"), bleed = false) {
         // When YouTube marks a choice anywhere its marks are the truth for every group (a filter group with none marked has none chosen);
         // only answers without any mark fall back to the last option clicked.
         val flagged = groups.any { g -> g.options.any { it.selected } }
@@ -1130,19 +1090,11 @@ private fun SortAndFilterBar(
                 item {
                     var expanded by remember { mutableStateOf(false) }
                     val activeLabel = selectedOption?.label ?: group.options.firstOrNull { it.selected }?.label ?: group.title ?: "Sort by"
+                    val actions = group.options.map { opt -> com.greenaltambe.vela.ui.designsystem.VelaAction(opt.label, selected = opt.label == activeLabel, tag = "channel.sort.${opt.label.lowercase().replace(' ', '_')}") { onSelect(opt) } }
                     Box {
-                        com.greenaltambe.vela.ui.components.ExpressiveChip(true, activeLabel, { expanded = true }, Modifier.testTag("channel.sortDropdown"))
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            group.options.forEach { opt ->
-                                DropdownMenuItem(
-                                    text = { Text(opt.label) },
-                                    onClick = {
-                                        expanded = false
-                                        onSelect(opt)
-                                    }
-                                )
-                            }
-                        }
+                        com.greenaltambe.vela.ui.designsystem.VelaChip(activeLabel, true, { expanded = true }, Modifier.testTag("channel.sortDropdown"), opensMenu = true)
+                        if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) com.greenaltambe.vela.ui.designsystem.VelaMenu(expanded, { expanded = false }, actions)
+                        else if (expanded) com.greenaltambe.vela.ui.designsystem.VelaChoiceSheet(group.title ?: "Sort by", actions, { expanded = false })
                     }
                 }
             } else {
@@ -1150,7 +1102,7 @@ private fun SortAndFilterBar(
                 val sel = selectedOption?.takeIf { s -> group.options.any { it.label == s.label } }
                 items(group.options) { opt ->
                     val isSelected = if (flagged) opt.selected else opt.label == sel?.label
-                    com.greenaltambe.vela.ui.components.ExpressiveChip(isSelected, opt.label, { onSelect(opt) }, Modifier.testTag("channel.sort.${opt.label.lowercase().replace(' ', '_')}"))
+                    com.greenaltambe.vela.ui.designsystem.VelaChip(opt.label, isSelected, { onSelect(opt) }, Modifier.testTag("channel.sort.${opt.label.lowercase().replace(' ', '_')}"))
                 }
             }
         }
@@ -1294,7 +1246,7 @@ private fun PostDetailContent(
         item {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (comments.isEmpty()) "Comments" else "${comments.size} comments", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { uriHandler.openUri("https://www.youtube.com/post/${post.id}") }, modifier = Modifier.testTag("channel.postOpenBrowser")) { Text("Open in browser") }
+                com.greenaltambe.vela.ui.designsystem.VelaButton("Open in browser", { uriHandler.openUri("https://www.youtube.com/post/${post.id}") }, Modifier.testTag("channel.postOpenBrowser"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT, AppIcons.link)
             }
         }
         when {

@@ -55,4 +55,27 @@ class ChannelLookUiTest {
         onNodeWithTag("channel.subscribe").assertIsDisplayed()
         onNodeWithTag("channel.rhythm").assertIsDisplayed()
     }
+
+    @Test fun swipingToALaterTabBringsItsChipIntoView() = runDesktopComposeUiTest(360, 800) {
+        val kinds = listOf(ChannelTabKind.VIDEOS, ChannelTabKind.SHORTS, ChannelTabKind.STREAMS, ChannelTabKind.PLAYLISTS, ChannelTabKind.POSTS, ChannelTabKind.SEARCH)
+        val x = object : Extractor by FakeExtractor() {
+            override val capabilities = ExtractorCapabilities(channelTabs = true)
+            override suspend fun channelLanding(channelId: String) = ExtractorResult.Success(
+                ChannelLanding(ChannelPage(channelId, "Salt and Rope", subscriberCount = 1000), kinds.mapIndexed { i, k -> ChannelTab(k, k.name.lowercase().replaceFirstChar { it.uppercase() } + " tab", selected = i == 0) }, ChannelTabPage(items = emptyList())),
+            )
+        }
+        val f = buildFixture(withDownloads = false, extractorOverride = x)
+        f.navigator.push(Route.Channel("UCsalt", "Salt and Rope"))
+        setContent { CompositionLocalProvider(LocalVelaPlatform provides VelaPlatform.ANDROID) { AppUnderTest(f) } }
+        waitForIdle(); settle()
+        repeat(4) { onNodeWithTag("channel.pager").performTouchInput { swipeLeft() }; waitForIdle(); settle() }
+        // A chip scrolled far out of the strip is not composed at all, so only the ones that exist are asked.
+        val chosen = kinds.map { it.name.lowercase() }.first { k ->
+            onAllNodesWithTag("channel.tab.$k", useUnmergedTree = true).fetchSemanticsNodes(false).firstOrNull()?.config?.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } == true
+        }
+        val chip = onNodeWithTag("channel.tab.$chosen", useUnmergedTree = true).fetchSemanticsNode()
+        println("CHOSEN $chosen left=${chip.boundsInRoot.left} right=${chip.boundsInRoot.right}")
+        assertTrue(chosen != "videos", "the pages moved")
+        assertTrue(chip.boundsInRoot.left >= 0f && chip.boundsInRoot.right <= 360f, "the chosen tab's chip is whole on the screen: ${chip.boundsInRoot}")
+    }
 }

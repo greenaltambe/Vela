@@ -165,10 +165,8 @@ fun ChannelBell(services: AppServices, channelId: String, modifier: Modifier = M
     val change = rememberBellChange(services)
     var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(modifier.onGloballyPositioned { place = it }) {
-        // The right half of the connected pair that starts with the Subscribe button.
-        com.greenaltambe.vela.ui.components.ActionChip(
-            level.bell(),
-            "", { open = true }, Modifier.testTag("channel.bell"), position = com.greenaltambe.vela.ui.components.ActionPosition.TRAILING,
+        com.greenaltambe.vela.ui.designsystem.VelaRoundButton(
+            level.bell(), "Notifications: ${level.shownLabel(real)}", { open = true }, Modifier.testTag("channel.bell"), size = com.greenaltambe.vela.ui.theme.VelaTheme.styles.button.minHeight,
         )
         if (open) VelaItemMenu(
             { open = false }, emptyList(), listOf(bellChoices(level, real) { l -> change(channelId, l) { now -> level = now } }),

@@ -39,7 +39,7 @@ class ChannelMembersSortUiTest {
         f.navigator.push(Route.Channel("UC_M", "Members Channel"))
         setContent { AppUnderTest(f) }; waitForIdle(); mainClock.advanceTimeBy(1000); waitForIdle()
         fun selected() = listOf("latest", "popular", "oldest", "members_only", "public").filter {
-            onNodeWithTag("channel.sort.$it", useUnmergedTree = true).fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ToggleableState) { null } == androidx.compose.ui.state.ToggleableState.On
+            onNodeWithTag("channel.sort.$it", useUnmergedTree = true).fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } == true
         }
         fun tap(tag: String) { onNodeWithTag("channel.sort.$tag").performClick(); waitForIdle(); mainClock.advanceTimeBy(1000); waitForIdle() }
         assertEquals(listOf("latest"), selected())
