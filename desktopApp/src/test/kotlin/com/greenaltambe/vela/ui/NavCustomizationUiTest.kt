@@ -150,7 +150,8 @@ class NavCustomizationUiTest {
         f.settings.set(LookSettings.translucentNavBar, true); waitForIdle()
         val bar = bounds("topbar"); val list = bounds("explore.list")
         assertTrue(list.top <= bar.top + 1f, "translucent: the page starts at the top of the window, under the bar (list ${list.top}, bar ${bar.top})")
-        val firstCard = onAllNodesWithTag("card.title", useUnmergedTree = true).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
+        // A card the list has composed ahead of the screen is not placed yet (its bounds are zero): only placed ones count.
+        val firstCard = onAllNodesWithTag("card.title", useUnmergedTree = true).fetchSemanticsNodes().filter { it.boundsInRoot.height > 0f }.minOf { it.boundsInRoot.top }
         assertTrue(firstCard >= bar.bottom - 1f, "the first card starts below the bar: card $firstCard, bar ends ${bar.bottom}")
     }
 

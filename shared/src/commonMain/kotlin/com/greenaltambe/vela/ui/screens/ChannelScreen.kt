@@ -27,6 +27,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -301,32 +302,38 @@ fun ChannelScreen(
         }
     }
 
-    val tabScroll = rememberScrollState()
-    // [clear]: on the frosted strip, which paints its own background and edge line.
+    // [clear]: on the frosted strip, which paints its own background and edge line. The tabs are the chips Home and Explore use.
     val tabRow: @Composable (Boolean, Modifier) -> Unit = { clear, place ->
-        PrimaryScrollableTabRow(
-            selectedTabIndex = tabIndex,
-            scrollState = tabScroll,
-            edgePadding = Spacing.gutter,
-            containerColor = if (clear) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
-            divider = { if (!clear) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
-            modifier = place.fillMaxWidth().onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }.testTag("channel.tabs"),
+        com.greenaltambe.vela.ui.components.ChipRow(
+            place.fillMaxWidth().onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }.testTag("channel.tabs")
+                .background(if (clear) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background).padding(vertical = Spacing.xs),
+            bleed = false,
         ) {
-            tabs.forEachIndexed { index, t ->
-                Tab(
-                    selected = index == tabIndex,
-                    onClick = { st.selectedTabIndex = index },
-                    selectedContentColor = MaterialTheme.colorScheme.primary,
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    text = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.testTag("channel.tab.${t.kind.name.lowercase()}"),
-                )
+            items(tabs.size) { index ->
+                val t = tabs[index]
+                com.greenaltambe.vela.ui.designsystem.VelaChip(t.title, index == tabIndex, { st.selectedTabIndex = index }, Modifier.testTag("channel.tab.${t.kind.name.lowercase()}"))
             }
         }
     }
+    // How often the channel posts, from the upload dates of every video this page has loaded (no request of its own).
+    val rhythm = run {
+        val seen = HashMap<String, Long>()
+        tabs.forEach { t -> st.feedFor(t.kind.name).let { f -> (f.items + f.shelves.flatMap { it.items }).forEach { i -> if (i is ChannelItem.Video) i.summary.uploadedAt?.let { d -> seen[i.summary.id] = d.toEpochMilliseconds() } } } }
+        channelRhythm(seen.values.toList(), services.clock.now().toEpochMilliseconds())
+    }
+    val changeSubscription = rememberSubscriptionChange(services)
+    val barSubscribe: (() -> Unit)? = if (channelId.isBlank()) null else ({ changeSubscription(subscriptionId, name, pageHeader?.avatarUrl, !subscribed) { subscribed = it } })
     val pageList: @Composable (Modifier) -> Unit = { place ->
+        val wide = com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT
         RefreshBox(isRefreshing = refreshing, onRefresh = ::refresh, modifier = place) {
-        Box(Modifier.fillMaxSize().testTag("channel.pager"), contentAlignment = Alignment.TopCenter) {
+        Row(Modifier.fillMaxSize()) {
+        if (wide) ChannelIdentityColumn(
+            services, subscriptionId, name, pageHeader, subscribed, { subscribed = it }, { aboutSheetOpen = true }, rhythm, Modifier.width(300.dp).fillMaxHeight(),
+        )
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().testTag("channel.pager"), contentAlignment = Alignment.TopCenter) {
+            // The videos are Home's rows on a phone and Home's grid on a wide window; the grid's columns come from the width the list really has.
+            val listWidth = minOf(maxWidth, com.greenaltambe.vela.ui.layout.LocalCardSizing.current.channelMax(Spacing.gutter)) - Spacing.gutter * 2
+            val grid = if (com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) null else com.greenaltambe.vela.ui.designsystem.videoColumns(listWidth)
             LazyColumn(
                 state = listState,
                 modifier = Modifier.widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.channelMax(Spacing.gutter)).fillMaxSize().testTag("channel.list")
@@ -355,10 +362,10 @@ fun ChannelScreen(
                     },
                 contentPadding = com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(bottom = 96.dp)),
             ) {
-                item(key = "header", contentType = "header") {
+                if (!wide) item(key = "header", contentType = "header") {
                     ChannelHeader(
                         services = services, channelId = subscriptionId, name = name, page = pageHeader,
-                        subscribed = subscribed, onSubscribedChange = { subscribed = it }, onOpenAbout = { aboutSheetOpen = true },
+                        subscribed = subscribed, onSubscribedChange = { subscribed = it }, onOpenAbout = { aboutSheetOpen = true }, rhythm = rhythm,
                     )
                 }
                 if (tabs.isNotEmpty()) {
@@ -379,17 +386,18 @@ fun ChannelScreen(
                             onLoad = { more, filter -> loadTab(scope, services, channelId, tab, feed, st.searchQuery, more, filter) },
                             onOpenPostDetail = { activePostDetail = it }, gutter = gutter,
                             channelUrl = channelUrl, ownerId = channelId, ownerName = name, onOpenUrl = { uriHandler.openUri(it) },
-                            motion = tabMotion,
+                            motion = tabMotion, columns = grid?.count ?: 1, columnGap = grid?.gap ?: 0.dp,
                         )
                     }
                 }
             }
         }
         }
+        }
     }
 
     if (!frosted) Column(modifier.fillMaxSize()) {
-        ChannelTopBar(name, showTitle = titleVisible, onBack = { navigator.back() }, menu = menu)
+        ChannelTopBar(name, showTitle = titleVisible, onBack = { navigator.back() }, menu = menu, subscribed = subscribed, onSubscribe = barSubscribe)
         pageList(Modifier.weight(1f).fillMaxWidth())
     } else Box(modifier.fillMaxSize()) {
         // The list, and the pull-to-refresh sign, leave the bar its room.
@@ -399,7 +407,7 @@ fun ChannelScreen(
         val cs = MaterialTheme.colorScheme
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("channel.top").holdsClicks()) {
             Box(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
-                ChannelTopBar(name, showTitle = titleVisible || tabsPinned, onBack = { navigator.back() }, menu = menu, translucent = true)
+                ChannelTopBar(name, showTitle = titleVisible || tabsPinned, onBack = { navigator.back() }, menu = menu, translucent = true, subscribed = subscribed, onSubscribe = barSubscribe)
             }
             // Hiding on scroll takes its height away too, so the blurred strip shrinks to the bar.
             if (tabsPinned && tabs.isNotEmpty()) Box(Modifier.clipToBounds().layout { measurable, constraints ->
@@ -439,12 +447,16 @@ fun ChannelScreen(
 
 /** The small bar over the page: back, the name (only once the header with the big name has scrolled away), and the page menu. */
 @Composable
-private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, menu: List<PageAction>, translucent: Boolean = false) {
+private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, menu: List<PageAction>, translucent: Boolean = false, subscribed: Boolean = false, onSubscribe: (() -> Unit)? = null) {
     val fill = if (translucent) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background
     TopAppBar(
         title = { AnimatedVisibility(showTitle, enter = fadeIn(), exit = fadeOut()) { Text(name.colorEmoji(), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
         actions = {
+            // Once the header has scrolled away its Subscribe goes with it, so the bar keeps one.
+            if (onSubscribe != null) AnimatedVisibility(showTitle, enter = fadeIn(), exit = fadeOut()) {
+                SubscribeButton(subscribed, onSubscribe, Modifier.heightIn(min = 40.dp).testTag("channel.subscribe.bar"))
+            }
             if (menu.isNotEmpty()) {
                 var open by remember { mutableStateOf(false) }
                 Box {
@@ -470,16 +482,17 @@ private fun ChannelHeader(
     subscribed: Boolean,
     onSubscribedChange: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
+    rhythm: ChannelRhythm? = null,
 ) {
+    val tint = channelTint(channelId)
     val avatarShape = CircleShape
     val changeSubscription = rememberSubscriptionChange(services)
-    // On a wide window the header is laid out like YouTube's: a wide banner, then a big round picture with the name, the details, a one-line description
-    // and a Subscribe button at its natural size (a full-width button is for a phone).
-    if (com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) {
-        WideChannelHeader(services, channelId, name, page, subscribed, onSubscribedChange, onOpenAbout)
-        return
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    // A wide window has no header here: its identity is the column beside the tabs ([ChannelIdentityColumn]).
+    // A soft wash of the channel's colour behind the header only; text and buttons keep the app's own colours.
+    Column(
+        Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.16f), androidx.compose.ui.graphics.Color.Transparent))).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
         page?.bannerUrl?.let { banner ->
             AsyncImage(banner, null, Modifier.fillMaxWidth().aspectRatio(16f / 5f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("channel.banner"), contentScale = ContentScale.Crop)
         }
@@ -522,6 +535,7 @@ private fun ChannelHeader(
         }
 
         AutoDownloadRow(services, channelId, name, subscribed)
+        if (rhythm != null) ChannelRhythmCard(rhythm, tint)
     }
 }
 
@@ -549,45 +563,49 @@ private fun AutoDownloadRow(services: AppServices, channelId: String, name: Stri
 
 }
 
-/** The channel header for a wide window (desktop, large tablet): banner, then picture and details side by side, Subscribe at its natural size. */
+/**
+ * The channel's identity for a wide window (desktop, large tablet): a column on the left that does not scroll away with the tabs. The banner, the picture,
+ * the name and the numbers, the description, Subscribe with its bell, and how often the channel posts, on a wash of the channel's colour.
+ */
 @Composable
-private fun WideChannelHeader(
+private fun ChannelIdentityColumn(
     services: AppServices, channelId: String, name: String, page: ChannelPage?, subscribed: Boolean, onSubscribedChange: (Boolean) -> Unit, onOpenAbout: () -> Unit,
+    rhythm: ChannelRhythm?, modifier: Modifier = Modifier,
 ) {
     val changeSubscription = rememberSubscriptionChange(services)
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    val tint = channelTint(channelId)
+    Column(
+        modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.16f), androidx.compose.ui.graphics.Color.Transparent), endY = 900f))
+            .verticalScroll(rememberScrollState()).padding(com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md))).testTag("channel.identity"),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
         page?.bannerUrl?.let { banner ->
-            AsyncImage(banner, null, Modifier.fillMaxWidth().aspectRatio(6.2f).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("channel.banner"), contentScale = ContentScale.Crop)
+            AsyncImage(banner, null, Modifier.fillMaxWidth().aspectRatio(16f / 5f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("channel.banner"), contentScale = ContentScale.Crop)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.Top) {
-            Avatar(name, size = 136.dp, url = page?.avatarUrl, shape = CircleShape)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(name.colorEmoji(), style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("channel.name"))
-                val stats = listOfNotNull(
-                    page?.handle,
-                    formatCount(page?.subscriberCount)?.let { "$it subscribers" },
-                    page?.videoCount?.let { n -> formatCount(n)?.let { "$it ${if (n == 1L) "video" else "videos"}" } },
-                ).joinToString(" \u2022 ")
-                if (stats.isNotEmpty()) Text(stats, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("channel.stats"))
-                page?.description?.takeIf { it.isNotBlank() }?.let { desc ->
-                    Row(Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onOpenAbout).testTag("channel.aboutTrigger"), verticalAlignment = Alignment.CenterVertically) {
-                        Text(desc.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
-                        Text("  \u2026more", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Row(Modifier.padding(top = Spacing.xs).animateContentSize(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween), verticalAlignment = Alignment.CenterVertically) {
-                    SubscribeButton(
-                        subscribed, modifier = Modifier.heightIn(min = 48.dp).testTag("channel.subscribe"),
-                        position = if (subscribed) ActionPosition.LEADING else ActionPosition.ALONE,
-                        onClick = {
-                            changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange)
-                        },
-                    )
-                    AnimatedVisibility(subscribed, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + fadeOut()) { ChannelBell(services, channelId) }
-                }
+        Avatar(name, size = 112.dp, url = page?.avatarUrl, shape = CircleShape)
+        Text(name.colorEmoji(), style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("channel.name"))
+        page?.handle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("channel.handle")) }
+        val stats = listOfNotNull(
+            formatCount(page?.subscriberCount)?.let { "$it subscribers" },
+            page?.videoCount?.let { n -> formatCount(n)?.let { "$it ${if (n == 1L) "video" else "videos"}" } },
+        ).joinToString(" \u2022 ")
+        if (stats.isNotEmpty()) Text(stats, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("channel.stats"))
+        page?.description?.takeIf { it.isNotBlank() }?.let { desc ->
+            Column(Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onOpenAbout).testTag("channel.aboutTrigger")) {
+                Text(desc, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("More", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
+        Row(Modifier.animateContentSize(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween), verticalAlignment = Alignment.CenterVertically) {
+            SubscribeButton(
+                subscribed, modifier = Modifier.heightIn(min = 48.dp).testTag("channel.subscribe"),
+                position = if (subscribed) ActionPosition.LEADING else ActionPosition.ALONE,
+                onClick = { changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange) },
+            )
+            AnimatedVisibility(subscribed, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + fadeOut()) { ChannelBell(services, channelId) }
+        }
         AutoDownloadRow(services, channelId, name, subscribed)
+        if (rhythm != null) ChannelRhythmCard(rhythm, tint, stacked = true)
     }
 }
 
@@ -684,6 +702,9 @@ private fun LazyListScope.channelTabItems(
     onOpenUrl: (String) -> Unit,
     /** The slide-and-fade of a tab change; every row of the tab carries it. */
     motion: Modifier,
+    /** The video grid: one column is Home's phone rows, more is Home's cards side by side. */
+    columns: Int = 1,
+    columnGap: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val side = motion.padding(horizontal = gutter)
     // Refreshed Notice banner when continuation expired and feed reloaded from page 1
@@ -772,10 +793,23 @@ private fun LazyListScope.channelTabItems(
             }
         }
     } else {
-        items(feed.items.size) { i ->
-            val item = feed.items[i]
-            Box(side.padding(top = Spacing.sm)) {
-                ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, extras = extras)
+        val rows = channelRows(feed.items, columns)
+        items(rows.size) { i ->
+            when (val r = rows[i]) {
+                is ChannelRow.Videos -> Row(side.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(columnGap)) {
+                    r.videos.forEach { v ->
+                        val menu: @Composable () -> Unit = { VideoMenu(services, v) }
+                        val open = { navigator.push(Route.Video(v)) }
+                        // On a channel's own page every video is by that channel, so only a video by someone else names its channel.
+                        val channel: (() -> Unit)? = if (v.channelId.isNotBlank() && v.channelId != ownerId) ({ navigator.push(Route.Channel(v.channelId, v.channelName, "")) }) else null
+                        Box(Modifier.weight(1f)) {
+                            if (columns > 1) com.greenaltambe.vela.ui.designsystem.VelaVideoCard(v, open, Modifier, extras(v), channel, menu = menu)
+                            else com.greenaltambe.vela.ui.designsystem.VelaVideoRow(v, open, Modifier, extras(v), channel, menu = menu)
+                        }
+                    }
+                    repeat(columns - r.videos.size) { Spacer(Modifier.weight(1f)) }
+                }
+                is ChannelRow.Other -> Box(side.padding(top = Spacing.sm)) { ChannelItemCard(services, navigator, r.item, onOpenPostDetail, ownerId, extras = extras) }
             }
         }
     }
@@ -801,6 +835,22 @@ private fun openShort(navigator: Navigator, list: List<VideoSummary>, id: String
     val own = list.map { if (it.channelId.isBlank() && channelId.isNotBlank()) it.copy(channelId = channelId, channelName = it.channelName.ifBlank { name }, isShort = true) else it.copy(isShort = true) }
     val v = own.getOrNull(i) ?: return
     if (navigator.shortsInPlayer) navigator.push(Route.ShortsPlayer(v, following = own.drop(i + 1), stayOnChannel = true, from = com.greenaltambe.vela.ui.nav.ShortsFrom(name.ifBlank { v.channelName }.ifBlank { "Channel" }, com.greenaltambe.vela.ui.nav.ShortsFrom.CHANNEL))) else navigator.push(Route.Video(v))
+}
+
+/** A row of the channel's list: up to a grid row of videos, drawn with Home's cards, or one other item (a playlist, a post). */
+private sealed interface ChannelRow {
+    class Videos(val videos: List<VideoSummary>) : ChannelRow
+    class Other(val item: ChannelItem) : ChannelRow
+}
+
+/** [items] as rows: neighbouring videos share a row of [columns], and anything else stands alone. */
+private fun channelRows(items: List<ChannelItem>, columns: Int): List<ChannelRow> {
+    val rows = ArrayList<ChannelRow>()
+    var run = ArrayList<VideoSummary>()
+    fun flush() { run.chunked(columns.coerceAtLeast(1)).forEach { rows += ChannelRow.Videos(it) }; run = ArrayList() }
+    for (item in items) if (item is ChannelItem.Video) run += item.summary else { flush(); rows += ChannelRow.Other(item) }
+    flush()
+    return rows
 }
 
 /** Renders a single channel item according to its kind (Video, Playlist/Course, Post). */

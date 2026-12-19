@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Channel pages: the tabs are the same chips as Home, and the videos are Home's rows on a phone and Home's grid on a wide window. A soft wash of a colour picked for the channel sits behind the header, and once a channel has ten or more videos loaded a line says how often it posts, with a bar for each of the last twelve weeks. The folded bar keeps Subscribe. On desktop the channel's identity stays in a column beside the tabs.
+- Explore uses Home's video rows too.
 - Desktop Explore has a page title, and its topic chips start at the same edge as the video cards.
 - Desktop search: the search pill in the top bar is the field itself. A click or the slash key grows it, and the recent searches, or suggestions while you type, drop under it. Up and Down move through them, Enter searches and Escape closes it. Phone: recent searches and suggestions are flat rows whose crosses and arrows line up with the page margin. Explore's topic chips look like Home's.
 - Downloads on a wide window shows Quality and Size in columns.
