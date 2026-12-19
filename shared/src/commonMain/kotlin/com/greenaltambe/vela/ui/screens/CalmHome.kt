@@ -70,7 +70,7 @@ fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = M
             ContinueShelf(continueWatching, navigator, tag = "calm.continue")
         }
         if (shownLater.isNotEmpty()) item(key = "later", span = full) {
-            VelaVideoShelf("Watch later", shownLater, { navigator.push(Route.Video(it)) }, tag = "calm.watchLater", extras = extras, onSeeAll = { navigator.push(Route.Playlist(watchLaterId)) })
+            VelaVideoShelf("Watch later", shownLater, { navigator.openFrom(shownLater, it, com.greenaltambe.vela.ui.nav.ShortsFrom("Watch later", com.greenaltambe.vela.ui.nav.ShortsFrom.ROW)) }, tag = "calm.watchLater", extras = extras, onSeeAll = { navigator.push(Route.Playlist(watchLaterId)) })
         }
         if (shownNewest.isNotEmpty()) {
             item(key = "subsHeader", span = full) { VelaSectionHeader("New from your subscriptions") }

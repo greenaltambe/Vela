@@ -105,7 +105,7 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     val shown = rememberFiltered(services, videos.items, DeArrowSurface.FEED)
     com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; load(more = false) }, modifier = modifier) {
         VideoCollection(
-            services, navigator, shown, state, Modifier, testTag = "explore.list", scroll = entry.scroll,
+            services, navigator, shown, state, Modifier, testTag = "explore.list", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Explore", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scroll = entry.scroll,
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     if (onSearch != null) VelaSearchButton(onSearch, Modifier.testTag("explore.search"))

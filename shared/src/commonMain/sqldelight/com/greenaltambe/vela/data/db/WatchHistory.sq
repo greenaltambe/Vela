@@ -9,7 +9,9 @@ CREATE TABLE WatchHistory (
     positionMs INTEGER NOT NULL,
     durationMs INTEGER NOT NULL,
     watchedMs INTEGER NOT NULL,
-    syncedToYoutube INTEGER NOT NULL DEFAULT 0
+    syncedToYoutube INTEGER NOT NULL DEFAULT 0,
+    -- 1 = a Short; 0 = it is not, or not known
+    isShort INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX WatchHistory_account_time ON WatchHistory(accountId, watchedAt DESC);
@@ -26,8 +28,8 @@ selectLastForVideo:
 SELECT * FROM WatchHistory WHERE accountId = ? AND videoId = ? ORDER BY watchedAt DESC LIMIT 1;
 
 insert:
-INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube, isShort)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- The latest watch of every video, newest first.
 latestPerVideo:
@@ -40,8 +42,8 @@ SELECT * FROM WatchHistory WHERE accountId = ? AND videoId = ?;
 
 -- Undo of removing a video: the row comes back as it was, with its id, so a session still playing it keeps writing to it.
 restore:
-INSERT OR IGNORE INTO WatchHistory(id, accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO WatchHistory(id, accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube, isShort)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- A session's row is written once and then kept current while the video plays.
 updateSession:

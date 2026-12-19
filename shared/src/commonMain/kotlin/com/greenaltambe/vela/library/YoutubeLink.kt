@@ -2,7 +2,7 @@ package com.greenaltambe.vela.library
 
 /** What a YouTube address points at, for opening it in the app (Android "open with", the desktop command line, a shared link). */
 sealed interface YoutubeLink {
-    data class Video(val id: String, val startSeconds: Long? = null) : YoutubeLink
+    data class Video(val id: String, val startSeconds: Long? = null, val isShort: Boolean = false) : YoutubeLink
     data class Playlist(val id: String) : YoutubeLink
     data class Channel(val id: String) : YoutubeLink
     /** A channel named instead of numbered (`/@handle`, `/c/name`, `/user/name`, the old `/name`): [path] is what follows youtube.com, with its slash. */
@@ -47,7 +47,8 @@ object YoutubeLinks {
         if (host == "youtu.be") return video(path.firstOrNull())
         return when (path.firstOrNull()) {
             "watch" -> video(query["v"]) ?: query["list"]?.takeIf { playlistId.matches(it) }?.let { YoutubeLink.Playlist(it) }
-            "shorts", "live", "embed", "v" -> video(path.getOrNull(1))
+            "shorts" -> video(path.getOrNull(1))?.copy(isShort = true)
+            "live", "embed", "v" -> video(path.getOrNull(1))
             "playlist" -> query["list"]?.takeIf { playlistId.matches(it) }?.let { YoutubeLink.Playlist(it) }
             "channel" -> path.getOrNull(1)?.takeIf { channelId.matches(it) }?.let { YoutubeLink.Channel(it) }
             "hashtag" -> path.getOrNull(1)?.let(::decodePath)?.takeIf { it.isNotBlank() && path.size == 2 }?.let { YoutubeLink.Hashtag(it) }

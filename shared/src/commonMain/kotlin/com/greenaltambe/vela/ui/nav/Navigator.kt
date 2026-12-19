@@ -21,12 +21,14 @@ sealed interface Route {
     data class Search(val query: String = "", val edit: Boolean = false) : Route
     /** [asVideoPage]: show a Short on the ordinary video page too (the Shorts player's "Open"), instead of in the Shorts player. */
     data class Video(val video: VideoSummary, val startSeconds: Long? = null, val asVideoPage: Boolean = false) : Route
-    /** A Short opened from a card elsewhere: the Shorts player, starting on it. */
     /**
+     * A Short opened from a card elsewhere: the Shorts player, starting on it.
+     *
      * [following]: the Shorts that come after [video] in the list it was opened from (a channel's Shorts tab, a row), played in that order next.
      * [stayOnChannel]: after those, carry on with the rest of the same channel's Shorts before mixing in other channels.
+     * [from]: the list it was opened from, named in the place of the bottom bar.
      */
-    data class ShortsPlayer(val video: VideoSummary, val following: List<VideoSummary> = emptyList(), val stayOnChannel: Boolean = false, val fromYouTubeRow: Boolean = false) : Route
+    data class ShortsPlayer(val video: VideoSummary, val following: List<VideoSummary> = emptyList(), val stayOnChannel: Boolean = false, val fromYouTubeRow: Boolean = false, val from: ShortsFrom? = null) : Route
     /** [viaVideoId]: when the id is not known (a listing that carries none), the channel is found from this video once the page is open, behind a loader. */
     /** A YouTube playlist from a channel's Playlists tab (not one of the app's own, which are [Playlist]). */
     data class ChannelPlaylist(val id: String, val title: String) : Route
@@ -53,6 +55,16 @@ sealed interface Route {
     data object Customize : Route
     data class SettingsPage(val pageId: String, val highlight: String? = null) : Route
     data class CustomizePage(val page: String) : Route
+}
+
+/** Where a Short was opened from: the list's [name], and what the Shorts after it are, as in "Next: the rest of the row". */
+data class ShortsFrom(val name: String, val next: String) {
+    companion object {
+        const val CHANNEL = "more from this channel"
+        const val RESULTS = "the other results"
+        const val ROW = "the rest of the row"
+        const val LIST = "more from this list"
+    }
 }
 
 /** The part of the stack that top-level destination [route] belongs to. */
@@ -255,7 +267,7 @@ class Navigator(start: Route = Route.Home) {
 
     fun push(route: Route) {
         if (route == Route.Home && homeHidden) return push(home)
-        if (route is Route.Video && route.video.isShort && shortsInPlayer && !route.asVideoPage) return push(Route.ShortsPlayer(route.video))
+        if (route is Route.Video && route.video.isShort && shortsInPlayer && !route.asVideoPage) return push(Route.ShortsPlayer(route.video, stayOnChannel = true))
         if (route is Route.Video) {
             remember(route.video)
             nowPlaying = route.video
@@ -272,6 +284,12 @@ class Navigator(start: Route = Route.Home) {
         if (route == c || (route is Route.Channel && c is Route.Channel && route.id.isNotBlank() && route.id == c.id)) return
         lastAction = NavAction.PUSH
         stack.add(route)
+    }
+
+    /** Opens [video] from a [list]. A Short goes on with the list's other Shorts, in its order; anything else opens its page. */
+    fun openFrom(list: List<VideoSummary>, video: VideoSummary, from: ShortsFrom) {
+        if (!video.isShort || !shortsInPlayer) return push(Route.Video(video))
+        push(Route.ShortsPlayer(video, following = list.dropWhile { it.id != video.id }.drop(1).filter { it.isShort }, from = from))
     }
 
     /** Counts taps on the tab that is already open: the list on screen scrolls back to its top. */
@@ -437,7 +455,8 @@ class Navigator(start: Route = Route.Home) {
         val link = com.greenaltambe.vela.library.YoutubeLinks.find(text) ?: return false
         when (link) {
             // Only the id is known: the page loads the title and the rest itself.
-            is com.greenaltambe.vela.library.YoutubeLink.Video -> push(Route.Video(com.greenaltambe.vela.extractor.VideoSummary(link.id, "", "", ""), link.startSeconds))
+            is com.greenaltambe.vela.library.YoutubeLink.Video -> if (link.isShort && shortsInPlayer) push(Route.ShortsPlayer(com.greenaltambe.vela.extractor.VideoSummary(link.id, "", "", "", isShort = true), stayOnChannel = true, from = ShortsFrom("From a link", ShortsFrom.CHANNEL)))
+            else push(Route.Video(com.greenaltambe.vela.extractor.VideoSummary(link.id, "", "", ""), link.startSeconds))
             is com.greenaltambe.vela.library.YoutubeLink.Playlist -> push(Route.ChannelPlaylist(link.id, "Playlist"))
             is com.greenaltambe.vela.library.YoutubeLink.Channel -> push(Route.Channel(link.id, ""))
             is com.greenaltambe.vela.library.YoutubeLink.NamedChannel -> push(Route.ChannelLink(link.path, link.url))

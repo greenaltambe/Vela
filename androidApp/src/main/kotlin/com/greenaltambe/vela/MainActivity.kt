@@ -45,6 +45,7 @@ import com.greenaltambe.vela.ui.nav.skipToNext
 import com.greenaltambe.vela.ui.platform.LocalInPictureInPicture
 import com.greenaltambe.vela.ui.theme.DefaultAppearanceSource
 import com.greenaltambe.vela.ui.theme.IconSlot
+import com.greenaltambe.vela.core.settings.shortsEnabled
 import com.greenaltambe.vela.ui.openSharedInIncognito
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -300,6 +301,8 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         } ?: return
+        // At a start the shell has not said yet whether Shorts have their player.
+        navigator.shortsInPlayer = runtime.settings.shortsEnabled()
         if (intent?.asksForIncognito() == true) navigator.openSharedInIncognito(runtime.incognito, text) else navigator.openYoutubeLink(text)
     }
 

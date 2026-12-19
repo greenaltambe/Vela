@@ -99,6 +99,8 @@ class Workspace(
 
     fun newTab(window: WindowModel, at: Int = window.tabs.size, incognito: Boolean = false): TabModel {
         val tab = TabModel(incognito = incognito).also { it.player = playerFor(it) }
+        // Its shell says so itself, but only once it is drawn, and a link or a Short may be opened in it before that.
+        tab.navigator.shortsInPlayer = window.selected?.navigator?.shortsInPlayer == true
         window.tabs.add(at.coerceIn(0, window.tabs.size), tab); window.selected = tab
         return tab
     }

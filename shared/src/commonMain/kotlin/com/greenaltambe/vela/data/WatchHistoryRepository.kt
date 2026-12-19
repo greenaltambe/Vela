@@ -15,6 +15,8 @@ class WatchRecord(
     val positionMs: Long,
     val durationMs: Long,
     val watchedMs: Long,
+    /** Known to be a Short. */
+    val isShort: Boolean = false,
 )
 
 /** Local watch history, kept whether or not it is ever synced back to YouTube. One row per watch session. */
@@ -23,7 +25,7 @@ interface WatchHistoryRepository {
     fun lastForVideo(accountId: String, videoId: String): WatchRecord?
 
     /** Creates the session's row and returns its id. */
-    fun begin(accountId: String, videoId: String, channelId: String, title: String, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long): Long
+    fun begin(accountId: String, videoId: String, channelId: String, title: String, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long, isShort: Boolean = false): Long
 
     /** Brings a session's row up to date. */
     fun update(id: Long, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long)
@@ -37,12 +39,12 @@ class SqlDelightWatchHistoryRepository(private val db: VelaDatabase) : WatchHist
 
     override fun lastForVideo(accountId: String, videoId: String) =
         queries.selectLastForVideo(accountId, videoId).executeAsOneOrNull()?.let {
-            WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs)
+            WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L)
         }
 
-    override fun begin(accountId: String, videoId: String, channelId: String, title: String, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long): Long =
+    override fun begin(accountId: String, videoId: String, channelId: String, title: String, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long, isShort: Boolean): Long =
         queries.transactionWithResult {
-            queries.insert(accountId, videoId, channelId, title, at.toEpochMilliseconds(), positionMs, durationMs, watchedMs, 0)
+            queries.insert(accountId, videoId, channelId, title, at.toEpochMilliseconds(), positionMs, durationMs, watchedMs, 0, if (isShort) 1 else 0)
             queries.lastInsertRowId().executeAsOne()
         }
 

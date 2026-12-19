@@ -85,6 +85,7 @@ enum class PanelForm {
     /** Beside the picture, as high as the window. */ BESIDE,
     /** A column of the page itself, which is always there. */ COLUMN,
     /** A card over a full screen. */ CARD,
+    /** A card in the room under a picture: it is pulled down like [UNDER]. */ FLOATING,
 }
 
 /** One part a [VelaPanel] can show. [id] names it for tests, as "tag.id". */
@@ -110,18 +111,19 @@ fun VelaPanel(
     var drag by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
     val closeAt = with(LocalDensity.current) { CLOSE_AT.toPx() }
-    val pulls = onClose != null && form == PanelForm.UNDER
+    val pulls = onClose != null && (form == PanelForm.UNDER || form == PanelForm.FLOATING)
     // The pull bar and the line under it can both be taken hold of: the panel follows the finger, and goes back when it was not pulled far.
     val swipe = if (!pulls) Modifier else Modifier.playerVerticalSwipe(
         onDelta = { drag = (drag + it).coerceAtLeast(0f) },
         onEnd = { _, v -> if (drag > closeAt || v > FLICK) onClose() else scope.launch { animate(drag, 0f, animationSpec = VelaMotion.tween(motion)) { x, _ -> drag = x } } },
     )
+    val card = form == PanelForm.CARD || form == PanelForm.FLOATING
     val side = if (form == PanelForm.COLUMN || form == PanelForm.CARD) space.smd else space.md
-    val bottom = if (form == PanelForm.CARD) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+    val bottom = if (card) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
     val name = page?.title ?: parts.firstOrNull { it.id == shown }?.label.orEmpty()
     Surface(
         modifier.graphicsLayer { translationY = drag }.semantics { paneTitle = name }.testTag(tag),
-        shape = if (form == PanelForm.CARD) s.shape else RectangleShape, color = if (form == PanelForm.COLUMN) Color.Transparent else VelaTheme.surfaces.floating,
+        shape = if (card) s.shape else RectangleShape, color = if (form == PanelForm.COLUMN) Color.Transparent else VelaTheme.surfaces.floating,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column {

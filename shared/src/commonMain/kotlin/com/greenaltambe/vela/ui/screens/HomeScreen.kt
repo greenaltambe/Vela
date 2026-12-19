@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.nav.ShortsFrom
 import androidx.compose.runtime.collectAsState
 import com.greenaltambe.vela.core.settings.HomeShelf
 import com.greenaltambe.vela.core.settings.HomeShelves
@@ -472,7 +473,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     val list: @Composable (Modifier) -> Unit = { box ->
         com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; announceHidden = true; shelfTick++; load(more = false) }, modifier = box) {
             VideoCollection(
-                services, navigator, shown, listState, Modifier, testTag = "home.list", scroll = if (chipLabel == null) store?.scroll else null,
+                services, navigator, shown, listState, Modifier, testTag = "home.list", shortsFrom = ShortsFrom("Home", ShortsFrom.LIST), scroll = if (chipLabel == null) store?.scroll else null,
                 trailing = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { notInterested(v) }, onHideChannel = { hideChannel(v) }) },
                 injections = injections,
                 sharedCards = true,
@@ -554,13 +555,13 @@ private fun ShelfContent(
     val tag = "home.shelf.${shelf.name}"
     val seeAll = { navigator.push(when (shelf) { HomeShelf.SUBSCRIPTIONS -> Route.Subscriptions; HomeShelf.SHORTS -> Route.Shorts; else -> Route.HomeShelf(shelf.name) }) }
     if (shelf == HomeShelf.SHORTS) {
-        VelaShortsShelf(title, shown, { v -> navigator.push(Route.ShortsPlayer(v)) }, subtitle = subtitle, onSeeAll = seeAll, tag = tag)
+        VelaShortsShelf(title, shown, { v -> navigator.openFrom(shown.map { it.copy(isShort = true) }, v.copy(isShort = true), ShortsFrom("Shorts on Home", ShortsFrom.ROW)) }, subtitle = subtitle, onSeeAll = seeAll, tag = tag)
         return
     }
     val marked: (VideoSummary) -> CardExtras = if (shelf == HomeShelf.SUBSCRIPTIONS) { v -> extras(v).let { if (isNewSince(v, lastOpened)) it.copy(badge = "New") else it } } else extras
     VelaVideoShelf(
         title, shown, subtitle = subtitle, onSeeAll = seeAll, tag = tag, extras = marked,
-        onOpen = { v -> navigator.push(Route.Video(v)) },
+        onOpen = { v -> navigator.openFrom(shown, v, ShortsFrom(title, ShortsFrom.ROW)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
         menu = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
@@ -576,12 +577,12 @@ private fun YouTubeGroup(
     val videos = remember(group.videos, avatars) { if (avatars.isEmpty()) group.videos else group.videos.map { v -> if (v.channelAvatarUrl == null) avatars[v.channelId]?.let { v.copy(channelAvatarUrl = it) } ?: v else v } }
     val tag = "home.group.${shown.key}"
     if (group.kind == FeedGroupKind.SHORTS) {
-        VelaShortsShelf(group.title, videos, { v -> navigator.push(Route.ShortsPlayer(v, following = videos.dropWhile { it.id != v.id }.drop(1), fromYouTubeRow = true)) }, subtitle = group.subtitle, tag = tag)
+        VelaShortsShelf(group.title, videos, { v -> navigator.push(Route.ShortsPlayer(v, following = videos.dropWhile { it.id != v.id }.drop(1), fromYouTubeRow = true, from = ShortsFrom("Shorts on Home", ShortsFrom.ROW))) }, subtitle = group.subtitle, tag = tag)
         return
     }
     VelaVideoShelf(
         group.title, videos, subtitle = group.subtitle, tag = tag, extras = extras,
-        onOpen = { v -> navigator.push(Route.Video(v)) },
+        onOpen = { v -> navigator.openFrom(videos, v, ShortsFrom(group.title, ShortsFrom.ROW)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
         menu = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
@@ -666,5 +667,5 @@ fun HomeShelfScreen(services: AppServices, navigator: Navigator, shelfId: String
         state = if (loaded == null) ListState.Empty("Nothing to show here right now.") else ListState.Ready
     }
     val videos = rememberFiltered(services, data?.videos.orEmpty(), DeArrowSurface.FEED)
-    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId", trailing = { v -> VideoMenu(services, v, sharedCard = true) }, sharedCards = true)
+    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId", shortsFrom = ShortsFrom(shelf?.label ?: "Home", ShortsFrom.LIST), trailing = { v -> VideoMenu(services, v, sharedCard = true) }, sharedCards = true)
 }

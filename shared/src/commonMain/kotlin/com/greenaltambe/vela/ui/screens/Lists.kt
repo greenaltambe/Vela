@@ -88,6 +88,8 @@ fun VideoCollection(
     modifier: Modifier = Modifier,
     grid: Boolean = true,
     testTag: String = "videos.list",
+    /** What a Short opened from here says about where it came from; it then goes on with the other Shorts of the list. */
+    shortsFrom: com.greenaltambe.vela.ui.nav.ShortsFrom? = null,
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
     trailing: @Composable ((VideoSummary) -> Unit)? = { v -> VideoMenu(services, v) },
@@ -135,7 +137,8 @@ fun VideoCollection(
     // Under see-through bars the list runs beneath them.
     val padding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding)
     // Remembered so the per-card click lambdas below keep their identity and an unchanged card can be skipped.
-    val open = remember(navigator) { { v: VideoSummary -> navigator.push(Route.Video(v)) } }
+    val listNow by androidx.compose.runtime.rememberUpdatedState(videos)
+    val open = remember(navigator, shortsFrom) { { v: VideoSummary -> if (shortsFrom != null) navigator.openFrom(listNow, v, shortsFrom) else navigator.push(Route.Video(v)) } }
     // Some listings (shorts, certain search results) carry no channel id; ask the video itself before opening, never open a channel with a blank id.
     // The channel page opens at once; when the listing carries no channel id, the page finds it from the video behind its own loader.
     val channel = remember(navigator) { { v: VideoSummary -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) } }

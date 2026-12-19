@@ -152,7 +152,7 @@ private fun IncognitoFrame(services: AppServices, navigator: Navigator, homeFeed
             openInIncognito = { v ->
                 switch.set(true); navigator.clearQueue()
                 // A Short stays in the Shorts player: that page is rebuilt by the switch and would take the one player back from a video page opened over it.
-                if (v.isShort && navigator.shortsInPlayer) navigator.push(Route.ShortsPlayer(v)) else navigator.replaceWithVideo(v)
+                if (v.isShort && navigator.shortsInPlayer) navigator.push(Route.ShortsPlayer(v, stayOnChannel = true)) else navigator.replaceWithVideo(v)
             },
             openNormally = { v -> switch.set(false); navigator.replaceWithVideo(v) },
         )
@@ -488,11 +488,16 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     translucent = clear,
                 )
             }
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            val barCover = remember { com.greenaltambe.vela.ui.nav.BarCover() }
+            // Shorts and their bar are dark on a phone, whatever the theme is; held sideways they have the whole screen.
+            val inShorts = uiRoute == Route.Shorts || uiRoute is Route.ShortsPlayer
+            val darkShorts = inShorts && (!rail || sideways)
+            val sideBarShown = chrome && rail && !(inShorts && sideways)
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().then(if (darkShorts) Modifier.background(com.greenaltambe.vela.ui.theme.ExtraColors.mediaBackground) else Modifier)) {
             Column(Modifier.fillMaxSize()) {
             if (chrome && desktopBar && !underDesktopBar) desktopTop(false)
             Row(Modifier.weight(1f).fillMaxWidth().then(if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier)) {
-                if (chrome && rail) {
+                if (sideBarShown) {
                     // A phone turned sideways is short and narrow: it has the folded bar only.
                     val folded = barFolded
                     val barDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -560,26 +565,29 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             com.greenaltambe.vela.ui.nav.LocalTopBarInset provides (if (selfPadded) topInset else 0.dp),
                             com.greenaltambe.vela.ui.nav.LocalTopExtras provides topExtras,
                             com.greenaltambe.vela.ui.nav.LocalTranslucentBars provides nav.translucentBar,
+                            com.greenaltambe.vela.ui.nav.LocalBarCover provides barCover,
                         ) {
                             androidx.compose.runtime.key(activeAccount.id, navigator.pageRefresh) {
                                 AnimatedDestination(services, navigator, uiRoute, { nav.place(it, wide = rail) }, searchIsExplore, Modifier.fillMaxSize().padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))
                             }
                         }
                         // The undo snackbar sits in the page's own area, above the mini player and the bar.
-                        if (!sheetState.isExpanded) com.greenaltambe.vela.ui.look.UndoSnackbarHost(com.greenaltambe.vela.ui.look.LocalUndoToasts.current, Modifier.align(Alignment.BottomCenter).padding(Spacing.sm).padding(bottom = bottomInset))
+                        if (!sheetState.isExpanded) com.greenaltambe.vela.ui.look.UndoSnackbarHost(com.greenaltambe.vela.ui.look.LocalUndoToasts.current, Modifier.align(Alignment.BottomCenter).padding(Spacing.sm).padding(bottom = maxOf(bottomInset, barCover.room)))
                     }
                     val bottomBar: @Composable () -> Unit = {
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = !hiddenByScroll,
+                            visible = !hiddenByScroll && !barCover.covered,
                             enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Top) + androidx.compose.animation.slideInVertically { it / 2 } + androidx.compose.animation.fadeIn(),
                             exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom) + androidx.compose.animation.slideOutVertically { it / 2 } + androidx.compose.animation.fadeOut(),
                         ) {
-                            com.greenaltambe.vela.ui.designsystem.VelaBottomBar(
+                            val bar: @Composable () -> Unit = { com.greenaltambe.vela.ui.designsystem.VelaBottomBar(
                                 navEntries(nav.barTabs), nav.selectedInBottomBar(uiRoute), openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons,
                                 floating = nav.floatingBar, detached = nav.detached?.let { navEntries(listOf(it)).single() },
                                 translucent = nav.translucentBar, backdrop = if (blurOk) backdrop else null,
                                 chosenAction = { if (uiRoute == Route.Explore) "Search" else null },
-                            )
+                                ground = if (darkShorts) com.greenaltambe.vela.ui.theme.ExtraColors.mediaBackground else com.greenaltambe.vela.ui.theme.VelaTheme.surfaces.page,
+                            ) }
+                            if (darkShorts) com.greenaltambe.vela.ui.theme.DarkTheme(bar) else bar()
                         }
                     }
                     // What lies over the bottom of the page: the mini player's room (it tells the player sheet where it is) and the bar, when that is not solid.
@@ -613,14 +621,14 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             topArea(true); topExtras.content?.invoke()
                         }
                         if (overlayBottom) Column(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { if (!hiddenByScroll) bottomChrome = with(density) { it.height.toDp() } },
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { if (!hiddenByScroll && !barCover.covered) bottomChrome = with(density) { it.height.toDp() } },
                         ) { bottomArea() }
                     } else {
                         Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(scrollChrome.connection)) { pageContent() }
                     }
                     if (!overlayBottom) bottomArea()
                     if (barShown && !overlayBar) bottomBar()
-                    if (chrome && rail && !miniDocked) Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+                    if (chrome && rail && !miniDocked && !darkShorts) Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
                 }
             }
             }
@@ -720,7 +728,7 @@ private fun Destination(services: AppServices, navigator: Navigator, route: Rout
     when (route) {
         Route.Home -> HomeScreen(services, navigator, modifier)
         Route.Shorts -> com.greenaltambe.vela.ui.screens.ShortsScreen(services, navigator, modifier)
-        is Route.ShortsPlayer -> com.greenaltambe.vela.ui.screens.ShortsScreen(services, navigator, modifier, start = route.video, following = route.following, stayOnChannel = route.stayOnChannel, fromYouTubeRow = route.fromYouTubeRow)
+        is Route.ShortsPlayer -> com.greenaltambe.vela.ui.screens.ShortsScreen(services, navigator, modifier, start = route.video, following = route.following, stayOnChannel = route.stayOnChannel, fromYouTubeRow = route.fromYouTubeRow, from = route.from)
         Route.Subscriptions -> SubscriptionsScreen(services, navigator, modifier)
         Route.Library -> LibraryScreen(services, navigator, modifier)
         Route.Settings, Route.Customize, is Route.CustomizePage, is Route.SettingsPage, Route.Accounts, Route.Backup, Route.Sync, Route.Health -> com.greenaltambe.vela.ui.screens.SettingsPaneHost(services, navigator, route, modifier)

@@ -121,6 +121,15 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   - The skip button of SponsorBlock never shares a place with another control: above the row of buttons where there is room, and in a small picture in that row, where the chapter gives way to it. `PlayerLookUiTest` checks it in ten layouts.
   - The wide view (the button or the T key, `Navigator.wideVideo`) gives the picture the whole width of a two-column window. The panel then opens beside it from a button in the player.
   - The straight progress line is the default; the other styles are still in Customize. `PlayerLookUiTest` checks every mode and writes pictures of it.
+
+  **Shorts** (`ShortsScreen.kt` for the feed and the page, `ShortsPage.kt` for its pieces, sizes in `ShortsStyle`) have three layouts:
+  - A phone upright: the picture starts under the status bar and the bottom bar stands in the dark room below it. On a screen too short for both, the bar lies over the picture and everything on it keeps above the bar. Shorts and their bar are dark there in every theme.
+  - A phone sideways: the words and the buttons stand beside the picture and the side bar goes away.
+  - A wide window: the picture is a card on the page's own colour with round buttons (`VelaRoundButton`) beside it. With a mouse over it, it has pause and volume, and there are arrows for the previous and next Short.
+  - About and Comments are one `VelaPanel`: `FLOATING` under the small picture, a `CARD` at the side, or a `COLUMN`. The menu is a `VelaItemMenu`.
+  - A video surface on Android cannot be clipped, so round corners are painted over it (`cornersIn`).
+  - A list opens a Short with `Navigator.openFrom(list, video, ShortsFrom(...))`: a swipe up goes through the other Shorts of that list in its order, then on to more. `ShortsFrom` is what the way back, in the bar's place, says. A new list that can hold Shorts must do the same (`VideoCollection` has `shortsFrom`).
+  - A page that takes the bottom bar's place for a while sets `LocalBarCover`. `ShortsLookUiTest` checks every layout and writes pictures of it.
 - **A Shorts shelf stays low.** Its pictures are 2:3 (`VideoStyle.shortRatio`) and 120 dp wide on a phone (`CardSizing.shelfShort`), so a picture is about as tall as a video's in a shelf. Grids of Shorts alone keep 9:16.
 - **Motion is short and can be switched off.** Every animation takes its numbers from `VelaMotion` and `LocalMotion`; nothing loops except loading placeholders. `LocalMotion.current.reduced` is true with the Reduce motion setting or Android's "Remove animations": then nothing slides and placeholders stay still. `Modifier.easeSize()` does this for a block that changes its height.
 - **Platform and window are two questions.** `LocalVelaPlatform` says touch or mouse (menus at the pointer, denser controls); `LocalWindowSize` says how much room there is. A tablet is wide and still touch.

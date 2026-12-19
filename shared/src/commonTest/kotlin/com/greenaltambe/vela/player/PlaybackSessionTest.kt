@@ -63,7 +63,7 @@ private class FakeHistory : WatchHistoryRepository {
     override fun healMissing(accountId: String, videoId: String, title: String, channelId: String) { healed += "$videoId:$title:$channelId" }
     var updates = 0
     override fun lastForVideo(accountId: String, videoId: String) = rows.lastOrNull { it.accountId == accountId && it.videoId == videoId }
-    override fun begin(accountId: String, videoId: String, channelId: String, title: String, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long): Long {
+    override fun begin(accountId: String, videoId: String, channelId: String, title: String, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long, isShort: Boolean): Long {
         rows += WatchRecord(rows.size + 1L, accountId, videoId, channelId, title, at, positionMs, durationMs, watchedMs)
         return rows.size.toLong()
     }

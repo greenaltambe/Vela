@@ -102,7 +102,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         loaded.orEmpty().filter { it.videoId !in removal.hidden && (query.isBlank() || it.title.contains(query.trim(), ignoreCase = true)) }
     }
     val days = remember(records) { groupHistoryByDay(records, services.clock.now(), services.utcOffsetMinutes()) }
-    fun summary(r: WatchRecord) = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000)
+    fun summary(r: WatchRecord) = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000, isShort = r.isShort)
     val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
     // Which heading each row sits under, by the row's key.
     val headings: Map<Any, String> = remember(days, accountItems) {
@@ -150,6 +150,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             listHeading("day-${day.label}", underBar) { DayLabel(day.label) }
             items(day.records, key = { "h-${it.id}" }, contentType = { "history" }) { r ->
                 HistoryRow(services, navigator, r, progress[r.videoId], r.videoId in selected, selected.isNotEmpty(), { toggle(r.videoId) },
+                    onOpen = { navigator.openFrom(records.map(::summary).distinctBy { it.id }, summary(r), com.greenaltambe.vela.ui.nav.ShortsFrom("History", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST)) },
                     onRemove = { delete(listOf(r.videoId)) }, onSave = { saveFor = listOf(summary(r)) }, onDownload = { downloadFor = listOf(summary(r)) })
             }
         }
@@ -204,13 +205,13 @@ internal fun DayLabel(text: String, modifier: Modifier = Modifier, floating: Boo
 @Composable
 private fun HistoryRow(
     services: AppServices, navigator: Navigator, r: WatchRecord, watched: Float?, selected: Boolean, selecting: Boolean,
-    toggle: () -> Unit, onRemove: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit,
+    toggle: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val v = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000)
+    val v = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000, isShort = r.isShort)
     MediaRow(
         r.title, "https://i.ytimg.com/vi/${r.videoId}/mqdefault.jpg",
-        onClick = { if (selecting) toggle() else navigator.push(Route.Video(v)) }, onLongClick = toggle,
+        onClick = { if (selecting) toggle() else onOpen() }, onLongClick = toggle,
         duration = com.greenaltambe.vela.ui.components.formatDuration(r.durationMs / 1000), progress = watched, selected = selected,
         supporting = listOf(com.greenaltambe.vela.ui.components.formatAge(r.watchedAt, services.clock.now())?.let { "Watched $it" } ?: ""),
         modifier = Modifier.testTag("history.row"),

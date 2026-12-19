@@ -291,7 +291,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                     }
                     SearchType.PLAYLISTS -> SearchKindList(playlistFeed, "search.playlists.list", { morePlaylists(true) }) { p -> PlaylistRow(p) { navigator.push(Route.ChannelPlaylist(p.id, p.title)) } }
                     SearchType.SHORTS -> if (view.isEmpty()) SearchKindList(shortsFeed, "search.shorts.list", { moreShorts(true) }) { }
-                        else ShortsGrid(view, onOpen = { v -> navigator.push(Route.Video(v)) }, onEndReached = { if (shortsFeed.next != null) moreShorts(true) })
+                        else ShortsGrid(view, onOpen = { v -> navigator.openFrom(view, v, com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS)) }, onEndReached = { if (shortsFeed.next != null) moreShorts(true) })
                     else -> {
                         val isAll = type == SearchType.ALL
                         val mainVideos = remember(view, isAll) { if (isAll) view.filter { !it.isShort } else view }
@@ -303,7 +303,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                         val injections = remember(slots, otherChannels, shortsPool, mainVideos.size) {
                             val list = ArrayList<Injection>()
                             slots.forEach { sl -> list += Injection(sl.afterVideos, "shorts-${sl.from}", "shorts") {
-                                com.greenaltambe.vela.ui.components.ShortsCarousel("Shorts", shortsPool.subList(sl.from, sl.to), tag = "search.shorts", onSeeAll = { type = SearchType.SHORTS }, onOpen = { v -> navigator.push(Route.Video(v)) })
+                                com.greenaltambe.vela.ui.components.ShortsCarousel("Shorts", shortsPool.subList(sl.from, sl.to), tag = "search.shorts", onSeeAll = { type = SearchType.SHORTS }, onOpen = { v -> navigator.openFrom(shortsPool, v, com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS)) })
                             } }
                             if (otherChannels.size >= 2 && mainVideos.size > 6) list += Injection(6, "channels", "channels") {
                                 com.greenaltambe.vela.ui.components.ChannelCarousel("Channels", otherChannels.map { com.greenaltambe.vela.data.SubscribedChannel(it.id, it.name, it.avatarUrl, kotlin.time.Instant.fromEpochMilliseconds(0)) }, tag = "search.channelShelf", seeAllLabel = "See all", onSeeAll = { type = SearchType.CHANNELS }, onOpen = { c -> navigator.push(Route.Channel(c.channelId, c.name)) })
@@ -314,7 +314,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                         val changeSubscription = rememberSubscriptionChange(services)
                         VideoCollection(
                             services, navigator, mainVideos, if (mainVideos.isEmpty() && type != SearchType.ALL && state == ListState.Ready && !searching) ListState.Empty("Nothing here for \"$query\".") else state,
-                            grid = true, testTag = "search.list", scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
+                            grid = true, testTag = "search.list", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS), scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
                             // The channel card arrives after the first videos; the list jumps back up so it is not left above the view.
                             scrollToTopKey = top?.id,
                             header = if (top != null) ({

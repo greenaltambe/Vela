@@ -97,7 +97,7 @@ class IncognitoUiTest {
         onNodeWithTag("shorts.menu").performClick(); waitForIdle()
         onNodeWithText("Open in incognito").performScrollTo().performClick(); waitForIdle()
         assertTrue(f.services.incognito.on)
-        assertEquals(Route.ShortsPlayer(short), f.navigator.current)
+        assertEquals(Route.ShortsPlayer(short, stayOnChannel = true), f.navigator.current)
         assertEquals(null, f.navigator.nowPlaying, "no video page over the Shorts player")
     }
 

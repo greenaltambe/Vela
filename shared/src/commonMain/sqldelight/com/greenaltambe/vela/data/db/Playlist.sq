@@ -40,6 +40,8 @@ CREATE TABLE PlaylistItem (
     rowState TEXT NOT NULL DEFAULT 'SYNCED',
     -- the view count as YouTube last gave it (when added, or at the last sync); null = not known
     viewCount INTEGER,
+    -- 1 = a Short; 0 = it is not, or not known
+    isShort INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (playlistId, videoId)
 );
 
@@ -149,8 +151,8 @@ maxPosition:
 SELECT COALESCE(MAX(position), -1) FROM PlaylistItem WHERE playlistId = ?;
 
 insertItem:
-INSERT OR IGNORE INTO PlaylistItem(playlistId, videoId, position, title, channelId, channelName, thumbnailUrl, durationSeconds, addedAt, rowState, viewCount)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO PlaylistItem(playlistId, videoId, position, title, channelId, channelName, thumbnailUrl, durationSeconds, addedAt, rowState, viewCount, isShort)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 setItemViewCount:
 UPDATE PlaylistItem SET viewCount = ? WHERE playlistId = ? AND videoId = ?;

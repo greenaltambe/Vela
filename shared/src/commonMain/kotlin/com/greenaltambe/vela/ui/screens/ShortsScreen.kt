@@ -3,7 +3,6 @@
 package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.IconSlot
-import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.extractor.chain.AttemptOutcome
 import com.greenaltambe.vela.extractor.chain.TierAttempt
 import com.greenaltambe.vela.extractor.chain.TierId
@@ -12,16 +11,12 @@ import com.greenaltambe.vela.shorts.ShortsRead
 import com.greenaltambe.vela.shorts.ShortsOrigin
 import com.greenaltambe.vela.shorts.ShortsFeed
 import com.greenaltambe.vela.core.settings.shortsEnabled
-import androidx.compose.material3.toShape
 import com.greenaltambe.vela.ui.components.LoadingSpinner
 import com.greenaltambe.vela.ui.theme.AppIcons
-import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.ExtraColors
 import com.greenaltambe.vela.ui.theme.Spacing
-import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,10 +26,8 @@ import com.greenaltambe.vela.ui.platform.PlatformBackHandler
 import com.greenaltambe.vela.modules.ryd.compact
 import com.greenaltambe.vela.auth.ActionResult
 import com.greenaltambe.vela.auth.VideoRating
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,8 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,8 +57,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.greenaltambe.vela.AppServices
@@ -77,13 +66,47 @@ import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.extractor.videoPagedList
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.player.SessionState
-import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.formatCount
-import com.greenaltambe.vela.ui.components.formatViews
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.platform.LocalShare
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.round
+import com.greenaltambe.vela.ui.designsystem.PanelForm
+import com.greenaltambe.vela.ui.designsystem.PanelPage
+import com.greenaltambe.vela.ui.designsystem.PanelPart
+import com.greenaltambe.vela.ui.designsystem.VelaPanel
+import com.greenaltambe.vela.ui.designsystem.VelaRoundButton
+import com.greenaltambe.vela.ui.layout.LocalPhoneSideways
+import com.greenaltambe.vela.ui.layout.LocalWindowSize
+import com.greenaltambe.vela.ui.layout.WindowSizeClass
+import com.greenaltambe.vela.ui.look.VelaMotion
+import com.greenaltambe.vela.ui.nav.LocalBarCover
+import com.greenaltambe.vela.ui.nav.LocalBarInset
+import com.greenaltambe.vela.ui.nav.ShortsFrom
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.theme.DarkTheme
+import com.greenaltambe.vela.ui.theme.LocalMotion
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -117,11 +140,13 @@ internal class ShortsChannel(val id: String, val name: String, val avatar: Strin
  * A channel's page of Shorts is fetched once and handed out over later rounds, then its next page.
  */
 internal class ShortsSource(
-    private val services: AppServices, private val first: ShortsChannel? = null,
+    private val services: AppServices, private var first: ShortsChannel? = null,
     /** Play the first channel's Shorts in their own order until they run out, before mixing in other channels (a Short opened from its channel). */
     private val stayOnFirst: Boolean = false,
     /** Shorts already in the list (the one opened and the ones that follow it), never handed out again. */
     alreadyQueued: Set<String> = emptySet(),
+    /** Finds the first channel where the listing did not name one (a Short from a link). */
+    private var findFirst: (suspend () -> ShortsChannel?)? = null,
     private val seed: () -> List<ShortsChannel>,
 ) {
     private val seen = alreadyQueued.toMutableSet()
@@ -132,6 +157,8 @@ internal class ShortsSource(
     private var cursor = 0
 
     suspend fun next(count: Int = 8): List<VideoSummary> {
+        if (first == null) { val find = findFirst; findFirst = null; first = find?.invoke() }
+        val first = first
         if (stayOnFirst && first != null && !firstDone) {
             val out = mutableListOf<VideoSummary>()
             var guard = 0
@@ -196,13 +223,13 @@ val LocalShortsFeed = staticCompositionLocalOf<ShortsFeedStore?> { null }
 @Composable
 fun ShortsScreen(
     services: AppServices, navigator: Navigator, modifier: Modifier = Modifier, start: VideoSummary? = null, following: List<VideoSummary> = emptyList(), stayOnChannel: Boolean = false,
-    fromYouTubeRow: Boolean = false,
+    fromYouTubeRow: Boolean = false, /** The list it was opened from, named where the bottom bar would be. */ from: ShortsFrom? = null,
 ) {
     val revision by services.settings.revision.collectAsState()
     val region = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion) }
     val madeFor = "${services.accounts.active.value.id}|$region|${services.isPrivate}"
     // Another account or region is another feed: the page starts afresh, and an answer still on its way for the old one is dropped.
-    androidx.compose.runtime.key(madeFor, start?.id) { ShortsPages(services, navigator, modifier, start, following, stayOnChannel, fromYouTubeRow, madeFor) }
+    androidx.compose.runtime.key(madeFor, start?.id) { ShortsPages(services, navigator, modifier, start, following, stayOnChannel, fromYouTubeRow, from, madeFor) }
 }
 
 /** The feed's sources for one visit: YouTube's own for the Shorts tab and for a Short from a YouTube row, only the channels' Shorts otherwise. */
@@ -222,7 +249,7 @@ private fun AppServices.shortsFeed(youTube: Boolean, seed: String?, queued: Set<
 @Composable
 private fun ShortsPages(
     services: AppServices, navigator: Navigator, modifier: Modifier, start: VideoSummary?, following: List<VideoSummary>, stayOnChannel: Boolean,
-    fromYouTubeRow: Boolean, madeFor: String,
+    fromYouTubeRow: Boolean, from: ShortsFrom?, madeFor: String,
 ) {
     val store = LocalShortsFeed.current.takeIf { start == null }
     val reuse = store != null && store.madeFor == madeFor && store.shorts.items.isNotEmpty()
@@ -238,11 +265,22 @@ private fun ShortsPages(
     val host = tabPlayer?.host ?: services.player
     val home = LocalHomeFeed.current
     val youTube = (start == null || fromYouTubeRow) && !stayOnChannel
+    // What playback looked up fills the gaps of the listing, for the page, its menus and its description alike.
+    val ownLookedUp = remember { androidx.compose.runtime.mutableStateMapOf<String, com.greenaltambe.vela.player.MediaInfo>() }
+    val lookedUp = store?.lookedUp ?: ownLookedUp
     fun newFeed(): ShortsFeed {
         val queued = (listOfNotNull(start) + following).map { it.id }.toSet()
         val source = ShortsSource(
             services, start?.takeIf { it.channelId.isNotBlank() }?.let { ShortsChannel(it.channelId, it.channelName, it.channelAvatarUrl) },
             stayOnFirst = stayOnChannel, alreadyQueued = queued,
+            findFirst = start?.takeIf { stayOnChannel && it.channelId.isBlank() }?.let { s ->
+                suspend {
+                    // Playback looks it up already; only where that brings nothing is it asked for here.
+                    val known = if (host == null) null else kotlinx.coroutines.withTimeoutOrNull(LOOK_UP_WAIT_MS) { snapshotFlow { lookedUp[s.id]?.takeIf { it.channelId.isNotBlank() } }.filterNotNull().first() }
+                    if (known != null) ShortsChannel(known.channelId, known.channelName, known.channelAvatarUrl)
+                    else (services.extractor.videoInfo(s.id) as? ExtractorResult.Success)?.value?.takeIf { it.channelId.isNotBlank() }?.let { ShortsChannel(it.channelId, it.channelName, it.channelAvatarUrl) }
+                }
+            },
         ) {
             services.subscriptions.all().map { ShortsChannel(it.channelId, it.name, it.avatarUrl) } +
                 home?.videos?.items.orEmpty().map { ShortsChannel(it.channelId, it.channelName, it.channelAvatarUrl) }
@@ -267,9 +305,6 @@ private fun ShortsPages(
     }
     LaunchedEffect(shortsOn) { if (!reuse || list.items.isEmpty()) load(more = start != null) }
 
-    // What playback looked up fills the gaps of the listing, for the page, its menus and its description alike.
-    val ownLookedUp = remember { androidx.compose.runtime.mutableStateMapOf<String, com.greenaltambe.vela.player.MediaInfo>() }
-    val lookedUp = store?.lookedUp ?: ownLookedUp
     val mediaNow by (host?.session?.media ?: remember { kotlinx.coroutines.flow.MutableStateFlow<com.greenaltambe.vela.player.MediaInfo?>(null) }).collectAsState()
     LaunchedEffect(mediaNow) { mediaNow?.let { if (it.title.isNotBlank() || it.channelId.isNotBlank()) lookedUp[it.videoId] = it } }
     val found = lookedUp.toMap()
@@ -295,25 +330,26 @@ private fun ShortsPages(
     val sessionState by (host?.session?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow<SessionState>(SessionState.Idle) }).collectAsState()
     val rydRevision by services.modules.ryd.revision.collectAsState()
     var note by remember { mutableStateOf<String?>(null) }
-    var commentsOpen by remember { mutableStateOf(false) }
     // Digital wellbeing: "Hide comments" (or Focus mode hiding them) takes the button away (and closes an open panel).
     val shortsSettingsRevision by services.settings.revision.collectAsState()
     val wellbeingNow by services.wellbeing.now.collectAsState()
     val hideComments = remember(shortsSettingsRevision, wellbeingNow) { services.wellbeing.hideComments() }
-    LaunchedEffect(hideComments) { if (hideComments) commentsOpen = false }
-    // The comments panel slides in as the picture shrinks (and back out): one animated fraction drives both, and the panel stays until it has gone.
-    // The description (the same panel the video page uses) takes the same slot as the comments; opening one closes the other.
-    var descriptionOpen by remember { mutableStateOf(false) }
-    var descriptionFor by remember { mutableStateOf<String?>(null) }
-    val open by androidx.compose.animation.core.animateFloatAsState(if (commentsOpen || descriptionOpen) 1f else 0f, androidx.compose.animation.core.tween(280), label = "shortsComments")
-    var commentsFor by remember { mutableStateOf<String?>(null) }
-    if (commentsOpen) commentsFor = items.getOrNull(pager.settledPage)?.id
-    LaunchedEffect(commentsOpen, open) { if (!commentsOpen && open == 0f) commentsFor = null }
-    if (descriptionOpen) descriptionFor = items.getOrNull(pager.settledPage)?.id
-    LaunchedEffect(descriptionOpen, open) { if (!descriptionOpen && open == 0f) descriptionFor = null }
-    val descriptionInfo by androidx.compose.runtime.produceState<com.greenaltambe.vela.extractor.VideoInfo?>(null, descriptionFor) { value = descriptionFor?.let { (services.extractor.videoInfo(it) as? ExtractorResult.Success)?.value } }
-    val comments = remember(commentsFor) { commentsFor?.let { CommentsController(services, scope, it) } }
-    LaunchedEffect(comments) { comments?.load(false) }
+    // What the panel shows ([ABOUT] or [COMMENTS]), null while it is closed. One animated fraction makes room for it, and it stays until it has gone.
+    var panel by remember { mutableStateOf<String?>(null) }
+    var lastPanel by remember { mutableStateOf(ABOUT) }
+    panel?.let { lastPanel = it }
+    LaunchedEffect(hideComments) { if (hideComments && panel == COMMENTS) panel = null }
+    val motion = LocalMotion.current
+    val open by androidx.compose.animation.core.animateFloatAsState(if (panel != null) 1f else 0f, VelaMotion.tween(motion), label = "shorts panel")
+    // It follows the Short on screen. Each part is fetched when it is first looked at.
+    val panelFor = if (panel != null || open > 0f) items.getOrNull(pager.settledPage)?.id else null
+    val info by androidx.compose.runtime.produceState<com.greenaltambe.vela.extractor.VideoInfo?>(null, panelFor) { value = null; value = panelFor?.let { (services.extractor.videoInfo(it) as? ExtractorResult.Success)?.value } }
+    val commentsFor = panelFor?.takeIf { lastPanel == COMMENTS }
+    var comments by remember { mutableStateOf<CommentsController?>(null) }
+    LaunchedEffect(commentsFor) { if (commentsFor != null && comments?.videoId != commentsFor) comments = CommentsController(services, scope, commentsFor).also { it.load(false) } }
+    /** How many comments there are, known once they were opened. */
+    val commentCounts = remember { androidx.compose.runtime.mutableStateMapOf<String, Long>() }
+    LaunchedEffect(comments?.videoId, comments?.total) { comments?.let { c -> c.total?.let { commentCounts[c.videoId] = it } } }
 
     // Remember where we were and what we loaded, for the next visit.
     DisposableEffect(Unit) {
@@ -363,7 +399,7 @@ private fun ShortsPages(
     val askedAhead = remember { HashSet<String>() }
     LaunchedEffect(pager) {
         snapshotFlow { itemsNow.getOrNull(pager.settledPage + 1) }.collect { v ->
-            if (v == null || (v.title.isNotBlank() && v.channelId.isNotBlank()) || !askedAhead.add(v.id)) return@collect
+            if (v == null || (v.title.isNotBlank() && v.channelId.isNotBlank() && v.channelName.isNotBlank()) || !askedAhead.add(v.id)) return@collect
             scope.launch {
                 (services.extractor.videoInfo(v.id) as? ExtractorResult.Success)?.value?.let { info ->
                     lookedUp[v.id] = com.greenaltambe.vela.player.MediaInfo(v.id, info.title, info.channelName, info.thumbnailUrl, info.channelId, info.channelAvatarUrl)
@@ -400,21 +436,25 @@ private fun ShortsPages(
     val disliked = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
 
     // The options menu (three dots, or hold the picture), and captions: once switched on they stay on for the next Short.
-    var menu by remember { mutableStateOf<ShortsMenu?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var dots by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var menuAnchor by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
+    fun toggle() { if (host != null) { if (player.status == PlaybackStatus.PLAYING) { host.session.pause(); paused = true } else { host.session.play(); paused = false } } }
+    fun turn(by: Int) { (pager.settledPage + by).takeIf { it in itemsNow.indices }?.let { scope.launch { pager.animateScrollToPage(it) } } }
     // YouTube's Shorts keys: Space or K play and pause, M mutes, Up and Down (or Page Up and Page Down) go to the previous and next Short, Left and
     // Right seek 5 s, J and L 10 s. While a menu or a panel is open the keys are left alone (a panel may scroll with them).
     val shortsKeys by androidx.compose.runtime.rememberUpdatedState { e: androidx.compose.ui.input.key.KeyEvent ->
         val k = androidx.compose.ui.input.key.Key
         val plain = !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && !e.isShiftPressed
-        if (!plain || menu != null || commentsOpen || descriptionOpen) false
+        if (!plain || menuOpen || panel != null) false
         else if (e.key == k.Spacebar || e.key == k.K || e.key == k.M || e.key == k.DirectionUp || e.key == k.DirectionDown || e.key == k.PageUp || e.key == k.PageDown ||
             e.key == k.DirectionLeft || e.key == k.DirectionRight || e.key == k.J || e.key == k.L) {
             // Only the press acts; its release is taken too, so nothing else reacts to half of it.
             if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) when (e.key) {
-                k.Spacebar, k.K -> if (host != null) { if (player.status == PlaybackStatus.PLAYING) { host.session.pause(); paused = true } else { host.session.play(); paused = false } }
+                k.Spacebar, k.K -> toggle()
                 k.M -> host?.session?.toggleMute()
-                k.DirectionUp, k.PageUp -> (pager.settledPage - 1).takeIf { it >= 0 }?.let { scope.launch { pager.animateScrollToPage(it) } }
-                k.DirectionDown, k.PageDown -> (pager.settledPage + 1).takeIf { it < itemsNow.size }?.let { scope.launch { pager.animateScrollToPage(it) } }
+                k.DirectionUp, k.PageUp -> turn(-1)
+                k.DirectionDown, k.PageDown -> turn(1)
                 else -> {
                     val step = when (e.key) { k.DirectionLeft -> -5_000L; k.DirectionRight -> 5_000L; k.J -> -10_000L; else -> 10_000L }
                     host?.session?.seekTo((player.positionMs + step).coerceIn(0L, player.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE))
@@ -440,135 +480,275 @@ private fun ShortsPages(
     }
     val shownCues = if (cues.isEmpty()) emptyList() else remember(cues, player.positionMs / 100) { com.greenaltambe.vela.library.Vtt.active(cues, player.positionMs) }
     val shortHaptics = com.greenaltambe.vela.ui.player.rememberPlayerHaptics()
-    PlatformBackHandler(enabled = commentsOpen || descriptionOpen) { commentsOpen = false; descriptionOpen = false }
-    menu?.let { m ->
-        val menuVideo = items.getOrNull(pager.settledPage)
-        if (menuVideo != null && host != null) ShortsMenus(
-            services, navigator, host.session, menuVideo, m, speed = player.speed, onMenu = { menu = it },
-            captionStyle = captionStyle, onCaptionStyle = { captionStyle = it; it.write(services.settings) }, onCaptionsOn = { captionsOn = it }, onNote = { note = it },
-            onDescription = { commentsOpen = false; descriptionOpen = true },
-        )
+    fun rate(v: VideoSummary, target: VideoRating) {
+        if (!canRate) { note = if (services.isPrivate) "Rating is not available in incognito" else "Sign in to rate videos"; return }
+        val (wasLiked, wasDisliked) = (liked[v.id] == true) to (disliked[v.id] == true)
+        liked[v.id] = target == VideoRating.LIKE; disliked[v.id] = target == VideoRating.DISLIKE
+        scope.launch { val r = services.actions!!.rate(v.id, target); (r as? ActionResult.Queued)?.let { note = it.message }; (r as? ActionResult.Failed)?.let { liked[v.id] = wasLiked; disliked[v.id] = wasDisliked; note = "Could not rate: ${it.message}" } ?: services.playlistService.noteRating(v, target) }
     }
-    com.greenaltambe.vela.ui.platform.DarkBehindStatusBar()
-    Column(modifier.fillMaxSize().background(ExtraColors.mediaBackground)) {
-        Box(Modifier.fillMaxWidth().weight(1f - 0.58f * open)) {
-            VerticalPager(pager, Modifier.fillMaxSize().testTag("shorts.pager").oneShortPerScroll(pager, scope), beyondViewportPageCount = 0) { page ->
-                val v = items[page]
-                if (v.id in hidden) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Hidden by your blocklist or filters", color = ExtraColors.onMedia, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("shorts.hidden"))
-                    }
-                    return@VerticalPager
-                }
-                val current = pager.settledPage == page && pager.currentPage == page
-                val live = current && (sessionState as? SessionState.Ready)?.videoId == v.id
-                val votes = remember(rydRevision, v.id) { services.modules.ryd.cached(v.id) }
-                fun rate(target: VideoRating) {
-                    if (!canRate) { note = if (services.isPrivate) "Rating is not available in incognito" else "Sign in to rate videos"; return }
-                    val (wasLiked, wasDisliked) = (liked[v.id] == true) to (disliked[v.id] == true)
-                    liked[v.id] = target == VideoRating.LIKE; disliked[v.id] = target == VideoRating.DISLIKE
-                    scope.launch { val r = services.actions!!.rate(v.id, target); (r as? ActionResult.Queued)?.let { note = it.message }; (r as? ActionResult.Failed)?.let { liked[v.id] = wasLiked; disliked[v.id] = wasDisliked; note = "Could not rate: ${it.message}" } ?: services.playlistService.noteRating(v, target) }
-                }
-                Box(Modifier.fillMaxSize().combinedClickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-                    onLongClick = { if (current) { shortHaptics.perform(com.greenaltambe.vela.ui.player.HapticKind.HEAVY); menu = ShortsMenu.OPTIONS } },
-                ) {
-                    if (current && host != null) { if (player.status == PlaybackStatus.PLAYING) { host.session.pause(); paused = true } else { host.session.play(); paused = false } }
-                }) {
-                    if (current && host != null) host.Surface(Modifier.fillMaxSize())
-                    // Over the video and only until it has a picture: behind it, it would show beside a Short of another shape.
-                    if (!current || host == null || !live || player.hasNoPicture) AsyncImage("https://i.ytimg.com/vi/${v.id}/hq720.jpg", null, Modifier.fillMaxSize().background(ExtraColors.mediaBackground), contentScale = ContentScale.Fit)
-                    if (current && (player.status == PlaybackStatus.BUFFERING || !live)) LoadingSpinner(Modifier.align(Alignment.Center).size(40.dp), color = ExtraColors.onMedia)
-                    if (current && paused && player.status != PlaybackStatus.PLAYING) Box(
-                        Modifier.align(Alignment.Center).size(80.dp).clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape()).background(ExtraColors.mediaScrim.copy(alpha = 0.45f)), contentAlignment = Alignment.Center,
-                    ) { Icon(AppIcons.play, "Play", Modifier.size(40.dp), tint = ExtraColors.onMedia) }
+    val changeSubscription = rememberSubscriptionChange(services)
+    var subscriptions by remember { mutableStateOf(0) }
+    // Where the line is held, null while it is not. The picture moves along; the sound waits.
+    var held by remember { mutableStateOf<Float?>(null) }
+    var playedOn by remember { mutableStateOf(false) }
+    fun hold(at: Float?) {
+        if (host == null) return
+        if (at != null && held == null) { playedOn = player.status == PlaybackStatus.PLAYING || !paused; host.session.pause() }
+        if (at == null && held != null && playedOn) { host.session.play(); paused = false }
+        held = at
+    }
+    fun seekTo(at: Float) { host?.session?.seekTo((at * player.durationMs).toLong()) }
+    LaunchedEffect(host) { snapshotFlow { held }.conflate().collect { at -> if (at != null) { seekTo(at); kotlinx.coroutines.delay(SEEK_EVERY_MS) } } }
 
-                    // Captions, above the caption and the buttons; the rail's width is kept clear.
-                    if (current && live && shownCues.isNotEmpty()) com.greenaltambe.vela.ui.player.CaptionOverlay(shownCues, captionStyle, fullscreen = false, bottomInset = 176.dp, modifier = Modifier.matchParentSize().padding(end = 64.dp).testTag("shorts.captions"))
-                    // A soft dark gradient up from the bottom edge, so the caption, the counts and the buttons stay readable on a bright picture.
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(240.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, ExtraColors.mediaScrim.copy(alpha = 0.75f)))))
-                    // The title and channel, bottom left, clear of the tab bar that floats over the page.
-                    Column(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth(0.72f).padding(start = Spacing.md, bottom = Spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        Row(
-                            Modifier.clip(CircleShape).background(ExtraColors.mediaScrim.copy(alpha = 0.55f)).clickable { navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) }.padding(start = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs, end = Spacing.md).testTag("shorts.channel"),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            Avatar(v.channelName, size = 32.dp, url = v.channelAvatarUrl)
-                            Text(v.channelName.colorEmoji(), color = ExtraColors.onMedia, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val layout = if (LocalPhoneSideways.current) ShortsLayout.SIDEWAYS else if (LocalWindowSize.current == WindowSizeClass.COMPACT) ShortsLayout.UPRIGHT else ShortsLayout.WIDE
+    val pointer = LocalVelaPlatform.current.pointer
+    val cover = LocalBarCover.current
+    val barInset = LocalBarInset.current
+    val way = if (start == null) null else from ?: ShortsFrom("Shorts", ShortsFrom.CHANNEL)
+    val next = way?.let { w ->
+        val to = pager.settledPage + 1
+        val channel = items.firstOrNull()?.channelId
+        if (to <= following.size || (stayOnChannel && items.getOrNull(to).let { it == null || it.channelId == channel })) w.next else "more Shorts"
+    }
+    DisposableEffect(cover) { onDispose { cover.covered = false; cover.room = 0.dp } }
+    androidx.compose.runtime.SideEffect { cover.covered = panel != null && layout == ShortsLayout.UPRIGHT }
+    PlatformBackHandler(enabled = panel != null) { panel = null }
+    if (layout != ShortsLayout.WIDE) com.greenaltambe.vela.ui.platform.DarkBehindStatusBar()
+
+    val page: @Composable () -> Unit = {
+        val s = VelaTheme.styles.shorts
+        val ground = if (layout == ShortsLayout.WIDE) VelaTheme.surfaces.page else ExtraColors.mediaBackground
+        items.getOrNull(pager.settledPage)?.let { v ->
+            if (host != null) ShortsMenus(
+                services, navigator, host.session, v, menuOpen, menuAnchor, player.speed, onDismiss = { menuOpen = false },
+                captionStyle = captionStyle, onCaptionStyle = { captionStyle = it; it.write(services.settings) }, onCaptionsOn = { captionsOn = it }, onNote = { note = it },
+            )
+        }
+        BoxWithConstraints(modifier.fillMaxSize().background(ground)) {
+            val direction = LocalLayoutDirection.current
+            val safe = WindowInsets.safeDrawing.asPaddingValues()
+            val top = if (layout == ShortsLayout.UPRIGHT) safe.calculateTopPadding() else 0.dp
+            val foot = safe.calculateBottomPadding()
+            val rows = VelaTheme.styles.bottomBar
+            // As far from the edge of the screen as the floating bar it stands in for.
+            val wayFoot = if (foot > 0.dp) foot + rows.gap else rows.margin
+            val bar = if (way != null && layout == ShortsLayout.UPRIGHT) wayFoot + s.back + s.margin else barInset
+            androidx.compose.runtime.SideEffect { cover.room = if (way != null && layout == ShortsLayout.UPRIGHT) bar else 0.dp }
+            val room = maxHeight - top
+            val tall = minOf(maxWidth * 16 / 9, room)
+            // What the bar covers of the picture on a screen too short for both: the words and the buttons stay above it.
+            val covered = if (layout == ShortsLayout.UPRIGHT) (bar - (room - tall)).coerceAtLeast(0.dp).let { if (it > 0.dp) it + BAR_GAP else it } else 0.dp
+            val beside = when (layout) { ShortsLayout.UPRIGHT -> 0.dp; ShortsLayout.SIDEWAYS -> VelaTheme.styles.panel.width + s.margin; ShortsLayout.WIDE -> minOf(s.column, maxWidth / 2) }
+            val width = maxWidth - beside * open
+            val sideRoom = (s.round + SIDE_GAP) * 2 + (if (pointer) (s.round + SIDE_GAP + ARROW_EDGE) * 2 * (1f - open) else 0.dp)
+            val picture: DpSize = when (layout) {
+                ShortsLayout.UPRIGHT -> DpSize(maxWidth, lerp(tall, s.small, open))
+                ShortsLayout.SIDEWAYS -> DpSize(minOf(maxHeight * 9 / 16, width), maxHeight)
+                ShortsLayout.WIDE -> { val w = minOf((maxHeight - barInset - s.margin * 2) * 9 / 16, width - sideRoom).coerceAtLeast(120.dp); DpSize(w, w * 16 / 9) }
+            }
+            val cardTop = ((maxHeight - barInset - picture.height) / 2).coerceAtLeast(0.dp)
+            Box(Modifier.padding(top = top).width(width).height(if (layout == ShortsLayout.UPRIGHT) lerp(room, s.small, open) else maxHeight)) {
+                VerticalPager(pager, Modifier.fillMaxSize().testTag("shorts.pager").oneShortPerScroll(pager, scope), beyondViewportPageCount = 0, userScrollEnabled = held == null) { page ->
+                    val v = items[page]
+                    if (v.id in hidden) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Hidden by your blocklist or filters", color = if (layout == ShortsLayout.WIDE) MaterialTheme.colorScheme.onSurface else ExtraColors.onMedia, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("shorts.hidden"))
                         }
-                        Text(v.title.colorEmoji(), color = ExtraColors.onMedia, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        formatViews(v.viewCount)?.let { Text(it, color = ExtraColors.onMedia.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall) }
+                        return@VerticalPager
                     }
-                    // Down the right edge: like and dislike with their counts, comments, mute, share, open as a normal video.
-                    val onMedia = ExtraColors.onMedia
-                    Column(Modifier.align(Alignment.BottomEnd).padding(end = Spacing.xs, bottom = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        ShortsAction(AppIcons.of(IconSlot.LIKE, liked[v.id] == true), "Like", votes?.let { compact(it.likes) }, liked[v.id] == true, onMedia, Modifier.testTag("shorts.like")) { rate(if (liked[v.id] == true) VideoRating.NONE else VideoRating.LIKE) }
-                        ShortsAction(AppIcons.of(IconSlot.DISLIKE, disliked[v.id] == true), "Dislike", votes?.let { compact(it.dislikes) }, disliked[v.id] == true, onMedia, Modifier.testTag("shorts.dislike")) { rate(if (disliked[v.id] == true) VideoRating.NONE else VideoRating.DISLIKE) }
-                        if (!hideComments) ShortsAction(AppIcons.of(IconSlot.COMMENT, commentsOpen), "Comments", null, commentsOpen, onMedia, Modifier.testTag("shorts.comments")) { descriptionOpen = false; commentsOpen = !commentsOpen }
-                        ShortsAction(if (muted) AppIcons.mute else AppIcons.volume, if (muted) "Unmute" else "Mute", null, false, onMedia, Modifier.testTag("shorts.mute")) { host?.session?.toggleMute() }
-                        ShortsAction(AppIcons.share, "Share", null, false, onMedia, Modifier.testTag("shorts.share")) { val link = "https://youtu.be/${v.id}"; if (share != null) share(v.title, link) else clipboard.setText(AnnotatedString(link)) }
-                        ShortsAction(AppIcons.fullscreen, "Open as a video", null, false, onMedia, Modifier.testTag("shorts.open")) { host?.session?.stop(); navigator.push(Route.Video(v, null, asVideoPage = true)) }
+                    val current = pager.settledPage == page && pager.currentPage == page
+                    val live = current && (sessionState as? SessionState.Ready)?.videoId == v.id
+                    val failure = (sessionState as? SessionState.Failed)?.takeIf { current && it.videoId == v.id }
+                    val votes = remember(rydRevision, v.id) { services.modules.ryd.cached(v.id) }
+                    // Everything but the line goes while it is held; on a phone the words and the buttons make way for the panel too.
+                    val quiet by androidx.compose.animation.core.animateFloatAsState(if (current && held != null) 0f else 1f, VelaMotion.tween(motion, VelaMotion.Level.QUICK), label = "shorts words")
+                    val wordsShown = quiet * (if (layout == ShortsLayout.WIDE) 1f else 1f - open)
+                    val railShown = quiet * (if (layout == ShortsLayout.UPRIGHT) 1f - open else 1f)
+                    val words: @Composable (Modifier) -> Unit = { m ->
+                        val followed = remember(v.channelId, subscriptions) { v.channelId.isBlank() || services.subscriptions.isSubscribed(v.channelId) }
+                        if (wordsShown > 0.01f) ShortsWords(
+                            v, onChannel = { navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
+                            onSubscribe = if (followed) null else ({ changeSubscription(v.channelId, v.channelName, v.channelAvatarUrl, true) { subscriptions++ } }),
+                            onAbout = { panel = ABOUT }, modifier = m.alpha(wordsShown),
+                        )
                     }
-                    // Progress along the bottom edge: Material's wavy bar.
-                    if (current && player.durationMs > 0) androidx.compose.material3.LinearWavyProgressIndicator(
-                        progress = { (player.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f) },
-                        modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = Spacing.md).testTag("shorts.progress"),
-                        trackColor = ExtraColors.onMedia.copy(alpha = 0.3f),
-                    )
+                    val rail: @Composable (Modifier) -> Unit = { m ->
+                        if (railShown > 0.01f) Column(m.alpha(railShown), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (layout == ShortsLayout.WIDE) RAIL_GAP else s.railGap)) {
+                            val up = liked[v.id] == true
+                            val down = disliked[v.id] == true
+                            ShortsAction(layout, AppIcons.of(IconSlot.LIKE, up), "Like", votes?.let { compact(it.likes) }, up, "shorts.like") { rate(v, if (up) VideoRating.NONE else VideoRating.LIKE) }
+                            ShortsAction(layout, AppIcons.of(IconSlot.DISLIKE, down), "Dislike", votes?.let { compact(it.dislikes) }, down, "shorts.dislike") { rate(v, if (down) VideoRating.NONE else VideoRating.DISLIKE) }
+                            if (!hideComments) ShortsAction(layout, AppIcons.of(IconSlot.COMMENT, panel == COMMENTS), "Comments", commentCounts[v.id]?.let { formatCount(it) }, panel == COMMENTS, "shorts.comments") { panel = if (panel == COMMENTS) null else COMMENTS }
+                            ShortsAction(layout, AppIcons.share, "Share", null, false, "shorts.share") { val link = "https://youtu.be/${v.id}"; if (share != null) share(v.title, link) else { clipboard.setText(AnnotatedString(link)); note = "Link copied" } }
+                            ShortsAction(layout, AppIcons.more, "Options", null, menuOpen, "shorts.menu", Modifier.onGloballyPositioned { if (current) dots = it }) {
+                                menuAnchor = dots?.takeIf { it.isAttached }?.let { androidx.compose.ui.unit.IntRect(it.positionInWindow().round(), it.size) }; menuOpen = true
+                            }
+                        }
+                    }
+                    val hover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val over by hover.collectIsHoveredAsState()
+                    Box(Modifier.fillMaxSize()) {
+                        val place = when (layout) { ShortsLayout.UPRIGHT -> Modifier.align(Alignment.TopCenter); ShortsLayout.SIDEWAYS -> Modifier.align(Alignment.Center); ShortsLayout.WIDE -> Modifier.align(Alignment.TopCenter).padding(top = cardTop) }
+                        val corner = when (layout) { ShortsLayout.UPRIGHT -> if (tall < room || open > 0f) s.corner else 0.dp; ShortsLayout.SIDEWAYS -> 0.dp; ShortsLayout.WIDE -> s.cardCorner }
+                        Box(place.size(picture).hoverable(hover, pointer).cornersIn(ground, corner, top = layout == ShortsLayout.WIDE).background(ExtraColors.mediaBackground).combinedClickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onLongClickLabel = "Options",
+                            onLongClick = { if (current) { shortHaptics.perform(com.greenaltambe.vela.ui.player.HapticKind.HEAVY); menuAnchor = null; menuOpen = true } },
+                        ) { if (current && failure == null) toggle() }) {
+                            if (current && host != null) host.Surface(Modifier.fillMaxSize())
+                            // Over the video and only until it has a picture: behind it, it would show beside a Short of another shape.
+                            if (!current || host == null || !live || player.hasNoPicture) AsyncImage("https://i.ytimg.com/vi/${v.id}/hq720.jpg", null, Modifier.fillMaxSize().background(ExtraColors.mediaBackground), contentScale = ContentScale.Fit)
+                            // Captions, above the words; the buttons' width is kept clear.
+                            if (current && live && held == null && shownCues.isNotEmpty()) com.greenaltambe.vela.ui.player.CaptionOverlay(
+                                shownCues, captionStyle, fullscreen = false, bottomInset = if (layout == ShortsLayout.SIDEWAYS || open > 0.5f) s.wordsFoot else s.wordsFoot + covered + CAPTIONS_ABOVE,
+                                modifier = Modifier.matchParentSize().padding(end = if (layout == ShortsLayout.UPRIGHT && open < 0.5f) s.railRoom else 0.dp).testTag("shorts.captions"),
+                            )
+                            if (layout != ShortsLayout.SIDEWAYS || held != null) ShortsShade(s.shade + covered, Modifier.align(Alignment.BottomCenter).alpha(if (held != null) 1f else wordsShown))
+                            if (failure != null) {
+                                Box(Modifier.matchParentSize().background(ExtraColors.mediaScrim.copy(alpha = 0.7f)))
+                                if (open < 0.5f || layout != ShortsLayout.UPRIGHT) ShortsFailed(failure.message, if (pointer) "Press the down arrow for the next one." else "Swipe up for the next one.", { host?.session?.start(v.id, v, awaitInfo = false) }, Modifier.align(Alignment.Center).padding(bottom = covered))
+                            } else if (current && held == null && (player.status == PlaybackStatus.BUFFERING || !live)) LoadingSpinner(Modifier.align(Alignment.Center).size(40.dp), color = ExtraColors.onMedia)
+                            else if (current && held == null && paused && player.status != PlaybackStatus.PLAYING) ShortsPlayDisc({ toggle() }, Modifier.align(Alignment.Center))
+                            if (layout == ShortsLayout.UPRIGHT) {
+                                words(Modifier.align(Alignment.BottomStart).padding(start = s.edge, end = s.railRoom, bottom = s.wordsFoot + covered))
+                                rail(Modifier.align(Alignment.BottomEnd).padding(end = s.railEdge, bottom = s.railFoot + covered))
+                            }
+                            if (layout == ShortsLayout.WIDE) {
+                                words(Modifier.align(Alignment.BottomStart).padding(start = s.edge, end = s.edge, bottom = s.heldFoot))
+                                if (pointer && current && host != null) ShortsHoverControls(host.session, over && held == null, player.status == PlaybackStatus.PLAYING, { toggle() }, Modifier.align(Alignment.TopCenter))
+                            }
+                            if (current && live && failure == null && player.durationMs > 0 && (open < 0.01f || layout != ShortsLayout.UPRIGHT)) {
+                                held?.let { ShortsTime(it, player.durationMs, Modifier.align(Alignment.BottomCenter).padding(bottom = s.heldFoot * 2 + covered)) }
+                                ShortsLine((player.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f), held, { hold(it) }, { seekTo(it) }, { toggle() }, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
+                            }
+                        }
+                        if (layout == ShortsLayout.SIDEWAYS) {
+                            val free = (width - picture.width) / 2
+                            val from = maxOf(s.sideEdge, safe.calculateStartPadding(direction) + s.margin)
+                            words(Modifier.align(Alignment.BottomStart).padding(start = from, bottom = s.small / 12 + foot).width(minOf(SIDE_WORDS, (free - from - SIDE_GAP).coerceAtLeast(0.dp))))
+                            rail(Modifier.align(Alignment.BottomEnd).padding(end = if (open > 0f) SIDE_GAP else maxOf(SIDE_GAP * 2, safe.calculateEndPadding(direction)), bottom = SIDE_GAP + foot))
+                        }
+                        if (layout == ShortsLayout.WIDE) Box(
+                            Modifier.align(Alignment.TopCenter).padding(top = cardTop).offset(x = (picture.width + s.button.width) / 2 + SIDE_GAP / 2).height(picture.height).width(s.button.width),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) { rail(Modifier) }
+                    }
                 }
             }
-            // Back, when opened from elsewhere in the app.
-            if (start != null) androidx.compose.material3.FilledIconButton(
-                onClick = { navigator.back() }, shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-                colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = ExtraColors.mediaScrim.copy(alpha = 0.55f), contentColor = ExtraColors.onMedia),
-                modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start)).padding(Spacing.sm).testTag("shorts.back"),
-            ) { Icon(AppIcons.back, "Back") }
-            // Options for the Short on screen: description, captions, speed, save... (holding the picture opens the same menu).
-            if (open < 0.01f) androidx.compose.material3.FilledIconButton(
-                onClick = { menu = ShortsMenu.OPTIONS }, shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-                colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = ExtraColors.mediaScrim.copy(alpha = 0.55f), contentColor = ExtraColors.onMedia),
-                modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)).padding(Spacing.sm).testTag("shorts.menu"),
-            ) { Icon(AppIcons.more, "Options") }
-            note?.let { Text(it, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = Spacing.md).clip(CircleShape).background(ExtraColors.mediaScrim.copy(alpha = 0.6f)).padding(horizontal = Spacing.md, vertical = Spacing.xs).testTag("shorts.note"), color = ExtraColors.onMedia, style = MaterialTheme.typography.bodySmall) }
+            if (layout == ShortsLayout.WIDE && pointer && open < 1f) Column(
+                Modifier.align(Alignment.CenterEnd).padding(end = ARROW_EDGE).alpha(1f - open), verticalArrangement = Arrangement.spacedBy(SIDE_GAP),
+            ) {
+                VelaRoundButton(AppIcons.chevronUp, "Previous Short", { turn(-1) }, Modifier.testTag("shorts.previous"), enabled = pager.settledPage > 0)
+                VelaRoundButton(AppIcons.chevronDown, "Next Short", { turn(1) }, Modifier.testTag("shorts.nextShort"), enabled = pager.settledPage < items.lastIndex)
+            }
+            if (way != null) {
+                val gone = if (layout == ShortsLayout.UPRIGHT) 1f - open else 1f
+                if (layout == ShortsLayout.UPRIGHT) { if (gone > 0.01f) ShortsWayBack(way, next, { navigator.back() }, Modifier.align(Alignment.BottomStart).alpha(gone).fillMaxWidth().padding(start = s.margin, end = s.margin, bottom = wayFoot)) }
+                else ShortsWayBack(
+                    way, next.takeIf { layout == ShortsLayout.WIDE }, { navigator.back() },
+                    Modifier.align(Alignment.TopStart).padding(start = maxOf(ARROW_EDGE, safe.calculateStartPadding(direction)), top = s.margin + (if (layout == ShortsLayout.SIDEWAYS) safe.calculateTopPadding() else 0.dp))
+                        .width(((width - picture.width) / 2 - ARROW_EDGE - SIDE_GAP - (if (layout == ShortsLayout.SIDEWAYS) safe.calculateStartPadding(direction) else 0.dp)).coerceAtLeast(s.round)),
+                    size = s.round, floating = false, color = if (layout == ShortsLayout.WIDE) MaterialTheme.colorScheme.onSurface else ExtraColors.onMedia,
+                )
+            }
+            if (open > 0.01f) {
+                val v = items.getOrNull(pager.settledPage)
+                val m = VelaTheme.styles.panel.margin
+                val box = when (layout) {
+                    ShortsLayout.UPRIGHT -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((room - s.small - foot).coerceAtLeast(s.small)).padding(m).graphicsLayer { translationY = (1f - open) * size.height }
+                    ShortsLayout.SIDEWAYS -> Modifier.align(Alignment.CenterEnd).width(beside).fillMaxHeight().padding(top = m + safe.calculateTopPadding(), bottom = m + foot, end = s.margin).graphicsLayer { translationX = (1f - open) * size.width }
+                    ShortsLayout.WIDE -> Modifier.align(Alignment.CenterEnd).width(beside).fillMaxHeight().graphicsLayer { translationX = (1f - open) * size.width }
+                }
+                val line = VelaTheme.surfaces.cardOutline
+                if (v != null) ShortsPanel(
+                    services, navigator, host?.session, v, info?.takeIf { it.id == v.id }, comments?.takeIf { it.videoId == v.id }, hideComments, lastPanel, { panel = it }, { panel = null }, captionTracks, player.positionMs,
+                    when (layout) { ShortsLayout.UPRIGHT -> PanelForm.FLOATING; ShortsLayout.SIDEWAYS -> PanelForm.CARD; ShortsLayout.WIDE -> PanelForm.COLUMN },
+                    if (layout == ShortsLayout.WIDE) box.drawBehind { drawLine(line, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(0f, size.height), 1.dp.toPx()) }.padding(top = s.margin / 2) else box,
+                )
+            }
+            note?.let {
+                Text(
+                    it, Modifier.align(Alignment.TopCenter).padding(top = safe.calculateTopPadding() + Spacing.md).clip(VelaTheme.styles.button.shape).background(ExtraColors.mediaScrim.copy(alpha = 0.7f)).padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("shorts.note"),
+                    color = ExtraColors.onMedia, style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
-        // The comments take the lower part of the screen; the picture above them shrinks to make room.
-        if (open > 0.01f && (comments != null || descriptionFor != null)) Box(Modifier.fillMaxWidth().weight(0.58f * open)) {
-            val dv = items.firstOrNull { it.id == descriptionFor }
-            if (descriptionFor != null && dv != null) DescriptionPanel(
-                VideoAbout(
-                    dv.id, dv.title.ifBlank { descriptionInfo?.title.orEmpty() }, descriptionInfo?.description.orEmpty(),
-                    listOf(com.greenaltambe.vela.extractor.VideoChannel(
-                        descriptionInfo?.channelId?.takeIf { it.isNotBlank() } ?: dv.channelId, descriptionInfo?.channelName?.takeIf { it.isNotBlank() } ?: dv.channelName,
-                        dv.channelAvatarUrl ?: descriptionInfo?.channelAvatarUrl, formatCount(descriptionInfo?.subscriberCount)?.let { "$it subscribers" },
-                    )),
-                    descriptionInfo?.viewCount ?: dv.viewCount, descriptionInfo?.likeCount, descriptionInfo?.uploadDate ?: dv.uploadedAt, descriptionInfo?.tags.orEmpty(),
-                ),
-                AboutActions(
-                    onSeek = { ms -> host?.session?.seekTo(ms) }, onLink = navigator::openYoutubeLink,
-                    onChannel = { navigator.push(Route.Channel(it.id, it.name)) }, onTag = { navigator.push(Route.Search(it)) },
-                ),
-                captions = captionTracks, positionMs = player.positionMs, onDismiss = { descriptionOpen = false }, modifier = Modifier.fillMaxSize(),
-            ) else if (comments != null) CommentsPanel(comments, canSort = services.extractor.capabilities.supportsCommentSort, onDismiss = { commentsOpen = false }, modifier = Modifier.fillMaxSize(), onSeek = { seconds -> host?.session?.seekTo(seconds * 1000) })
+    }
+    if (layout == ShortsLayout.WIDE) page() else DarkTheme(page)
+}
+
+private const val ABOUT = "about"
+private const val COMMENTS = "comments"
+/** How long the channel of a Short from a link is waited for before it is asked for a second time. */
+private const val LOOK_UP_WAIT_MS = 8_000L
+/** How often the picture follows the held line. */
+private const val SEEK_EVERY_MS = 120L
+/** The words and the gap over them, which captions stay above. */
+private val CAPTIONS_ABOVE = 112.dp
+private val RAIL_GAP = 10.dp
+/** Between the picture and what stands beside it. */
+private val SIDE_GAP = 12.dp
+/** Between the line at the foot and a bar that lies over the picture. */
+private val BAR_GAP = 8.dp
+private val ARROW_EDGE = 24.dp
+private val SIDE_WORDS = 210.dp
+
+/** With a mouse over the picture: pause, and the sound with its slider. */
+@Composable
+private fun ShortsHoverControls(session: com.greenaltambe.vela.player.PlaybackSession, shown: Boolean, playing: Boolean, onToggle: () -> Unit, modifier: Modifier) {
+    val muted by session.muted.collectAsState()
+    val volume by session.volume.collectAsState()
+    val p = VelaTheme.styles.player
+    androidx.compose.animation.AnimatedVisibility(shown, modifier, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        Box {
+            ShortsShade(SHADE_TOP, top = true)
+            Row(Modifier.padding(VelaTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                com.greenaltambe.vela.ui.player.PlayerIconButton(onToggle, Modifier.testTag("shorts.pause"), size = VelaTheme.styles.shorts.round) { com.greenaltambe.vela.ui.player.SwapIcon(if (playing) AppIcons.pause else AppIcons.play, if (playing) "Pause" else "Play", ExtraColors.onMedia, Modifier.size(VelaTheme.styles.shorts.smallIcon)) }
+                com.greenaltambe.vela.ui.player.PlayerIconButton({ session.toggleMute() }, Modifier.testTag("shorts.mute"), size = VelaTheme.styles.shorts.round) { com.greenaltambe.vela.ui.player.SwapIcon(if (muted) AppIcons.mute else AppIcons.volume, if (muted) "Unmute" else "Mute", ExtraColors.onMedia, Modifier.size(VelaTheme.styles.shorts.smallIcon)) }
+                com.greenaltambe.vela.ui.components.Scrubber(
+                    value = if (muted) 0f else volume, onPreview = {}, onCommit = { session.setVolume(it) }, modifier = Modifier.width(p.volume + 20.dp), description = "Volume", trackColor = ExtraColors.onMedia.copy(alpha = 0.35f),
+                    fill = listOf(ExtraColors.onMedia, ExtraColors.onMedia), preview = false, style = com.greenaltambe.vela.core.settings.ProgressStyle.LINE, lockGestures = false, target = p.button,
+                )
+            }
         }
     }
 }
 
-/** One button down the Shorts player's right edge: an expressive toggle icon button on a scrim (it morphs when pressed and fills when chosen), with a [caption] only where there is a number to show. */
+private val SHADE_TOP = 96.dp
+
+/** What a Short is about and its comments, in one panel, as on the video page. */
 @Composable
-private fun ShortsAction(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, caption: String?, on: Boolean, tint: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.compose.material3.FilledIconToggleButton(
-            checked = on, onCheckedChange = { onClick() }, modifier = modifier.size(52.dp),
-            shapes = androidx.compose.material3.IconButtonDefaults.toggleableShapes(),
-            colors = androidx.compose.material3.IconButtonDefaults.filledIconToggleButtonColors(
-                containerColor = ExtraColors.mediaScrim.copy(alpha = 0.55f), contentColor = tint,
-                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-        ) { Icon(icon, description) }
-        if (caption != null) Text(caption, color = tint, style = MaterialTheme.typography.labelMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(ExtraColors.mediaBackground.copy(alpha = 0.8f), blurRadius = 6f)), maxLines = 1, softWrap = false)
+private fun ShortsPanel(
+    services: AppServices, navigator: Navigator, session: com.greenaltambe.vela.player.PlaybackSession?, video: VideoSummary, info: com.greenaltambe.vela.extractor.VideoInfo?, comments: CommentsController?, hideComments: Boolean,
+    shown: String, onShow: (String) -> Unit, onClose: () -> Unit, captions: List<com.greenaltambe.vela.extractor.CaptionTrack>, positionMs: Long, form: PanelForm, modifier: Modifier,
+) {
+    var transcript by remember(video.id) { mutableStateOf(false) }
+    val thread = if (shown == COMMENTS) comments?.let { repliesPage(it.replies) } else null
+    val sub = if (shown == ABOUT && transcript) PanelPage("Transcript") { transcript = false } else thread
+    PlatformBackHandler(sub != null) { sub?.onBack?.invoke() }
+    val about = VideoAbout(
+        video.id, video.title.ifBlank { info?.title.orEmpty() }, info?.description.orEmpty(),
+        listOf(com.greenaltambe.vela.extractor.VideoChannel(
+            info?.channelId?.takeIf { it.isNotBlank() } ?: video.channelId, info?.channelName?.takeIf { it.isNotBlank() } ?: video.channelName,
+            video.channelAvatarUrl ?: info?.channelAvatarUrl, formatCount(info?.subscriberCount)?.let { "$it subscribers" },
+        )),
+        info?.viewCount ?: video.viewCount, info?.likeCount, info?.uploadDate ?: video.uploadedAt, info?.tags.orEmpty(),
+    )
+    val actions = AboutActions(
+        onSeek = { ms -> session?.seekTo(ms) }, onLink = navigator::openYoutubeLink, onChannel = { navigator.push(Route.Channel(it.id, it.name, if (it.id.isBlank()) video.id else "")) },
+        onTag = { navigator.push(Route.Search(it)) }, onTranscript = if (captions.isEmpty()) null else ({ transcript = true }),
+    )
+    VelaPanel(
+        listOfNotNull(PanelPart(ABOUT, "About"), if (hideComments) null else PanelPart(COMMENTS, "Comments")), if (hideComments) ABOUT else shown, onShow, modifier, form, onClose, sub, tag = "shorts.panel",
+    ) { part, page, padding ->
+        when {
+            part == ABOUT && page != null -> TranscriptPart(captions, positionMs, actions.onSeek, padding)
+            part == ABOUT -> AboutPart(about, actions, padding)
+            comments != null -> CommentsPart(
+                comments.comments, comments.state, hasMore = comments.next != null, loadingMore = comments.loading, canSort = services.extractor.capabilities.supportsCommentSort, sort = comments.sort, onSort = comments::select,
+                replies = comments.replies, onLoadMore = { comments.load(true) }, padding = padding, inThread = page != null, onSeek = { seconds -> session?.seekTo(seconds * 1000) },
+                creatorName = about.channels[0].name, creatorAvatarUrl = about.channels[0].avatarUrl, sortNote = comments.note, loadMoreFailed = comments.moreFailed,
+            )
+        }
     }
 }
 

@@ -27,7 +27,7 @@ class DatabaseTest {
 
     @Test
     fun historyAndSubscriptionsRoundTrip() {
-        db.watchHistoryQueries.insert("a1", "v", "c", "T", 100, 5, 60, 5, 0)
+        db.watchHistoryQueries.insert("a1", "v", "c", "T", 100, 5, 60, 5, 0, 0)
         db.subscriptionQueries.upsert("a1", "c", "Chan", null, 1)
         assertEquals(5, db.watchHistoryQueries.totalWatchedMs("a1", 0, 200).executeAsOne())
         assertEquals(1, db.subscriptionQueries.selectForAccount("a1").executeAsList().size)
@@ -54,11 +54,11 @@ class DatabaseTest {
     @Test
     fun selectLastForVideoReturnsNewestSessionForThatAccountAndVideo() {
         val h = db.watchHistoryQueries
-        h.insert("a1", "v", "c", "T", 100, 1, 60, 1, 0)
-        h.insert("a1", "v", "c", "T", 300, 30, 60, 30, 0)
-        h.insert("a1", "v", "c", "T", 200, 10, 60, 10, 0)
-        h.insert("a2", "v", "c", "T", 400, 50, 60, 50, 0)
-        h.insert("a1", "other", "c", "T", 500, 5, 60, 5, 0)
+        h.insert("a1", "v", "c", "T", 100, 1, 60, 1, 0, 0)
+        h.insert("a1", "v", "c", "T", 300, 30, 60, 30, 0, 0)
+        h.insert("a1", "v", "c", "T", 200, 10, 60, 10, 0, 0)
+        h.insert("a2", "v", "c", "T", 400, 50, 60, 50, 0, 0)
+        h.insert("a1", "other", "c", "T", 500, 5, 60, 5, 0, 0)
 
         assertEquals(30, h.selectLastForVideo("a1", "v").executeAsOne().positionMs)
         assertEquals(null, h.selectLastForVideo("a1", "missing").executeAsOneOrNull())

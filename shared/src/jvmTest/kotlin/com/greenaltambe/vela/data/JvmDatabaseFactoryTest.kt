@@ -49,8 +49,34 @@ class JvmDatabaseFactoryTest {
         assertEquals(1, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA foreign_keys"))
     }
 
+    /** Takes a current database back to what version 16 looked like: nothing says which videos are Shorts. */
+    private fun SqlDriver.dropVersion16Changes() { for (t in listOf("WatchHistory", "PlaylistItem")) execute(null, "ALTER TABLE $t DROP COLUMN isShort", 0) }
+
+    @Test
+    fun versionSixteenRowsAreNotShortsAndNewOnesSayWhatTheyAre() {
+        val v16 = JvmDatabaseDriverFactory(file).create()
+        v16.dropVersion16Changes()
+        v16.execute(null, "PRAGMA user_version = 16", 0)
+        v16.execute(null, "INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs) VALUES ('a1','old','UC1','Old',1,1,2,1)", 0)
+        v16.close()
+
+        val db = createDatabase(JvmDatabaseDriverFactory(file))
+        val at = kotlin.time.Instant.fromEpochSeconds(9)
+        SqlDelightWatchHistoryRepository(db).begin("a1", "short", "UC1", "Short", at, 1, 2, 1, isShort = true)
+        val history = HistoryLibrary(db, "a1")
+        assertEquals(listOf("short" to true, "old" to false), history.recent(10).map { it.videoId to it.isShort })
+        history.removeVideo("short")()
+        assertTrue(history.recent(10).first { it.videoId == "short" }.isShort, "also after an Undo")
+        val lists = PlaylistRepository(db, "a1")
+        val id = lists.create("Mine", at)
+        lists.add(id, listOf(com.greenaltambe.vela.extractor.VideoSummary("s", "S", "UC1", "C", isShort = true), com.greenaltambe.vela.extractor.VideoSummary("v", "V", "UC1", "C")), at)
+        assertEquals(listOf(true, false), lists.items(id).map { it.toSummary().isShort })
+        assertEquals(VelaDatabase.Schema.version, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA user_version"))
+    }
+
     /** Takes a current database back to what version 15 looked like: playlist rows have no view count. */
     private fun SqlDriver.dropVersion15Changes() {
+        dropVersion16Changes()
         execute(null, "ALTER TABLE PlaylistItem DROP COLUMN viewCount", 0) // version 16
     }
 

@@ -157,6 +157,18 @@ data class VelaSurfaces(
 }
 
 /**
+ * Shorts. On a phone held upright the picture has [corner]s at its foot and everything on it keeps [edge]; its [button]s stand [railEdge] from the side with [icon]s, and they
+ * and the words begin [railFoot] and [wordsFoot] above the picture's lower edge, the words ending [railRoom] before the side. Elsewhere the icons are [smallIcon] and the round
+ * buttons [round]. The line at the foot is [line] thin and [heldLine] while it is held, [heldFoot] above the edge, and can be taken hold of within [lineTarget]. With the comments
+ * open the picture is [small] high. [back] is the button that takes the bar's place. In a wide window the picture is a card with [cardCorner]s, [margin] from the top and the
+ * bottom, with the comments in a [column] beside it.
+ */
+@Immutable data class ShortsStyle(
+    val corner: Dp, val edge: Dp, val railEdge: Dp, val railFoot: Dp, val railGap: Dp, val railRoom: Dp, val wordsFoot: Dp, val button: DpSize, val icon: Dp, val smallIcon: Dp, val avatar: Dp, val subscribe: Dp, val shade: Dp, val line: Dp,
+    val heldLine: Dp, val knob: Dp, val heldFoot: Dp, val lineTarget: Dp, val small: Dp, val back: Dp, val round: Dp, val sideEdge: Dp, val cardCorner: Dp, val margin: Dp, val column: Dp,
+)
+
+/**
  * How every shared component looks, as one value: worked out from the appearance (the user's settings) and the platform, read by the components in
  * `ui/designsystem`, and never passed by a screen. A new choice for the user is one typed setting and one line in [of]; no component changes.
  *
@@ -184,6 +196,7 @@ data class VelaStyles(
     val panel: PanelStyle,
     val videoPage: VideoPageStyle,
     val player: PlayerStyle,
+    val shorts: ShortsStyle,
     /** The smallest side of anything that can be pressed. */
     val target: Dp,
 ) {
@@ -225,6 +238,10 @@ data class VelaStyles(
                     top = if (mouse) 8.dp else 4.dp, button = if (mouse) 40.dp else 48.dp, icon = if (mouse) 22.dp else 24.dp, play = 60.dp, fullPlay = 68.dp, playIcon = 34.dp, between = 24.dp, fullBetween = 40.dp,
                     lineTarget = if (mouse) 28.dp else Spacing.minTouch, volume = 72.dp, preview = DpSize(150.dp, 84.dp), previewShape = RoundedCornerShape(12.dp), previewEdge = 2.dp, hiddenLine = 3.dp, topShade = 88.dp, bottomShade = 120.dp,
                     menuWidth = if (mouse) 268.dp else 320.dp,
+                ),
+                shorts = ShortsStyle(
+                    corner = 24.dp, edge = 16.dp, railEdge = 4.dp, railFoot = 20.dp, railGap = 6.dp, railRoom = 76.dp, wordsFoot = 28.dp, button = DpSize(56.dp, 48.dp), icon = 28.dp, smallIcon = 24.dp, avatar = 32.dp, subscribe = 32.dp,
+                    shade = 260.dp, line = 3.dp, heldLine = 6.dp, knob = 20.dp, heldFoot = 22.dp, lineTarget = 32.dp, small = 280.dp, back = 60.dp, round = 44.dp, sideEdge = 36.dp, cardCorner = 20.dp, margin = 16.dp, column = 396.dp,
                 ),
                 target = target,
             )

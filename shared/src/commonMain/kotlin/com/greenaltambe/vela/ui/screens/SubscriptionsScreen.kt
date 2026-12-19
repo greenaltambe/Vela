@@ -118,7 +118,7 @@ fun SubscriptionsScreen(services: AppServices, navigator: Navigator, modifier: M
             else -> ListState.Ready
         }
         VideoCollection(
-            services, navigator, shown, state, testTag = "subs.feed",
+            services, navigator, shown, state, testTag = "subs.feed", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Subscriptions", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST),
             onEndReached = if (shown.size < all.size) ({ pageSize += PAGE }) else null,
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -146,7 +146,7 @@ private fun ChannelsRow(channels: List<SubscribedChannel>, navigator: Navigator,
 /** A few of the newest Shorts as tall cards; a tap opens the Shorts player on it. */
 @Composable
 private fun ShortsRow(shorts: List<VideoSummary>, navigator: Navigator) {
-    com.greenaltambe.vela.ui.components.ShortsCarousel("Shorts", shorts, tag = "subs.shortsRow", onOpen = { v -> navigator.push(Route.ShortsPlayer(v, following = shorts.dropWhile { it.id != v.id }.drop(1))) })
+    com.greenaltambe.vela.ui.components.ShortsCarousel("Shorts", shorts, tag = "subs.shortsRow", onOpen = { v -> navigator.push(Route.ShortsPlayer(v, following = shorts.dropWhile { it.id != v.id }.drop(1), from = com.greenaltambe.vela.ui.nav.ShortsFrom("Subscriptions", com.greenaltambe.vela.ui.nav.ShortsFrom.ROW))) })
 }
 
 /**

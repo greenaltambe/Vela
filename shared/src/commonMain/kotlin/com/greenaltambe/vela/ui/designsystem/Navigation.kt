@@ -108,15 +108,17 @@ fun VelaBottomBar(
     translucent: Boolean = false, backdrop: BarBackdrop? = null,
     /** What a tap on the chosen tab does, for screen readers; null when it only goes to the top of the page. */
     chosenAction: (NavTab) -> String? = { null },
+    /** What the floating bar fades into, so that it stands on the page's own colour. */
+    ground: Color = VelaTheme.surfaces.page,
 ) = BoxWithConstraints(modifier.fillMaxWidth().testTag(ComponentIds.BOTTOM_NAV)) {
     // A blur that is added to a bar already on screen hangs the Haze library, so the bar is made anew when that changes.
-    key(translucent, floating) { Bar(entries, selected, onSelect, showLabels, animateIcons, floating, detached, translucent, backdrop, chosenAction) }
+    key(translucent, floating) { Bar(entries, selected, onSelect, showLabels, animateIcons, floating, detached, translucent, backdrop, chosenAction, ground) }
 }
 
 @Composable
 private fun BoxWithConstraintsScope.Bar(
     entries: List<NavEntry>, selected: NavTab?, onSelect: (NavTab) -> Unit, showLabels: Boolean, animateIcons: Boolean, floating: Boolean, detached: NavEntry?,
-    translucent: Boolean, backdrop: BarBackdrop?, chosenAction: (NavTab) -> String?,
+    translucent: Boolean, backdrop: BarBackdrop?, chosenAction: (NavTab) -> String?, ground: Color,
 ) {
     val s = VelaTheme.styles.bottomBar
     val surfaces = VelaTheme.surfaces
@@ -174,7 +176,7 @@ private fun BoxWithConstraintsScope.Bar(
         if (translucent) Modifier.clip(s.shape).frostedArea(backdrop, surfaces.floating).then(outline) else Modifier.floatingShadow(s.shadow, s.shape).background(surfaces.floating, s.shape).then(outline)
     }
     // The page fades out under the bar, so that no half-covered line of text runs along its edges. Through glass it is meant to be seen.
-    val fade = if (translucent) Modifier else Modifier.background(Brush.verticalGradient(0f to surfaces.page.copy(alpha = 0f), FADE_END to surfaces.page.copy(alpha = FADE)))
+    val fade = if (translucent) Modifier else Modifier.background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), FADE_END to ground.copy(alpha = FADE)))
     // Clear of the line of gesture navigation, as of the system's buttons.
     val below = if (WindowInsets.navigationBars.getBottom(density) > 0) s.gap else s.margin
     Row(

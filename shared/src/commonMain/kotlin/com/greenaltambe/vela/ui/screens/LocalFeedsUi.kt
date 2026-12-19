@@ -90,7 +90,7 @@ internal fun LocalFeedPane(
         else -> ListState.Empty("Nothing matches the rules of \"${feed.name}\" right now.", "Change the rules", onEdit)
     }
     RefreshBox(isRefreshing = loading && current != null, onRefresh = { tick++ }, modifier = modifier) {
-        VideoCollection(services, navigator, shown, state, testTag = "home.localList", scrollToTopKey = key to filter, trailing = { v -> VideoMenu(services, v, sharedCard = true) }, sharedCards = true)
+        VideoCollection(services, navigator, shown, state, testTag = "home.localList", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Home", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scrollToTopKey = key to filter, trailing = { v -> VideoMenu(services, v, sharedCard = true) }, sharedCards = true)
     }
 }
 

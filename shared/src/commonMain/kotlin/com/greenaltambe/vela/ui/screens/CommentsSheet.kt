@@ -409,17 +409,6 @@ class CommentsController(private val services: AppServices, private val scope: C
     fun select(order: CommentSort) { if (order == sort) return; previousSort = sort; note = null; sort = order; load(false) }
 }
 
-/** The comments on their own, as a panel under the picture (the Shorts player). */
-@Composable
-fun CommentsPanel(controller: CommentsController, canSort: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, onSeek: (Long) -> Unit = {}) =
-    VelaPanel(listOf(PanelPart("comments", "Comments")), "comments", {}, modifier, onClose = onDismiss, page = repliesPage(controller.replies), tag = "comments") { _, page, padding ->
-        CommentsPart(
-            controller.comments, controller.state, hasMore = controller.next != null, loadingMore = controller.loading,
-            canSort = canSort, sort = controller.sort, onSort = controller::select, replies = controller.replies,
-            onLoadMore = { controller.load(true) }, padding = padding, inThread = page != null, onSeek = onSeek, sortNote = controller.note, loadMoreFailed = controller.moreFailed,
-        )
-    }
-
 /** The creator's picture with a small red heart on its corner: what YouTube shows under a comment the creator hearted. */
 @Composable
 private fun HeartedByCreator(name: String, avatarUrl: String?) {

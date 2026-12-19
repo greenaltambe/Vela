@@ -236,7 +236,7 @@ const val MARK_WATCHED_UNDO_MS = 6_000L
  * once the Undo has had its time, because a YouTube history entry cannot be taken back from here. A failure there is shown; the local mark stays.
  */
 internal fun markAsWatched(services: AppServices, video: VideoSummary, toasts: com.greenaltambe.vela.ui.look.UndoToasts, undoWindowMs: Long = MARK_WATCHED_UNDO_MS, onChanged: (() -> Unit)? = null) {
-    val undoLocal = services.history.markWatched(video.id, video.channelId, video.title, (video.durationSeconds ?: 0L) * 1000, services.clock.now())
+    val undoLocal = services.history.markWatched(video.id, video.channelId, video.title, (video.durationSeconds ?: 0L) * 1000, services.clock.now(), video.isShort)
     val actions = services.actions?.takeIf { services.accounts.active.value.isSignedIn }
     val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
     onChanged?.invoke()

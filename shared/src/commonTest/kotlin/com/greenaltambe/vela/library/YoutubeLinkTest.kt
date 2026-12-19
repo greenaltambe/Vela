@@ -15,7 +15,7 @@ class YoutubeLinkTest {
     }
 
     @Test fun otherVideoForms() {
-        for (p in listOf("shorts", "live", "embed")) assertEquals(YoutubeLink.Video(id), YoutubeLinks.parse("https://www.youtube.com/$p/$id"))
+        for (p in listOf("live", "embed")) assertEquals(YoutubeLink.Video(id), YoutubeLinks.parse("https://www.youtube.com/$p/$id"))
     }
 
     @Test fun playlistAndChannel() {

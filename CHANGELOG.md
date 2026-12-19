@@ -17,6 +17,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - On a phone, Explore is now inside Search: the Search button shows the topics and their videos under a search field. Tap the field, or Search again, to type.
 - Desktop: a wide view for the video page, with a button in the player or the T key. The video takes the whole width, and comments and chapters open beside it when you want them.
 - A click on the picture with a mouse pauses and plays.
+- Shorts: Subscribe beside the channel's name, and a progress line you can hold and drag.
+- Shorts on a desktop: pause and volume on the picture, and arrows for the previous and next Short.
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
@@ -39,7 +41,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A phone held sideways and not in full screen shows the video on the left and the rest of the page on the right.
 - Desktop: the side bar folds by itself beside an open video. Up next, Comments and Chapters share the right column, and the description opens under the title.
 - In full screen, About, Comments, Chapters and Next are in one dark panel beside the video. About has the page's own buttons: Like, Dislike, Save, Share and Download.
-- Speed, caption style, volume boost, the Shorts options and the download menus follow the new design.
+- Shorts are redrawn. On a phone nothing lies on the bottom bar any more, the buttons are plain icons, and a tap on the title shows what the Short is about. About and Comments share one panel, and the three dots open the same menu as for other videos, with captions and speed in it. Sideways and on a desktop the buttons stand beside the picture.
+- A Short opened from a list, such as search results, a playlist, your history or the row on Home, is followed by the other Shorts of that list. Where the bottom bar was, an arrow leads back, with the list's name and what comes next.
+- Speed, caption style, volume boost and the download menus follow the new design.
 - The Skip button for sponsors and other segments has a place of its own in every size of the player. It is there in full screen too.
 - The replies of a comment have a small, even highlight, and "Show more comments" is a clear button under the last one.
 - Links and times in descriptions and comments are in the theme's red.
@@ -51,6 +55,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- A link to a Short from another app opens in the Shorts player, followed by more from that channel. It opened as a normal video.
+- Shorts in your history and playlists open in the Shorts player. This works for those added from this version on.
 - Beside a video that does not fill the player there is only black, also when the app opens with a paused video. The thumbnail could show there.
 - The progress line of the minimised video is its lowest edge, with no pale line under it, and it hides as soon as you drag the video open.
 - Back from full screen, the video page is where you left it instead of scrolled down a little.

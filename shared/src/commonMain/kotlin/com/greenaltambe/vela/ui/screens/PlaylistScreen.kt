@@ -195,7 +195,7 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
                 val position = all.indexOfFirst { it.id == v.id }
                 MediaRow(
                     v.title, v.thumbnailUrl ?: "https://i.ytimg.com/vi/${v.id}/mqdefault.jpg",
-                    onClick = { if (selected.isNotEmpty()) toggle(v.id) else navigator.push(Route.Video(v)) }, onLongClick = { toggle(v.id) },
+                    onClick = { if (selected.isNotEmpty()) toggle(v.id) else navigator.openFrom(videos, v, com.greenaltambe.vela.ui.nav.ShortsFrom(summary?.name ?: "Playlist", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST)) }, onLongClick = { toggle(v.id) },
                     duration = com.greenaltambe.vela.ui.components.formatDuration(v.durationSeconds), progress = extras(v).watched, selected = v.id in selected,
                     supporting = listOfNotNull(v.channelName.takeIf { it.isNotBlank() }, com.greenaltambe.vela.ui.components.formatViews(v.viewCount), "Not on YouTube".takeIf { v.id in notOnYouTube }),
                     modifier = Modifier.testTag("playlist.row"),

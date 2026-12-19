@@ -377,7 +377,7 @@ fun ChannelScreen(
                             searchQuery = st.searchQuery, onSearchQueryChange = { st.searchQuery = it },
                             onLoad = { more, filter -> loadTab(scope, services, channelId, tab, feed, st.searchQuery, more, filter) },
                             onOpenPostDetail = { activePostDetail = it }, gutter = gutter,
-                            channelUrl = channelUrl, ownerId = channelId, onOpenUrl = { uriHandler.openUri(it) },
+                            channelUrl = channelUrl, ownerId = channelId, ownerName = name, onOpenUrl = { uriHandler.openUri(it) },
                             motion = tabMotion,
                         )
                     }
@@ -679,6 +679,7 @@ private fun LazyListScope.channelTabItems(
     gutter: androidx.compose.ui.unit.Dp,
     channelUrl: String,
     ownerId: String,
+    ownerName: String,
     onOpenUrl: (String) -> Unit,
     /** The slide-and-fade of a tab change; every row of the tab carries it. */
     motion: Modifier,
@@ -765,7 +766,7 @@ private fun LazyListScope.channelTabItems(
             HScrollRow(motion, contentPadding = PaddingValues(horizontal = gutter)) {
                 items(shelf.items) { item ->
                     if (isShortsShelf && item is ChannelItem.Video) {
-                        Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shortCard).padding(end = Spacing.sm)) { ShortCard(video = item.summary, onClick = { openShort(navigator, shelf.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId) }) }
+                        Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shortCard).padding(end = Spacing.sm)) { ShortCard(video = item.summary, onClick = { openShort(navigator, shelf.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId, ownerName) }) }
                     } else {
                         Box(Modifier.width(com.greenaltambe.vela.ui.layout.LocalCardSizing.current.shelfCard).padding(end = Spacing.sm)) { ChannelItemCard(services, navigator, item, onOpenPostDetail, ownerId, inHorizontalShelf = item is ChannelItem.Post, inShelf = true, extras = extras) }
                     }
@@ -779,7 +780,7 @@ private fun LazyListScope.channelTabItems(
         val chunked = feed.items.filterIsInstance<ChannelItem.Video>().chunked(2)
         items(chunked.size, key = { "shorts-$it" }) { i ->
             Row(side.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                for (item in chunked[i]) Box(Modifier.weight(1f)) { ShortCard(video = item.summary, onClick = { openShort(navigator, feed.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId) }) }
+                for (item in chunked[i]) Box(Modifier.weight(1f)) { ShortCard(video = item.summary, onClick = { openShort(navigator, feed.items.filterIsInstance<ChannelItem.Video>().map { it.summary }, item.summary.id, ownerId, ownerName) }) }
                 if (chunked[i].size < 2) Spacer(Modifier.weight(1f))
             }
         }
@@ -808,11 +809,11 @@ private fun LazyListScope.channelTabItems(
  * Opens a Short from a channel's list. In the Shorts player it plays the Shorts that follow it in that list, in order (then the rest of the channel's Shorts,
  * then others); a Short is never swapped for an unrelated one from elsewhere. With the Shorts player off, it opens as an ordinary video.
  */
-private fun openShort(navigator: Navigator, list: List<VideoSummary>, id: String, channelId: String) {
+private fun openShort(navigator: Navigator, list: List<VideoSummary>, id: String, channelId: String, name: String) {
     val i = list.indexOfFirst { it.id == id }.coerceAtLeast(0)
-    val own = list.map { if (it.channelId.isBlank() && channelId.isNotBlank()) it.copy(channelId = channelId, isShort = true) else it.copy(isShort = true) }
+    val own = list.map { if (it.channelId.isBlank() && channelId.isNotBlank()) it.copy(channelId = channelId, channelName = it.channelName.ifBlank { name }, isShort = true) else it.copy(isShort = true) }
     val v = own.getOrNull(i) ?: return
-    if (navigator.shortsInPlayer) navigator.push(Route.ShortsPlayer(v, following = own.drop(i + 1), stayOnChannel = true)) else navigator.push(Route.Video(v))
+    if (navigator.shortsInPlayer) navigator.push(Route.ShortsPlayer(v, following = own.drop(i + 1), stayOnChannel = true, from = com.greenaltambe.vela.ui.nav.ShortsFrom(name.ifBlank { v.channelName }.ifBlank { "Channel" }, com.greenaltambe.vela.ui.nav.ShortsFrom.CHANNEL))) else navigator.push(Route.Video(v))
 }
 
 /** Renders a single channel item according to its kind (Video, Playlist/Course, Post). */

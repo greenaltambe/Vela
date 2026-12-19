@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,26 @@ fun VelaButton(
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/**
+ * A round button with a ground of its own, for where there is no bar or row to hold it, such as beside a picture. [floating] is for one that lies over a page, in the look of the
+ * floating bottom bar. [label] is what screen readers say, and the tooltip under a mouse.
+ */
+@Composable
+fun VelaRoundButton(
+    icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = VelaTheme.styles.shorts.round, selected: Boolean = false, enabled: Boolean = true, floating: Boolean = false,
+) {
+    val c = MaterialTheme.colorScheme
+    val bar = VelaTheme.styles.bottomBar
+    val fill = if (selected) c.primary else if (floating) VelaTheme.surfaces.floating else VelaTheme.surfaces.sheetGroup
+    val button = @Composable { m: Modifier ->
+        androidx.compose.material3.Surface(
+            onClick, m.size(size), enabled = enabled, shape = bar.shape, color = fill, contentColor = if (selected) c.onPrimary else c.onSurface,
+            border = if (floating) androidx.compose.foundation.BorderStroke(bar.outline, VelaTheme.surfaces.cardOutline) else null,
+        ) { androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(icon, label, Modifier.size(bar.icon).alpha(if (enabled) 1f else DISABLED_ALPHA)) } }
+    }
+    if (LocalVelaPlatform.current.pointer) VelaTooltip(label, modifier) { button(Modifier) } else button(modifier)
 }
 
 /** A button that is only an icon. [label] is what screen readers say, and the tooltip under a mouse. [selected] is for one that switches something on. */

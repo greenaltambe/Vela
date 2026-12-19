@@ -171,7 +171,7 @@ fun ChannelPlaylistScreen(services: AppServices, navigator: Navigator, playlistI
         val beside = header != null && maxWidth >= PLAYLIST_SIDE_BY_SIDE
         val list: @Composable (Modifier, (@Composable () -> Unit)?) -> Unit = { listModifier, above ->
             VideoCollection(
-                services, navigator, shown, state, listModifier, grid = false, testTag = "channelPlaylist.list", header = above, footer = footer, scroll = entry.scroll,
+                services, navigator, shown, state, listModifier, grid = false, testTag = "channelPlaylist.list", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom(playlist.details?.title ?: "Playlist", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), header = above, footer = footer, scroll = entry.scroll,
                 onEndReached = if (playlist.hasMore && playlist.moreProblem == null) ({ scope.launch { playlist.loadMore() } }) else null,
             )
         }

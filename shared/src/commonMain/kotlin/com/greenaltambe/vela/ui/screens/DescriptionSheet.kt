@@ -144,17 +144,6 @@ internal fun VideoTags(tags: List<String>, onTag: (String) -> Unit, modifier: Mo
     }
 }
 
-/** The description on its own, as a panel under the picture (the Shorts player). */
-@Composable
-fun DescriptionPanel(about: VideoAbout, actions: AboutActions, captions: List<CaptionTrack>, positionMs: Long, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    var transcript by remember(about.id) { mutableStateOf(false) }
-    val here = remember(actions, captions) { AboutActions(actions.onSeek, { l -> actions.onLink(l).also { if (it) onDismiss() } }, { actions.onChannel(it); onDismiss() }, { actions.onTag(it); onDismiss() }, if (captions.isEmpty()) null else ({ transcript = true })) }
-    com.greenaltambe.vela.ui.platform.PlatformBackHandler(transcript) { transcript = false }
-    VelaPanel(listOf(PanelPart("about", "About")), "about", {}, modifier, onClose = onDismiss, page = if (transcript) PanelPage("Transcript") { transcript = false } else null, tag = "about") { _, page, padding ->
-        if (page != null) TranscriptPart(captions, positionMs, actions.onSeek, padding) else AboutPart(about, here, padding)
-    }
-}
-
 /** The captions as a list of lines with their times: the line being spoken is marked and followed, a tap jumps there. */
 @Composable
 fun TranscriptPart(captions: List<CaptionTrack>, positionMs: Long, onSeek: (Long) -> Unit, padding: PaddingValues, modifier: Modifier = Modifier) {

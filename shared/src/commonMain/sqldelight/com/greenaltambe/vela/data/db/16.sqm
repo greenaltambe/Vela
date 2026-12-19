@@ -1,0 +1,3 @@
+-- 16 -> 17: a watch and a playlist row remember that the video is a Short (0 = it is not, or not known), so that it opens in the Shorts player from there too.
+ALTER TABLE WatchHistory ADD COLUMN isShort INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE PlaylistItem ADD COLUMN isShort INTEGER NOT NULL DEFAULT 0;

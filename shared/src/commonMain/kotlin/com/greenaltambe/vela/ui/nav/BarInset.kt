@@ -18,6 +18,17 @@ import androidx.compose.ui.unit.dp
  */
 val LocalBarInset = compositionLocalOf<Dp> { 0.dp }
 
+/** Lets a page send the bottom bar away while something of its own has that room, such as the comments under a Short. */
+@androidx.compose.runtime.Stable
+class BarCover {
+    var covered by androidx.compose.runtime.mutableStateOf(false)
+
+    /** What the page itself has at its foot in the bar's place: messages stay above it. */
+    var room by androidx.compose.runtime.mutableStateOf(0.dp)
+}
+
+val LocalBarCover = compositionLocalOf { BarCover() }
+
 /** Whether the viewer asked for translucent bars (provided by the shell): what a page with a header of its own goes by. */
 val LocalTranslucentBars = compositionLocalOf { false }
 
@@ -54,10 +65,12 @@ fun barPadding(base: PaddingValues): PaddingValues {
 
 /**
  * The pages whose lists add these insets themselves, so they can show through the bars. The others are padded by the shell and simply end at the bars' edges:
- * Shorts (over video) and the passing page that looks a channel up. A new page has to be put on one side or the other.
+ * the video and the passing page that looks a channel up. A new page has to be put on one side or the other.
  */
 fun Route.drawsUnderBar(): Boolean = when (this) {
-    Route.Shorts, is Route.ShortsPlayer, is Route.Video, is Route.ChannelLink -> false
+    is Route.Video, is Route.ChannelLink -> false
+    // Shorts run their picture under the bar where a screen is too short for both, and keep the words above it.
+    Route.Shorts, is Route.ShortsPlayer -> true
     Route.Home, Route.Explore, Route.Subscriptions, Route.Library, Route.History, Route.Downloads, Route.Notifications, Route.ManageSubscriptions,
     Route.Settings, Route.Customize, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.DownloadRules, Route.Blocklist, Route.WatchStats, Route.Diagnostics,
     is Route.Search, is Route.Channel, is Route.ChannelPlaylist, is Route.Playlist, is Route.HomeShelf, is Route.SettingsPage, is Route.CustomizePage,

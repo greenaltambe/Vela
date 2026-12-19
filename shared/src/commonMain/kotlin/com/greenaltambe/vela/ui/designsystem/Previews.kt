@@ -141,6 +141,7 @@ private fun ButtonSamples() = Stack {
 
 @Composable
 private fun IconButtonSamples() = Wrap {
+    VelaRoundButton(AppIcons.back, "Back", {}, floating = true); VelaRoundButton(AppIcons.share, "Share", {}); VelaRoundButton(AppIcons.like, "Like", {}, selected = true)
     VelaIconButton(AppIcons.search, "Search", {}); VelaIconButton(AppIcons.like, "Like", {}, selected = true); VelaIconButton(AppIcons.download, "Download", {}, enabled = false)
 }
 

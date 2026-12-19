@@ -212,6 +212,7 @@ class PlaybackSession(
     // ---- per-video state, reset by start() ----
     private var videoId: String? = null
     private var title = ""
+    private var isShort = false
     private var channelNameShown = ""
     private var artworkUrl: String? = null
     private var channelAvatarUrl: String? = null
@@ -319,6 +320,7 @@ class PlaybackSession(
         if (_sleepTimer.value?.mode == SleepTimerMode.EndOfVideo) setSleepTimer(null)
         viewingPrivate = privacy.isPrivate
         this.videoId = videoId
+        isShort = hint?.isShort == true
         title = hint?.title.orEmpty()
         channelId = hint?.channelId.orEmpty()
         channelNameShown = hint?.channelName.orEmpty(); artworkUrl = hint?.thumbnailUrl; channelAvatarUrl = hint?.channelAvatarUrl
@@ -339,7 +341,7 @@ class PlaybackSession(
         // A hint with no title (a video opened from a link carries only its id) is no hint: the title and channel are looked up.
         val needsInfo = hint == null || hint.title.isBlank() || hint.channelId.isBlank()
         work = sessionScope.launch { resolveAndLoad(videoId, resume = true, needsInfo = needsInfo && awaitInfo, autoPlay = autoPlay) }
-        if (needsInfo && !awaitInfo) lookUp = sessionScope.launch { lookUpAlongside(videoId) }
+        if ((needsInfo || hint.channelName.isBlank()) && !awaitInfo) lookUp = sessionScope.launch { lookUpAlongside(videoId) }
     }
 
     /**
@@ -354,6 +356,7 @@ class PlaybackSession(
         clearPreviousVideo()
         viewingPrivate = privacy.isPrivate
         this.videoId = videoId
+        isShort = false
         this.title = title; channelNameShown = channelName; this.artworkUrl = artworkUrl; channelAvatarUrl = null
         this.channelId = channelId
         streams = null; _captions.value = captions; _caption.value = null; _audioTracks.value = emptyList(); audioKeyOverride = null; _audioKey.value = null
@@ -724,7 +727,7 @@ class PlaybackSession(
         val now = clock.now()
         val existing = recordId
         if (existing == null) {
-            recordId = history.begin(accountId(), id, channelId, title, now, st.positionMs, st.durationMs, watchedMs)
+            recordId = history.begin(accountId(), id, channelId, title, now, st.positionMs, st.durationMs, watchedMs, isShort)
         } else {
             history.update(existing, now, st.positionMs, st.durationMs, watchedMs)
         }

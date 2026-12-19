@@ -59,12 +59,12 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
     fun healMissing(videoId: String, title: String, channelId: String) { if (title.isNotBlank()) q.healMissing(title, channelId, accountId, videoId) }
 
     fun recent(limit: Long = 500): List<WatchRecord> = q.selectAll(accountId, limit).executeAsList().map {
-        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs)
+        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L)
     }
 
     /** Every watch since [at], newest first. */
     fun since(at: Instant): List<WatchRecord> = q.selectSince(accountId, at.toEpochMilliseconds()).executeAsList().map {
-        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs)
+        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L)
     }
 
     /**
@@ -89,7 +89,7 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
         db.transaction { deleteVideo(videoId) }
         return {
             db.transaction {
-                for (r in rows) q.restore(r.id, r.accountId, r.videoId, r.channelId, r.title, r.watchedAt, r.positionMs, r.durationMs, r.watchedMs, r.syncedToYoutube)
+                for (r in rows) q.restore(r.id, r.accountId, r.videoId, r.channelId, r.title, r.watchedAt, r.positionMs, r.durationMs, r.watchedMs, r.syncedToYoutube, r.isShort)
                 if (dismissedAt != null) dq.upsert(accountId, videoId, dismissedAt)
             }
         }
@@ -113,10 +113,10 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
      * Continue watching. [durationMs] 0 (unknown) takes the length an earlier watch recorded; with none at all the video still counts as watched
      * ([watchedPercents] treats an unknown length as 100). Returns the undo, which removes only this watch.
      */
-    fun markWatched(videoId: String, channelId: String, title: String, durationMs: Long, at: Instant): () -> Unit {
+    fun markWatched(videoId: String, channelId: String, title: String, durationMs: Long, at: Instant, isShort: Boolean = false): () -> Unit {
         val length = durationMs.takeIf { it > 0 } ?: q.selectLastForVideo(accountId, videoId).executeAsOneOrNull()?.durationMs ?: 0L
         val id = q.transactionWithResult {
-            q.insert(accountId, videoId, channelId, title, at.toEpochMilliseconds(), length, length, length, 0)
+            q.insert(accountId, videoId, channelId, title, at.toEpochMilliseconds(), length, length, length, 0, if (isShort) 1 else 0)
             q.lastInsertRowId().executeAsOne()
         }
         return { q.deleteById(id) }
@@ -147,7 +147,7 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
     fun continueWatching(limit: Int = 10, hidden: (WatchRecord) -> Boolean = { false }): List<WatchRecord> {
         val dismissed = dq.selectForAccount(accountId).executeAsList().associate { it.videoId to it.dismissedAt }
         return q.latestPerVideo(accountId).executeAsList().asSequence()
-            .map { WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs) }
+            .map { WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L) }
             // Removed by the viewer and not watched since: the latest watch is not newer than the one that was current at removal.
             .filterNot { r -> dismissed[r.videoId]?.let { r.watchedAt.toEpochMilliseconds() <= it } == true }
             .filter { ResumeRule.onShelf(it.positionMs, it.durationMs) && !hidden(it) }
@@ -253,11 +253,13 @@ data class PlaylistVideo(
     val addedAt: Long = 0,
     /** Views as YouTube last gave them (when added, or at the last sync); null when not known. */
     val viewCount: Long? = null,
+    /** Known to be a Short. */
+    val isShort: Boolean = false,
 ) {
-    fun toSummary() = VideoSummary(videoId, title, channelId, channelName, thumbnailUrl, durationSeconds, viewCount)
+    fun toSummary() = VideoSummary(videoId, title, channelId, channelName, thumbnailUrl, durationSeconds, viewCount, isShort)
 
     companion object {
-        fun from(v: VideoSummary) = PlaylistVideo(v.id, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, viewCount = v.viewCount)
+        fun from(v: VideoSummary) = PlaylistVideo(v.id, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, viewCount = v.viewCount, isShort = v.isShort)
     }
 }
 
@@ -345,7 +347,7 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
         refreshViews(id, wanted)
         if (q.selectItems(id).executeAsList().map { it.videoId } == wanted.map { it.id }) return@transaction
         q.clearItems(id)
-        wanted.forEachIndexed { i, v -> q.insertItem(id, v.id, i.toLong(), v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), RowState.SYNCED.name, v.viewCount) }
+        wanted.forEachIndexed { i, v -> q.insertItem(id, v.id, i.toLong(), v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), RowState.SYNCED.name, v.viewCount, if (v.isShort) 1 else 0) }
         q.touch(at.toEpochMilliseconds(), id)
     }
 
@@ -368,11 +370,11 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
 
     /** The visible videos (a tombstone for a removed video is hidden). */
     fun items(id: Long): List<PlaylistVideo> = q.selectItems(id).executeAsList().map {
-        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount)
+        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount, it.isShort != 0L)
     }
     /** Every row including tombstones (for the sync). */
     fun rows(id: Long): List<PlaylistVideo> = q.selectAllRows(id).executeAsList().map {
-        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount)
+        PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount, it.isShort != 0L)
     }
     fun rowState(id: Long, videoId: String): RowState? = q.selectRow(id, videoId).executeAsOneOrNull()?.let { rowState(it.rowState) }
 
@@ -393,7 +395,7 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
             if (!visible.add(v.id)) continue
             if (v.id in existing) { q.setRowState(RowState.SYNCED.name, id, v.id); added++; continue }   // revived: it never left YouTube
             existing.add(v.id)
-            q.insertItem(id, v.id, next++, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), state.name, v.viewCount)
+            q.insertItem(id, v.id, next++, v.title, v.channelId, v.channelName, v.thumbnailUrl, v.durationSeconds, at.toEpochMilliseconds(), state.name, v.viewCount, if (v.isShort) 1 else 0)
             added++
         }
         q.touch(at.toEpochMilliseconds(), id)
