@@ -117,10 +117,10 @@ fun PlaylistHeader(
                 }
                 if (facts != null) Text(facts, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("playlist.facts"))
             }
-            PrimaryButton("Play all", onClick = actions.playAll.onClick, enabled = actions.playAll.enabled, modifier = Modifier.fillMaxWidth().testTag("playlist.playAll"))
+            com.greenaltambe.vela.ui.designsystem.VelaButton("Play all", actions.playAll.onClick, Modifier.fillMaxWidth().testTag("playlist.playAll"), icon = AppIcons.play, enabled = actions.playAll.enabled)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 actions.save?.let { save ->
-                    if (save.saved) FilledIconButton(onClick = save.onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("playlist.saved")) { Icon(AppIcons.of(IconSlot.SAVE, true), "Saved to your library. Remove") }
+                    if (save.saved) com.greenaltambe.vela.ui.designsystem.VelaRoundButton(AppIcons.of(IconSlot.SAVE, true), "Saved to your library. Remove", save.onClick, Modifier.testTag("playlist.saved"), size = ROUND, selected = true)
                     else HeaderButton(HeaderAction(onClick = save.onClick), AppIcons.save, "Save to library", "playlist.save")
                 }
                 actions.shuffle?.let { HeaderButton(it, AppIcons.shuffle, "Shuffle", "playlist.shuffle") }
@@ -129,9 +129,7 @@ fun PlaylistHeader(
                 if (actions.menu.isNotEmpty()) Box {
                     var open by remember { mutableStateOf(false) }
                     HeaderButton(HeaderAction { open = true }, AppIcons.more, "More playlist actions", "playlist.headerMenu")
-                    DropdownMenu(open, { open = false }) {
-                        actions.menu.forEach { a -> DropdownMenuItem(text = { Text(a.label, maxLines = 1) }, onClick = { open = false; a.onClick() }, modifier = Modifier.testTag(a.tag)) }
-                    }
+                    com.greenaltambe.vela.ui.designsystem.VelaMenu(open, { open = false }, actions.menu.map { a -> com.greenaltambe.vela.ui.designsystem.VelaAction(a.label, tag = a.tag) { a.onClick() } })
                 }
             }
             if (description != null) {
@@ -146,7 +144,9 @@ fun PlaylistHeader(
     }
 }
 
+private val ROUND = 48.dp
+
 @Composable
 private fun HeaderButton(action: HeaderAction, icon: ImageVector, label: String, tag: String) {
-    FilledTonalIconButton(onClick = action.onClick, enabled = action.enabled, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag(tag)) { Icon(icon, label) }
+    com.greenaltambe.vela.ui.designsystem.VelaRoundButton(icon, label, action.onClick, Modifier.testTag(tag), size = ROUND, enabled = action.enabled)
 }

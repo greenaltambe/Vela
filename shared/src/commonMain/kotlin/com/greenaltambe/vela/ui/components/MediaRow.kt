@@ -61,10 +61,12 @@ fun MediaRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val container by androidx.compose.animation.animateColorAsState(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, label = "mediaRowBg")
+    // The row's own press and background are clipped to its shape; the end of the row is not, so that the press highlight of the three dots, which reaches
+    // a little past the page margin as it does on the cards, is whole.
+    Row(modifier.fillMaxWidth().background(container, MaterialTheme.shapes.extraLarge), verticalAlignment = Alignment.Top) {
     Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(container)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(Spacing.xs),
+        Modifier.weight(1f).clip(MaterialTheme.shapes.extraLarge).combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(start = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs, end = Spacing.md),
         // Text from the thumbnail's top edge, as on YouTube.
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -89,7 +91,8 @@ fun MediaRow(
             Text(title.colorEmoji(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("card.title"))
             supporting.forEach { Text(it.colorEmoji(), style = MaterialTheme.typography.bodySmall, color = supportingColor, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
-        com.greenaltambe.vela.ui.designsystem.VelaRowEnd { trailing() }
+    }
+    Box(Modifier.padding(top = Spacing.xs, end = Spacing.xs)) { com.greenaltambe.vela.ui.designsystem.VelaRowEnd { trailing() } }
     }
 }
 

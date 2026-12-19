@@ -68,6 +68,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- The press highlight of a row's three dots was cut at the right edge in History, playlists, Downloads and the Library's playlist list. It is whole now, as on Home, and a test checks it.
 - In History, Watch later, playlists, Downloads and the Library's playlist list the three dots stood much further from the right edge than the pictures from the left. Both sides now match, and a test keeps it so.
 - A channel that YouTube lists without a name takes it from its videos at the next refresh.
 - New videos show as soon as they are found, not only after their lengths are looked up.

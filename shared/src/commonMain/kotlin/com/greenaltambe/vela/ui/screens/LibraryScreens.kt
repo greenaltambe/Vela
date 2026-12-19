@@ -325,14 +325,17 @@ private fun PlaylistDetail(p: PlaylistSummary, modifier: Modifier = Modifier, co
 private fun PlaylistRow(p: PlaylistSummary, coverVideoId: String?, onOpen: () -> Unit, onMenu: () -> Unit) {
     val request = remember { CardMenuRequest() }
     LaunchedEffect(request.count) { if (request.count > 0) onMenu() }
-    Row(
-        Modifier.fillMaxWidth().clip(VelaTheme.styles.video.pressShape).combinedClickable(role = Role.Button, onLongClickLabel = "Options", onLongClick = onMenu, onClick = onOpen).opensMenu(request).testTag(ComponentIds.PLAYLIST_ROW),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.smd),
-    ) {
-        StackedCover(p, coverVideoId, Modifier.width(LocalCardSizing.current.rowPicture * if (largeText) 0.8f else 1f))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 3 else 2, overflow = TextOverflow.Ellipsis)
-            PlaylistDetail(p)
+    // The press covers the cover and the name; the three dots are outside it, with a press of their own that may reach past the margin, as on the cards.
+    Row(Modifier.fillMaxWidth().opensMenu(request).testTag(ComponentIds.PLAYLIST_ROW), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).clip(VelaTheme.styles.video.pressShape).combinedClickable(role = Role.Button, onLongClickLabel = "Options", onLongClick = onMenu, onClick = onOpen),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.smd),
+        ) {
+            StackedCover(p, coverVideoId, Modifier.width(LocalCardSizing.current.rowPicture * if (largeText) 0.8f else 1f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 3 else 2, overflow = TextOverflow.Ellipsis)
+                PlaylistDetail(p)
+            }
         }
         com.greenaltambe.vela.ui.designsystem.VelaRowEnd { VelaMoreButton("Playlist options", onMenu) }
     }

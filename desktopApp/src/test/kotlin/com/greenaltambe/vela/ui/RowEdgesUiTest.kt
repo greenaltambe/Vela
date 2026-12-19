@@ -38,6 +38,10 @@ class RowEdgesUiTest {
             val last = (if (endTag != null) onAllNodesWithTag(endTag) else onAllNodesWithContentDescription(endLabel!!)).onFirst().fetchSemanticsNode().let { n -> androidx.compose.ui.geometry.Rect(n.positionInRoot, androidx.compose.ui.geometry.Size(n.size.width.toFloat(), n.size.height.toFloat())) }
             val left = startOf(first)
             val right = width - endOf(last) + dotsInset
+            // The press highlight of the dots must be whole: nothing above it in the tree may cut it (boundsInRoot is cut by every clip over a node).
+            val node = (if (endTag != null) onAllNodesWithTag(endTag) else onAllNodesWithContentDescription(endLabel!!)).onFirst().fetchSemanticsNode()
+            val cut = node.size.width - node.boundsInRoot.width
+            assertTrue(cut <= 0.5f, "$name: the three dots' highlight is cut by ${cut}px")
             println("EDGES $name left=$left right=$right")
             assertTrue(abs(left - right) <= tolerance, "$name: the row starts $left from the left and ends $right from the right")
         }

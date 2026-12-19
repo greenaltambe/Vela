@@ -243,21 +243,14 @@ fun toggleInPlaylist(
     }
 }
 
-/** A "Sort: …" chip that opens the [options]; [tag] names the chip and, with each option's name, the menu items. */
+/** The chip that sets how a list is ordered: the shared chip with its arrow, opening the [options] in a menu under a mouse and in a sheet under a thumb. [tag] names the chip and, with each option's name, the choices. */
 @Composable
 fun <T : Enum<T>> SortChip(current: T, options: List<T>, label: (T) -> String, tag: String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val actions = options.map { o -> com.greenaltambe.vela.ui.designsystem.VelaAction(label(o), selected = o == current, tag = "$tag.${o.name.lowercase()}") { onSelect(o) } }
     androidx.compose.foundation.layout.Box(modifier) {
-        com.greenaltambe.vela.ui.components.ExpressiveChip(current.ordinal != 0, label(current), { open = true }, Modifier.testTag(tag), icon = com.greenaltambe.vela.ui.theme.AppIcons.arrowDown)
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
-            options.forEach { o ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(label(o)) },
-                    leadingIcon = if (o == current) ({ androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.check, null) }) else null,
-                    onClick = { open = false; onSelect(o) },
-                    modifier = Modifier.testTag("$tag.${o.name.lowercase()}"),
-                )
-            }
-        }
+        com.greenaltambe.vela.ui.designsystem.VelaChip(label(current), current.ordinal != 0, { open = true }, Modifier.testTag(tag), opensMenu = true)
+        if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) com.greenaltambe.vela.ui.designsystem.VelaMenu(open, { open = false }, actions)
+        else if (open) com.greenaltambe.vela.ui.designsystem.VelaChoiceSheet("Order", actions, { open = false })
     }
 }
