@@ -47,7 +47,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Shorts are redrawn. On a phone nothing lies on the bottom bar any more, the buttons are plain icons, and a tap on the title shows what the Short is about. About and Comments share one panel, and the three dots open the same menu as for other videos, with captions and speed in it. Sideways and on a desktop the buttons stand beside the picture.
 - A Short opened from a list, such as search results, a playlist, your history or the row on Home, is followed by the other Shorts of that list. Where the bottom bar was, an arrow leads back, with the list's name and what comes next.
 - Subscriptions is redrawn. The videos stand under Today, Yesterday, This week and Earlier and begin much higher on the page, with the Shorts after the first few. Channels with something new come first in the row and have a ring. "All" at its end opens every channel, and with a group chosen it is Edit.
-- All channels is a place to find one: the search and the list come first. Sync, import and the notifications for all are in the three dots, or beside the title on a desktop. A tap on a bell turns that channel off or on.
+- All channels is a place to find one: the search and the list come first. Sync, import and the notifications for all are in the three dots, or beside the title on a desktop. A tap on a bell turns that channel off or on. While the channels are fetched from YouTube, the page says so.
 - Unsubscribing from the channel list happens at once and can be undone, with the notification level it had. Deleting a group works the same way.
 - The group editor has the group's channels on top and Save under your thumb.
 - Coming back to Subscriptions, the page is where you left it.
@@ -64,6 +64,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- A channel that YouTube lists without a name takes it from its videos at the next refresh.
+- New videos show as soon as they are found, not only after their lengths are looked up.
+- Channels brought in while Subscriptions was refreshing get their videos right after it, not at the next refresh.
 - Hold the captions button, or right-click it, and Caption style is the first row above the languages. It was only under More in the player's settings. Shorts have it in the same place.
 - A link to a Short from another app opens in the Shorts player, followed by more from that channel. It opened as a normal video.
 - Shorts in your history and playlists open in the Shorts player. This works for those added from this version on.

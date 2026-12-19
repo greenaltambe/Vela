@@ -34,6 +34,8 @@ class SubscriptionRepository(private val db: VelaDatabase, private val accountId
     /** Notes when the newest video of each of these channels came out. */
     fun setNewest(newest: Map<String, Instant>) = q.transaction { for ((id, at) in newest) q.setNewest(at.toEpochMilliseconds(), accountId, id) }
 
+    fun rename(channelId: String, name: String) { q.rename(name, accountId, channelId) }
+
     fun setNotifyLevel(channelId: String, level: NotifyLevel) { q.setNotifyLevel(level.name, accountId, channelId) }
 
     fun unsubscribe(channelId: String) {

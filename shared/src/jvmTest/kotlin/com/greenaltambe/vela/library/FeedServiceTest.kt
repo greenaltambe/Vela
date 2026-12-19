@@ -84,6 +84,12 @@ class FeedServiceTest {
         assertEquals(newest, subs.all().filter { it.newestAt != null }.associate { it.channelId to it.newestAt!! })
     }
 
+    @Test fun aChannelListedWithoutANameTakesItFromItsVideos() = runTest {
+        subs.subscribe("a", "\u200e ", null, Instant.fromEpochSeconds(1)); subs.subscribe("b", "Mine", null, Instant.fromEpochSeconds(1))
+        service().refresh()
+        assertEquals(mapOf("a" to "na", "b" to "Mine"), subs.all().associate { it.channelId to it.name })
+    }
+
     @Test fun newestFirstByPublishDate() = runTest {
         subscribe("a")
         val s = service()

@@ -381,5 +381,6 @@ private fun FormSheetSamples() = SheetSample {
 @Composable
 private fun NoticeSamples() = Stack {
     VelaNotice("3 channels could not be checked", action = VelaAction("Try again") {})
+    VelaNotice("Getting your channels from YouTube", busy = true)
     VelaDividerLabel("You are up to date", icon = AppIcons.check)
 }

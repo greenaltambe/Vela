@@ -20,6 +20,7 @@ import com.greenaltambe.vela.data.NotifyLevel
 import com.greenaltambe.vela.data.SubscribedChannel
 import com.greenaltambe.vela.feed.SubscriptionGroup
 import com.greenaltambe.vela.feed.SubscriptionGroups
+import com.greenaltambe.vela.feed.hasInk
 import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.components.formatAge
@@ -34,7 +35,15 @@ import com.greenaltambe.vela.ui.theme.VelaTheme
 
 /** "3 days ago", or that no video has been seen: what a channel of the list says about itself. [before] begins it, such as "Newest". */
 @Composable
-internal fun newestText(services: AppServices, channel: SubscribedChannel, before: String): String = formatAge(channel.newestAt, services.clock.now())?.let { "$before $it" } ?: "No video seen yet"
+internal fun newestText(services: AppServices, channel: SubscribedChannel, before: String): String {
+    val age = formatAge(channel.newestAt, services.clock.now())
+    val looking by services.feed.refreshing.collectAsState()
+    val checkedAt by services.feed.checkedAt.collectAsState()
+    return if (age != null) "$before $age" else if (looking) "Looking for videos" else if (checkedAt == null) "Not checked yet" else "No video found"
+}
+
+/** The channel's name, or a word in its place: YouTube can list a channel without one, which a later refresh fills in. */
+internal val SubscribedChannel.shownName: String get() = if (name.hasInk()) name else "Channel without a name"
 
 /**
  * What can be done with a channel you follow: [channel], or none while that is null. The notifications and the groups open inside it. Unsubscribing happens at
@@ -67,7 +76,7 @@ internal fun ChannelMenu(services: AppServices, navigator: Navigator, channel: S
         Row(horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically) {
             Avatar(c.name, size = VelaTheme.styles.sheet.avatar, url = c.avatarUrl)
             Column {
-                Text(c.name.colorEmoji(), style = MaterialTheme.typography.titleSmall)
+                Text(c.shownName.colorEmoji(), style = MaterialTheme.typography.titleSmall)
                 Text(newestText(services, c, "Newest video"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

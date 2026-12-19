@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -204,6 +206,24 @@ class SubscriptionsLookUiTest {
         tap("subs.channelBell"); assertEquals(NotifyLevel.PERSONALIZED, f.services.subscriptions.notifyLevel("UC6"), "back to what it was")
         tap("subs.search.clear"); tap("subs.order.NEWEST")
         assertTrue(onNodeWithText("Salt & Rope").fetchSemanticsNode().boundsInRoot.top < onNodeWithText("Small Kitchen").fetchSemanticsNode().boundsInRoot.top)
+    }
+
+    @Test fun channelRowsKeepTheSameMarginOnBothSides() = page(phone, Route.ManageSubscriptions) {
+        val shot = onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toPixelMap()
+        val row = box("subs.channelTile"); val ground = shot[2, row.center.y.toInt()]
+        val ink = (0 until shot.width).filter { x -> (row.top.toInt() until row.bottom.toInt()).any { y -> val c = shot[x, y]; kotlin.math.abs(c.red - ground.red) + kotlin.math.abs(c.green - ground.green) > 0.3f } }
+        assertEquals(ink.first().toFloat(), (shot.width - 1 - ink.last()).toFloat(), 1.5f, "left and right of the row")
+        val bar = box("subs.more")
+        val dots = (bar.left.toInt() until shot.width).filter { x -> (bar.top.toInt() until bar.bottom.toInt()).any { y -> kotlin.math.abs(shot[x, y].red - ground.red) > 0.3f } }
+        assertEquals(ink.last().toFloat(), dots.last().toFloat(), 1.5f, "the dots of the page stand over those of the rows")
+    }
+
+    @Test fun aSyncSaysThatItIsRunning() = page(phone, Route.ManageSubscriptions) { f ->
+        assertFalse(has("subs.syncing"))
+        f.navigator.subscriptionsStore.syncing = true; mainClock.advanceTimeBy(500)
+        onNodeWithTag("subs.syncing").assertIsDisplayed(); screenshot("subscriptions/phone-syncing")
+        f.navigator.subscriptionsStore.syncing = false; settle()
+        assertFalse(has("subs.syncing"))
     }
 
     @Test fun onADesktopShortDaysShareAHeadingAndTheButtonStandsBesideTheTitle() = page(desktop) {

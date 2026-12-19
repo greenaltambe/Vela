@@ -19,6 +19,9 @@ VALUES (?, ?, ?, ?, ?);
 setNewest:
 UPDATE Subscription SET newestAt = ? WHERE accountId = ? AND channelId = ?;
 
+rename:
+UPDATE Subscription SET channelName = ? WHERE accountId = ? AND channelId = ?;
+
 setNotifyLevel:
 UPDATE Subscription SET notifyLevel = ? WHERE accountId = ? AND channelId = ?;
 

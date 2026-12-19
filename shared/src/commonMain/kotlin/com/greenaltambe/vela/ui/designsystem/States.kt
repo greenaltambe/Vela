@@ -53,12 +53,13 @@ fun LoadingState(modifier: Modifier = Modifier, message: String? = null) = Colum
 
 /** One quiet line about something that did not work while the page goes on, such as channels that could not be checked, with an [action] at its end. */
 @Composable
-fun VelaNotice(message: String, modifier: Modifier = Modifier, action: VelaAction? = null) = androidx.compose.foundation.layout.Row(
+fun VelaNotice(message: String, modifier: Modifier = Modifier, action: VelaAction? = null, /** Something is being done: a spinner stands before the words. */ busy: Boolean = false) = androidx.compose.foundation.layout.Row(
     modifier.fillMaxWidth().clip(VelaTheme.styles.field.shape).background(VelaTheme.surfaces.field).padding(start = VelaTheme.spacing.smd, end = if (action == null) VelaTheme.spacing.smd else VelaTheme.spacing.xs)
         .semantics { liveRegion = LiveRegionMode.Polite },
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(message, Modifier.weight(1f).padding(vertical = VelaTheme.spacing.sm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (busy) LoadingSpinner(Modifier.padding(end = VelaTheme.spacing.sm).size(VelaTheme.styles.row.icon))
+    Text(message, Modifier.weight(1f).padding(vertical = VelaTheme.spacing.smd), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (action != null) VelaButton(action.label, action.onClick, action.tagged(), ButtonKind.TEXT, action.icon, action.enabled)
 }
 

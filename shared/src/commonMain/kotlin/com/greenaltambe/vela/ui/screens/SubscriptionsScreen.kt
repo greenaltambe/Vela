@@ -75,6 +75,8 @@ private const val VIDEOS_BEFORE_SHORTS = 4
 class SubscriptionsStore {
     var group: String? = null
     var pageSize: Int = PAGE
+    /** The channels are being asked from YouTube: said on every page that shows them, also after leaving the one it was started on. */
+    var syncing by mutableStateOf(false)
     var scroll = ScrollMemory()
         private set
     private var account: String? = null
@@ -177,7 +179,7 @@ fun SubscriptionsScreen(services: AppServices, navigator: Navigator, modifier: M
             shown.isEmpty() && refreshing -> ListState.Loading
             shown.isEmpty() && channels.isEmpty() -> ListState.Empty(
                 "Their new videos appear here, newest first. You do not need an account.", "Find channels", "Follow a few channels", AppIcons.subscriptions,
-                VelaAction("Bring them from YouTube", tag = "subs.bring") { bringing = true },
+                VelaAction("Bring them from YouTube", enabled = !store.syncing, tag = "subs.bring") { bringing = true },
             ) { navigator.push(Route.Search()) }
             shown.isEmpty() && shorts.isNotEmpty() -> ListState.Ready
             nothingLoaded -> ListState.Error("Your channels could not be checked. Check your connection.", refresh)
@@ -214,9 +216,10 @@ fun SubscriptionsScreen(services: AppServices, navigator: Navigator, modifier: M
             trailing = { v -> VideoMenu(services, v, sharedCard = true) },
             onEndReached = if (shown.size < all.size) ({ pageSize += PAGE; store.pageSize = pageSize }) else null,
             scroll = store.scroll, scrollToTopKey = selectedGroup ?: "all",
-            header = if (!ownTitle && channels.isEmpty()) null else ({
+            header = if (!ownTitle && channels.isEmpty() && !store.syncing) null else ({
                 Column(verticalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm)) {
                     if (ownTitle) SubscriptionsTitle(services, refreshing, refresh)
+                    if (store.syncing) SyncingNotice()
                     if (channels.isNotEmpty()) {
                         GroupChips(groups, group?.id, ::select, { creatingGroup = true }, { groupMenu = it })
                         if (failures.isNotEmpty() && !nothingLoaded) VelaNotice(

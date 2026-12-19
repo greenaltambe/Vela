@@ -166,6 +166,16 @@ internal fun MenuSlot(menu: @Composable () -> Unit) {
     }) { menu() }
 }
 
+/** For a [VelaMoreButton] at the end of a line: the dots themselves, not the room around them, end in line with the page, as pictures and text begin in line with it. */
+@Composable
+internal fun Modifier.dotsInLine(): Modifier {
+    val over = menuOverhang
+    return layout { measurable, constraints ->
+        val p = measurable.measure(constraints)
+        layout(p.width - over.roundToPx(), p.height) { p.place(0, 0) }
+    }
+}
+
 private val TITLE_MIDDLE = 12.dp
 
 /** The three dots of a video card. All of the target can be pressed; the highlight is a smaller circle around the dots, at the target's end. */

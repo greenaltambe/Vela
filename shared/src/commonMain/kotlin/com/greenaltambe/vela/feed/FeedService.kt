@@ -85,6 +85,11 @@ class FeedService(
                     }
                 }.awaitAll().flatten()
             }
+            // Kept with the channel: the feed holds only the newest videos of all channels together, so a quiet one drops out of it.
+            subscriptions.setNewest(buildMap { fresh.forEach { e -> e.publishedAt?.let { at -> if (at <= now) put(e.video.channelId, maxOf(at, get(e.video.channelId) ?: at)) } } })
+            // The account's list can leave a name out; the channel's own videos have it.
+            val unnamed = channels.filterNot { it.name.hasInk() }.mapTo(HashSet()) { it.channelId }
+            if (unnamed.isNotEmpty()) fresh.filter { it.video.channelId in unnamed && it.video.channelName.hasInk() }.distinctBy { it.video.channelId }.forEach { subscriptions.rename(it.video.channelId, it.video.channelName) }
             val cached = cache.entries().filter { it.video.channelId in subscribed }
             // A first fill (nothing cached yet) only seeds the cache: it must not announce a channel's whole back catalogue.
             if (cached.isNotEmpty() && notifications != null) {
@@ -122,10 +127,11 @@ class FeedService(
                 }
                 if (loud.isNotEmpty()) onNewUploads(loud)
             }
-            val merged = withDurations(mergeFeed(cached, fresh))
+            // The videos show at once; looking up how long they are takes longer.
+            val found = mergeFeed(cached, fresh)
+            _entries.value = found
+            val merged = withDurations(found)
             cache.replaceAll(merged)
-            // Kept with the channel: the feed holds only the newest videos of all channels together, so a quiet one drops out of it.
-            subscriptions.setNewest(buildMap { fresh.forEach { e -> e.publishedAt?.let { at -> if (at <= now) put(e.video.channelId, maxOf(at, get(e.video.channelId) ?: at)) } } })
             _entries.value = merged
             _failures.value = failures
             _checkedAt.value = clock.now()
@@ -162,3 +168,6 @@ class FeedService(
         val NEW_UPLOAD_MAX_AGE = kotlin.time.Duration.parse("3d")
     }
 }
+
+/** Whether a name shows anything: some consist only of spaces or of characters without a shape. */
+internal fun String.hasInk(): Boolean = any { !it.isWhitespace() && it.category != CharCategory.FORMAT && it.category != CharCategory.CONTROL }

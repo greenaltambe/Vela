@@ -59,6 +59,8 @@ import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import com.greenaltambe.vela.ui.designsystem.VelaIconButton
 import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
 import com.greenaltambe.vela.ui.designsystem.VelaListItem
+import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
+import com.greenaltambe.vela.ui.designsystem.dotsInLine
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
@@ -86,6 +88,7 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
     val levels = remember(accountId, channels, revision) { services.subscriptions.notifyLevels() }
     var query by rememberSaveable { mutableStateOf("") }
     var order by rememberSaveable { mutableStateOf(ChannelOrder.NAME) }
+    val syncing = navigator.subscriptionsStore.syncing
     val shown = remember(channels, query, order) { matchingChannels(sortChannels(channels, order), query) { it.name } }
     val real = services.personalizedIsReal()
     val toasts = LocalUndoToasts.current
@@ -152,17 +155,19 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
         VelaTopBar("Channels", onBack = { navigator.back() }, translucent = translucent, actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 if (inBar) import.actions.forEach { a -> VelaButton(a.short ?: a.label, a.onClick, Modifier.testTag(a.tag.orEmpty()), ButtonKind.SECONDARY, a.icon, a.enabled) }
-                Box(Modifier.onPlaced { dots = it }) { VelaIconButton(AppIcons.more, "Options for all channels", { pageMenu = true }, Modifier.testTag("subs.more")) }
+                // The bar ends 4 dp from the edge: the dots end where the page does.
+                Box(Modifier.padding(end = Spacing.gutter - Spacing.xs).dotsInLine().onPlaced { dots = it }) { VelaMoreButton("Options for all channels", { pageMenu = true }, Modifier.testTag("subs.more")) }
             }
         })
     }) { place ->
         val gutter = Spacing.gutter
         val grid = rememberLazyGridState()
-        LaunchedEffect(order, query) { grid.requestScrollToItem(0) }
+        LaunchedEffect(order, query, syncing) { grid.requestScrollToItem(0) }
         LazyVerticalGrid(
             GridCells.Fixed(if (wide) 2 else 1), place.testTag("subs.channels"), state = grid, contentPadding = barPadding(PaddingValues(start = gutter, end = gutter, top = VelaTheme.spacing.xs, bottom = VelaTheme.spacing.md)),
             horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.xl),
         ) {
+            if (syncing) item(key = "syncing", span = { GridItemSpan(maxLineSpan) }, contentType = "notice") { Box(Modifier.padding(bottom = VelaTheme.spacing.sm)) { SyncingNotice() } }
             if (channels.isNotEmpty()) item(key = "find", span = { GridItemSpan(maxLineSpan) }, contentType = "find") {
                 val focus = LocalFocusManager.current
                 val search = @Composable { m: Modifier -> VelaSearchField(query, { query = it }, { focus.clearFocus() }, m, placeholder = "Search ${channelCount(channels.size)}", compact = pointer, tag = "subs.search") }
@@ -194,12 +199,12 @@ private fun ChannelRow(services: AppServices, c: SubscribedChannel, level: Notif
     // The picture stands in line with the page; the highlight of a press reaches past it.
     Box(Modifier.bleed(VelaTheme.styles.row.padding)) {
         VelaListItem(
-            c.name, Modifier.clip(VelaTheme.styles.card.shape).onHold("Options for ${c.name}") { onMenu(null) }.clickable(role = Role.Button, onClick = onOpen).testTag("subs.channelTile"),
+            c.shownName, Modifier.clip(VelaTheme.styles.card.shape).onHold("Options for ${c.name}") { onMenu(null) }.clickable(role = Role.Button, onClick = onOpen).testTag("subs.channelTile"),
             supporting = newestText(services, c, "Newest"), leading = { Avatar(c.name, size = VelaTheme.styles.sheet.avatar, url = c.avatarUrl) },
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     VelaIconButton(level.bell(), "Notifications from ${c.name}: ${level.shownLabel(real)}", { onBell(level) }, Modifier.testTag("subs.channelBell"))
-                    Box(Modifier.onPlaced { dots = it }) { VelaIconButton(AppIcons.more, "Options for ${c.name}", { onMenu(dots?.inWindow()) }, Modifier.testTag("subs.channelMenu")) }
+                    Box(Modifier.dotsInLine().onPlaced { dots = it }) { VelaMoreButton("Options for ${c.name}", { onMenu(dots?.inWindow()) }, Modifier.testTag("subs.channelMenu")) }
                 }
             },
         )
