@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.designsystem.VelaTextField
 import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.feed.LocalFeed
@@ -126,14 +126,14 @@ internal fun LocalFeedSheet(services: AppServices, feed: LocalFeed?, onDismiss: 
             Text(if (feed == null) "New feed" else "Edit feed", style = MaterialTheme.typography.headlineSmall)
             // The rules scroll; the buttons stay.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("feed.rules"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                OutlinedTextField(draft.name, { draft = draft.copy(name = it); problem = null }, singleLine = true, label = { Text("Name") }, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("feed.name"))
-                OutlinedTextField(
-                    words, { words = it; problem = null }, label = { Text("Search words") }, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("feed.words"),
-                    supportingText = { Text("Separate with commas, up to ${LocalFeedSource.MAX_WORDS}. They are searched on YouTube. Empty: your subscriptions.") },
+                VelaTextField(draft.name, { draft = draft.copy(name = it); problem = null }, "Name", fieldTag = "feed.name")
+                VelaTextField(
+                    words, { words = it; problem = null }, "Search words", singleLine = false, fieldTag = "feed.words",
+                    supporting = "Separate with commas, up to ${LocalFeedSource.MAX_WORDS}. They are searched on YouTube. Empty: your subscriptions.",
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    MinutesField("At least (min)", shortest, { shortest = it; problem = null }, Modifier.weight(1f).testTag("feed.shortest"))
-                    MinutesField("At most (min)", longest, { longest = it; problem = null }, Modifier.weight(1f).testTag("feed.longest"))
+                    MinutesField("At least (min)", shortest, { shortest = it; problem = null }, Modifier.weight(1f), "feed.shortest")
+                    MinutesField("At most (min)", longest, { longest = it; problem = null }, Modifier.weight(1f), "feed.longest")
                 }
                 AgeChoice("Published within", NEWER, draft.newerThanDays, "feed.newer") { draft = draft.copy(newerThanDays = it); problem = null }
                 AgeChoice("Older than", OLDER, draft.olderThanDays, "feed.older") { draft = draft.copy(olderThanDays = it); problem = null }
@@ -174,11 +174,8 @@ internal fun LocalFeedSheet(services: AppServices, feed: LocalFeed?, onDismiss: 
 }
 
 @Composable
-private fun MinutesField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier) {
-    OutlinedTextField(
-        value, { typed -> onChange(typed.filter { it.isDigit() }.take(4)) }, singleLine = true, label = { Text(label, maxLines = 1) }, shape = MaterialTheme.shapes.large,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = modifier,
-    )
+private fun MinutesField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier, tag: String) {
+    VelaTextField(value, { typed -> onChange(typed.filter { it.isDigit() }.take(4)) }, label, modifier, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), fieldTag = tag)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -209,7 +206,7 @@ private fun FeedChannels(services: AppServices, title: String, chosen: Set<Strin
         Text(title, style = MaterialTheme.typography.headlineSmall)
         if (channels.isEmpty()) Text("You are not subscribed to any channel yet.", style = MaterialTheme.typography.bodyMedium)
         else {
-            VelaSearchField(query, { query = it }, onSubmit = { focus.clearFocus() }, modifier = Modifier.fillMaxWidth(), placeholder = "Search your channels", compact = true, tag = "feed.channelSearch")
+            VelaSearchField(query, { query = it }, onSubmit = { focus.clearFocus() }, modifier = Modifier.fillMaxWidth(), placeholder = "Search your channels", tag = "feed.channelSearch")
             Box(Modifier.weight(1f, fill = false).height(320.dp).fillMaxWidth()) {
                 LazyColumn(Modifier.testTag("feed.channels"), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     items(shown, key = { it.first }) { (id, name, avatar) ->

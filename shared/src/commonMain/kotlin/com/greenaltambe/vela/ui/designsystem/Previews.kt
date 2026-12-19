@@ -220,6 +220,7 @@ private fun TextFieldSamples() = Stack {
     VelaTextField("", {}, "Server address", placeholder = "https://example.org/dav", icon = AppIcons.lock)
     VelaTextField("sail boat", {}, "Port", error = "Enter a number from 1 to 65535.")
     VelaSearchField("", {}, {}, Modifier.fillMaxWidth())
+    VelaSearchField("harbour", {}, {}, Modifier.fillMaxWidth())
     VelaSearchButton({})
 }
 

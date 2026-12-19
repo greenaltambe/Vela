@@ -170,7 +170,7 @@ fun AllChannelsScreen(services: AppServices, navigator: Navigator, modifier: Mod
             if (syncing) item(key = "syncing", span = { GridItemSpan(maxLineSpan) }, contentType = "notice") { Box(Modifier.padding(bottom = VelaTheme.spacing.sm)) { SyncingNotice() } }
             if (channels.isNotEmpty()) item(key = "find", span = { GridItemSpan(maxLineSpan) }, contentType = "find") {
                 val focus = LocalFocusManager.current
-                val search = @Composable { m: Modifier -> VelaSearchField(query, { query = it }, { focus.clearFocus() }, m, placeholder = "Search ${channelCount(channels.size)}", compact = pointer, tag = "subs.search") }
+                val search = @Composable { m: Modifier -> VelaSearchField(query, { query = it }, { focus.clearFocus() }, m, placeholder = "Search ${channelCount(channels.size)}", tag = "subs.search") }
                 val orders = @Composable { m: Modifier -> ChipRow(m, bleed = !wide) { items(ChannelOrder.entries.size, key = { it }) { i -> ChannelOrder.entries[i].let { o -> VelaChip(o.label, o == order, { order = o }, Modifier.testTag("subs.order.${o.name}")) } } } }
                 if (wide) Row(Modifier.padding(bottom = VelaTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     if (channels.size > SEARCH_FROM) search(Modifier.weight(1f).widthIn(max = VelaTheme.styles.dialog.maxWidth))

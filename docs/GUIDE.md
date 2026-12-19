@@ -88,6 +88,8 @@ Sources are tried in this order until one plays (the order is a setting; the acc
 
   Room is the same on every side: `SheetStyle` and `MenuStyle` hold one margin, one inner padding and one gap, and `HomeLookUiTest` measures them at three widths, in light and dark, and at twice the text size. A new sheet or menu reads these values and does not add its own. `SheetHandle` is the one pull bar, for sheets and for the panels on the video page, with the same room above and below it.
 
+  **Fields.** There are two: `VelaSearchField` (a pill) for finding something, and `VelaTextField` (a low card, its label inside) for everything that is filled in. Do not use Material's own fields. `FieldStyle` has their sizes, and `FieldsLookUiTest` opens the pages that have fields and measures them.
+
   **Navigation.** `AppShell` decides what is shown, and `ui/designsystem` draws it:
   - `VelaBottomBar` for narrow windows, full width or floating with a detached button; `VelaSideBar` for everything wider. Both are given the same `NavEntry` list. Names that do not fit at the current text size give way: first to the chosen tab's name only, then to icons.
   - The default on a phone is the floating bar with four icons and no names, and Search as the round button on the right. Get this form right first; the other forms are options.

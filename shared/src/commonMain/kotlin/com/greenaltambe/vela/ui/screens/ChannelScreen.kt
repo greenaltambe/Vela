@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.components.VelaSearchField
 import com.greenaltambe.vela.ui.nav.holdsClicks
 import kotlin.math.roundToInt
 import com.greenaltambe.vela.ui.nav.recordsBackdrop
@@ -715,21 +716,7 @@ private fun LazyListScope.channelTabItems(
     // In-channel search input on the SEARCH tab
     if (tab.kind == ChannelTabKind.SEARCH) {
         item(key = "search") {
-            // A tonal pill with a search icon, a clear button and a search key: the same look as the app's other search fields.
-            TextField(
-                value = searchQuery, onValueChange = onSearchQueryChange,
-                placeholder = { Text("Search this channel") }, singleLine = true, shape = CircleShape,
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (searchQuery.isNotEmpty()) IconButton(onClick = { onSearchQueryChange("") }) { Icon(AppIcons.close, "Clear") }
-                        FilledIconButton(onClick = { onLoad(false, null) }, modifier = Modifier.padding(end = Spacing.xs).testTag("channel.searchButton")) { Icon(AppIcons.search, "Search") }
-                    }
-                },
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onLoad(false, null) }),
-                colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                modifier = side.fillMaxWidth().padding(vertical = Spacing.sm).testTag("channel.searchInput"),
-            )
+            VelaSearchField(searchQuery, onSearchQueryChange, { onLoad(false, null) }, side.fillMaxWidth().padding(vertical = Spacing.sm), placeholder = "Search this channel", tag = "channel.search")
         }
     }
     // Loading skeleton / error / empty

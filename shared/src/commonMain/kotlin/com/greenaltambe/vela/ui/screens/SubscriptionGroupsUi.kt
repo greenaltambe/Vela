@@ -144,7 +144,7 @@ internal fun GroupEditorSheet(
         val most = sheetListMaxHeight(LIST_HEIGHT, 0.75f)
         LazyColumn(Modifier.weight(1f, fill = false).then(if (channels.size > 5) Modifier.height(most) else Modifier.heightIn(max = most)).testTag("group.channels"), state = listState) {
             item(key = "name") { Box(Modifier.padding(bottom = space.smd)) { nameField() } }
-            item(key = "search") { VelaSearchField(query, { query = it }, onSubmit = { focus.clearFocus() }, modifier = Modifier.fillMaxWidth(), placeholder = "Search your channels", compact = true, tag = "group.search") }
+            item(key = "search") { VelaSearchField(query, { query = it }, onSubmit = { focus.clearFocus() }, modifier = Modifier.fillMaxWidth(), placeholder = "Search your channels", tag = "group.search") }
             item(key = "count") {
                 Row(Modifier.fillMaxWidth().padding(vertical = space.xs), horizontalArrangement = Arrangement.spacedBy(space.sm), verticalAlignment = Alignment.CenterVertically) {
                     // The number is also the way to see only those.

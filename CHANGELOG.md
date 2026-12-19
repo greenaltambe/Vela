@@ -52,6 +52,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The group editor has the group's channels on top and Save under your thumb.
 - Coming back to Subscriptions, the page is where you left it.
 - Desktop: Subscriptions says when it last looked for videos, beside its refresh button. The floating button is gone there.
+- Text fields and search fields are the same on every page: a search field is a pill in the colour of the chips with a clear button, a text field is a rounded card with its label inside. The one in use has a dark outline.
 - Speed, caption style, volume boost and the download menus follow the new design.
 - The Skip button for sponsors and other segments has a place of its own in every size of the player. It is there in full screen too.
 - The replies of a comment have a small, even highlight, and "Show more comments" is a clear button under the last one.

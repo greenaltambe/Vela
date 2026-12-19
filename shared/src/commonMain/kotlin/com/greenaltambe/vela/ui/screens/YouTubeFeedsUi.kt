@@ -13,7 +13,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.auth.AccountActions
 import com.greenaltambe.vela.auth.ActionResult
 import com.greenaltambe.vela.auth.HomeChip
+import com.greenaltambe.vela.ui.designsystem.VelaTextField
 import com.greenaltambe.vela.ui.components.PrimaryButton
 import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.components.VelaSheet
@@ -77,9 +77,9 @@ internal fun NewYouTubeFeedSheet(actions: AccountActions, onDismiss: () -> Unit,
         Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text("New YouTube feed", style = MaterialTheme.typography.headlineSmall)
             Text("YouTube makes it in your account, so it also shows in its own apps. This is an experimental feature of YouTube: what it picks may not always fit.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(
-                description, { description = it; change.problem = null }, enabled = !change.busy, label = { Text("Describe what you want to see") },
-                placeholder = { Text("Calm videos about chess endgames") }, minLines = 2, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("ytfeed.description"),
+            VelaTextField(
+                description, { description = it; change.problem = null }, "Describe what you want to see", enabled = !change.busy,
+                placeholder = "Calm videos about chess endgames", singleLine = false, minLines = 2, fieldTag = "ytfeed.description",
             )
             if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
             change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
@@ -118,9 +118,9 @@ internal fun ChangeYouTubeFeedSheet(actions: AccountActions, chip: HomeChip, onD
         Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text("What \"${chip.label}\" shows", style = MaterialTheme.typography.headlineSmall)
             Text("YouTube picks the videos again from this description, and may give the feed a new name.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (held != null) OutlinedTextField(
-                description, { description = it; change.problem = null }, enabled = !change.busy, label = { Text("Describe what you want to see") },
-                minLines = 2, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("ytfeed.description"),
+            if (held != null) VelaTextField(
+                description, { description = it; change.problem = null }, "Describe what you want to see", enabled = !change.busy,
+                singleLine = false, minLines = 2, fieldTag = "ytfeed.description",
             )
             if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
             change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
@@ -154,9 +154,9 @@ internal fun EditYouTubeFeedSheet(
     VelaSheet({ if (!change.busy) onDismiss() }, Modifier.testTag("ytfeed.sheet")) {
         Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text("Edit YouTube feed", style = MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(
-                name, { name = it.take(handle.maxNameLength); change.problem = null }, enabled = !change.busy && handle.renameParams != null, singleLine = true, label = { Text("Name") },
-                supportingText = { Text("${name.length} of ${handle.maxNameLength}") }, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("ytfeed.name"),
+            VelaTextField(
+                name, { name = it.take(handle.maxNameLength); change.problem = null }, "Name", enabled = !change.busy && handle.renameParams != null,
+                supporting = "${name.length} of ${handle.maxNameLength}", fieldTag = "ytfeed.name",
             )
             if (chip.token != null) androidx.compose.material3.OutlinedButton(onClick = onChangeVideos, enabled = !change.busy, modifier = Modifier.fillMaxWidth().testTag("ytfeed.change")) {
                 Icon(AppIcons.tune, null, Modifier.size(18.dp)); Text("  Change what it shows")

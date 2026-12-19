@@ -3,14 +3,11 @@ package com.greenaltambe.vela.ui.screens
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.designsystem.VelaIconButton
+import com.greenaltambe.vela.ui.designsystem.VelaTextField
 import com.greenaltambe.vela.ui.components.Avatar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -19,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,19 +67,10 @@ fun BlocklistScreen(services: AppServices, navigator: Navigator, modifier: Modif
             InfoRow("Blocked channels and words are hidden in Home, Search, Explore, Subscriptions, Related, the Shorts player and notifications. A channel's own page, your history, playlists and downloads are not changed.")
         }
         item(key = "add") {
-            // The same pill field as Search, with the add button inside it.
-            TextField(
-                value = draft, onValueChange = { draft = it }, singleLine = true, shape = CircleShape,
-                placeholder = { Text("Block a word in titles") },
-                trailingIcon = {
-                    FilledIconButton(onClick = { add() }, enabled = draft.isNotBlank(), shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(end = Spacing.xs).testTag("blocklist.add")) { Icon(AppIcons.add, "Block this word") }
-                },
+            VelaTextField(
+                draft, { draft = it }, "Block a word in titles", Modifier.padding(vertical = Spacing.sm), fieldTag = "blocklist.input",
+                trailing = { VelaIconButton(AppIcons.add, "Block this word", { add() }, Modifier.testTag("blocklist.add"), enabled = draft.isNotBlank()) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }),
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
-                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm).testTag("blocklist.input"),
             )
         }
         if (words.isEmpty() && channels.isEmpty()) item(key = "empty") {

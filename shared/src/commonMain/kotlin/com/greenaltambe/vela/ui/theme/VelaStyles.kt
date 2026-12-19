@@ -73,7 +73,8 @@ data class VelaSurfaces(
 /** A row of people or channels: round pictures of [picture] with a name under each, [width] apart. A [ring] marks one with something new, [ringGap] away from its picture. The row fades over [fade] before the button at its end. */
 @Immutable data class FacesStyle(val picture: Dp, val width: Dp, val ring: Dp, val ringGap: Dp, val fade: Dp)
 @Immutable data class CardStyle(val shape: Shape, val padding: Dp, val outline: Dp)
-@Immutable data class FieldStyle(val minHeight: Dp, val shape: Shape)
+/** A text field is a low card of [minHeight] with its label inside. A field to search in is a pill of [searchHeight], like the chips and buttons it stands among. Both get an [outline] while they are typed in. */
+@Immutable data class FieldStyle(val minHeight: Dp, val verticalPadding: Dp, val shape: Shape, val searchHeight: Dp, val outline: Dp)
 /** A menu beside the pointer. Its rows ([itemShape]) keep [padding] on every side, and their corners follow the menu's. */
 @Immutable data class MenuStyle(val rowHeight: Dp, val shape: Shape, val shadow: Dp, val padding: Dp, val itemShape: Shape, val width: Dp, val avatar: Dp, val rowAvatar: Dp)
 /**
@@ -216,7 +217,7 @@ data class VelaStyles(
                 chip = ChipStyle(height = 32.dp, target = target, padding = 12.dp, shape = CircleShape, icon = 16.dp),
                 faces = FacesStyle(picture = 48.dp, width = 64.dp, ring = 2.dp, ringGap = 2.dp, fade = 20.dp),
                 card = CardStyle(shape = shapes.large, padding = if (compact) 12.dp else 16.dp, outline = 1.dp),
-                field = FieldStyle(minHeight = pick(56.dp, 48.dp, 44.dp, 40.dp), shape = shapes.small),
+                field = FieldStyle(minHeight = pick(60.dp, 56.dp, 52.dp, 48.dp), verticalPadding = pick(10.dp, 8.dp, 6.dp, 4.dp), shape = shapes.medium, searchHeight = pick(48.dp, 48.dp, 40.dp, 36.dp), outline = 2.dp),
                 menu = MenuStyle(rowHeight = if (mouse) 36.dp else 48.dp, shape = shapes.small, shadow = 8.dp, padding = 6.dp, itemShape = shapes.extraSmall, width = 264.dp, avatar = 28.dp, rowAvatar = 24.dp),
                 sheet = SheetStyle(margin = 8.dp, padding = 12.dp, gap = 8.dp, shape = shapes.extraLarge, groupShape = shapes.small, rowHeight = 48.dp, icon = 22.dp, tileHeight = 64.dp, picture = 80.dp, handle = DpSize(40.dp, 4.dp), maxWidth = 480.dp, avatar = 36.dp, rowAvatar = 30.dp),
                 dialog = DialogStyle(shape = shapes.extraLarge, maxWidth = 440.dp),

@@ -4,7 +4,6 @@ import com.greenaltambe.vela.ui.components.OwnBarPage
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.extractor.map
 import com.greenaltambe.vela.ui.theme.AppIcons
-import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.clickable
 import com.greenaltambe.vela.extractor.VideoSummary
@@ -13,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,12 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.greenaltambe.vela.ui.components.SkeletonCard
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,7 +41,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.shortsEnabled
@@ -67,10 +61,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import com.greenaltambe.vela.ui.search.*
 
 /**
@@ -242,7 +233,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             // One centred column for the field and the lists under it, so their edges line up; the back and filter buttons sit at the window's sides.
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 64.dp).padding(horizontal = Spacing.xs)) {
                 IconButton(onClick = { navigator.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("nav.back")) { Icon(AppIcons.back, "Back") }
-                com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.align(Alignment.Center).widthIn(max = SearchColumnMax).fillMaxWidth(fieldShare), focusRequester = focus, compact = true)
+                com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.align(Alignment.Center).widthIn(max = SearchColumnMax).fillMaxWidth(fieldShare), focusRequester = focus)
                 if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(!filters.isDefault) { sheet = true } }
             }
         } else Row(

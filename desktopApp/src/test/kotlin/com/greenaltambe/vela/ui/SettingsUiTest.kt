@@ -51,7 +51,7 @@ class SettingsUiTest {
         val f = buildFixture(withDownloads = false)
         f.navigator.selectTab(Route.Settings)
         setContent { AppUnderTest(f) }; waitForIdle()
-        onNodeWithTag("settings.search").performTextInput("tier order"); waitForIdle()
+        onNodeWithTag("settings.search.field").performTextInput("tier order"); waitForIdle()
         onNodeWithTag("settings.result.account.tierOrder").performClick(); waitForIdle()
         assertEquals(Route.SettingsPage("safety", highlight = "account.tierOrder"), f.navigator.current)
         onNodeWithTag("settings.pageList").performScrollToNode(hasTestTag("setting.account.tierOrder")); onNodeWithTag("setting.account.tierOrder").assertExists()
@@ -61,7 +61,7 @@ class SettingsUiTest {
         val f = buildFixture(withDownloads = false)
         f.navigator.selectTab(Route.Settings)
         setContent { AppUnderTest(f) }; waitForIdle()
-        onNodeWithTag("settings.search").performTextInput("progress"); waitForIdle()
+        onNodeWithTag("settings.search.field").performTextInput("progress"); waitForIdle()
         onNodeWithTag("settings.result.look.progressStyle").performClick(); waitForIdle()
         assertEquals(Route.CustomizePage("progress"), f.navigator.current)
     }

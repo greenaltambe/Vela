@@ -61,16 +61,16 @@ import com.greenaltambe.vela.ui.theme.VelaTheme
 fun VelaSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Search videos") {
     val c = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().heightIn(min = VelaTheme.styles.target).clip(CircleShape).background(c.surfaceContainerHighest).clickable(role = Role.Button, onClick = onClick).padding(horizontal = VelaTheme.spacing.md),
+        modifier.fillMaxWidth().heightIn(min = VelaTheme.styles.field.searchHeight).clip(CircleShape).background(VelaTheme.surfaces.field).clickable(role = Role.Button, onClick = onClick).padding(horizontal = VelaTheme.spacing.md),
         horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(AppIcons.search, null, tint = c.onSurfaceVariant)
+        Icon(AppIcons.search, null, Modifier.size(VelaTheme.styles.row.icon), tint = c.onSurfaceVariant)
         Text(text, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /**
- * A text field with its [label] above it, where it stays readable while there is text. [error] replaces [supporting] and turns the outline red.
+ * A text field: a low card with its [label] in small letters over what is typed, where it stays readable while there is text. [error] replaces [supporting] and turns the outline red.
  * Searching has its own field, `VelaSearchField`.
  */
 @Composable
@@ -78,34 +78,39 @@ fun VelaTextField(
     value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, placeholder: String? = null,
     supporting: String? = null, error: String? = null, icon: ImageVector? = null, enabled: Boolean = true, singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None, trailing: (@Composable () -> Unit)? = null, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE, fieldTag: String? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None, trailing: (@Composable () -> Unit)? = null, minLines: Int = 1, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE, fieldTag: String? = null,
 ) {
     val s = VelaTheme.styles.field
     val space = VelaTheme.spacing
     val c = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    // With nothing to read in it, the label takes the place of the text; it moves up for what is typed.
+    val resting = value.isEmpty() && placeholder == null && !focused
     val outline = when { error != null -> c.error; focused -> c.primary; else -> Color.Transparent }
     Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA), verticalArrangement = Arrangement.spacedBy(space.xs)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (error != null) c.error else c.onSurface)
         BasicTextField(
-            value, onValueChange, (if (fieldTag != null) Modifier.testTag(fieldTag) else Modifier).fillMaxWidth().semantics { contentDescription = label; if (error != null) error(error) }, enabled = enabled, singleLine = singleLine, maxLines = maxLines,
+            value, onValueChange, (if (fieldTag != null) Modifier.testTag(fieldTag) else Modifier).fillMaxWidth().semantics { contentDescription = label; if (error != null) error(error) }, enabled = enabled, singleLine = singleLine, minLines = minLines, maxLines = maxLines,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), interactionSource = interaction,
             keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visualTransformation,
         ) { field ->
             Row(
-                Modifier.clip(s.shape).background(VelaTheme.surfaces.field).border(2.dp, outline, s.shape).heightIn(min = s.minHeight).padding(horizontal = space.md, vertical = space.sm),
+                Modifier.clip(s.shape).background(VelaTheme.surfaces.field).border(s.outline, outline, s.shape).heightIn(min = s.minHeight).padding(start = space.md, end = if (trailing == null) space.md else space.xs),
                 horizontalArrangement = Arrangement.spacedBy(space.smd), verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (icon != null) Icon(icon, null, Modifier.size(VelaTheme.styles.button.icon), tint = c.onSurfaceVariant)
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty() && placeholder != null) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    field()
+                Column(Modifier.weight(1f).padding(vertical = s.verticalPadding)) {
+                    if (!resting) Text(label, style = MaterialTheme.typography.labelMedium, color = if (error != null) c.error else c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box {
+                        if (resting) Text(label, style = MaterialTheme.typography.bodyLarge, color = if (error != null) c.error else c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        else if (value.isEmpty() && placeholder != null) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant.copy(alpha = HINT_ALPHA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        field()
+                    }
                 }
                 trailing?.invoke()
             }
         }
-        (error ?: supporting)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (error != null) c.error else c.onSurfaceVariant) }
+        (error ?: supporting)?.let { Text(it, Modifier.padding(horizontal = space.md), style = MaterialTheme.typography.bodySmall, color = if (error != null) c.error else c.onSurfaceVariant) }
     }
 }
 
@@ -202,3 +207,6 @@ fun VelaSliderRow(
         )
     }
 }
+
+/** An example in an empty field is fainter than its label, so that it does not read as something typed. */
+private const val HINT_ALPHA = 0.7f

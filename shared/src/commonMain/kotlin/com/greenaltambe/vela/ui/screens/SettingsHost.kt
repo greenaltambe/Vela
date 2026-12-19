@@ -11,13 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.*
+import com.greenaltambe.vela.ui.components.VelaSearchField
 import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.LocalEmbeddedInPane
 import com.greenaltambe.vela.ui.designsystem.VelaAction
@@ -157,13 +154,7 @@ internal fun SettingsHome(services: AppServices, navigator: Navigator, selectedI
     val go: (Route) -> Unit = { r -> if (wide && navigator.current != Route.Settings && navigator.current.isSettingsPane()) navigator.replace(r) else navigator.push(r) }
     SettingsScaffold("Settings", modifier, onBack = if (showBack) ({ navigator.back() }) else null, listTag = "settings.list") {
         item(key = "search") {
-            TextField(
-                query, { query = it }, singleLine = true, shape = CircleShape, placeholder = { Text("Search settings", maxLines = 1) },
-                leadingIcon = { Icon(AppIcons.search, null) },
-                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.testTag("settings.clear")) { Icon(AppIcons.close, "Clear") } },
-                colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
-                modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.sm).testTag("settings.search"),
-            )
+            VelaSearchField(query, { query = it }, {}, Modifier.fillMaxWidth().padding(bottom = Spacing.sm), placeholder = "Search settings", tag = "settings.search")
         }
         if (query.isNotBlank()) {
             if (results.isEmpty()) item(key = "none") { EmptyState("No settings match \"$query\".") }

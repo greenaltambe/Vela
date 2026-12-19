@@ -176,8 +176,8 @@ fun VelaChoiceSheet(title: String, options: List<VelaAction>, onDismiss: () -> U
     VelaActionSheet(
         shown + listOfNotNull(last), onDismiss, modifier, title,
         header = if (options.size <= LONG_LIST) null else ({
-            VelaTextField(
-                query, { query = it }, "Search", Modifier.padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = VelaTheme.spacing.sm), icon = AppIcons.search, fieldTag = searchTag,
+            com.greenaltambe.vela.ui.components.VelaSearchField(
+                query, { query = it }, {}, Modifier.fillMaxWidth().padding(horizontal = VelaTheme.styles.row.padding).padding(bottom = VelaTheme.spacing.sm), placeholder = "Search", tag = searchTag,
             )
         }),
     )

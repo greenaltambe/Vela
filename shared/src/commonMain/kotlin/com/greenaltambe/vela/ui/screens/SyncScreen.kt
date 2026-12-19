@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.designsystem.VelaTextField
 import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
 import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
 import com.greenaltambe.vela.AppServices
@@ -99,22 +100,20 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
                         FilterChip(davService == svc, { davService = svc; edited() }, { Text(svc.label) }, Modifier.testTag("sync.dav.service.${svc.name}"))
                     }
                 }
-                if (davService != WebDavService.KOOFR) OutlinedTextField(davServer, { davServer = it; edited() }, Modifier.fillMaxWidth().testTag("sync.dav.url"), singleLine = true,
-                    label = { Text(if (davService == WebDavService.NEXTCLOUD) "Your Nextcloud address" else "WebDAV address") },
-                    placeholder = { Text(if (davService == WebDavService.NEXTCLOUD) "cloud.example.com" else "https://example.com/dav") },
-                    supportingText = { Text(if (davService == WebDavService.NEXTCLOUD) "Just the address you open in the browser; Vela adds the rest." else "The address of the WebDAV server. Your service's help page lists it.") },
+                if (davService != WebDavService.KOOFR) VelaTextField(davServer, { davServer = it; edited() }, if (davService == WebDavService.NEXTCLOUD) "Your Nextcloud address" else "WebDAV address", fieldTag = "sync.dav.url",
+                    placeholder = if (davService == WebDavService.NEXTCLOUD) "cloud.example.com" else "https://example.com/dav",
+                    supporting = if (davService == WebDavService.NEXTCLOUD) "Just the address you open in the browser; Vela adds the rest." else "The address of the WebDAV server. Your service's help page lists it.",
                     keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri))
-                OutlinedTextField(davUser, { davUser = it.trim(); edited() }, Modifier.fillMaxWidth().testTag("sync.dav.user"), singleLine = true,
-                    label = { Text(if (davService == WebDavService.KOOFR) "Koofr email" else "Username") })
-                OutlinedTextField(davPass, { davPass = it; edited() }, Modifier.fillMaxWidth().testTag("sync.dav.pass"), singleLine = true, label = { Text("App password") },
-                    supportingText = { Text(when (davService) {
+                VelaTextField(davUser, { davUser = it.trim(); edited() }, if (davService == WebDavService.KOOFR) "Koofr email" else "Username", fieldTag = "sync.dav.user")
+                VelaTextField(davPass, { davPass = it; edited() }, "App password", fieldTag = "sync.dav.pass",
+                    supporting = when (davService) {
                         WebDavService.KOOFR -> "Not your normal password: make one in Koofr's password settings, under App passwords."
                         WebDavService.NEXTCLOUD -> "Not your normal password: make one in Nextcloud, Settings > Security > Devices & sessions."
                         WebDavService.OTHER -> "Use an app password if your service has them."
-                    }) },
+                    },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
-                OutlinedTextField(davFolder, { davFolder = it; edited() }, Modifier.fillMaxWidth().testTag("sync.dav.folder"), singleLine = true, label = { Text("Folder name") },
-                    placeholder = { Text(WebDavAddress.DEFAULT_FOLDER) }, supportingText = { Text("Vela keeps its files here. It is created for you; leave it as it is if unsure.") })
+                VelaTextField(davFolder, { davFolder = it; edited() }, "Folder name", fieldTag = "sync.dav.folder",
+                    placeholder = WebDavAddress.DEFAULT_FOLDER, supporting = "Vela keeps its files here. It is created for you; leave it as it is if unsure.")
                 val davUrl = WebDavAddress.build(davService, davServer, davUser, davFolder)
                 davUrl?.let { Text("Vela will use: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("sync.dav.preview")) }
                 SecondaryButton(if (davBusy) "Testing…" else "Test connection", {
@@ -142,11 +141,10 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
                     LinkRow("Make a different code") { code = generateSyncCode() }
                 }
                 true -> {
-                    OutlinedTextField(
-                        code, { code = it.uppercase().take(24) }, Modifier.fillMaxWidth().testTag("sync.codeField"), singleLine = true,
-                        label = { Text("Code from your other device") }, placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
-                        supportingText = { Text("On your other device: Settings > Sync between devices > Sync code.") },
-                        isError = code.isNotBlank() && !codeOk && normalizeSyncCode(code).length > 16,
+                    VelaTextField(
+                        code, { code = it.uppercase().take(24) }, "Code from your other device", placeholder = "XXXX-XXXX-XXXX-XXXX", fieldTag = "sync.codeField",
+                        supporting = "On your other device: Settings > Sync between devices > Sync code.",
+                        error = if (code.isNotBlank() && !codeOk && normalizeSyncCode(code).length > 16) "This is longer than a sync code. Check it against your other device." else null,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     )
                     LinkRow("I don't have one yet: create a code") { haveCode = false; code = generateSyncCode() }
@@ -367,7 +365,7 @@ private fun ErrorCard(text: String) {
 private fun TextDialog(title: String, hint: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
-        text = { OutlinedTextField(text, { text = it.take(40) }, singleLine = true, supportingText = { Text(hint) }) },
+        text = { VelaTextField(text, { text = it.take(40) }, "Name", supporting = hint) },
         confirmButton = { TextButton({ onSave(text) }, enabled = text.isNotBlank()) { Text("Save") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
 }

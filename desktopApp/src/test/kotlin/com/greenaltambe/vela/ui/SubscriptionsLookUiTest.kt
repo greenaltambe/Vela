@@ -9,7 +9,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -110,6 +109,8 @@ class SubscriptionsLookUiTest {
         for (l in listOf(phone, desktop)) {
             page(l, failing = setOf("UC3", "UC4", "UC5")) { screenshot("subscriptions/${l.name}-failed") }
             page(l) { hold(l, "subs.channelsRow.item"); screenshot("subscriptions/${l.name}-hold"); tap("subs.menu.groups"); screenshot("subscriptions/${l.name}-hold-groups") }
+            page(l, Route.ManageSubscriptions) { onNodeWithTag("subs.search.field").performClick(); onNodeWithTag("subs.search.field").performTextInput("a"); settle(); screenshot("subscriptions/${l.name}-channels-search") }
+            page(l) { if (!has("subs.group.new")) onNode(androidx.compose.ui.test.hasScrollToIndexAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("subs.groups"))).performScrollToIndex(4); settle(); tap("subs.group.new"); screenshot("subscriptions/${l.name}-group-new"); onNodeWithTag("group.name").performClick(); onNodeWithTag("group.name").performTextInput("Evenings"); settle(); screenshot("subscriptions/${l.name}-group-typing") }
             page(l, Route.ManageSubscriptions) { tap("subs.more"); screenshot("subscriptions/${l.name}-channels-more") }
         }
     }

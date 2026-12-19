@@ -11,7 +11,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +32,7 @@ import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.data.PlaylistSummary
 import com.greenaltambe.vela.data.PlaylistSync
 import com.greenaltambe.vela.data.YOUTUBE_PLAYLIST_LIMIT
+import com.greenaltambe.vela.ui.designsystem.VelaTextField
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -92,7 +92,7 @@ fun NewPlaylistDialog(services: AppServices, onDismiss: () -> Unit, onCreate: (n
     var synced by remember { mutableStateOf(services.settings.resolve(Settings.libraryNewPlaylistSync) && services.playlistService.syncAvailable) }
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text("New playlist") },
-        text = { Column { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.testTag("library.nameField")); SyncCheckbox(services, synced, { synced = it }) } },
+        text = { Column { VelaTextField(name, { name = it }, "Name", fieldTag = "library.nameField"); SyncCheckbox(services, synced, { synced = it }) } },
         confirmButton = { TextButton(onClick = { onCreate(name.trim(), synced && services.playlistService.syncAvailable) }, enabled = name.isNotBlank(), modifier = Modifier.testTag("library.nameOk")) { Text("Create") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
