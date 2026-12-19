@@ -50,4 +50,23 @@ class SearchLookUiTest {
         // The button's touch area reaches past the margin by the room around its icon; the icon itself ends at the margin.
         assertTrue(abs(left - (right + 14f)) <= 2f, "the first icon begins $left from the left, the cross area ends $right from the right")
     }
+
+    @Test fun exploreOnDesktopHasNoFieldOfItsOwn() = runDesktopComposeUiTest(1200, 800) {
+        val f = buildFixture(withDownloads = false)
+        f.navigator.selectTab(Route.Explore)
+        setContent { CompositionLocalProvider(LocalVelaPlatform provides VelaPlatform.DESKTOP) { AppUnderTest(f) } }
+        waitForIdle(); settle()
+        screenshot("search/explore-desktop")
+        onNodeWithTag("explore.topics").assertIsDisplayed()
+        onNodeWithTag("explore.search").assertDoesNotExist()
+    }
+
+    @Test fun exploreChipsStartWhereTheSearchFieldStartsAndReachTheEdge() = phone("explore-chips", route = Route.Explore) {
+        val field = onNodeWithTag("explore.search").fetchSemanticsNode()
+        val chip = onNodeWithTag("explore.topic.Gaming").fetchSemanticsNode()
+        assertTrue(abs(field.positionInRoot.x - chip.positionInRoot.x) <= 1.5f, "search starts ${field.positionInRoot.x}, first chip ${chip.positionInRoot.x}")
+        // A chip that begins inside the screen is drawn to the screen's edge, not cut off at the page margin: the last one in view is partly out of the window.
+        val last = onAllNodesWithTag("explore.topics").onFirst().fetchSemanticsNode().children.maxOf { it.positionInRoot.x + it.size.width }
+        assertTrue(last >= 359.5f, "the chips are cut at $last, short of the screen edge (360)")
+    }
 }

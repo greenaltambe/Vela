@@ -1,6 +1,7 @@
 package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.IconSlot
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.items
@@ -107,9 +108,11 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         VideoCollection(
             services, navigator, shown, state, Modifier, testTag = "explore.list", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Explore", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scroll = entry.scroll,
             header = {
+                val ownTitle = com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    if (ownTitle) com.greenaltambe.vela.ui.designsystem.VelaPageTitle("Explore", Modifier.padding(top = com.greenaltambe.vela.ui.theme.VelaTheme.spacing.md).testTag("explore.title"))
                     if (onSearch != null) VelaSearchButton(onSearch, Modifier.testTag("explore.search"))
-                    com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("explore.topics"), bleed = false) {
+                    com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("explore.topics")) {
                         items(ExploreTopics) { t -> com.greenaltambe.vela.ui.designsystem.VelaChip(t.label, topic == t.label, { topic = t.label }, Modifier.testTag("explore.topic.${t.label}"), com.greenaltambe.vela.ui.theme.AppIcons.of(t.icon)) }
                     }
                 }
