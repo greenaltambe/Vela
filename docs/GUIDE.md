@@ -365,6 +365,8 @@ With Delay or Lock, loosening or switching off a limit takes effect only the nex
 
 ---
 
+**Row edges (a rule).** In every list the picture starts as far from the window's left edge as the last thing in the row ends from the right edge. The last thing of a row (the three dots or a round button) always goes through `VelaRowEnd` (`designsystem/Videos.kt`), which `MediaRow` already does for its `trailing`; never put a bare `IconButton` or a padded `Box` at the end of a row, and never add room on one side only. `RowEdgesUiTest` measures History, Watch later, playlists, Downloads and Library (History also at 200% text) and fails when the two sides differ.
+
 ## 6. Open work
 
 The one list of open work. **How to keep it:** one entry per item with the next free number (`T79` is next; numbers are never reused); **What** (enough to start without asking), **Notes** (what is known, measured or decided; say what was measured and what is only assumed). A finished item is removed. An item that is built but untested stays under "To confirm" until the owner has tried it. Anything for later goes in the Super Productivity Inbox too, as a short task.

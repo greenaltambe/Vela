@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Downloads on a wide window shows Quality and Size in columns.
 - History, Downloads, Watch later and playlists are redrawn. Choosing videos shows a bar at the foot with Save, Download and Remove, under your thumb. A video's three dots open the same menu as everywhere else, with Remove from playlist, Move and Delete download at its end. Downloads has a storage card, a short line about why nothing moves, what needs you first, and one round button in the same place on every row. Playlists have a small cover beside the name and notices in one line. Watch later has a clock cover and Remove videos you finished.
 - Library is redrawn: three shortcuts (History, Downloads, Watch later), the Recently watched shelf, and playlists as rows with a stacked cover on a phone and as cards on a big screen. Each playlist has one menu with Play all, Shuffle, Download, Share, Rename, Sync settings and Delete. New playlist opens as a sheet, and the sync line says when your account was last synced.
 - Color schemes "Open water" (the new default) and, on Android 12 and later, "Material You", which takes its colours from your wallpaper.
@@ -67,6 +68,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- In History, Watch later, playlists, Downloads and the Library's playlist list the three dots stood much further from the right edge than the pictures from the left. Both sides now match, and a test keeps it so.
 - A channel that YouTube lists without a name takes it from its videos at the next refresh.
 - New videos show as soon as they are found, not only after their lengths are looked up.
 - Channels brought in while Subscriptions was refreshing get their videos right after it, not at the next refresh.

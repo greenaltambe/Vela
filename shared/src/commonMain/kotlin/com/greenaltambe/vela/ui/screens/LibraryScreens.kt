@@ -334,7 +334,7 @@ private fun PlaylistRow(p: PlaylistSummary, coverVideoId: String?, onOpen: () ->
             Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = if (largeText) 3 else 2, overflow = TextOverflow.Ellipsis)
             PlaylistDetail(p)
         }
-        VelaMoreButton("Playlist options", onMenu)
+        com.greenaltambe.vela.ui.designsystem.VelaRowEnd { VelaMoreButton("Playlist options", onMenu) }
     }
 }
 

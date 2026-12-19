@@ -166,13 +166,20 @@ internal fun MenuSlot(menu: @Composable () -> Unit) {
     }) { menu() }
 }
 
+/**
+ * The end of a row of a list. Whatever stands last in a row, the three dots or a round button, goes through this, so that its edge, and not the room around it,
+ * ends where the page's margin does and the row's two sides are the same. Rows that use [com.greenaltambe.vela.ui.components.MediaRow] get it from the row.
+ */
+@Composable
+fun VelaRowEnd(modifier: Modifier = Modifier, content: @Composable () -> Unit) { Box(modifier.dotsInLine(), contentAlignment = Alignment.CenterEnd) { content() } }
+
 /** For a [VelaMoreButton] at the end of a line: the dots themselves, not the room around them, end in line with the page, as pictures and text begin in line with it. */
 @Composable
 internal fun Modifier.dotsInLine(): Modifier {
     val over = menuOverhang
     return layout { measurable, constraints ->
         val p = measurable.measure(constraints)
-        layout(p.width - over.roundToPx(), p.height) { p.place(0, 0) }
+        layout((p.width - over.roundToPx()).coerceAtLeast(0), p.height) { p.place(0, 0) }
     }
 }
 

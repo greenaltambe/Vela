@@ -222,7 +222,7 @@ private fun HistoryRow(
             duration = com.greenaltambe.vela.ui.components.formatDuration(r.durationMs / 1000), progress = watched, selected = selected,
             supporting = listOf(com.greenaltambe.vela.ui.components.formatAge(r.watchedAt, services.clock.now())?.let { "Watched $it" } ?: ""),
             modifier = Modifier.opensMenu(request).testTag("history.row"),
-            trailing = { VideoMenu(services, v, onRemoveFromHistory = onRemove, button = { label, show -> IconButton(onClick = show, modifier = Modifier.testTag("history.rowMenu")) { Icon(AppIcons.more, label) } }) },
+            trailing = { VideoMenu(services, v, onRemoveFromHistory = onRemove, button = { label, show -> com.greenaltambe.vela.ui.designsystem.VelaMoreButton(label, show, Modifier.testTag("history.rowMenu")) }) },
         )
     }
 }

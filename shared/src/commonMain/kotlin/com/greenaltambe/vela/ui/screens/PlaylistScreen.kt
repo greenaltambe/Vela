@@ -231,7 +231,7 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
                             VideoMenu(
                                 services, v, before = moves,
                                 last = if (readOnly) emptyList() else listOf(VelaAction("Remove from playlist", AppIcons.delete, destructive = true, tag = "playlist.remove") { remove(listOf(v.id)) }),
-                                button = { label, show -> IconButton(onClick = show, modifier = Modifier.testTag("playlist.itemMenu")) { Icon(AppIcons.more, label) } },
+                                button = { label, show -> com.greenaltambe.vela.ui.designsystem.VelaMoreButton(label, show, Modifier.testTag("playlist.itemMenu")) },
                             )
                         },
                     )
