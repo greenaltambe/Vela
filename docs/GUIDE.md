@@ -365,6 +365,8 @@ With Delay or Lock, loosening or switching off a limit takes effect only the nex
 
 ---
 
+**Search.** On a phone Search is a page that opens with the cursor in its field; the rows of recent searches and suggestions are flat (`SearchTextRow`) and end through `VelaRowEnd`. On desktop the top bar's pill is the field (`DesktopSearchPill`, tags `nav.searchField`, `nav.searchPanel`): a click or `/` grows it and lists the recent searches, then suggestions; Enter opens the results page. Explore's topic chips are the Home chip (`VelaChip`) with an icon. Not built: the few videos under the suggestions drawn in the mock-up (each keystroke would be an extra search request). `SearchPillUiTest`, `SearchLookUiTest`.
+
 **Row edges (a rule).** In every list the picture starts as far from the window's left edge as the last thing in the row ends from the right edge. The last thing of a row (the three dots or a round button) always goes through `VelaRowEnd` (`designsystem/Videos.kt`), which `MediaRow` already does for its `trailing`; never put a bare `IconButton` or a padded `Box` at the end of a row, and never add room on one side only. `RowEdgesUiTest` measures History, Watch later, playlists, Downloads and Library (History also at 200% text) and fails when the two sides differ or when anything cuts the dots' press highlight (the end of a row stays outside the row's own clip).
 
 ## 6. Open work

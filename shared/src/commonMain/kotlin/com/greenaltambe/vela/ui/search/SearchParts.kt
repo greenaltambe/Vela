@@ -74,7 +74,7 @@ enum class SearchType(val label: String, val tag: String) {
 fun SearchTypeChips(type: SearchType, types: List<SearchType>, onType: (SearchType) -> Unit, modifier: Modifier = Modifier) {
     ChipRow(modifier.testTag("search.filters"), bleed = false) {
         types.forEach { t ->
-            item(key = t.name) { com.greenaltambe.vela.ui.components.ExpressiveChip(type == t, t.label, { onType(t) }, Modifier.testTag("search.filter.${t.tag}")) }
+            item(key = t.name) { com.greenaltambe.vela.ui.designsystem.VelaChip(t.label, type == t, { onType(t) }, Modifier.testTag("search.filter.${t.tag}")) }
         }
     }
 }
@@ -125,20 +125,22 @@ fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters) -> Unit,
     }
 }
 
-/** A row of a segmented stack: an icon, a line of text, and up to two trailing actions. */
+/**
+ * A row of the search lists: an icon at the page's margin, a line of text, and up to one trailing button. The button goes through `VelaRowEnd`, so that its icon
+ * ends as far from the right edge as the first icon begins from the left. [index] and [count] are kept for callers that still pass them.
+ */
 @Composable
 fun SearchTextRow(
     text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, index: Int, count: Int, onClick: () -> Unit, modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().clip(segmentedShape(index, count)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onClick)
-            .heightIn(min = if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) 48.dp else 56.dp).padding(start = Spacing.md, end = Spacing.xs),
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onClick).heightIn(min = if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) 48.dp else 56.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-        trailing()
+        com.greenaltambe.vela.ui.designsystem.VelaRowEnd { trailing() }
     }
 }
 

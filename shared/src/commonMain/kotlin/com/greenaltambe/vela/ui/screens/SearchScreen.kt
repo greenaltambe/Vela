@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import androidx.compose.foundation.layout.offset
 import com.greenaltambe.vela.ui.components.OwnBarPage
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.extractor.map
@@ -261,7 +262,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                     itemsIndexed(suggestions, key = { _, it -> it }) { i, q ->
                         SearchTextRow(q, AppIcons.search, i, suggestions.size, onClick = { submit(q) }) {
                             // The arrow copies the suggestion into the field to keep typing after it, without searching.
-                            IconButton(onClick = { text = "$q " }, modifier = Modifier.testTag("search.suggestion.fill")) { Icon(AppIcons.arrowUp, "Use \"$q\" in the search field", Modifier.graphicsLayer { rotationZ = -45f }) }
+                            com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.arrowUp, "Use \"$q\" in the search field", { text = "$q " }, Modifier.testTag("search.suggestion.fill").graphicsLayer { rotationZ = -45f })
                         }
                     }
                 }
@@ -353,14 +354,10 @@ private fun SearchStart(navigator: Navigator, history: List<String>, onFill: (St
     LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (history.isEmpty()) item { EmptyState("Search for videos, channels and topics.") }
         else {
-            item(key = "recent-h") { SectionHeader("Recent searches") { TextButton(onClick = onClear, modifier = Modifier.testTag("search.clearHistory")) { Text("Clear all", maxLines = 1) } } }
+            item(key = "recent-h") { SectionHeader("Recent") { TextButton(onClick = onClear, modifier = Modifier.offset(x = Spacing.sm + Spacing.xs / 2).testTag("search.clearHistory")) { Text("Clear", maxLines = 1) } } }
             itemsIndexed(history, key = { _, q -> "r-$q" }) { i, q ->
                 SearchTextRow(q, AppIcons.history, i, history.size, onClick = { navigator.replace(Route.Search(q)) }, modifier = Modifier.testTag("search.recent")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // The same arrow as on a suggestion: copies the search into the field to keep typing after it, without searching.
-                        IconButton(onClick = { onFill(q) }, modifier = Modifier.testTag("search.recent.fill")) { Icon(AppIcons.arrowUp, "Use \"$q\" in the search field", Modifier.graphicsLayer { rotationZ = -45f }) }
-                        IconButton(onClick = { onRemove(q) }) { Icon(AppIcons.close, "Remove from history", Modifier.size(20.dp)) }
-                    }
+                    com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.close, "Remove \"$q\" from history", { onRemove(q) }, Modifier.testTag("search.recent.remove"))
                 }
             }
         }

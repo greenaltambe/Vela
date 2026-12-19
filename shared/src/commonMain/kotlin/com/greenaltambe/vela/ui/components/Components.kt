@@ -497,6 +497,8 @@ fun DesktopTopBar(
     unread: Boolean, onNotifications: () -> Unit, profile: @Composable () -> Unit, modifier: Modifier = Modifier, searchText: String = "", region: String? = null,
     /** Laid over the page: it paints no background of its own, and what is beneath it frosts the page. */
     translucent: Boolean = false,
+    /** The live search pill of the desktop (see [DesktopSearchPill]); without it the pill only opens the search page. */
+    searchPill: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     // Three places in one box (weights left gaps when the pill is capped): the menu and mark at the left edge, the pill in the middle of the bar, the bell and profile at the right edge.
@@ -512,7 +514,7 @@ fun DesktopTopBar(
                 TitleWithRegion("Vela", region, style = MaterialTheme.typography.titleLarge)
             }
         }
-        if (showSearch) TopBarSearchField(onSearch, searchText, Modifier.align(Alignment.Center).fillMaxWidth(0.42f).widthIn(min = 200.dp, max = 560.dp))
+        if (showSearch) searchPill?.invoke(Modifier.align(Alignment.Center).fillMaxWidth(0.42f).widthIn(min = 200.dp, max = 560.dp)) ?: TopBarSearchField(onSearch, searchText, Modifier.align(Alignment.Center).fillMaxWidth(0.42f).widthIn(min = 200.dp, max = 560.dp))
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNotifications, modifier = Modifier.testTag("nav.notifications")) {
                 androidx.compose.material3.BadgedBox(badge = { if (unread) androidx.compose.material3.Badge(Modifier.testTag("nav.notifications.unread"), containerColor = com.greenaltambe.vela.ui.theme.LocalSeekColor.current ?: cs.error) }) {

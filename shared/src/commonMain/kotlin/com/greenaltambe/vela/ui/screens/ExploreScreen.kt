@@ -109,8 +109,8 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     if (onSearch != null) VelaSearchButton(onSearch, Modifier.testTag("explore.search"))
-                    com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("explore.topics")) {
-                        items(ExploreTopics) { t -> com.greenaltambe.vela.ui.components.ExpressiveChip(topic == t.label, t.label, { topic = t.label }, Modifier.testTag("explore.topic.${t.label}"), icon = com.greenaltambe.vela.ui.theme.AppIcons.of(t.icon)) }
+                    com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("explore.topics"), bleed = false) {
+                        items(ExploreTopics) { t -> com.greenaltambe.vela.ui.designsystem.VelaChip(t.label, topic == t.label, { topic = t.label }, Modifier.testTag("explore.topic.${t.label}"), com.greenaltambe.vela.ui.theme.AppIcons.of(t.icon)) }
                     }
                 }
             },

@@ -280,7 +280,11 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         }
     }
     // The search page's typing view keeps focus in its own field; the results page leaves it to the shell so "/" works there.
-    val typingSearch = route.let { it is Route.Search && (it.query.isBlank() || it.edit) }
+    // The desktop's search pill is a text field of the shell: while it holds the cursor the shell leaves the focus alone and "/" is a letter.
+    var pillFocused by remember { mutableStateOf(false) }
+    val pillFocus = remember { FocusRequester() }
+    val pointerPlatform = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
+    val typingSearch = pillFocused || route.let { it is Route.Search && (it.query.isBlank() || it.edit) }
     // Shortcuts need the page to hold focus; a text field the user used earlier must not keep it after navigating.
     LaunchedEffect(route) { if (!typingSearch) runCatching { focus.requestFocus() } }
     var rootFocused by remember { mutableStateOf(true) }
@@ -307,7 +311,10 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
     }
     val refreshHandle = remember { com.greenaltambe.vela.ui.components.RefreshHandle() }
     // The search pill and "/": the typing view, with the current query in the field when a results page is open.
-    val openSearch = { navigator.push(Route.Search((route as? Route.Search)?.query.orEmpty(), edit = route is Route.Search)) }
+    val openSearch = {
+        if (pointerPlatform) runCatching { pillFocus.requestFocus() }
+        else navigator.push(Route.Search((route as? Route.Search)?.query.orEmpty(), edit = route is Route.Search))
+    }
     // "/" opens the search page (as on YouTube's site), from anywhere but its typing view.
     val slashSearch: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { e ->
         (e.type == KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Slash && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && !e.isShiftPressed && !typingSearch)
@@ -481,11 +488,22 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                 com.greenaltambe.vela.ui.components.DesktopTopBar(
                     onToggleSideBar = { toggleSideBar() }, onHome = { navigator.selectTab(Route.Home) },
                     onBack = if (shellBarRoute && navigator.baseCanGoBack) ({ navigator.back() }) else null,
-                    showSearch = !(uiRoute is Route.Search && (uiRoute.query.isBlank() || uiRoute.edit)), searchText = (uiRoute as? Route.Search)?.query.orEmpty(), onSearch = { openSearch() },
+                    showSearch = !(uiRoute is Route.Search && (uiRoute.query.isBlank() || uiRoute.edit) && !pointerPlatform), searchText = (uiRoute as? Route.Search)?.query.orEmpty(), onSearch = { openSearch() },
                     unread = notifUnread, onNotifications = { navigator.push(Route.Notifications) },
                     profile = { ProfileButton(services) { profileOpen = true } },
                     region = regionCode,
                     translucent = clear,
+                    searchPill = { m ->
+                        com.greenaltambe.vela.ui.components.DesktopSearchPill(
+                            text = (uiRoute as? Route.Search)?.query.orEmpty(), focusRequester = pillFocus, onFocusChange = { pillFocused = it },
+                            recent = { if (services.isPrivate) emptyList() else services.searchHistory.recent() },
+                            suggest = { q -> (services.extractor.suggestions(q) as? com.greenaltambe.vela.extractor.ExtractorResult.Success)?.value.orEmpty() },
+                            onSubmit = { q -> if (!navigator.openYoutubeLink(q)) { if (uiRoute is Route.Search) navigator.replace(Route.Search(q)) else navigator.push(Route.Search(q)) } },
+                            onRemoveRecent = { services.searchHistory.remove(it) },
+                            onClearRecent = { services.syncService.markIntentionalDelete(); services.searchHistory.clear() },
+                            modifier = m,
+                        )
+                    },
                 )
             }
             val barCover = remember { com.greenaltambe.vela.ui.nav.BarCover() }

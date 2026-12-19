@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Desktop search: the search pill in the top bar is the field itself. A click or the slash key grows it, and the recent searches, or suggestions while you type, drop under it. Up and Down move through them, Enter searches and Escape closes it. Phone: recent searches and suggestions are flat rows whose crosses and arrows line up with the page margin. Explore's topic chips look like Home's.
 - Downloads on a wide window shows Quality and Size in columns.
 - History, Downloads, Watch later and playlists are redrawn. Choosing videos shows a bar at the foot with Save, Download and Remove, under your thumb. A video's three dots open the same menu as everywhere else, with Remove from playlist, Move and Delete download at its end. Downloads has a storage card, a short line about why nothing moves, what needs you first, and one round button in the same place on every row. Playlists have a small cover beside the name and notices in one line. Watch later has a clock cover and Remove videos you finished.
 - Library is redrawn: three shortcuts (History, Downloads, Watch later), the Recently watched shelf, and playlists as rows with a stacked cover on a phone and as cards on a big screen. Each playlist has one menu with Play all, Shuffle, Download, Share, Rename, Sync settings and Delete. New playlist opens as a sheet, and the sync line says when your account was last synced.

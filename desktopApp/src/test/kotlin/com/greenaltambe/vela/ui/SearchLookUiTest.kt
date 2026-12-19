@@ -1,0 +1,53 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package com.greenaltambe.vela.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.Density
+import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.platform.VelaPlatform
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+
+/** Explore and Search on a phone: the field has the cursor at once, the recent searches and the suggestions end where the page's margin does. Pictures. */
+class SearchLookUiTest {
+    private fun DesktopComposeUiTest.settle() { repeat(4) { Thread.sleep(40); mainClock.advanceTimeBy(300); waitForIdle() } }
+
+    private fun phone(name: String, font: Float = 1f, route: Route, after: DesktopComposeUiTest.(Fixture) -> Unit = {}) = runDesktopComposeUiTest(360, 800) {
+        val f = buildFixture(withDownloads = false)
+        val now = Clock.System.now()
+        listOf("sailing knots", "tomato soup", "desert documentary").forEach { f.services.searchHistory.add(it, now) }
+        f.navigator.selectTab(if (route == Route.Explore) Route.Explore else Route.Home)
+        if (route != Route.Explore) f.navigator.push(route)
+        setContent { CompositionLocalProvider(LocalVelaPlatform provides VelaPlatform.ANDROID, LocalDensity provides Density(1f, font)) { AppUnderTest(f) } }
+        waitForIdle(); settle()
+        screenshot("search/$name")
+        after(f)
+    }
+
+    @Test fun exploreHasTheHomeChipsWithIcons() = phone("explore-phone", route = Route.Explore) {
+        onNodeWithTag("explore.topics").assertIsDisplayed()
+        onNodeWithTag("explore.topic.Gaming").assertIsDisplayed()
+    }
+
+    @Test fun theFieldHasTheCursorWhenSearchOpens() = phone("search-start", route = Route.Search()) {
+        onNodeWithTag("search.field").assertIsFocused()
+        assertTrue(onAllNodesWithTag("search.recent").fetchSemanticsNodes().size == 3)
+    }
+
+    @Test fun searchLargeText() = phone("search-start-200", font = 2f, route = Route.Search())
+
+    @Test fun theCrossesEndAsFarFromTheEdgeAsTheIconsBegin() = phone("search-edges", route = Route.Search()) {
+        val row = onAllNodesWithTag("search.recent").onFirst().fetchSemanticsNode()
+        val cross = onAllNodesWithTag("search.recent.remove").onFirst().fetchSemanticsNode()
+        val left = row.positionInRoot.x
+        val right = 360f - (cross.positionInRoot.x + cross.size.width)
+        // The button's touch area reaches past the margin by the room around its icon; the icon itself ends at the margin.
+        assertTrue(abs(left - (right + 14f)) <= 2f, "the first icon begins $left from the left, the cross area ends $right from the right")
+    }
+}
