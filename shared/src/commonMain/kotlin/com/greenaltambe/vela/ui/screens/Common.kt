@@ -160,12 +160,7 @@ private fun VideoMenuActions(
         },
         if (services.downloads != null) VelaAction(if (downloaded) "Downloaded" else "Download", if (downloaded) AppIcons.downloaded else AppIcons.download, short = "Download", selected = downloaded, tag = "video.menu.download") { onDownload() } else null,
     )
-    val playlists = VelaActionPage("Save to playlist", listOf(
-        lists.map { (list, has) ->
-            VelaAction(list.name, if (list.isWatchLater) AppIcons.watchLater else AppIcons.playlist, selected = has, tag = "video.menu.playlist.${list.id}") { toggle(list, has) }
-        },
-        listOf(VelaAction("New playlist", AppIcons.add, tag = "video.menu.newPlaylist") { onNewPlaylist() }),
-    ))
+    val playlists = VelaActionPage("Save to playlist", playlistRows(lists.map { it.first }, lists.filter { it.second }.map { it.first.id }.toSet(), { "video.menu.playlist.${it.id}" }, "video.menu.newPlaylist", onNewPlaylist, ::toggle))
     // Marking as watched, "not interested" and hiding are lasting notes about the viewer (and maybe in the account): never taken while incognito.
     val noted = !services.isPrivate
     val keep = listOfNotNull(

@@ -5,7 +5,7 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** [OPEN_WATER] is the default. [MATERIAL_YOU] is made by the phone from its wallpaper (Android 12 and later); anywhere else it looks like [OPEN_WATER]. */
 enum class ColorPalette { OPEN_WATER, MATERIAL_YOU, VELA_RED, CLASSIC, SAKURA, OCEAN, FOREST, TWILIGHT, SUNSET, GOLD }
 /** How the seek bar is drawn: a hairline or a bold track, each with or without a round marker, a ribbon (bold with a dot, thin silky ribbons lifting off the watched part), or a wave that moves up to the current position. */
-enum class ProgressStyle { EXPRESSIVE, HAIRLINE, HAIRLINE_DOT, BOLD, BOLD_DOT, RIBBON, WAVE, LIGHTNING }
+enum class ProgressStyle { LINE, EXPRESSIVE, HAIRLINE, HAIRLINE_DOT, BOLD, BOLD_DOT, RIBBON, WAVE, LIGHTNING }
 enum class NavTab { HOME, SHORTS, SUBSCRIPTIONS, LIBRARY, SEARCH, DOWNLOADS, EXPLORE }
 
 /** The bottom bar of a phone or a narrow window: [FULL] lies along the edge of the screen, [FLOATING] is a pill over the page with, at most, one button beside it. */
@@ -69,9 +69,9 @@ object LookSettings {
     )
 
     val progressStyle = pick(
-        "look.progressStyle", ProgressStyle.EXPRESSIVE, ProgressStyle.entries, "Progress bar",
-        mapOf(ProgressStyle.EXPRESSIVE to "Wavy (Material)", ProgressStyle.HAIRLINE to "Hairline", ProgressStyle.HAIRLINE_DOT to "Hairline + dot", ProgressStyle.BOLD to "Bold", ProgressStyle.BOLD_DOT to "Bold + dot", ProgressStyle.RIBBON to "Ribbon", ProgressStyle.WAVE to "Wave (classic)", ProgressStyle.LIGHTNING to "Lightning"),
-        listOf("progress", "seek", "bar", "scrubber", "timeline", "spikes", "waves", "hairline", "thumb", "lightning", "electric", "sparks"),
+        "look.progressStyle", ProgressStyle.LINE, ProgressStyle.entries, "Progress bar",
+        mapOf(ProgressStyle.LINE to "Straight", ProgressStyle.EXPRESSIVE to "Wavy (Material)", ProgressStyle.HAIRLINE to "Hairline", ProgressStyle.HAIRLINE_DOT to "Hairline + dot", ProgressStyle.BOLD to "Bold", ProgressStyle.BOLD_DOT to "Bold + dot", ProgressStyle.RIBBON to "Ribbon", ProgressStyle.WAVE to "Wave (classic)", ProgressStyle.LIGHTNING to "Lightning"),
+        listOf("progress", "seek", "bar", "straight", "line", "scrubber", "timeline", "spikes", "waves", "hairline", "thumb", "lightning", "electric", "sparks"),
         "The player's seek bar. Every style is filled with the app's accent colour.",
     )
     val homeShelves = Setting(

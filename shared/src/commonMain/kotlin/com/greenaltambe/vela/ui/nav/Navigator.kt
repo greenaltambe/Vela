@@ -229,6 +229,8 @@ class Navigator(start: Route = Route.Home) {
 
     /** Play this video again when it ends (the player's "Repeat" switch). It belongs to the video it was set on: another video starts without it. */
     var repeatOne: Boolean by mutableStateOf(false)
+    /** The video page of a desktop window without its right column, so that the picture is as large as the window allows. Stays on from one video to the next. */
+    var wideVideo: Boolean by mutableStateOf(false)
 
     private fun remember(next: VideoSummary) {
         val now = nowPlaying

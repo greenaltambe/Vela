@@ -102,6 +102,18 @@ class VideoPageUiTest {
         assertTrue(f.navigator.playerSheetState!!.isExpanded, "and the page stays open")
     }
 
+    @Test fun theHighlightOfRepliesHasEvenRoom() = page(360, 793, f = fixture(extractor = object : Boats() {
+        override suspend fun comments(videoId: String, sort: CommentSort, continuation: String?): ExtractorResult<CommentsPage> = ExtractorResult.Success(CommentsPage(comments, "more", totalCount = 1_200))
+    })) {
+        tap("video.commentsButton")
+        val pill = box("comment.repliesPill"); val target = box("comment.repliesToggle")
+        assertTrue(pill.height in 30f..36f && target.height >= 47f && near(pill.width, target.width), "$pill in $target")
+        val more = box("video.moreComments"); val list = box("comments.sheet")
+        assertTrue(near(more.center.x, 180f) && more.width > 300f, "as wide as the list: $more in $list")
+        onAllNodesWithTag("comment.repliesToggle", useUnmergedTree = true).onFirst().performTouchInput { down(center) }; mainClock.advanceTimeBy(300); picture("comments-pressed")
+        onAllNodesWithTag("comment.repliesToggle", useUnmergedTree = true).onFirst().performTouchInput { cancel() }
+    }
+
     @Test fun uprightInTheDark() = page(360, 793, dark = true) { picture("phone-dark"); tap("video.commentsButton"); picture("phone-comments-dark") }
 
     @Test fun theQueueStandsBeforeWhatComesNext() = page(360, 1200, f = fixture()) { f ->

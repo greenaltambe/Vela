@@ -390,18 +390,25 @@ fun VideoScreen(
     val talk = listOfNotNull(VideoPart.COMMENTS.takeIf { !hideComments && !(liveNow && services.liveChat != null) }, VideoPart.CHAT.takeIf { services.liveChat != null && (liveNow || replayChat != null) })
     val next = VideoPart.NEXT.takeIf { queued.isNotEmpty() || (!hideRelated && (relatedShown.isNotEmpty() || relatedState != ListState.Ready)) }
     val chaptersPart = VideoPart.CHAPTERS.takeIf { chapters.isNotEmpty() }
-    val column = layout == VideoPageLayout.WIDE && !fullscreenShown
+    val canWiden = layout == VideoPageLayout.WIDE && !fullscreenShown && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
+    // Without the right column the panel opens beside the picture, as in full screen; the description stays under the title.
+    val wide = canWiden && navigator.wideVideo
+    val column = layout == VideoPageLayout.WIDE && !fullscreenShown && !wide
     val parts = when {
         column -> (listOf(next) + talk + chaptersPart).filterNotNull().ifEmpty { listOf(VideoPart.ABOUT) }
+        wide -> (talk + chaptersPart + next).filterNotNull().ifEmpty { listOf(VideoPart.ABOUT) }
         fullscreenShown -> (listOf(VideoPart.ABOUT) + talk + chaptersPart + next).filterNotNull()
         else -> (listOf(VideoPart.ABOUT) + talk + chaptersPart).filterNotNull()
     }
     val shownPart = if (column) sidePart.takeIf { it in parts } ?: parts.first() else part?.takeIf { it in parts }
     val show: (VideoPart) -> Unit = { p ->
         transcript = false
-        if (!column) part = p else if (p == VideoPart.ABOUT) aboutOpen = true else sidePart = p
+        if (p == VideoPart.ABOUT && (column || wide)) aboutOpen = true else if (column) sidePart = p else part = p
     }
     val closePanel = { part = null; transcript = false }
+    // What the player's own button opens.
+    val openFirst = (talk + chaptersPart).filterNotNull().firstOrNull() ?: parts.first()
+    val watching = if (liveNow) formatCount(info?.viewCount ?: video.viewCount)?.let { "$it watching" } else null
     // A player button closes the part it opened.
     val toggle: (VideoPart) -> Unit = { p -> if (!column && shownPart == p) closePanel() else show(p) }
     // What was open over the page goes on in the column when the window gets one (leaving full screen, a wider window).
@@ -511,7 +518,9 @@ fun VideoScreen(
             host, video, chapters, markers, storyboard = info?.storyboard,
             onTitleClick = if (inPip) null else ({ toggle(VideoPart.ABOUT) }),
             // The panel's own switch leads to the comments while it is open, and a small picture has no room for the button.
-                onOpenComments = if (inPip || talk.isEmpty() || (sidePanel && windowW < TWO_COLUMNS_DP)) null else ({ toggle(talk.first()) }),
+            onOpenComments = if (inPip || talk.isEmpty() || sidePanel) null else ({ toggle(talk.first()) }),
+            onOpenPanel = if (inPip || sidePanel || !com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) null else ({ show(openFirst) }), beside = sidePanel && !inPip,
+            isLive = liveNow, watching = watching,
             // Chapters open beside the picture, like the description and the comments.
             onOpenChapters = if (inPip || chapters.isEmpty()) null else ({ toggle(VideoPart.CHAPTERS) }),
             autoplay = autoplay, onAutoplayChange = setAutoplay,
@@ -609,10 +618,11 @@ fun VideoScreen(
                 captionStyle = captionStyle, onCaptionStyleChange = { captionStyle = it; it.write(services.settings) },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
                 controlsEnabled = (fullyExpanded && !inPip),
-                isLive = info?.isLive == true, resolvingNote = resolvingNote, storyboard = info?.storyboard,
+                isLive = liveNow, resolvingNote = resolvingNote, storyboard = info?.storyboard,
                 openAgeSetting = { navigator.selectTab(com.greenaltambe.vela.ui.nav.Route.Settings) },
                 openNormally = incognitoActions?.takeIf { services.isPrivate }?.let { a -> { a.openNormally(video) } },
-                tryAccountNow = services.accounts.active.value.takeIf { it.isSignedIn && !services.isPrivate }?.let { a -> { services.governors.forAccount(a.id).tryNow() } }, showChapterTitle = size != WindowSizeClass.COMPACT,
+                tryAccountNow = services.accounts.active.value.takeIf { it.isSignedIn && !services.isPrivate }?.let { a -> { services.governors.forAccount(a.id).tryNow() } },
+                wide = wide, onToggleWide = if (canWiden) ({ navigator.wideVideo = !wide }) else null, onOpenPanel = if (wide && shownPart == null) ({ show(openFirst) }) else null, watching = watching,
                 overlay = { SponsorBlockOverlay(prompt, notice, onAccept = sponsorBlock::acceptPrompt, onUndo = { n -> sponsorBlock.undo(n); notice = null }) },
             ) else Box(Modifier.fillMaxSize().padding(Spacing.gutter), contentAlignment = Alignment.Center) {
                 Text("No video player is available on this system: nothing will play. (On Linux install mpv-libs.)", Modifier.testTag("video.noPlayer"), maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -661,7 +671,7 @@ fun VideoScreen(
     )
     val dots: @Composable () -> Unit = {
         VideoMenu(services, video, page = rare, button = { label, open ->
-            if (column) VelaTooltip("More options") { ActionPill(VelaAction(label, AppIcons.more, tag = "video.more", onClick = open), VelaTheme.styles.button.shape, wide = false) } else VelaMoreButton(label, open, Modifier.testTag("video.more"))
+            if (column || wide) VelaTooltip("More options") { ActionPill(VelaAction(label, AppIcons.more, tag = "video.more", onClick = open), VelaTheme.styles.button.shape, wide = false) } else VelaMoreButton(label, open, Modifier.testTag("video.more"))
         })
     }
     val contribute: @Composable () -> Unit = {
@@ -739,7 +749,19 @@ fun VideoScreen(
                 picture = pictureAt(left, top, width)
                 under = IntRect(left, picture.bottom, picture.right, h); beside = IntRect(picture.right, topInset, w - rightInset, h)
             }
-            VideoPageLayout.WIDE -> {
+            VideoPageLayout.WIDE -> if (wide) {
+                val top = topInset + space.smd.roundToPx()
+                val margin = pageStyle.margin.toPx()
+                val panelW = if (shownPart == null) 0f else VelaTheme.styles.panel.wideWidth.toPx() + space.smd.toPx()
+                val width = (winW - margin * 2 - panelW).coerceAtLeast(winW * 0.3f)
+                val height = minOf(width * 9f / 16f, winH - top - pageStyle.underPicture.toPx()).coerceAtLeast(100f)
+                val band = IntRect(androidx.compose.ui.unit.IntOffset(margin.roundToInt(), top), androidx.compose.ui.unit.IntSize(width.roundToInt(), height.roundToInt()))
+                // On its way to or from the small player the picture is only the video, without the black beside it, which stays exactly where it was.
+                val video = minOf(width, height * 16f / 9f)
+                picture = if (notFullyOpen) pictureAt((margin + (width - video) / 2).roundToInt(), top, video) else band
+                under = IntRect(band.left - around, band.bottom, band.right + around, h)
+                beside = IntRect(band.right + space.smd.roundToPx(), top, (winW - margin).roundToInt(), h - space.smd.roundToPx())
+            } else {
                 val top = topInset + space.smd.roundToPx()
                 val side = pageStyle.sideColumn.toPx(); val between = pageStyle.columnGap.toPx()
                 val width = minOf(winW - pageStyle.margin.toPx() * 2 - between - side, (winH - top - pageStyle.underPicture.toPx()) * 16f / 9f).coerceAtLeast(winW * 0.3f)
@@ -797,7 +819,10 @@ fun VideoScreen(
                             item(key = "about") { VideoDescriptionCard(about, aboutActions, meta, loadingInfo, aboutOpen, { aboutOpen = it }) }
                         }
                     }
-                    PageArea(beside, progressNow) { if (shownPart != null) panel(shownPart, PanelForm.COLUMN, Modifier.fillMaxSize()) }
+                    PageArea(beside, progressNow) {
+                        if (column && shownPart != null) panel(shownPart, PanelForm.COLUMN, Modifier.fillMaxSize())
+                        if (wide) PanelOver(shownPart, fromBelow = false) { panel(it, PanelForm.CARD, Modifier.fillMaxSize()) }
+                    }
                 }
             }
         }

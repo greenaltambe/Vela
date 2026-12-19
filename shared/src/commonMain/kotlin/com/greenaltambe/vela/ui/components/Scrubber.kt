@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -162,6 +164,12 @@ fun Scrubber(
     tapToSeek: Boolean? = null,
     /** Whether this bar takes part in the player's gesture lock (see [PlayerGestureLock]); the desktop volume bar does not. */
     lockGestures: Boolean = true,
+    /** How high the part is that can be pressed, with the line in its middle. */
+    target: Dp = Spacing.minTouch,
+    /** The colours of the part that is filled; null takes the seek bar's accent. */
+    fill: List<Color>? = null,
+    /** Whether the time, and a picture where there is one, stand over the thumb while it is dragged or the mouse is on the line. */
+    preview: Boolean = true,
 ) {
     var widthPx by remember { mutableFloatStateOf(0f) }
     // The position the bar is being dragged to (absolute fraction); while [gliding] the shown position travels from [glideFrom] to it on a spring.
@@ -193,19 +201,18 @@ fun Scrubber(
     // Lightning also crackles while a paused video is being scrubbed.
     val wavePhase = rememberProgressPhase(style, animate || (style == ProgressStyle.LIGHTNING && isDragging))
     val metrics = style.metrics()
-    val wake = Accent.seekColors
+    val wake = fill ?: Accent.seekColors
     val surface = MaterialTheme.colorScheme.surfaceContainerLow
     val lightningCore = ExtraColors.lightningCore
     val density = LocalDensity.current
     val thumbPx = with(density) { metrics.endInset.toPx() }
-    val geometry = ScrubGeometry(widthPx, thumbPx)
     val shown = dragging?.let { d -> if (gliding) androidx.compose.ui.util.lerp(glideFrom, d, glide.value) else d } ?: value.coerceIn(0f, 1f)
     androidx.compose.runtime.DisposableEffect(lock) { onDispose { if (lock?.bar != null) lock.bar = null } }
 
     Box(
         modifier
             .fillMaxWidth()
-            .height(Spacing.minTouch)
+            .height(target)
             .onSizeChanged { widthPx = it.width.toFloat() }
             .onGloballyPositioned { c -> if (lock != null) lock.bar = androidx.compose.ui.geometry.Rect(c.positionInRoot(), androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat())) }
             // Hovering (a mouse over the bar) shows the time and chapter under it; it never consumes anything.
@@ -215,7 +222,7 @@ fun Scrubber(
                         val event = awaitPointerEvent(PointerEventPass.Main)
                         val change = event.changes.firstOrNull() ?: continue
                         when (event.type) {
-                            PointerEventType.Move -> if (!change.pressed) hoveredFraction = ScrubGeometry(widthPx, thumbPx).fractionAt(change.position.x)
+                            PointerEventType.Enter, PointerEventType.Move -> if (!change.pressed) hoveredFraction = ScrubGeometry(widthPx, thumbPx).fractionAt(change.position.x)
                             PointerEventType.Exit -> hoveredFraction = null
                             else -> {}
                         }
@@ -290,7 +297,7 @@ fun Scrubber(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(Spacing.minTouch).testTag("scrubber.canvas")) {
+        Canvas(Modifier.fillMaxWidth().height(target).testTag("scrubber.canvas")) {
             drawProgress(
                 style = style,
                 shown = shown,
@@ -312,88 +319,54 @@ fun Scrubber(
 
         // Active preview position (dragging takes priority, desktop hover when not dragging)
         val activeFraction = dragging ?: hoveredFraction
-        if (activeFraction != null && widthPx > 0f) {
+        if (preview && activeFraction != null && widthPx > 0f) {
             val activeMs = if (durationMs > 0) (activeFraction * durationMs).toLong() else 0L
-            val activeChapter = if (chapters.isNotEmpty()) currentChapter(chapters, activeMs) else null
-            val timeLabel = previewLabel?.invoke(activeFraction) ?: formatTimestamp(activeMs / 1000)
-            val thumb = activeChapter?.thumbnailUrl ?: videoThumbnailUrl
-            val frame = storyboard?.frameAt(activeMs)
-            // A picture area is shown when there is a frame or a still to put in it (a video opened from a link has no poster).
-            val hasPicture = thumb != null || frame != null
+            val chapter = if (chapters.isNotEmpty()) currentChapter(chapters, activeMs) else null
+            val time = previewLabel?.invoke(activeFraction) ?: formatTimestamp(activeMs / 1000)
+            ScrubPreview(ScrubGeometry(widthPx, thumbPx), activeFraction, chapter?.thumbnailUrl ?: videoThumbnailUrl, storyboard, storyboard?.frameAt(activeMs), listOfNotNull(time, chapter?.title).joinToString(", "))
+        }
+    }
+}
 
-            val cardW = if (hasPicture) 140.dp else 100.dp
-            val cardWPx = with(density) { cardW.toPx() }
-            val cardLeftPx = (geometry.xFor(activeFraction) - cardWPx / 2f).coerceIn(4f, (widthPx - cardWPx - 4f).coerceAtLeast(4f))
-            val verticalOffset = if (hasPicture) (-112).dp else (-38).dp
-
-            Box(
-                modifier = Modifier
-                    .wrapContentSize(unbounded = true)
-                    .offset { IntOffset(cardLeftPx.roundToInt(), verticalOffset.roundToPx()) }
-                    .width(cardW)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), MaterialTheme.shapes.medium)
-                    .padding(4.dp)
-                    .testTag("scrubber.preview"),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (hasPicture) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(78.dp)
-                                .clip(MaterialTheme.shapes.small)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        ) {
-                            // The poster stands in until the sheet holding this frame has loaded; the frame is drawn over it.
-                            if (thumb != null) AsyncImage(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            if (storyboard != null && frame != null) StoryboardPicture(storyboard, frame, Modifier.fillMaxSize())
-                            Text(
-                                timeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ExtraColors.onMedia,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(2.dp)
-                                    .background(ExtraColors.mediaBackground.copy(alpha = 0.75f), MaterialTheme.shapes.small)
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    } else {
-                        Text(
-                            timeLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                        )
-                    }
-
-                    if (activeChapter != null) {
-                        Text(
-                            activeChapter.title,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp)
-                        )
-                    }
-                }
+/** Over the thumb: the picture of that moment and, under it, its time and chapter. It keeps inside the ends of the line. A video without any picture has only the words. */
+@Composable
+private fun ScrubPreview(g: ScrubGeometry, at: Float, picture: String?, storyboard: com.greenaltambe.vela.extractor.Storyboard?, frame: com.greenaltambe.vela.extractor.StoryboardFrame?, label: String) {
+    val s = VelaTheme.styles.player
+    val media = ExtraColors.onMedia
+    androidx.compose.ui.layout.Layout({
+        Text(
+            label, Modifier.clip(CircleShape).background(ExtraColors.mediaBackground.copy(alpha = 0.55f)).padding(horizontal = Spacing.sm, vertical = 2.dp).testTag("scrubber.preview"),
+            style = MaterialTheme.typography.labelLarge, color = media, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (picture != null || frame != null) Box(Modifier.size(s.preview).clip(s.previewShape).background(ExtraColors.mediaBackground).testTag("scrubber.picture")) {
+            // The poster stands in until the sheet holding this frame has loaded; the frame is drawn over it.
+            if (picture != null) AsyncImage(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (storyboard != null && frame != null) StoryboardPicture(storyboard, frame, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().border(s.previewEdge, media, s.previewShape))
+        }
+    }) { measurables, _ ->
+        val room = (g.trackWidth).roundToInt().coerceAtLeast(0)
+        val placed = measurables.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = room)) }
+        // It takes no room of its own: its foot stands a thumb's height over the middle of the line.
+        layout(0, 0) {
+            var foot = -PREVIEW_RISE.roundToPx()
+            for (p in placed) {
+                foot -= p.height
+                p.place((g.xFor(at) - p.width / 2f).coerceIn(g.trackStart, (g.trackEnd - p.width).coerceAtLeast(g.trackStart)).roundToInt(), foot)
+                foot -= PREVIEW_GAP.roundToPx()
             }
         }
     }
 }
 
+private val PREVIEW_RISE = 18.dp
+private val PREVIEW_GAP = 6.dp
+
 /** Track thickness, marker radius (0 = none) and how far in from the box edge the track starts, for each [ProgressStyle]. */
 class ProgressMetrics(val track: Dp, val thumb: Dp, val endInset: Dp)
 
 fun ProgressStyle.metrics(): ProgressMetrics = when (this) {
+    ProgressStyle.LINE -> ProgressMetrics(4.dp, 7.dp, 10.dp)
     ProgressStyle.HAIRLINE -> ProgressMetrics(2.dp, 0.dp, 4.dp)
     ProgressStyle.HAIRLINE_DOT -> ProgressMetrics(2.dp, 7.dp, 8.dp)
     ProgressStyle.BOLD -> ProgressMetrics(6.dp, 0.dp, 4.dp)
@@ -443,7 +416,7 @@ fun DrawScope.drawProgress(
     val boundaries = if (ticks.isEmpty()) listOf(0f, 1f)
     else (listOf(0f) + ticks + listOf(1f)).filter { it in 0f..1f }.distinct().sorted()
     val segmentCount = boundaries.size - 1
-    val gapPx = if (segmentCount > 1) 2.5f.dp.toPx() else 0f
+    val gapPx = if (segmentCount > 1) (if (style == ProgressStyle.LINE) 3f else 2.5f).dp.toPx() else 0f
 
     val hasThumb = m.thumb > 0.dp
     val expressive = style == ProgressStyle.EXPRESSIVE
@@ -451,11 +424,15 @@ fun DrawScope.drawProgress(
     val lightning = style == ProgressStyle.LIGHTNING
     // Material's wavy bar: the played part is a wave, a small gap, then the flat rest of the track; the handle is a vertical pill in the gap.
     val handleGap = if (expressive) 6.dp.toPx() else 0f
-    val baseTrackTh = m.track.toPx() * (if (hasThumb) 1f else grow) * boldScale
+    val line = style == ProgressStyle.LINE
+    // Held, the straight line goes from 4 to 6 dp and its thumb from 14 to 20.
+    val held = ((boldScale - 1f) / 0.55f).coerceAtLeast(0f)
+    val baseTrackTh = if (line) m.track.toPx() * (1f + 0.5f * held) else m.track.toPx() * (if (hasThumb) 1f else grow) * boldScale
+    fun hoverTrack() = if (line) maxOf(baseTrackTh, 6.dp.toPx()) else maxOf(baseTrackTh * 1.8f, baseTrackTh + 4.dp.toPx())
     val round = androidx.compose.ui.graphics.StrokeCap.Round
     // The pieces of the SponsorBlock markers left of the handle (drawn as the wave's own stroke in the marker colour) and right of it (flat).
     val chapterRanges = (0 until segmentCount).map { i -> (g.xFor(boundaries[i]) + (if (i == 0) 0f else gapPx / 2f))..(g.xFor(boundaries[i + 1]) - (if (i == segmentCount - 1) 0f else gapPx / 2f)) }
-    val spans = markerSpans(markers, g, xNow, handleGap, minFlatWidth = 3.dp.toPx(), segments = if (expressive || lightning) chapterRanges else null)
+    val spans = markerSpans(markers, g, xNow, handleGap, minFlatWidth = 3.dp.toPx(), segments = if (expressive || lightning || line) chapterRanges else null)
     /** The same stroke again in a marker's colour, clipped to its played span, so the coloured piece rises and falls with the wave. */
     fun DrawScope.tintPath(path: androidx.compose.ui.graphics.Path, width: Float, from: Float = Float.NEGATIVE_INFINITY, to: Float = Float.POSITIVE_INFINITY, alpha: Float = 1f) {
         for (s in spans.played) {
@@ -506,7 +483,7 @@ fun DrawScope.drawProgress(
 
         // Distinct hover bolding on desktop
         val isHoveredSeg = hoveredFraction != null && hoveredFraction >= startF && hoveredFraction <= endF
-        val segTh = if (isHoveredSeg) maxOf(baseTrackTh * 1.8f, baseTrackTh + 4.dp.toPx()) else baseTrackTh
+        val segTh = if (isHoveredSeg) hoverTrack() else baseTrackTh
         val round = CornerRadius(segTh / 2, segTh / 2)
 
         val segBg = if (isHoveredSeg) trackColor.copy(alpha = 0.85f) else trackColor
@@ -525,7 +502,7 @@ fun DrawScope.drawProgress(
     // itself, tinted below). The other styles: across the entire track (clearly visible, never eaten by round corners).
     if (expressive || lightning) {
         for (s in spans.unplayed) drawRoundRect(lighter(s.color), Offset(s.x0, cy - baseTrackTh / 2), Size(s.x1 - s.x0, baseTrackTh), CornerRadius(baseTrackTh / 2, baseTrackTh / 2))
-    } else markers.forEach { mk ->
+    } else if (!line) markers.forEach { mk ->
         val x0 = g.xFor(mk.start)
         val x1 = maxOf(g.xFor(mk.end), x0 + 3.dp.toPx()).coerceAtMost(g.trackEnd)
         if (x1 > x0) {
@@ -560,12 +537,15 @@ fun DrawScope.drawProgress(
             tintPath(path, baseTrackTh, from = x0, to = x1)
         } else if (!expressive && !lightning && xNow > x0) {
             val isHoveredSeg = hoveredFraction != null && hoveredFraction >= startF && hoveredFraction <= endF
-            val segTh = if (isHoveredSeg) maxOf(baseTrackTh * 1.8f, baseTrackTh + 4.dp.toPx()) else baseTrackTh
+            val segTh = if (isHoveredSeg) hoverTrack() else baseTrackTh
             val round = CornerRadius(segTh / 2, segTh / 2)
             val xPlay = minOf(x1, xNow)
             drawRoundRect(brush, Offset(x0, cy - segTh / 2), Size(xPlay - x0, segTh), round)
         }
     }
+
+    // The straight line has its markers on top, so a part that was skipped can still be seen once it has been played.
+    if (line) for (s in spans.played + spans.unplayed) drawRect(s.color, Offset(s.x0, cy - baseTrackTh / 2), Size(s.x1 - s.x0, baseTrackTh))
 
     if (style == ProgressStyle.RIBBON && xNow > g.trackStart) {
         val turn = wavePhase / (2f * Math.PI.toFloat())
@@ -605,7 +585,7 @@ fun DrawScope.drawProgress(
     if (lightning) drawLightning(g, cy, xNow, wake, sample(wake, shown), wavePhase, grow, boldScale, spans.played, boundaries.drop(1).dropLast(1).map { g.xFor(it) }, lightningCore)
 
     if (hasThumb) {
-        val r = m.thumb.toPx() * grow * boldScale
+        val r = if (line) m.thumb.toPx() * (1f + 0.43f * held) else m.thumb.toPx() * grow * boldScale
         drawCircle(sample(wake, shown), r, Offset(xNow, cy))
     }
 }

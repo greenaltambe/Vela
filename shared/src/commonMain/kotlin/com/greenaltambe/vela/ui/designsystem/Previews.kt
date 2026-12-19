@@ -323,7 +323,7 @@ private fun ItemMenuSamples() {
     if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) Surface(Modifier.width(VelaTheme.styles.menu.width).heightIn(max = SAMPLE_MAX), VelaTheme.styles.menu.shape, VelaTheme.surfaces.floating, border = VelaTheme.cardBorder, shadowElevation = VelaTheme.styles.menu.shadow) {
         MenuCardBody(listOf(quick) + sampleGroups(), {}, null, null)
     } else Surface(Modifier.heightIn(max = SAMPLE_MAX), shape = VelaTheme.styles.sheet.shape, color = VelaTheme.surfaces.floating, border = VelaTheme.cardBorder) {
-        Column { SheetHandle(); ItemSheetBody(null, {}, {}, quick, sampleGroups(), VelaTheme.styles.sheet.padding) { VelaVideoSubject(sampleVideos[0]) } }
+        Column { SheetHandle(); ItemSheetBody(emptyList(), {}, {}, quick, sampleGroups(), VelaTheme.styles.sheet.padding) { VelaVideoSubject(sampleVideos[0]) } }
     }
 }
 

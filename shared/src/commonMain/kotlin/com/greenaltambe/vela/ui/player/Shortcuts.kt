@@ -6,9 +6,9 @@ import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.player.PlayerState
 import kotlin.math.abs
 
-enum class ShortcutAction { TogglePlay, SeekBack5, SeekForward5, SeekBack10, SeekForward10, ToggleFullscreen, ToggleMute, ToggleCaptions, VolumeUp, VolumeDown, SpeedDown, SpeedUp, SeekStart, SeekEnd }
+enum class ShortcutAction { TogglePlay, SeekBack5, SeekForward5, SeekBack10, SeekForward10, ToggleFullscreen, ToggleMute, ToggleCaptions, VolumeUp, VolumeDown, SpeedDown, SpeedUp, SeekStart, SeekEnd, ToggleWide }
 
-/** Desktop shortcuts: space and k (play / pause), arrows (5 s; with shift 10 s), 0-9 (jump to that tenth of the video), Home / End, j / l (10 s back / forward, as on YouTube), f, m, c (captions), up / down, < and >. Null for any other key. */
+/** Desktop shortcuts: space and k (play / pause), arrows (5 s; with shift 10 s), 0-9 (jump to that tenth of the video), Home / End, j / l (10 s back / forward, as on YouTube), f, t (wide view), m, c (captions), up / down, < and >. Null for any other key. */
 fun shortcutFor(key: Key, shift: Boolean): ShortcutAction? = when (key) {
     Key.Spacebar -> ShortcutAction.TogglePlay
     Key.DirectionLeft -> if (shift) ShortcutAction.SeekBack10 else ShortcutAction.SeekBack5
@@ -18,6 +18,7 @@ fun shortcutFor(key: Key, shift: Boolean): ShortcutAction? = when (key) {
     Key.L -> ShortcutAction.SeekForward10
     Key.C -> ShortcutAction.ToggleCaptions
     Key.F -> ShortcutAction.ToggleFullscreen
+    Key.T -> ShortcutAction.ToggleWide
     Key.M -> ShortcutAction.ToggleMute
     Key.DirectionUp -> ShortcutAction.VolumeUp
     Key.DirectionDown -> ShortcutAction.VolumeDown
@@ -51,12 +52,13 @@ fun steppedSpeed(current: Float, up: Boolean): Float {
 private const val VOLUME_STEP = 0.05f
 
 /** Runs [action] against the session. Seeks are clamped to the video; fullscreen is the caller's, via [toggleFullscreen]. */
-fun applyShortcut(action: ShortcutAction, session: PlaybackSession, player: PlayerState, toggleFullscreen: () -> Unit) {
+fun applyShortcut(action: ShortcutAction, session: PlaybackSession, player: PlayerState, toggleWide: () -> Unit = {}, toggleFullscreen: () -> Unit) {
     fun seekBy(deltaMs: Long) {
         val target = (player.positionMs + deltaMs).coerceAtLeast(0)
         session.seekTo(if (player.durationMs > 0) target.coerceAtMost(player.durationMs) else target)
     }
     when (action) {
+        ShortcutAction.ToggleWide -> toggleWide()
         ShortcutAction.TogglePlay -> if (player.status == PlaybackStatus.PLAYING) session.pause() else session.play()
         ShortcutAction.SeekBack5 -> seekBy(-5_000)
         ShortcutAction.SeekForward5 -> seekBy(5_000)

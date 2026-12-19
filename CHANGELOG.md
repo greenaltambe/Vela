@@ -15,6 +15,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The side bar of tablets and desktop windows has History, Downloads, Watch later and your playlists, with Settings at the bottom. This can be switched off.
 - The minimised video has previous and next on wide windows, and they change the video without opening its page.
 - On a phone, Explore is now inside Search: the Search button shows the topics and their videos under a search field. Tap the field, or Search again, to type.
+- Desktop: a wide view for the video page, with a button in the player or the T key. The video takes the whole width, and comments and chapters open beside it when you want them.
+- A click on the picture with a mouse pauses and plays.
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
@@ -25,8 +27,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The Shorts among the videos on Home are smaller, so they no longer take up most of the screen.
 - Navigation is redrawn. On a phone the bottom bar is a pill that floats over the page, with icons only and a round Search button on the right; a soft highlight slides to the tab you choose. Tablets, desktop and a phone held sideways share one side bar.
 - The video page is redrawn. Under the title are the channel, five buttons that all fit on the screen (Like, Dislike, Save, Share, Download) and one card that shows the top comment and the current chapter. About, Comments and Chapters, or the chat of a live video, open in one panel under the picture, and you switch between them without closing it.
+- The player is redrawn: plain icons on a soft shade, one round Play button, and a straight progress line with gaps between the chapters. While you drag, only the line and a small picture with the time and chapter are left. The other progress bar styles are still in Settings > Customize.
+- The player's settings are one list in every mode and show what is chosen now. Quality, autoplay and the sleep timer are there; what is rarely changed is under More. In full screen the list is a card beside the film.
+- On a desktop all player buttons are in one line.
 - Subscribe on the video page keeps its place and shape when you press it. It then shows a bell; a tap opens the notification choices and Unsubscribe.
-- Save, Share and the download options on the video page are redrawn like the other menus. Share opens as a small sheet, or as a menu on a desktop.
+- Save, Share and the download options on the video page are redrawn like the other menus. Save shows the same list of playlists as the three-dot menu. Share opens as a small sheet, or as a menu on a desktop.
 - A collaboration names its channels on the video page. A tap lists them all, each with its own Subscribe, and About shows each one with its picture.
 - The page's less common actions, such as choosing a download's quality and Contribute, are in the three dots beside the title.
 - Download on the video page starts at once with your download settings; "Change" in the message picks another quality or the sound only. The button shows how far it is, and a tap pauses or cancels.
@@ -34,6 +39,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A phone held sideways and not in full screen shows the video on the left and the rest of the page on the right.
 - Desktop: the side bar folds by itself beside an open video. Up next, Comments and Chapters share the right column, and the description opens under the title.
 - In full screen, About, Comments, Chapters and Next are in one dark panel beside the video.
+- The replies of a comment have a small, even highlight, and "Show more comments" is a clear button under the last one.
 - Links and times in descriptions and comments are in the theme's red.
 - Every page has a top bar of the same height, with the title in line with the page. On a phone it no longer shows the Vela mark.
 - The minimised video is a card that stands just above the bar, with the title, the channel and bigger buttons.

@@ -178,18 +178,6 @@ fun PlayerIconButton(
     )
 }
 
-/** The sizes of the player's round buttons, in one place. Every utility button (back, captions, mute, quality, ...) is the same. */
-object PlayerButtonSizes {
-    val utility = 48.dp
-    /** Previous / next, and play / pause, in the small player and in fullscreen. */
-    val transportCompact = 48.dp
-    val playCompact = 56.dp
-    val transportFullscreen = 56.dp
-    val playFullscreen = 64.dp
-    /** The fullscreen toggle in the top-right of the small player's time row only. */
-    val compactFullscreenToggle = 40.dp
-}
-
 /** An icon that swaps with a short pop (play becomes pause, mute becomes volume) instead of cutting. */
 @Composable
 fun SwapIcon(icon: ImageVector, description: String?, tint: Color, modifier: Modifier = Modifier) {
@@ -306,16 +294,16 @@ private fun snapSpeed(raw: Float): Float = ((raw / SPEED_STEP).roundToInt() * SP
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeedMenuContent(current: Float, onPick: (Float) -> Unit) {
+fun SpeedMenuContent(current: Float, /** In a menu, which has margins of its own and less room. */ narrow: Boolean = false, onPick: (Float) -> Unit) {
     val motion = LocalMotion.current
     val haptics = rememberPlayerHaptics()
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: current
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val sliderColors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary, inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    val sliderColors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary, inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
     // The speed itself is in the sheet's header ("Playback speed  1.25x"), so the body is only the controls.
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (narrow) Spacing.xs else Spacing.gutter).padding(bottom = if (narrow) Spacing.xs else 0.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             StepButton("−", enabled = shown > SPEED_MIN + 0.001f, tag = "player.speed.slower") { haptics.tick(); onPick(snapSpeed(shown - SPEED_STEP)) }
             Slider(
@@ -335,7 +323,7 @@ fun SpeedMenuContent(current: Float, onPick: (Float) -> Unit) {
 
         ChoiceChipGrid(
             options = SpeedChoices, isSelected = { kotlin.math.abs(shown - it) < 0.005f }, label = ::formatSpeed, onSelect = onPick,
-            columns = 5, tag = { "player.speed.chip" },
+            columns = if (narrow) 4 else 5, tag = { "player.speed.chip" },
         )
     }
 }
@@ -385,19 +373,19 @@ fun Modifier.reveal(index: Int): Modifier {
     return this.graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 24.dp.toPx() }
 }
 
-/** The player's own button: a [PlayerIconButton] on a translucent scrim disc, so it reads over any picture and still answers touch. */
+/** The player's own button: a plain icon on the picture's shade, with no disc of its own. Only Play has one. */
 @Composable
 fun ControlButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    size: Dp = PlayerButtonSizes.utility,
+    size: Dp = com.greenaltambe.vela.ui.theme.VelaTheme.styles.player.button,
     haptic: HapticKind = HapticKind.CLICK,
     pressShift: Dp = 0.dp,
     onLongClick: (() -> Unit)? = null,
     onSecondaryClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
-) = PlayerIconButton(onClick, modifier, enabled, size, haptic, pressShift, background = ExtraColors.mediaScrim.copy(alpha = 0.30f), onLongClick = onLongClick, onSecondaryClick = onSecondaryClick, content = content)
+) = PlayerIconButton(onClick, modifier, enabled, size, haptic, pressShift, onLongClick = onLongClick, onSecondaryClick = onSecondaryClick, content = content)
 
 /** A small caption between groups of rows in a menu sheet ("Send", "Copy"). */
 @Composable

@@ -392,7 +392,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         if (e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return@onKey false
         val action = shortcutFor(e.key, e.isShiftPressed)
         if (host == null || action == null || navigator.nowPlaying == null || (!sheetState.isExpanded && route !is Route.Video)) return@onKey false
-        applyShortcut(action, host.session, host.controllerState.value) { window?.toggleFullscreen() }
+        applyShortcut(action, host.session, host.controllerState.value, toggleWide = { if (window?.isFullscreen != true) navigator.wideVideo = !navigator.wideVideo }) { window?.toggleFullscreen() }
         true
     }
     androidx.compose.runtime.SideEffect { navigator.keyHandler = { e -> slashSearch(e) || onKey(e) } }

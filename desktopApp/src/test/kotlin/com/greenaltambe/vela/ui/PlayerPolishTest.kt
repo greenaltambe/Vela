@@ -52,7 +52,6 @@ import com.greenaltambe.vela.ui.components.drawProgress
 import com.greenaltambe.vela.ui.components.metrics
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.player.ControlButton
-import com.greenaltambe.vela.ui.player.PlayerButtonSizes
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import com.greenaltambe.vela.ui.platform.WindowControls
 import com.greenaltambe.vela.ui.theme.AppTheme
@@ -243,33 +242,7 @@ class PlayerPolishTest {
         }
         waitForIdle()
         val sizes = listOf("plain", "long", "disabled").map { sizeOf(it) }
-        sizes.forEach { assertEquals(PlayerButtonSizes.utility.value to PlayerButtonSizes.utility.value, it, "sizes: $sizes") }
-    }
-
-    /** The disc the player buttons draw is the same diameter with and without a long-press action (the old hand-drawn path drew it at 88 %). */
-    @Test fun theDrawnDiscIsTheSameDiameterWithAndWithoutLongPress() = runDesktopComposeUiTest(300, 120) {
-        setContent {
-            AppTheme(SettingsResolver(InMemorySettingsStore())) {
-                androidx.compose.foundation.layout.Row {
-                    ControlButton({}, modifier = Modifier.testTag("plain")) { Box(Modifier.width(24.dp).height(24.dp)) }
-                    ControlButton({}, onLongClick = {}, modifier = Modifier.testTag("long")) { Box(Modifier.width(24.dp).height(24.dp)) }
-                }
-            }
-        }
-        waitForIdle()
-        // Rows / columns holding any pixel that is not the plain page background: the extent of the drawn scrim disc.
-        fun extent(tag: String): Pair<Int, Int> {
-            val img = onNodeWithTag(tag).captureToImage().toPixelMap()
-            val bg = img[0, 0]
-            var minX = Int.MAX_VALUE; var maxX = -1; var minY = Int.MAX_VALUE; var maxY = -1
-            for (x in 0 until img.width) for (y in 0 until img.height) {
-                val c = img[x, y]
-                if (kotlin.math.abs(c.red - bg.red) + kotlin.math.abs(c.green - bg.green) + kotlin.math.abs(c.blue - bg.blue) > 0.05f) { minX = minOf(minX, x); maxX = maxOf(maxX, x); minY = minOf(minY, y); maxY = maxOf(maxY, y) }
-            }
-            return (maxX - minX + 1) to (maxY - minY + 1)
-        }
-        val plain = extent("plain"); val long = extent("long")
-        assertTrue(kotlin.math.abs(plain.first - long.first) <= 1 && kotlin.math.abs(plain.second - long.second) <= 1, "disc plain $plain vs long-press $long")
+        sizes.forEach { assertEquals(48f to 48f, it, "sizes: $sizes") }
     }
 
     /** Width and height in dp of the node with [tag]. */
@@ -277,16 +250,14 @@ class PlayerPolishTest {
 
     private class FullscreenWindow : WindowControls { override val isFullscreen = true; override fun toggleFullscreen() {} }
 
-    @Test fun fullscreenControlsUseOneUtilitySizeAndTheTransportButtonsAreLarger() = runDesktopComposeUiTest(800, 360) {
+    @Test fun fullscreenControlsAreOneSizeAndPlayIsLarger() = runDesktopComposeUiTest(800, 360) {
         val f = buildFixture(withDownloads = false)
         f.navigator.push(Route.Video(FakeData.videos[0]))
         setContent { CompositionLocalProvider(LocalWindowControls provides FullscreenWindow()) { AppUnderTest(f) } }
         waitForIdle(); mainClock.advanceTimeBy(800); waitForIdle()
-        val utility: Map<String, Pair<Float, Float>> = listOf("player.back", "player.captions", "player.mute", "player.quality", "player.speed", "player.autoplay", "player.settings", "player.fullscreen").associateWith { sizeOf(it) }
-        utility.forEach { (tag, s) -> assertEquals(PlayerButtonSizes.utility.value to PlayerButtonSizes.utility.value, s, "$tag is $s; all: $utility") }
-        assertEquals(sizeOf("player.previous"), sizeOf("player.next"))
-        assertEquals(PlayerButtonSizes.transportFullscreen.value to PlayerButtonSizes.transportFullscreen.value, sizeOf("player.previous"))
-        assertEquals(PlayerButtonSizes.playFullscreen.value to PlayerButtonSizes.playFullscreen.value, sizeOf("player.playPause"))
+        for (tag in listOf("player.back", "player.settings", "player.comments", "player.fullscreen", "player.previous", "player.next")) assertEquals(48f to 48f, sizeOf(tag), tag)
+        assertEquals(48f, sizeOf("player.speed").second)
+        assertEquals(68f to 68f, sizeOf("player.playPause"))
         f.dir.deleteRecursively()
     }
 

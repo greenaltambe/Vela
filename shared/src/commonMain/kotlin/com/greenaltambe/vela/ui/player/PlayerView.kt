@@ -63,7 +63,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
+import com.greenaltambe.vela.ui.components.metrics
+import com.greenaltambe.vela.ui.theme.LocalProgressStyle
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -116,10 +125,17 @@ fun PlayerView(
     fullscreen: Boolean = false,
     /** False in Picture-in-Picture, where only the picture is drawn. */
     controlsEnabled: Boolean = true,
-    /** Name the current chapter inside the controls; narrow players show it on the page instead. */
-    showChapterTitle: Boolean = false,
+    /** Full screen with a panel open next to the picture: fewer buttons, and the title and the rest are in the panel. */
+    beside: Boolean = false,
+    /** Desktop window: whether the picture has the whole width, and the button that changes it. Null: no button. */
+    wide: Boolean = false,
+    onToggleWide: (() -> Unit)? = null,
+    /** Desktop: a button that opens the panel with the comments and chapters. Null: no button. */
+    onOpenPanel: (() -> Unit)? = null,
+    /** How many watch a live video, ready to show. */
+    watching: String? = null,
     onBack: (() -> Unit)? = null,
-    /** Closes the video (stops it and leaves the page); shown as a cross beside the back arrow where the player is wide (desktop, fullscreen). Null: no cross. */
+    /** Closes the video (stops it and leaves the page); shown as a cross beside the back arrow in a desktop window. Null: no cross. */
     onClose: (() -> Unit)? = null,
     /** Fullscreen: tapping the title opens the description beside the picture. Null: the title is plain text. */
     onTitleClick: (() -> Unit)? = null,
@@ -167,10 +183,7 @@ fun PlayerView(
     val stats by host.stats.collectAsState()
     val volume by session.volume.collectAsState()
     val muted by session.muted.collectAsState()
-    val sleep by session.sleepTimer.collectAsState()
     val captions by session.captions.collectAsState()
-    val audioTracks by session.audioTracks.collectAsState()
-    val audioTrack by session.audioTrack.collectAsState()
     val activeCaption by session.activeCaption.collectAsState()
     val window = LocalWindowControls.current
     val haptics = rememberPlayerHaptics()
@@ -195,10 +208,8 @@ fun PlayerView(
     var controlsVisible by remember(video.id) { mutableStateOf(true) }
     var touches by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<Float?>(null) }
-    var menu by remember { mutableStateOf<Menu?>(null) }
-    // The menu a submenu was opened from (Settings -> Quality): its Back arrow returns there. Cleared whenever the menus close.
-    var menuFrom by remember { mutableStateOf<Menu?>(null) }
-    LaunchedEffect(menu) { if (menu == null) menuFrom = null }
+    // The settings, when open: the titles of the list they begin with (none for the first page).
+    var menu by remember { mutableStateOf<List<String>?>(null) }
     // Tapping the time swaps the elapsed reading for the time left ("-19:26 / 19:28"), as YouTube does; it stays that way across videos.
     var showRemaining by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
@@ -216,14 +227,26 @@ fun PlayerView(
     val positionNow by androidx.compose.runtime.rememberUpdatedState(position)
     val durationNow by androidx.compose.runtime.rememberUpdatedState(duration)
     val activeNow by androidx.compose.runtime.rememberUpdatedState(active)
+    val playingNow by androidx.compose.runtime.rememberUpdatedState(playing)
     var flash by remember { mutableStateOf<SeekFlash?>(null) }
     var holding by remember { mutableStateOf(false) }
     LaunchedEffect(flash) { if (flash != null) { delay(650); flash = null } }
     androidx.compose.runtime.DisposableEffect(video.id) { onDispose { if (holding) session.holdSpeed(null) } }
 
-    // Where the picture ends on screen: the chapters sheet must stay below it (portrait), never cover the video.
-    var videoBottomPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0f) }
-    val boxModifier = if (fullscreen) modifier.fillMaxSize() else modifier.fillMaxWidth().aspectRatio(16f / 9f)
+    // Where the picture is in the window: the desktop menu stands over its lower right corner, and a narrow picture has fewer buttons.
+    var place by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val styles = VelaTheme.styles.player
+    // The roomy arrangement of a picture that has the screen to itself.
+    val full = fullscreen && !beside
+    val cutout = if (fullscreen && !desktop) WindowInsets.displayCutout.asPaddingValues() else PaddingValues(0.dp)
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val startEdge = maxOf(styles.edge(full), cutout.calculateStartPadding(direction) + Spacing.sm)
+    val endEdge = if (beside) styles.edge(full) else maxOf(styles.edge(full), cutout.calculateEndPadding(direction) + Spacing.sm)
+    /** The empty part of a button around its icon: rows reach this much past the edge, so that the icons stand on it. */
+    val around = (styles.button - styles.icon) / 2
+    val aboveControls = if (desktop) styles.line(full) + Spacing.md else styles.row(full) + styles.button + Spacing.xs
+    val boxModifier = if (fullscreen || wide) modifier.fillMaxSize() else modifier.fillMaxWidth().aspectRatio(16f / 9f)
     val onMedia = ExtraColors.onMedia
     // Desktop: the mouse over the picture brings the controls up (they stay while it moves, and go after it rests for a few seconds); leaving hides them.
     val hoverModifier = if (!desktop) Modifier else Modifier.pointerInput(video.id) {
@@ -249,12 +272,13 @@ fun PlayerView(
     val cursorModifier = if (blank != null) Modifier.pointerHoverIcon(if (fullscreen && !showControls) blank else PointerIcon.Default) else Modifier
     // The picture of the video page on desktop has softly rounded corners (a phone's edge-to-edge player and fullscreen keep square ones).
     val cornerClip = if (!fullscreen && desktop) Modifier.clip(MaterialTheme.shapes.small) else Modifier
-    Box(boxModifier.then(cornerClip).then(hoverModifier).then(cursorModifier).background(ExtraColors.mediaBackground).androidx_onPos { videoBottomPx = it }.testTag("player.view")) {
+    Box(boxModifier.then(cornerClip).then(hoverModifier).then(cursorModifier).background(ExtraColors.mediaBackground).onGloballyPositioned { place = it.boundsInWindow() }.testTag("player.view")) {
         // The poster fills the box until the video has played: after that it only shows in the bars beside a letterboxed picture (fullscreen on a wide
         // screen), where it looked like part of the home screen bleeding through.
         var hasPlayed by remember(video.id) { mutableStateOf(false) }
         LaunchedEffect(playing) { if (playing) hasPlayed = true }
-        if (video.thumbnailUrl != null && !hasPlayed) AsyncImage(video.thumbnailUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        val posterFit = if (wide) ContentScale.Fit else ContentScale.Crop
+        if (video.thumbnailUrl != null && !hasPlayed) AsyncImage(video.thumbnailUrl, null, Modifier.fillMaxSize(), contentScale = posterFit)
         var fillScreen by remember { mutableStateOf(false) }
         var zoomNote by remember { mutableStateOf<Pair<String, Int>?>(null) }
         LaunchedEffect(zoomNote?.second) { if (zoomNote != null) { kotlinx.coroutines.delay(1000); zoomNote = null } }
@@ -263,7 +287,7 @@ fun PlayerView(
         // The poster stands in until this video has a picture of its own.
         if (!active || (player.status == PlaybackStatus.IDLE)) {
             Box(Modifier.fillMaxSize().background(ExtraColors.mediaBackground).testTag("player.poster")) {
-                video.thumbnailUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                video.thumbnailUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = posterFit) }
             }
         }
 
@@ -274,7 +298,7 @@ fun PlayerView(
             value = if (track == null || fetch == null) emptyList() else fetch(track.url)?.let { com.greenaltambe.vela.library.Vtt.parse(it) }.orEmpty()
         }
         val shownCues = if (active && cues.isNotEmpty()) remember(cues, position / 100) { com.greenaltambe.vela.library.Vtt.active(cues, position) } else emptyList()
-        if (shownCues.isNotEmpty()) CaptionOverlay(shownCues, captionStyle, fullscreen, bottomInset = if (showControls) 96.dp else Spacing.md, modifier = Modifier.matchParentSize())
+        if (shownCues.isNotEmpty()) CaptionOverlay(shownCues, captionStyle, fullscreen, bottomInset = if (showControls) aboveControls + Spacing.sm else Spacing.md, modifier = Modifier.matchParentSize())
 
         // Fullscreen only (the small player's vertical swipes belong to the page): up or down on the left half changes the brightness, on the right half the volume.
         val levels = com.greenaltambe.vela.ui.platform.LocalPlayerLevels.current
@@ -332,7 +356,11 @@ fun PlayerView(
                 } else Modifier)
                 .pointerInput(video.id, seekStepSeconds, holdSpeed) {
                     detectTapGestures(
-                        onTap = { controlsVisible = !controlsVisible; touches++ },
+                        // With a mouse the controls follow the pointer, and a click on the picture pauses and plays.
+                        onTap = {
+                            if (desktop && activeNow) { if (playingNow) session.pause() else session.play() } else controlsVisible = !controlsVisible
+                            touches++
+                        },
                         onDoubleTap = { at ->
                             if (!activeNow || gestureLock?.active == true) return@detectTapGestures
                             val forward = at.x > size.width / 2f
@@ -416,137 +444,146 @@ fun PlayerView(
             }
         }
 
-    // The player's menu buttons (mute, captions, audio, quality, speed, sleep). In fullscreen they sit in the bottom row; in the small portrait player
-    // they move to the top bar, so the bottom holds only the time, the chapter and the seek bar, well away from the play buttons.
-    val captionsButton: @Composable () -> Unit = {
-                        if (captions.isEmpty()) ControlButton({}, enabled = false, modifier = Modifier.testTag("player.captions")) { Icon(AppIcons.captions, "No captions for this video", tint = onMedia.copy(alpha = 0.4f)) }
-                        else ControlButton({ touch(); session.toggleCaptions() }, haptic = if (activeCaption != null) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON, onLongClick = { touch(); menu = Menu.CAPTIONS }, onSecondaryClick = { touch(); menu = Menu.CAPTIONS }, modifier = Modifier.testTag("player.captions")) {
-                            SwapIcon(AppIcons.captions, if (activeCaption != null) "Captions on" else "Captions off", if (activeCaption != null) ExtraColors.activeOnMedia else onMedia)
-                        }
-    }
-    val autoplayButton: @Composable () -> Unit = {
-        if (autoplay != null && onAutoplayChange != null) ControlButton({ touch(); onAutoplayChange(!autoplay) }, haptic = if (autoplay) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON, modifier = Modifier.testTag("player.autoplay")) {
-            AutoplayGlyph(autoplay, if (autoplay) ExtraColors.activeOnMedia else onMedia, if (autoplay) "Autoplay on" else "Autoplay off")
+        val seekAt = if (live && behind != null && duration > 0) (1f - behind.toFloat() / duration).coerceIn(0f, 1f) else if (live) 1f else if (duration > 0) position.toFloat() / duration else 0f
+        val seekMarkers = if (duration > 0 && !live) markers.map { ScrubMarker(it.startMs.toFloat() / duration, it.endMs.toFloat() / duration, it.color) } else emptyList()
+        // Over a film that fills the screen nothing at all is left.
+        if (controlsEnabled && !showControls && !fullscreen && active) PlayerHiddenLine(seekAt, seekMarkers, Modifier.align(Alignment.BottomCenter))
+
+        // ---- the buttons, each once; below they are put where each mode has them ----
+        val icon = Modifier.size(styles.icon)
+        fun open(vararg page: String) { touch(); menu = page.toList() }
+        // A button that cannot be used is left out.
+        val captionsButton: @Composable () -> Unit = {
+            if (captions.isNotEmpty()) ControlButton(
+                { touch(); session.toggleCaptions() }, haptic = if (activeCaption != null) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON,
+                onLongClick = { open(PlayerPages.CAPTIONS) }, onSecondaryClick = { open(PlayerPages.CAPTIONS) }, modifier = Modifier.testTag("player.captions"),
+            ) { SwapIcon(AppIcons.captions, if (activeCaption != null) "Captions on" else "Captions off", if (activeCaption != null) ExtraColors.activeOnMedia else onMedia, icon) }
         }
-    }
-    val menuButtons: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { spaced ->
-                        ControlButton({ touch(); session.toggleMute() }, haptic = if (muted) HapticKind.TOGGLE_ON else HapticKind.TOGGLE_OFF, modifier = Modifier.testTag("player.mute")) {
-                            SwapIcon(if (muted) AppIcons.mute else AppIcons.volume, if (muted) "Unmute" else "Mute", onMedia)
-                        }
-                        if (desktop) Scrubber(
-                            value = if (muted) 0f else volume, onPreview = { touches++ }, onCommit = { touch(); session.setVolume(it) },
-                            modifier = Modifier.widthIn(max = 96.dp).testTag("player.volume"), description = "Volume", valueDescription = "${((if (muted) 0f else volume) * 100).toInt()} percent",
-                            trackColor = onMedia.copy(alpha = 0.3f), style = com.greenaltambe.vela.core.settings.ProgressStyle.BOLD_DOT, lockGestures = false,
-                        )
-                        if (spaced) Box(Modifier.weight(1f))
-                        // Autoplay, captions, speed, quality: the ones used most. Everything else (and these too) is in the gear, the same list in every mode.
-                        autoplayButton()
-                        if (fullscreen && onOpenComments != null) ControlButton({ touch(); onOpenComments() }, modifier = Modifier.testTag("player.comments")) { Icon(AppIcons.comment, "Comments", tint = onMedia) }
-                        captionsButton()
-                        ControlButton({ touch(); menu = Menu.SPEED }, modifier = Modifier.testTag("player.speed")) { Icon(AppIcons.speed, "Speed", tint = onMedia) }
-                        ControlButton({ touch(); menu = Menu.QUALITY }, modifier = Modifier.testTag("player.quality")) { Icon(AppIcons.quality, "Quality", tint = onMedia) }
-                        ControlButton({ touch(); menu = Menu.SETTINGS }, modifier = Modifier.testTag("player.settings")) { Icon(AppIcons.settings, "Player settings", tint = onMedia) }
-    }
+        val gearButton: @Composable () -> Unit = { ControlButton({ open() }, modifier = Modifier.testTag("player.settings")) { Icon(AppIcons.settings, "Player settings", icon, tint = onMedia) } }
+        val speedButton: @Composable () -> Unit = { PlayerWordButton(formatSpeed(player.speed), "Speed", { open(PlayerPages.SPEED) }, Modifier.testTag("player.speed")) }
+        val fullscreenButton: @Composable () -> Unit = {
+            if (window != null) ControlButton({ touch(); window.toggleFullscreen() }, modifier = Modifier.testTag("player.fullscreen")) {
+                SwapIcon(if (window.isFullscreen) AppIcons.fullscreenExit else AppIcons.fullscreen, if (window.isFullscreen) "Exit fullscreen" else "Fullscreen", onMedia, icon)
+            }
+        }
+        val skipButton: @Composable (Boolean, (() -> Unit)?) -> Unit = { forward, go ->
+            ControlButton({ touch(); go?.invoke() }, enabled = go != null, pressShift = if (forward) 5.dp else (-5).dp, modifier = Modifier.testTag(if (forward) "player.next" else "player.previous")) {
+                Icon(if (forward) AppIcons.skipNext else AppIcons.skipPrevious, if (forward) "Next video" else "Previous video", if (desktop) icon else Modifier.size(styles.icon * 1.25f), tint = onMedia.copy(alpha = if (go != null) 1f else 0.4f))
+            }
+        }
+        val playIcon = if (playing) AppIcons.pause else AppIcons.play
+        val playHaptic = if (playing) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON
+        val togglePlay = { touch(); if (playing) session.pause() else session.play() }
+        val shown = preview?.let { (it * duration).toLong() } ?: position
+        // How wide the picture is for the one line of a desktop. Large text makes the time wider, so the rest has less.
+        val room = with(density) { place.width.toDp() - 150.dp * (density.fontScale - 1f).coerceAtLeast(0f) }
+        val timeLine: @Composable (Modifier) -> Unit = { m ->
+            if (live) PlayerLive(behind?.takeIf { it >= LIVE_EDGE_MS }, watching, { touch(); session.goLive() }, m)
+            else PlayerTime(
+                "${if (showRemaining) "-" + formatTimestamp(((duration - shown).coerceAtLeast(0)) / 1000) else formatTimestamp(shown / 1000)} / ${formatTimestamp(duration / 1000)}",
+                { touch(); haptics.tick(); showRemaining = !showRemaining }, if (if (desktop) room < 560.dp else beside) null else currentChapter(chapters, shown)?.title, { touch(); if (onOpenChapters != null) onOpenChapters() else chaptersOpen = true }, m,
+            )
+        }
+        val dragging = preview != null
+        val quick = com.greenaltambe.vela.ui.look.VelaMotion.tween<Float>(LocalMotion.current, com.greenaltambe.vela.ui.look.VelaMotion.Level.QUICK)
 
         AnimatedVisibility(showControls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(ExtraColors.mediaScrim.copy(alpha = if (failed == null) 0.35f else 0f))) {
-                // In fullscreen the controls keep clear of the screen's edges (a phone's rounded corners and bezel swallow anything flush against them).
-                Box(Modifier.fillMaxSize().then(if (fullscreen) Modifier.padding(horizontal = Spacing.gutter * 1.5f, vertical = Spacing.md) else Modifier)) {
-                // Top: minimise, close, and in fullscreen the title with the channel under it.
-                Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) ControlButton({ touch(); onBack() }, modifier = Modifier.testTag("player.back")) {
-                        Icon(AppIcons.chevronDown, "Minimise video", tint = onMedia)
-                    }
-                    if (onClose != null && !compact) ControlButton({ touch(); onClose() }, modifier = Modifier.testTag("player.close")) {
-                        Icon(AppIcons.close, "Close video", tint = onMedia)
-                    }
-                    if (fullscreen && !compact) Column(
-                        Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                            .then(if (onTitleClick != null) Modifier.clickable(onClickLabel = "Open description", role = androidx.compose.ui.semantics.Role.Button) { touch(); onTitleClick() } else Modifier)
-                            // The padding is inside the clip: the rounded corners of the tap area never cut into the text.
-                            .padding(horizontal = Spacing.md, vertical = Spacing.xs)
-                            .testTag("player.fullscreen-title"),
-                    ) {
-                        Text(video.title, color = onMedia, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        if (video.channelName.isNotBlank()) Text(video.channelName, color = onMedia.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                    // The small portrait player keeps its top bar to three things (back, captions, settings); quality, speed, soundtrack and the
-                    // sleep timer live one tap away in the settings sheet (the bottom of the picture is for the time, chapter and seek bar).
-                    if (compact && failed == null) {
-                        Box(Modifier.weight(1f))
-                        captionsButton()
-                        ControlButton({ touch(); menu = Menu.SETTINGS }, modifier = Modifier.testTag("player.settings")) { Icon(AppIcons.settings, "Player settings", tint = onMedia) }
+            Box(Modifier.fillMaxSize()) {
+                if (failed == null) PlayerShade()
+                // While the line is dragged everything but it goes away, so that nothing is over the picture of where you are going.
+                val away: @Composable (Modifier, @Composable () -> Unit) -> Unit = { m, content -> AnimatedVisibility(!dragging, m, enter = fadeIn(quick), exit = fadeOut(quick)) { content() } }
+
+                // Top: the way out, the title in full screen, and with touch the captions and the gear.
+                away(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = startEdge - around, end = endEdge - around, top = styles.top + cutout.calculateTopPadding() + (if (full) Spacing.xs else 0.dp))) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onBack != null && !beside && !(desktop && fullscreen)) ControlButton({ touch(); onBack() }, modifier = Modifier.testTag("player.back")) { Icon(AppIcons.chevronDown, "Minimise video", icon, tint = onMedia) }
+                        if (onClose != null && desktop && !fullscreen) ControlButton({ touch(); onClose() }, modifier = Modifier.testTag("player.close")) { Icon(AppIcons.close, "Close video", icon, tint = onMedia) }
+                        if (full) Column(
+                            Modifier.weight(1f).clip(MaterialTheme.shapes.small)
+                                .then(if (onTitleClick != null) Modifier.clickable(onClickLabel = "Open description", role = androidx.compose.ui.semantics.Role.Button) { touch(); onTitleClick() } else Modifier)
+                                // The padding is inside the clip: the rounded corners of the tap area never cut into the text.
+                                .padding(horizontal = if (desktop) around else Spacing.sm, vertical = Spacing.xs)
+                                .testTag("player.fullscreen-title"),
+                        ) {
+                            Text(video.title, color = onMedia, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (video.channelName.isNotBlank()) Text(video.channelName, color = onMedia.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else Box(Modifier.weight(1f))
+                        if (!desktop && failed == null) { if (!beside) captionsButton(); gearButton() }
                     }
                 }
 
-                // Centre: previous video, play / pause, next video (seeking is the double tap).
-                // In the small portrait player the seek bar and the buttons share little height: the buttons sit higher and smaller so a press on
-                // pause can never land on the seek bar.
-                // While buffering the spinner takes the centre, and after a failure the message does; the buttons would be drawn on top of them.
-                if (active && !buffering && failed == null) Row(Modifier.align(Alignment.Center).offset(y = if (compact) (-8).dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) Spacing.lg else Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                    ControlButton({ touch(); onPrevious?.invoke() }, enabled = onPrevious != null, size = if (fullscreen) PlayerButtonSizes.transportFullscreen else PlayerButtonSizes.transportCompact, pressShift = (-5).dp, modifier = Modifier.testTag("player.previous")) { Icon(AppIcons.skipPrevious, "Previous video", tint = onMedia.copy(alpha = if (onPrevious != null) 1f else 0.35f)) }
-                    ControlButton({ touch(); if (playing) session.pause() else session.play() }, size = if (fullscreen) PlayerButtonSizes.playFullscreen else PlayerButtonSizes.playCompact, haptic = if (playing) HapticKind.TOGGLE_OFF else HapticKind.TOGGLE_ON, modifier = Modifier.testTag("player.playPause")) {
-                        SwapIcon(if (playing) AppIcons.pause else AppIcons.play, if (playing) "Pause" else "Play", onMedia, Modifier.size(40.dp))
+                // The middle, for a thumb: previous, play, next (seeking is the double tap). While buffering the spinner stands there, and after a failure the message.
+                if (!desktop && active && !buffering && failed == null) away(Modifier.align(Alignment.Center)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (full) styles.fullBetween else styles.between), verticalAlignment = Alignment.CenterVertically) {
+                        skipButton(false, onPrevious)
+                        PlayerIconButton(togglePlay, Modifier.testTag("player.playPause"), size = if (full) styles.fullPlay else styles.play, haptic = playHaptic, background = ExtraColors.mediaBackground.copy(alpha = 0.45f)) {
+                            SwapIcon(playIcon, if (playing) "Pause" else "Play", onMedia, Modifier.size(styles.playIcon))
+                        }
+                        skipButton(true, onNext)
                     }
-                    ControlButton({ touch(); onNext?.invoke() }, enabled = onNext != null, size = if (fullscreen) PlayerButtonSizes.transportFullscreen else PlayerButtonSizes.transportCompact, pressShift = 5.dp, modifier = Modifier.testTag("player.next")) { Icon(AppIcons.skipNext, "Next video", tint = onMedia.copy(alpha = if (onNext != null) 1f else 0.35f)) }
                 }
 
-                // Bottom: seek bar, time, icon row.
-                // In the small portrait player the whole block sits 8 dp lower, so the seek bar lies near the picture's bottom edge (as in YouTube) and the
-                // time/chapter pills have the room above it, clear of the play buttons. Not lower: the thumb grows to about 13 dp while held, and what
-                // lies below the picture is cut off.
-                // The small player has no room for a seek bar under a failure's message, and nothing to seek in.
-                if (failed == null || !compact) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Spacing.xs).then(if (compact) Modifier.offset(y = 8.dp) else Modifier)) {
-                    val shown = preview?.let { (it * duration).toLong() } ?: position
-                    // The time and the chapter are two quiet pills on one line (the way YouTube shows them), the fullscreen button at the far end.
-                    val pill = Modifier.clip(CircleShape).background(ExtraColors.mediaScrim.copy(alpha = 0.30f))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).then(if (compact) Modifier.offset(y = 20.dp) else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Text(if (live) (if (behind == null || behind < LIVE_EDGE_MS) "LIVE" else "-${formatTimestamp(behind / 1000)} behind live") else "${if (showRemaining) "-" + formatTimestamp(((duration - shown).coerceAtLeast(0)) / 1000) else formatTimestamp(shown / 1000)} / ${formatTimestamp(duration / 1000)}", color = onMedia, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, modifier = pill.then(if (live) Modifier else Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { touch(); haptics.tick(); showRemaining = !showRemaining }).padding(horizontal = Spacing.sm, vertical = Spacing.xs).testTag("player.time"))
-                        if (live && behind != null && behind >= LIVE_EDGE_MS) TextButton(onClick = { touch(); session.goLive() }, modifier = Modifier.testTag("player.goLive")) { Text("Go live", color = onMedia, maxLines = 1) }
-                        // The current chapter's name sits above the seek bar; tapping it opens the chapter list.
-                        currentChapter(chapters, shown)?.let { ch ->
-                            Row(
-                                pill.weight(1f, fill = false).clickable { touch(); if (onOpenChapters != null) onOpenChapters() else chaptersOpen = true }.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs).testTag("player.chapterTitle"),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            ) {
-                                Text(ch.title, Modifier.weight(1f, fill = false), color = onMedia, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Icon(AppIcons.chevronRight, null, Modifier.size(16.dp), tint = onMedia)
+                // Bottom. The time lies under the line's reach and the buttons over it, so a press on a button is never taken for the line.
+                val endButtons = if (failed != null) 1 else if (full) 3 else 1
+                if (!desktop && failed == null) away(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = startEdge - TIME_ROOM, end = endEdge - around + styles.button * endButtons, bottom = styles.row(full))) { timeLine(Modifier) }
+                if (failed == null) Scrubber(
+                    value = seekAt,
+                    onPreview = { preview = it; touches++ },
+                    onCommit = { f -> touch(); haptics.confirm(); session.seekTo((f * duration).toLong()) },
+                    enabled = duration > 0,
+                    buffered = if (duration > 0) ((position + stats.bufferedAheadMs).toFloat() / duration).coerceIn(0f, 1f) else null,
+                    markers = seekMarkers,
+                    ticks = if (duration > 0) chapters.drop(1).map { (it.startSeconds * 1000f / duration) } else emptyList(),
+                    animate = playing,
+                    chapters = chapters,
+                    durationMs = duration,
+                    videoThumbnailUrl = video.thumbnailUrl,
+                    storyboard = storyboard,
+                    previewLabel = { f -> formatTimestamp((f * duration / 1000).toLong()) },
+                    description = "Seek",
+                    valueDescription = "${formatTimestamp(shown / 1000)} of ${formatTimestamp(duration / 1000)}",
+                    trackColor = onMedia.copy(alpha = 0.35f), bufferedColor = onMedia.copy(alpha = 0.3f), tickColor = onMedia,
+                    target = styles.lineTarget,
+                    // The line itself starts and ends on the edge; its thumb has room beyond it.
+                    modifier = Modifier.align(Alignment.BottomCenter).offset(y = styles.lineTarget / 2 - styles.line(full))
+                        .padding(start = startEdge - LocalProgressStyle.current.metrics().endInset, end = endEdge - LocalProgressStyle.current.metrics().endInset).testTag("player.seek"),
+                )
+                val rowPlace = Modifier.align(Alignment.BottomEnd).padding(start = startEdge - around, end = endEdge - around, bottom = styles.row(full))
+                if (!desktop) { if (failed == null || fullscreen) away(rowPlace) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (full && failed == null) {
+                            if (onOpenComments != null) ControlButton({ touch(); onOpenComments() }, modifier = Modifier.testTag("player.comments")) { Icon(AppIcons.comment, "Comments", icon, tint = onMedia) }
+                            speedButton()
+                        }
+                        fullscreenButton()
+                    }
+                } } else away(rowPlace.fillMaxWidth()) {
+                    // With a mouse everything is in one line: playing on the left, settings on the right. A narrow picture loses the slider first, then the rest by use.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (failed == null) {
+                            if (room >= 480.dp) skipButton(false, onPrevious)
+                            ControlButton(togglePlay, enabled = active, haptic = playHaptic, modifier = Modifier.testTag("player.playPause")) { SwapIcon(playIcon, if (playing) "Pause" else "Play", onMedia, Modifier.size(styles.icon * 1.2f)) }
+                            if (room >= 480.dp) skipButton(true, onNext)
+                            ControlButton({ touch(); session.toggleMute() }, haptic = if (muted) HapticKind.TOGGLE_ON else HapticKind.TOGGLE_OFF, modifier = Modifier.testTag("player.mute")) {
+                                SwapIcon(if (muted) AppIcons.mute else AppIcons.volume, if (muted) "Unmute" else "Mute", onMedia, icon)
                             }
+                            val level = if (muted) 0f else volume
+                            if (room >= 600.dp) Scrubber(
+                                value = level, onPreview = { touches++ }, onCommit = { touch(); session.setVolume(it) }, modifier = Modifier.width(styles.volume + 20.dp).testTag("player.volume"),
+                                description = "Volume", valueDescription = "${(level * 100).toInt()} percent", trackColor = onMedia.copy(alpha = 0.35f), fill = listOf(onMedia, onMedia), preview = false,
+                                style = com.greenaltambe.vela.core.settings.ProgressStyle.LINE, lockGestures = false, target = styles.button,
+                            )
                         }
-                        // Whatever is left over pushes the fullscreen button to the right edge.
-                        Box(Modifier.weight(1f))
-                        if (compact && window != null) ControlButton({ touch(); window.toggleFullscreen() }, size = PlayerButtonSizes.compactFullscreenToggle, modifier = Modifier.testTag("player.fullscreen")) {
-                            Icon(AppIcons.fullscreen, "Fullscreen", tint = onMedia)
+                        Box(Modifier.weight(1f).padding(start = Spacing.xs)) { if (failed == null) timeLine(Modifier) }
+                        if (failed == null) {
+                            captionsButton()
+                            if (room >= 540.dp) speedButton()
+                            gearButton()
                         }
+                        if (onOpenPanel != null) ControlButton({ touch(); onOpenPanel() }, modifier = Modifier.testTag("player.panel")) { Icon(AppIcons.panel, "Comments and chapters", icon, tint = onMedia) }
+                        if (onToggleWide != null) ControlButton({ touch(); onToggleWide() }, modifier = Modifier.testTag("player.wide")) { Icon(AppIcons.wide, if (wide) "Leave the wide view" else "Wide view", icon, tint = if (wide) ExtraColors.activeOnMedia else onMedia) }
+                        fullscreenButton()
                     }
-                    Spacer(Modifier.height(if (compact) 0.dp else Spacing.xs))
-                    Scrubber(
-                        value = if (live && behind != null && duration > 0) (1f - behind.toFloat() / duration).coerceIn(0f, 1f) else if (duration > 0) position.toFloat() / duration else 0f,
-                        onPreview = { preview = it; touches++ },
-                        onCommit = { f -> touch(); haptics.confirm(); session.seekTo((f * duration).toLong()) },
-                        enabled = duration > 0,
-                        buffered = if (duration > 0) ((position + stats.bufferedAheadMs).toFloat() / duration).coerceIn(0f, 1f) else null,
-                        markers = if (duration > 0) markers.map { ScrubMarker(it.startMs.toFloat() / duration, it.endMs.toFloat() / duration, it.color) } else emptyList(),
-                        ticks = if (duration > 0) chapters.drop(1).map { (it.startSeconds * 1000f / duration) } else emptyList(),
-                        animate = playing,
-                        chapters = chapters,
-                        durationMs = duration,
-                        videoThumbnailUrl = video.thumbnailUrl,
-                        storyboard = storyboard,
-                        previewLabel = { f -> formatTimestamp((f * duration / 1000).toLong()) },
-                        description = "Seek",
-                        valueDescription = "${formatTimestamp(shown / 1000)} of ${formatTimestamp(duration / 1000)}",
-                        trackColor = onMedia.copy(alpha = 0.3f), bufferedColor = onMedia.copy(alpha = 0.5f), tickColor = onMedia,
-                        modifier = Modifier.testTag("player.seek"),
-                    )
-                    // Fullscreen and the desktop window (not compact) keep the menu buttons here; only the small phone player moves them to the top bar.
-                    if (!compact) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        menuButtons(true)
-                        if (window != null) ControlButton({ touch(); window.toggleFullscreen() }, modifier = Modifier.testTag("player.fullscreen")) {
-                            SwapIcon(if (window.isFullscreen) AppIcons.fullscreenExit else AppIcons.fullscreen, if (window.isFullscreen) "Exit fullscreen" else "Fullscreen", onMedia)
-                        }
-                    }
-                }
                 }
             }
         }
@@ -554,9 +591,22 @@ fun PlayerView(
         // The skip prompt and the "skipped, Undo" notice outlive the controls, so they have a place of their own: the bottom-right corner, just above the
         // time / chapter row (as in YouTube), and drawn after the controls so no button of theirs can lie over it.
         if (controlsEnabled) Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = if (fullscreen) Spacing.gutter * 1.5f else Spacing.md, bottom = if (compact) 68.dp else 148.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = endEdge, bottom = aboveControls),
         ) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides onMedia) { overlay() }
+        }
+
+        menu?.let { start ->
+            val settings = @Composable {
+                PlayerSettings(
+                    host, PlayerOptions(autoplay, onAutoplayChange, repeat, onRepeatChange, captionStyle, onCaptionStyleChange, boost, onBoostChange), start,
+                    // Over the end of the line, in line with it.
+                    corner = with(density) { androidx.compose.ui.unit.IntOffset((place.right - endEdge.toPx()).toInt(), (place.bottom - (styles.line(full) + Spacing.md).toPx()).toInt()) },
+                    beside = fullscreen, margins = PaddingValues(start = startEdge, end = maxOf(20.dp, if (beside) 0.dp else cutout.calculateEndPadding(direction) + Spacing.sm), top = Spacing.sm + cutout.calculateTopPadding(), bottom = Spacing.sm),
+                    onStats = { showStats = true }, onDismiss = { menu = null },
+                )
+            }
+            if (fullscreen) com.greenaltambe.vela.ui.theme.DarkTheme(settings) else settings()
         }
     }
 
@@ -572,100 +622,12 @@ fun PlayerView(
             )
         }
     }
-    val dismissMenu = { menu = null }
-    val backMenu: (() -> Unit)? = menuFrom?.let { from -> { menu = from; menuFrom = null } }
-    when (menu) {
-        Menu.CAST -> host.cast?.let { CastSheet(it, session, dismissMenu) }
-        Menu.CAPTIONS -> PlayerMenuSheet("Captions", dismissMenu, onBack = backMenu, subtitle = activeCaption?.label ?: "Off") {
-            PlayerMenuRow("Off", selected = activeCaption == null, onClick = { session.selectCaption(null); menu = null }, index = 0)
-            captions.forEachIndexed { i, c -> PlayerMenuRow(c.label, selected = activeCaption == c, onClick = { session.selectCaption(c); menu = null }, index = i + 1) }
-            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = captions.size + 1, leading = AppIcons.captions, supporting = "${captionStyle.size.label} · ${captionStyle.background.label}")
-        }
-        Menu.CAPTION_STYLE -> if (onCaptionStyleChange != null) PlayerMenuSheet("Caption style", dismissMenu, onBack = backMenu) { CaptionStyleContent(captionStyle, onCaptionStyleChange) }
-        Menu.AUDIO -> PlayerMenuSheet("Audio track", dismissMenu, onBack = backMenu) {
-            val inUse = audioTrack ?: audioTracks.firstOrNull { it.original }?.key ?: audioTracks.firstOrNull()?.key
-            audioTracks.forEachIndexed { i, t -> PlayerMenuRow(t.label, selected = t.key == inUse, onClick = { session.selectAudioTrack(if (t.original) null else t.key); menu = null }, index = i) }
-        }
-        Menu.QUALITY -> PlayerMenuSheet("Quality", dismissMenu, onBack = backMenu, subtitle = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto") {
-            val st = sessionState as? SessionState.Ready
-            // Resolutions are short words: a grid of chips shows all of them at once, where a list would scroll.
-            val choices: List<Int?> = listOf<Int?>(null) + (st?.heights.orEmpty())
-            ChoiceChipGrid(
-                options = choices, isSelected = { it == st?.maxHeight }, label = { if (it == null) "Auto" else "${it}p" }, onSelect = { session.selectQuality(it); menu = null },
-                columns = 4, tag = { "player.quality.${it ?: "auto"}" }, modifier = Modifier.padding(horizontal = Spacing.gutter),
-            )
-            PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = 0, leading = AppIcons.info)
-        }
-        // The complete list, the same in every mode: whatever has a button in the bottom row is here too.
-        Menu.SETTINGS -> PlayerMenuSheet("Settings", dismissMenu) {
-            PlayerMenuRow("Quality", selected = false, onClick = { menuFrom = menu; menu = Menu.QUALITY }, index = 0, leading = AppIcons.quality, value = (sessionState as? SessionState.Ready)?.maxHeight?.let { "${it}p" } ?: "Auto", modifier = Modifier.testTag("player.settings.quality"))
-            PlayerMenuRow("Playback speed", selected = false, onClick = { menuFrom = menu; menu = Menu.SPEED }, index = 1, leading = AppIcons.speed, value = formatSpeed(player.speed), modifier = Modifier.testTag("player.settings.speed"))
-            if (autoplay != null && onAutoplayChange != null) PlayerMenuRow(
-                "Autoplay", selected = false, onClick = { onAutoplayChange(!autoplay) }, index = 2, leading = AppIcons.playlist, supporting = "Play the next video when this one ends",
-                trailing = { androidx.compose.material3.Switch(autoplay, { onAutoplayChange(it) }, Modifier.testTag("video.autoplay")) },
-                modifier = Modifier.testTag("player.settings.autoplay"),
-            )
-            if (repeat != null && onRepeatChange != null) PlayerMenuRow(
-                "Repeat", selected = false, onClick = { onRepeatChange(!repeat) }, index = 3, leading = AppIcons.refresh, supporting = "Play this video again when it ends",
-                trailing = { androidx.compose.material3.Switch(repeat, { onRepeatChange(it) }, Modifier.testTag("video.repeat")) },
-                modifier = Modifier.testTag("player.settings.repeat"),
-            )
-            PlayerMenuRow("Sleep timer", selected = false, onClick = { menuFrom = menu; menu = Menu.SLEEP }, index = 4, leading = AppIcons.timer, value = if (sleep != null) "On" else "Off", modifier = Modifier.testTag("player.settings.sleep"))
-            // Captions stay in the list without any: greyed, so the list is the same for every video.
-            PlayerMenuRow(
-                "Captions", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTIONS }, index = 5, leading = AppIcons.captions, enabled = captions.isNotEmpty(),
-                value = if (captions.isEmpty()) "None for this video" else activeCaption?.label ?: "Off", modifier = Modifier.testTag("player.settings.captions"),
-            )
-            if (onCaptionStyleChange != null) PlayerMenuRow("Caption style", selected = false, onClick = { menuFrom = menu; menu = Menu.CAPTION_STYLE }, index = 6, leading = AppIcons.captions, value = "${captionStyle.size.label} · ${captionStyle.background.label}", modifier = Modifier.testTag("player.settings.captionStyle"))
-            if (audioTracks.isNotEmpty()) PlayerMenuRow("Audio track", selected = false, onClick = { menuFrom = menu; menu = Menu.AUDIO }, index = 7, leading = AppIcons.audioTrack, modifier = Modifier.testTag("player.settings.audio"))
-            if (boost != null && onBoostChange != null) PlayerMenuRow("Volume boost", selected = false, onClick = { menuFrom = menu; menu = Menu.BOOST }, index = 8, leading = AppIcons.volume, value = boost.label, modifier = Modifier.testTag("player.settings.boost"))
-            val cast = host.cast
-            val castTarget = cast?.connected?.collectAsState()?.value
-            if (cast != null) PlayerMenuRow("Cast to TV", selected = false, onClick = { menuFrom = menu; menu = Menu.CAST }, index = 9, leading = AppIcons.cast, value = castTarget?.name, modifier = Modifier.testTag("player.settings.cast"))
-            PlayerMenuRow("Stats for nerds", selected = false, onClick = { showStats = true; menu = null }, index = 10, leading = AppIcons.info, modifier = Modifier.testTag("player.settings.stats"))
-        }
-        Menu.BOOST -> if (boost != null && onBoostChange != null) PlayerMenuSheet("Volume boost", dismissMenu, onBack = backMenu, subtitle = boost.label) {
-            Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                ChoiceChipGrid(
-                    options = com.greenaltambe.vela.core.settings.VolumeBoost.entries, isSelected = { it == boost }, label = { it.label }, onSelect = { onBoostChange(it) },
-                    columns = 4, tag = { "boost.${it.name.lowercase()}" },
-                )
-                Text("Makes quiet videos louder than your phone's maximum.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // The warning only appears where it matters: at +6 dB and above, in the container colour Material uses for caution.
-                androidx.compose.animation.AnimatedVisibility(boost.db >= 6) {
-                    androidx.compose.foundation.layout.Row(
-                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.errorContainer).padding(Spacing.md).testTag("boost.warning"),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(AppIcons.info, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                        Text("Loud videos can distort at this level. If the sound turns harsh, choose a lower step.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-                    }
-                }
-            }
-        }
-        Menu.SPEED -> PlayerMenuSheet("Playback speed", dismissMenu, onBack = backMenu, subtitle = formatSpeed(player.speed)) { SpeedMenuContent(player.speed) { session.setSpeed(it) } }
-        Menu.SLEEP -> PlayerMenuSheet("Sleep timer", dismissMenu, onBack = backMenu, subtitle = if (sleep != null) "On" else "Off") {
-            ChoiceChipGrid(
-                options = SleepTimerPresets, isSelected = { sleep == it }, label = ::describeTimer, onSelect = { session.setSleepTimer(it); menu = null },
-                columns = 3, tag = { "player.sleep.${describeTimer(it)}" }, modifier = Modifier.padding(horizontal = Spacing.gutter),
-            )
-            if (sleep != null) PlayerMenuRow("Turn off", selected = false, onClick = { session.setSleepTimer(null); menu = null }, index = 0)
-        }
-        null -> {}
-    }
     if (showStats) AlertDialog(
         onDismissRequest = { showStats = false },
         title = { Text("Stats for nerds") },
         text = { Text(statsText(stats, sessionState), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("player.stats")) },
         confirmButton = { TextButton(onClick = { showStats = false }) { Text("Close") } },
     )
-}
-
-private enum class Menu { CAST, QUALITY, SPEED, SLEEP, CAPTIONS, CAPTION_STYLE, BOOST, AUDIO, SETTINGS }
-
-private fun describeTimer(mode: SleepTimerMode) = when (mode) {
-    is SleepTimerMode.After -> "${mode.duration.inWholeMinutes} min"
-    SleepTimerMode.EndOfVideo -> "End of video"
 }
 
 private fun statsText(stats: PlaybackStats, state: SessionState): String = buildString {
@@ -682,9 +644,6 @@ private fun Long?.kbps() = this?.let { "${it / 1000} kbit/s" } ?: "-"
 
 /** Within this of the live edge a live stream counts as "live": ExoPlayer's normal offset on YouTube HLS measured 22 s on the phone, mpv starts 13-16 s behind. */
 private const val LIVE_EDGE_MS = 40_000L
-
-private fun Modifier.androidx_onPos(onBottom: (Float) -> Unit): Modifier =
-    this.onGloballyPositioned { onBottom(it.positionInWindow().y + it.size.height) }
 
 /** The "+10 s" / "−10 s" badge of a double-tap: pops in with a spring, and its arrow leans the way the jump goes. */
 @Composable
@@ -756,18 +715,4 @@ internal fun CaptionStyleContent(style: com.greenaltambe.vela.core.settings.Capt
         supporting = "Colours, bold and position, such as a chat overlay in a corner", supportingLines = 3,
         trailing = { androidx.compose.material3.Switch(style.creatorStyle, { onChange(style.copy(creatorStyle = it)) }, Modifier.testTag("caption.creatorStyle")) },
     )
-}
-
-
-/** YouTube's autoplay mark: a small switch with a play triangle on its knob (knob at the end and the switch filled when on). Not the "next video" arrow. */
-@Composable
-private fun AutoplayGlyph(on: Boolean, tint: androidx.compose.ui.graphics.Color, description: String) {
-    Box(
-        Modifier.size(width = 30.dp, height = 18.dp)
-            .semantics { contentDescription = description }
-            .then(if (on) Modifier.background(tint, androidx.compose.foundation.shape.CircleShape) else Modifier.border(2.dp, tint, androidx.compose.foundation.shape.CircleShape))
-            .padding(2.dp),
-    ) {
-        Icon(AppIcons.play, null, Modifier.size(12.dp).align(if (on) Alignment.CenterEnd else Alignment.CenterStart), tint = if (on) ExtraColors.mediaBackground else tint)
-    }
 }

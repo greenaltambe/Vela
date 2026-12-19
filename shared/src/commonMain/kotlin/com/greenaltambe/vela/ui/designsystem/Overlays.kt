@@ -64,7 +64,7 @@ import com.greenaltambe.vela.ui.theme.VelaTheme
 @Immutable
 class VelaAction(
     val label: String, val icon: ImageVector? = null, val supporting: String? = null, val destructive: Boolean = false, val enabled: Boolean = true,
-    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val pictures: List<String> = emptyList(), val progress: Float? = null, val checked: Boolean? = null, val onClick: () -> Unit = {},
+    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val pictures: List<String> = emptyList(), val progress: Float? = null, val checked: Boolean? = null, /** What is chosen now, at the end of a row that leads to a list. */ val value: String? = null, val onClick: () -> Unit = {},
 )
 
 /** The round picture of a person or channel; without a [url], the first letter of the action's name. */

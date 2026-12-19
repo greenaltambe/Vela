@@ -1,6 +1,8 @@
 package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.AppIcons
+import androidx.compose.foundation.indication
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.Accent
@@ -184,11 +186,38 @@ fun CommentsPart(
                 onReplies = if (c.replyCount > 0 && c.repliesContinuation != null) ({ replies.show(c) }) else null,
             )
         }
-        if (hasMore && state != ListState.Loading) item { VelaButton(if (loadingMore) "Loading…" else if (loadMoreFailed) "Could not load more. Try again" else "Load more comments", onLoadMore, Modifier.testTag("video.moreComments"), kind = ButtonKind.TEXT, enabled = !loadingMore) }
+        if (hasMore && state != ListState.Loading) item(key = "more") { MoreButton("Show more comments", loadingMore, loadMoreFailed, onLoadMore, "video.moreComments") }
     }
 }
 
 private val COMMENT_AVATAR = 28.dp
+
+/** The end of a list that goes on: one button as wide as the list. While more is on its way it keeps its size and says so. */
+@Composable
+private fun MoreButton(label: String, loading: Boolean, failed: Boolean, onClick: () -> Unit, tag: String) =
+    VelaButton(if (loading) "Loading…" else if (failed) "Could not load more. Try again" else label, onClick, Modifier.padding(top = VelaTheme.spacing.md).fillMaxWidth().testTag(tag), ButtonKind.SECONDARY, enabled = !loading)
+
+/**
+ * The replies of a comment, as a pill as high as a chip: its highlight keeps the same room around the words on every side. What can be pressed is as high as any target and
+ * reaches past the line, so the line is no higher with replies than without.
+ */
+@Composable
+private fun RepliesPill(text: String, onClick: () -> Unit) {
+    val s = VelaTheme.styles.chip
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val target = measurable.measure(constraints.copy(minHeight = s.target.roundToPx(), maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+            val line = minOf(target.height, LIKES_LINE.roundToPx())
+            layout(target.width, line) { target.place(0, (line - target.height) / 2) }
+        }.clickable(source, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).testTag("comment.repliesToggle"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.testTag("comment.repliesPill").clip(s.shape).indication(source, androidx.compose.foundation.LocalIndication.current).heightIn(min = s.height).padding(horizontal = s.padding), contentAlignment = Alignment.Center) {
+            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
 
 /** What the panel's heading says while a comment's replies are open. */
 fun repliesPage(replies: RepliesModel): PanelPage? = replies.shown?.let { c -> PanelPage(listOfNotNull("Replies", formatCount(c.replyCount.toLong().takeIf { it > 0 })).joinToString("  ")) { replies.close() } }
@@ -222,7 +251,7 @@ internal fun ThreadView(root: Comment, replies: RepliesModel, onSeek: (Long) -> 
             }
         }
         if (t.failed) item { ErrorRow("Could not load the replies.", onRetry = { replies.open(root) }) }
-        if (t.next != null) item { VelaButton(if (t.loading) "Loading…" else "Show more replies", { replies.more(root) }, Modifier.testTag("comment.moreReplies"), kind = ButtonKind.TEXT, enabled = !t.loading) }
+        if (t.next != null) item { MoreButton("Show more replies", t.loading, failed = false, { replies.more(root) }, "comment.moreReplies") }
     }
 }
 
@@ -317,17 +346,15 @@ internal fun CommentRow(c: Comment, avatar: Dp, onSeek: (Long) -> Unit, onReplie
             if (cut && !open) Text("Read more", Modifier.clickable { open = true }.padding(vertical = space.xs).testTag("comment.readMore"), style = type.labelLarge, color = quiet)
             val likes = formatCount(c.likeCount.takeIf { it > 0 })
             val answers = if (c.replyCount > 0 && (onReplies != null || repliesCountOnly)) "${formatCount(c.replyCount.toLong())} ${if (c.replyCount == 1) "reply" else "replies"}" else null
-            // A flow, so a narrow screen puts the replies on a second line instead of squeezing them. The line is as high as a target, which is also the room to the next comment.
+            // A flow, so a narrow screen puts the replies on a second line instead of squeezing them.
             @OptIn(ExperimentalLayoutApi::class)
-            if (likes != null || answers != null || c.isHearted) FlowRow(horizontalArrangement = Arrangement.spacedBy(space.md), itemVerticalAlignment = Alignment.CenterVertically) {
+            if (likes != null || answers != null || c.isHearted) FlowRow(horizontalArrangement = Arrangement.spacedBy(space.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (likes != null) Row(Modifier.heightIn(min = LIKES_LINE).semantics(mergeDescendants = true) { contentDescription = "$likes likes" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.xs)) {
                     Icon(AppIcons.like, null, Modifier.size(16.dp), tint = quiet)
                     Text(likes, style = type.bodySmall, color = quiet, maxLines = 1)
                 }
-                if (c.isHearted) HeartedByCreator(creatorName, creatorAvatarUrl)
-                if (answers != null && onReplies != null) Box(Modifier.clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onReplies).heightIn(min = VelaTheme.styles.target).padding(horizontal = space.xs).testTag("comment.repliesToggle"), contentAlignment = Alignment.Center) {
-                    Text(answers, style = type.labelLarge, maxLines = 1)
-                }
+                if (c.isHearted) Box(Modifier.padding(start = space.sm)) { HeartedByCreator(creatorName, creatorAvatarUrl) }
+                if (answers != null && onReplies != null) RepliesPill(answers, onReplies)
                 // A count the source gave no way to open (a post's comment without a replies token): shown, not tappable.
                 else if (answers != null) Text(answers, style = type.bodySmall, color = quiet)
             } else Spacer(Modifier.height(space.sm))

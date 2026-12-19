@@ -142,6 +142,21 @@ data class VelaSurfaces(
 )
 
 /**
+ * The player's controls. Icons, time and progress line all begin [edge] from the side of the picture, [fullEdge] in full screen. The middle of the line is [line] above
+ * the lower edge ([fullLine] in full screen) and the row of buttons begins [row] above it ([fullRow]). Buttons are [button] wide, [play] is the one with a circle and
+ * [between] the room beside it. While the line is dragged a picture of [preview] size stands over it. [hiddenLine] is what is left when the controls are hidden. The
+ * settings are a card [menuWidth] wide in full screen and beside a mouse.
+ */
+@Immutable data class PlayerStyle(
+    val edge: Dp, val fullEdge: Dp, val line: Dp, val fullLine: Dp, val row: Dp, val fullRow: Dp, val top: Dp, val button: Dp, val icon: Dp, val play: Dp, val fullPlay: Dp, val playIcon: Dp, val between: Dp, val fullBetween: Dp,
+    val lineTarget: Dp, val volume: Dp, val preview: DpSize, val previewShape: Shape, val previewEdge: Dp, val hiddenLine: Dp, val topShade: Dp, val bottomShade: Dp, val menuWidth: Dp,
+) {
+    fun edge(full: Boolean) = if (full) fullEdge else edge
+    fun line(full: Boolean) = if (full) fullLine else line
+    fun row(full: Boolean) = if (full) fullRow else row
+}
+
+/**
  * How every shared component looks, as one value: worked out from the appearance (the user's settings) and the platform, read by the components in
  * `ui/designsystem`, and never passed by a screen. A new choice for the user is one typed setting and one line in [of]; no component changes.
  *
@@ -168,6 +183,7 @@ data class VelaStyles(
     val tile: TileStyle,
     val panel: PanelStyle,
     val videoPage: VideoPageStyle,
+    val player: PlayerStyle,
     /** The smallest side of anything that can be pressed. */
     val target: Dp,
 ) {
@@ -204,6 +220,12 @@ data class VelaStyles(
                 tile = TileStyle(height = if (compact) 52.dp else 60.dp, gap = 6.dp, shape = shapes.large, icon = 20.dp, side = 8.dp, even = false),
                 panel = PanelStyle(switchHeight = if (mouse) 36.dp else 40.dp, inset = 4.dp, segmentPadding = 11.dp, shape = shapes.extraLarge, margin = 8.dp, width = 344.dp, wideWidth = 400.dp, picture = 96.dp),
                 videoPage = VideoPageStyle(top = 14.dp, gap = if (compact) 8.dp else 12.dp, avatar = 36.dp, control = if (mouse) 36.dp else 40.dp, margin = 24.dp, sideColumn = 372.dp, columnGap = 24.dp, corner = 14.dp, underPicture = 176.dp, sidewaysTop = 12.dp, sidewaysUnder = 84.dp, sidewaysShare = 0.56f, uprightShare = 0.62f),
+                player = PlayerStyle(
+                    edge = if (mouse) 20.dp else 16.dp, fullEdge = if (mouse) 28.dp else 32.dp, line = if (mouse) 56.dp else 14.dp, fullLine = if (mouse) 56.dp else 24.dp, row = if (mouse) 8.dp else 20.dp, fullRow = if (mouse) 8.dp else 30.dp,
+                    top = if (mouse) 8.dp else 4.dp, button = if (mouse) 40.dp else 48.dp, icon = if (mouse) 22.dp else 24.dp, play = 60.dp, fullPlay = 68.dp, playIcon = 34.dp, between = 24.dp, fullBetween = 40.dp,
+                    lineTarget = if (mouse) 28.dp else Spacing.minTouch, volume = 72.dp, preview = DpSize(150.dp, 84.dp), previewShape = RoundedCornerShape(12.dp), previewEdge = 2.dp, hiddenLine = 3.dp, topShade = 88.dp, bottomShade = 120.dp,
+                    menuWidth = if (mouse) 268.dp else 320.dp,
+                ),
                 target = target,
             )
         }

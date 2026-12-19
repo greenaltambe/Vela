@@ -22,7 +22,7 @@ enum class IconSlot(val selectable: Boolean = false) {
     HISTORY, PLAYLIST, SHUFFLE, NOTIFICATIONS(selectable = true), ACCOUNT, PALETTE, LOCK, SHIELD, FOLDER, TUNE, ARROW_UP, ARROW_DOWN,
     DISLIKE(selectable = true), LINK, CLOUD, INCOGNITO, SHORTS(selectable = true), EXPLORE(selectable = true), SKIP_NEXT, SKIP_PREVIOUS,
     WATCH_LATER(selectable = true), COMMENT(selectable = true), AUDIO_TRACK, MENU, NOTIFICATIONS_ACTIVE, NOTIFICATIONS_OFF, CAST, TOPIC_GAMING,
-    TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE, EXPAND, DRAG_HANDLE,
+    TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE, EXPAND, DRAG_HANDLE, WIDE, PANEL,
 }
 
 /**
@@ -156,6 +156,8 @@ object AppIcons {
     val explore: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.EXPLORE)
     /** Grows something small to its full size: the minimised video back to its page. */
     val dragHandle: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DRAG_HANDLE)
+    val wide: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.WIDE)
+    val panel: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.PANEL)
     val expand: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.EXPAND)
     val skipNext: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SKIP_NEXT)
     val skipPrevious: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SKIP_PREVIOUS)

@@ -1,0 +1,165 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package com.greenaltambe.vela.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.Density
+import com.greenaltambe.vela.extractor.*
+import com.greenaltambe.vela.player.PlaybackStatus
+import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.platform.LocalWindowControls
+import com.greenaltambe.vela.ui.platform.VelaPlatform
+import com.greenaltambe.vela.ui.platform.WindowControls
+import org.junit.Test
+import java.awt.Color
+import java.awt.Polygon
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The player in every mode: one edge for icons, time and line; only Play in a circle; and the settings as one list in the form of each mode. */
+class PlayerLookUiTest {
+    private val poster = File("build/tmp/player-poster.png").also { f ->
+        f.parentFile.mkdirs()
+        ImageIO.write(BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB).also { img ->
+            val g = img.createGraphics()
+            fun fill(c: Int, y: Int, h: Int) { g.color = Color(c); g.fillRect(0, y, 640, h) }
+            fun shape(c: Int, vararg p: Int) { g.color = Color(c); g.fillPolygon(Polygon(p.filterIndexed { n, _ -> n % 2 == 0 }.toIntArray(), p.filterIndexed { n, _ -> n % 2 == 1 }.toIntArray(), p.size / 2)) }
+            fill(0x9FD0DC, 0, 216); fill(0x2F7F93, 216, 144); shape(0xFFFFFF, 312, 56, 312, 224, 192, 224); shape(0xE9564A, 332, 88, 332, 224, 436, 224); shape(0x17323D, 168, 240, 472, 240, 428, 292, 216, 292)
+            g.dispose()
+        }, "png", f)
+    }.toURI().toString()
+    private val video = VideoSummary("sail1", "Crossing the bay in a boat we built ourselves", "UCboat", "Harbour Workshop", poster, 1_845, 482_000)
+    private val chapters = listOf(Chapter("Leaving", 0), Chapter("Open water", 250), Chapter("Fog", 700), Chapter("Landfall", 1_200), Chapter("What we learned", 1_500))
+
+    private inner class Sea(val live: Boolean = false, val subtitles: Boolean = true) : Extractor by FakeExtractor() {
+        override suspend fun videoInfo(videoId: String): ExtractorResult<VideoInfo> =
+            ExtractorResult.Success(VideoInfo(video.id, video.title, "A long day on the water.", "UCboat", video.channelName, 1_845, if (live) 3_100 else 482_000, 21_000, isLive = live, chapters = if (live) emptyList() else chapters))
+        override suspend fun streams(videoId: String): ExtractorResult<StreamSet> = FakeExtractor().streams(videoId).map { if (subtitles) it.copy(captions = listOf(CaptionTrack("en", "English", "https://c/en"), CaptionTrack("de", "German", "https://c/de"))) else it }
+    }
+
+    private class Window(override val isFullscreen: Boolean) : WindowControls { override fun toggleFullscreen() {} }
+
+    private fun player(width: Int, height: Int, full: Boolean = false, touch: Boolean = width < 1000, font: Float = 1f, live: Boolean = false, subtitles: Boolean = true, dark: Boolean = false, check: ComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(width, height) {
+        val f = buildFixture(dark, withDownloads = false, extractorOverride = Sea(live, subtitles))
+        f.navigator.push(Route.Video(video))
+        setContent { CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalWindowControls provides Window(full), LocalVelaPlatform provides (if (touch) VelaPlatform.ANDROID else VelaPlatform.DESKTOP)) { AppUnderTest(f) } }
+        settle(); waitUntil(timeoutMillis = 10_000) { has("player.seek") }; settle()
+        check(f)
+        f.dir.deleteRecursively()
+    }
+
+    private fun ComposeUiTest.all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+    private fun ComposeUiTest.has(tag: String) = all(tag).isNotEmpty()
+    private fun ComposeUiTest.box(tag: String): Rect = all(tag).first().boundsInRoot
+    private fun ComposeUiTest.tap(tag: String) { onNodeWithTag(tag, useUnmergedTree = true).performClick(); settle() }
+    private fun ComposeUiTest.settle() { waitForIdle(); mainClock.advanceTimeBy(700); waitForIdle() }
+    private fun ComposeUiTest.picture(name: String) { (this as DesktopComposeUiTest).screenshot("player-$name") }
+    private fun near(a: Float, b: Float, by: Float = 1.5f) = abs(a - b) <= by
+    private fun ComposeUiTest.hold(at: Float) { onNodeWithTag("player.seek", useUnmergedTree = true).performTouchInput { down(Offset(width * 0.41f, centerY)); moveTo(Offset(width * (0.41f + at) / 2, centerY)); moveTo(Offset(width * at, centerY)) }; settle() }
+    private fun ComposeUiTest.release() { onNodeWithTag("player.seek", useUnmergedTree = true).performTouchInput { up() }; settle() }
+
+    /** The icons stand on [edge] from both sides of [picture]: a 24 dp icon in a 48 dp button starts 12 dp inside it (9 for a mouse). */
+    private fun ComposeUiTest.onTheEdge(picture: Rect, edge: Float, around: Float, left: String, right: String) {
+        assertTrue(near(box(left).left + around, picture.left + edge), "$left ${box(left)} in $picture")
+        assertTrue(near(box(right).right - around, picture.right - edge), "$right ${box(right)} in $picture")
+        assertTrue(near(box("player.time").left, picture.left + edge) || around == 9f, "time ${box("player.time")}")
+    }
+
+    @Test fun upright() = player(360, 793) { f ->
+        val p = box("video.player"); picture("upright")
+        onTheEdge(p, 16f, 12f, "player.back", "player.settings"); onTheEdge(p, 16f, 12f, "player.back", "player.fullscreen")
+        assertTrue(near(box("player.playPause").center.x, 180f) && near(box("player.playPause").center.y, p.center.y))
+        assertTrue(near(all("player.seek").first().let { it.positionInRoot.y + it.size.height / 2f }, p.bottom - 14f), "the line: ${box("player.seek")}")
+        assertTrue(!has("player.speed") && !has("player.comments") && !has("player.mute"))
+        hold(0.5f); picture("upright-drag")
+        assertTrue(!has("player.playPause") && !has("player.back") && !has("player.time"), "only the line is left while it is dragged")
+        assertTrue(has("scrubber.picture") && box("scrubber.picture").top >= p.top, "the picture is inside the player: ${box("scrubber.picture")}")
+        onNodeWithTag("player.seek", useUnmergedTree = true).performTouchInput { moveTo(Offset(width * 0.99f, centerY)) }; settle(); assertTrue(box("scrubber.picture").right <= p.right - 15f); picture("upright-drag-end"); release()
+        assertTrue(has("player.playPause")); assertTrue(f.controller.state.value.positionMs > 1_700_000)
+        tap("player.settings"); picture("upright-gear"); tap("player.settings.speed"); picture("upright-gear-speed"); tap("menu.back")
+        tap("player.settings.more"); picture("upright-gear-more"); tap("player.settings.captionStyle"); picture("upright-gear-style")
+    }
+
+    @Test fun hidden() {
+        player(360, 793) { onNodeWithTag("player.surface", useUnmergedTree = true).performTouchInput { click(Offset(40f, 70f)) }; mainClock.advanceTimeBy(6_000); settle(); picture("upright-hidden"); assertTrue(!has("player.playPause") && has("player.hiddenLine")) }
+    }
+
+    @Test fun live() = player(360, 793, live = true) { f ->
+        picture("live"); onNodeWithText("3.1K watching", useUnmergedTree = true).assertExists(); assertTrue(!has("player.goLive"))
+        runOnUiThread { f.controller.state.value = f.controller.state.value.copy(liveOffsetMs = 95_000) }; settle(); picture("live-behind"); assertTrue(has("player.goLive"))
+    }
+
+    @Test fun bigTextNarrowAndDark() {
+        player(360, 793, font = 2f) { picture("upright-200"); tap("player.settings"); picture("upright-200-gear") }
+        player(320, 640) { picture("upright-320"); assertTrue(box("player.chapterTitle").right <= box("player.fullscreen").left + 12f) }
+        player(360, 793, dark = true) { tap("player.settings"); picture("upright-gear-dark") }
+        player(800, 360, full = true, font = 2f) { picture("full-200") }
+        player(1280, 800, font = 2f) { picture("desktop-200") }
+    }
+
+    @Test fun fullScreen() = player(800, 360, full = true) {
+        val p = Rect(0f, 0f, 800f, 360f); picture("full")
+        onTheEdge(p, 32f, 12f, "player.back", "player.settings"); onTheEdge(p, 32f, 12f, "player.back", "player.fullscreen")
+        assertTrue(box("player.comments").right <= box("player.speed").left + 1f && box("player.speed").right <= box("player.fullscreen").left + 1f)
+        hold(0.6f); picture("full-drag"); release()
+        tap("player.settings"); picture("full-gear")
+        val card = box("player.menu"); assertTrue(card.width in 318f..322f && near(card.right, 780f) && card.top >= 8f && card.bottom <= 352f, "a card at the right: $card")
+        tap("menu.subject".takeIf { has(it) } ?: "player.settings.quality"); picture("full-gear-quality"); tap("player.quality.720")
+        tap("player.speed"); assertTrue(has("player.speed.chip")); picture("full-gear-speed")
+        onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(100f, 180f)) }; settle(); assertTrue(!has("player.menu"), "a tap beside it closes it")
+        tap("player.comments"); picture("full-beside")
+        assertTrue(!has("player.comments") && !has("player.speed") && !has("player.back") && has("player.settings") && has("player.fullscreen"), "fewer buttons beside the panel")
+    }
+
+    @Test fun withoutCaptionsThereIsNoButton() = player(360, 793, subtitles = false) {
+        assertTrue(!has("player.captions")); tap("player.settings"); onNodeWithTag("player.settings.captions", useUnmergedTree = true).assertIsNotEnabled(); picture("upright-gear-no-captions")
+    }
+
+    @Test fun desktopWindow() = player(1280, 800) { f ->
+        val p = box("video.player"); picture("desktop")
+        onTheEdge(p, 20f, 9f, "player.previous", "player.fullscreen")
+        val line = listOf("player.previous", "player.playPause", "player.next", "player.mute", "player.volume", "player.captions", "player.speed", "player.settings", "player.wide", "player.fullscreen").map { box(it) }
+        assertTrue(line.zipWithNext().all { (a, b) -> a.right <= b.left + 1f }, "one line in order: $line")
+        assertTrue(line.all { near(it.center.y, line[0].center.y) } && box("player.seek").center.y < line[0].top)
+        onNodeWithTag("player.surface", useUnmergedTree = true).performMouseInput { click(Offset(width / 2f, height / 2f)) }; mainClock.advanceTimeBy(500); settle()
+        assertEquals(PlaybackStatus.PAUSED, f.controller.state.value.status, "a click on the picture pauses")
+        onNodeWithTag("player.seek", useUnmergedTree = true).performMouseInput { moveTo(Offset(width * 0.3f, centerY)) }; settle(); picture("desktop-hover"); assertTrue(has("scrubber.preview") && has("player.playPause"))
+        tap("player.settings"); picture("desktop-gear")
+        val card = box("player.menu"); assertTrue(near(card.right, p.right - 20f) && card.bottom < box("player.seek").center.y, "the card: $card in $p")
+        tap("player.settings.speed"); picture("desktop-gear-speed"); assertTrue(near(box("player.menu").bottom, card.bottom) && near(box("player.menu").right, card.right), "its corner stays")
+        tap("menu.back"); tap("player.settings.more"); picture("desktop-gear-more")
+    }
+
+    @Test fun wide() = player(1280, 800) { f ->
+        val before = box("video.player")
+        tap("player.wide"); picture("wide")
+        val p = box("video.player")
+        assertTrue(p.width > before.width + 200f && !has("video.panel"), "$before then $p")
+        assertTrue(has("player.panel")); tap("player.panel"); picture("wide-panel")
+        assertTrue(has("video.panel") && box("video.player").right < box("video.panel").left && !has("player.panel"))
+        tap("video.panel.close"); assertTrue(!has("video.panel"))
+        onRoot().performKeyInput { pressKey(Key.T) }; settle(); assertTrue(!f.navigator.wideVideo && has("video.panel"), "T goes back")
+        onRoot().performKeyInput { pressKey(Key.T) }; settle(); assertTrue(f.navigator.wideVideo && !has("video.panel"), "and forth")
+        runOnUiThread { f.navigator.playerSheetState!!.collapse() }; settle(); picture("wide-small")
+    }
+
+    @Test fun desktopFullScreen() = player(1280, 720, full = true, touch = false) {
+        picture("desktop-full")
+        assertTrue(!has("player.back") && !has("player.wide") && has("player.panel") && has("player.fullscreen-title"))
+        onTheEdge(Rect(0f, 0f, 1280f, 720f), 28f, 9f, "player.previous", "player.fullscreen")
+        tap("player.settings"); picture("desktop-full-gear"); onAllNodes(isRoot()).onLast().performMouseInput { click(Offset(200f, 300f)) }; settle(); assertTrue(!has("player.menu"))
+        tap("player.panel"); picture("desktop-full-panel"); assertTrue(!has("player.panel") && has("video.panel"))
+    }
+
+    @Test fun narrowDesktop() = player(1000, 640, touch = false) { picture("desktop-narrow"); assertTrue(box("player.time").right <= box("player.settings").left) }
+}

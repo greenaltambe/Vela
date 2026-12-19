@@ -44,7 +44,7 @@ NAMES = {
     "TOPIC_GAMING": ("game-controller", "sports_esports", "games"), "TOPIC_PODCASTS": ("microphone", "podcasts", "mic"), "TOPIC_MUSIC": ("music-notes", "library_music", "music_note_1"),
     "TOPIC_NEWS": ("newspaper", "newspaper", "news"), "TOPIC_SPORTS": ("soccer-ball", "sports_soccer", "sport_soccer"), "TOPIC_MOVIES": ("film-slate", "movie", "movies_and_tv"),
     "TOPIC_LEARNING": ("graduation-cap", "school", "hat_graduation"), "TOPIC_COOKING": ("cooking-pot", "restaurant", "food"), "TOPIC_TECH": ("cpu", "memory", "developer_board"),
-    "TOPIC_LIVE": ("broadcast", "sensors", "live"), "EXPAND": ("arrows-out-simple", "open_in_full", "arrow_maximize"),
+    "TOPIC_LIVE": ("broadcast", "sensors", "live"), "WIDE": ("arrows-out-line-horizontal", "width_full", "auto_fit_width"), "PANEL": ("sidebar-simple", "right_panel_open", "panel_right"), "EXPAND": ("arrows-out-simple", "open_in_full", "arrow_maximize"),
 }
 SOLID = {"PLAY", "PAUSE", "REWIND", "FORWARD", "SKIP_NEXT", "SKIP_PREVIOUS"}  # the player's buttons: solid shapes, easier to see on a video
 MIRRORED = {"BACK", "PLAYLIST", "COMMENT"}  # as Material's: these point somewhere

@@ -30,7 +30,7 @@ data class Appearance(
     /** How tightly the shared components are laid out; [spacing] is the matching scale. */
     val density: LayoutDensity = LayoutDensity.COMFORTABLE,
     val extras: ExtraColorTokens = ExtraColorTokens.Default,
-    val progress: ProgressStyle = ProgressStyle.EXPRESSIVE,
+    val progress: ProgressStyle = ProgressStyle.LINE,
     val motion: MotionTokens = MotionTokens(),
     val icons: AppIconSet = IconSets.Material,
 ) {
@@ -67,7 +67,7 @@ object DefaultAppearanceSource : AppearanceSource {
 }
 
 /** How the seek bar is drawn (the one visual choice kept): provided by [AppTheme]. */
-val LocalProgressStyle = staticCompositionLocalOf { ProgressStyle.EXPRESSIVE }
+val LocalProgressStyle = staticCompositionLocalOf { ProgressStyle.LINE }
 
 /** Every animation takes its numbers from here: four durations, three spring feels. */
 data class MotionTokens(

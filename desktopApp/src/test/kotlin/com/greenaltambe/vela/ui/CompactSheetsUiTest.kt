@@ -27,7 +27,7 @@ class CompactSheetsUiTest {
         assertTrue(height("video.share.copy") >= 56f, "tiles are easy to hit")
     }
 
-    @Test fun saveSheetRowsAre48AndNewPlaylistComesFirst() = runDesktopComposeUiTest(400, 800) {
+    @Test fun saveSheetRowsAre48() = runDesktopComposeUiTest(400, 800) {
         open()
         onNodeWithTag("video.save").performScrollTo().performClick(); waitForIdle()
         onNodeWithTag("video.save.new").assertExists()

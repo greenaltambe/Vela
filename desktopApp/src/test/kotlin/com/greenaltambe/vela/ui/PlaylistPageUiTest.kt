@@ -102,8 +102,8 @@ class PlaylistPageUiTest {
     @Test fun everyVideoCanBeAddedToANewPlaylistOfYourOwn() = open(1280) { f ->
         onNodeWithTag("playlist.headerMenu").performClick(); waitForIdle()
         onNodeWithTag("playlist.addAll").performClick()
-        waitUntil(timeoutMillis = 5_000) { present("history.saveNew") }
-        onNodeWithTag("history.saveNew").performClick(); waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { present("history.save.new") }
+        onNodeWithTag("history.save.new").performClick(); waitForIdle()
         onNodeWithText("Name").performTextInput("My copy"); waitForIdle()
         onNodeWithTag("library.nameOk").performClick()
         waitUntil(timeoutMillis = 5_000) { f.services.playlists.all().any { it.name == "My copy" && it.itemCount == 44 } }

@@ -24,11 +24,11 @@ class AppIconsTest {
 
     /**
      * Not a rule for themes, which may leave icons out: it records what each one takes from Material, so a new icon is noticed. Material Symbols draws its
-     * download arrow the same off and on, so that pair is Material's. EXPAND comes into the packs the next time tools/icons.py writes them.
+     * download arrow the same off and on, so that pair is Material's. EXPAND, WIDE and PANEL come into the packs the next time tools/icons.py writes them.
      */
     @Test fun themesBorrowOnlyWhatIsListed() {
         for ((theme, weight) in sets) {
-            val borrowed = when (theme) { IconTheme.MATERIAL -> emptySet(); IconTheme.MATERIAL_ROUNDED -> setOf(IconSlot.DOWNLOAD, IconSlot.EXPAND); else -> setOf(IconSlot.EXPAND) }
+            val borrowed = when (theme) { IconTheme.MATERIAL -> emptySet(); IconTheme.MATERIAL_ROUNDED -> setOf(IconSlot.DOWNLOAD, IconSlot.EXPAND, IconSlot.WIDE, IconSlot.PANEL); else -> setOf(IconSlot.EXPAND, IconSlot.WIDE, IconSlot.PANEL) }
             assertEquals(borrowed, IconSets.of(theme, weight).borrowed, "$theme $weight")
         }
         assertEquals(packs.size, sets.size)
