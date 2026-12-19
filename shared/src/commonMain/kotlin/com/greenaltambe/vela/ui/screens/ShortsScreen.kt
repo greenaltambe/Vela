@@ -475,8 +475,9 @@ private fun ShortsPages(
                 ) {
                     if (current && host != null) { if (player.status == PlaybackStatus.PLAYING) { host.session.pause(); paused = true } else { host.session.play(); paused = false } }
                 }) {
-                    AsyncImage("https://i.ytimg.com/vi/${v.id}/hq720.jpg", null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     if (current && host != null) host.Surface(Modifier.fillMaxSize())
+                    // Over the video and only until it has a picture: behind it, it would show beside a Short of another shape.
+                    if (!current || host == null || !live || player.hasNoPicture) AsyncImage("https://i.ytimg.com/vi/${v.id}/hq720.jpg", null, Modifier.fillMaxSize().background(ExtraColors.mediaBackground), contentScale = ContentScale.Fit)
                     if (current && (player.status == PlaybackStatus.BUFFERING || !live)) LoadingSpinner(Modifier.align(Alignment.Center).size(40.dp), color = ExtraColors.onMedia)
                     if (current && paused && player.status != PlaybackStatus.PLAYING) Box(
                         Modifier.align(Alignment.Center).size(80.dp).clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape()).background(ExtraColors.mediaScrim.copy(alpha = 0.45f)), contentAlignment = Alignment.Center,

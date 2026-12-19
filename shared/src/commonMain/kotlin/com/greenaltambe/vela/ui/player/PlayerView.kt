@@ -283,21 +283,15 @@ fun PlayerView(
     // The picture of the video page on desktop has softly rounded corners (a phone's edge-to-edge player and fullscreen keep square ones).
     val cornerClip = if (!fullscreen && desktop) Modifier.clip(MaterialTheme.shapes.small) else Modifier
     Box(boxModifier.then(cornerClip).then(hoverModifier).then(cursorModifier).background(ExtraColors.mediaBackground).onGloballyPositioned { place = it.boundsInWindow() }.testTag("player.view")) {
-        // The poster fills the box until the video has played: after that it only shows in the bars beside a letterboxed picture (fullscreen on a wide
-        // screen), where it looked like part of the home screen bleeding through.
-        var hasPlayed by remember(video.id) { mutableStateOf(false) }
-        LaunchedEffect(playing) { if (playing) hasPlayed = true }
-        val posterFit = if (wide) ContentScale.Fit else ContentScale.Crop
-        if (video.thumbnailUrl != null && !hasPlayed) AsyncImage(video.thumbnailUrl, null, Modifier.fillMaxSize(), contentScale = posterFit)
         var fillScreen by remember { mutableStateOf(false) }
         var zoomNote by remember { mutableStateOf<Pair<String, Int>?>(null) }
         LaunchedEffect(zoomNote?.second) { if (zoomNote != null) { kotlinx.coroutines.delay(1000); zoomNote = null } }
         host.Surface(Modifier.fillMaxSize(), fillScreen)
 
-        // The poster stands in until this video has a picture of its own.
-        if (!active || (player.status == PlaybackStatus.IDLE)) {
+        // The poster stands in until this video has a picture of its own. It lies over the video and never behind it: beside a picture of another shape is only black.
+        if (!active || player.hasNoPicture) {
             Box(Modifier.fillMaxSize().background(ExtraColors.mediaBackground).testTag("player.poster")) {
-                video.thumbnailUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = posterFit) }
+                video.thumbnailUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = if (wide || fullscreen) ContentScale.Fit else ContentScale.Crop) }
             }
         }
 

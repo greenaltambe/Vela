@@ -51,6 +51,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- Beside a video that does not fill the player there is only black, also when the app opens with a paused video. The thumbnail could show there.
 - The progress line of the minimised video is its lowest edge, with no pale line under it, and it hides as soon as you drag the video open.
 - Back from full screen, the video page is where you left it instead of scrolled down a little.
 - When the next videos cannot be loaded, the video page says so and offers Retry.

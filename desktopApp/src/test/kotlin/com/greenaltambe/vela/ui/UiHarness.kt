@@ -4,6 +4,8 @@ package com.greenaltambe.vela.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import com.greenaltambe.vela.auth.AccountManager
 import com.greenaltambe.vela.auth.CredentialStore
@@ -147,12 +149,17 @@ class FakeController(var startMs: Long = 754_000, var durationMs: Long = 1_845_0
 }
 
 class FakeHost(override val session: PlaybackSession, val controller: FakeController) : PlayerHost {
+    /** The video is square, so the player has room beside it. */
+    var square by androidx.compose.runtime.mutableStateOf(false)
+
     override val controllerState: StateFlow<PlayerState> get() = controller.state
     override val stats: StateFlow<PlaybackStats> = MutableStateFlow(PlaybackStats("1920x1080@30", "vp9", 4_000_000, "opus", 128_000, 40_000_000, 22_000))
 
     @Composable
     override fun Surface(modifier: Modifier) {
-        Canvas(modifier.fillMaxSize()) { drawRect(Brush.linearGradient(listOf(Color(0xFF3A506B), Color(0xFF1C2541)), Offset.Zero, Offset(size.width, size.height))) }
+        // Like a real surface, nothing is painted beside a picture of another shape.
+        if (square) Canvas(modifier.fillMaxSize()) { val side = minOf(size.width, size.height); drawRect(Color(0xFF3A506B), Offset((size.width - side) / 2, (size.height - side) / 2), androidx.compose.ui.geometry.Size(side, side)) }
+        else Canvas(modifier.fillMaxSize()) { drawRect(Brush.linearGradient(listOf(Color(0xFF3A506B), Color(0xFF1C2541)), Offset.Zero, Offset(size.width, size.height))) }
     }
 }
 

@@ -13,7 +13,10 @@ data class PlayerState(
     val speed: Float = 1f,
     /** Live streams only: how far behind the live edge playback is (null when not live or unknown). Position on a sliding live window is not stable, so the UI shows this instead. */
     val liveOffsetMs: Long? = null,
-)
+) {
+    /** Nothing of the video has loaded, so its still picture stands in. Paused is no sign of that: a video the app opens with is paused and has a picture. */
+    val hasNoPicture: Boolean get() = status == PlaybackStatus.IDLE || status != PlaybackStatus.PLAYING && status != PlaybackStatus.ENDED && durationMs <= 0 && liveOffsetMs == null
+}
 
 enum class PlaybackErrorKind {
     /** The server refused or no longer knows the URL (HTTP 401/403/410...): re-resolving the streams usually fixes it. */

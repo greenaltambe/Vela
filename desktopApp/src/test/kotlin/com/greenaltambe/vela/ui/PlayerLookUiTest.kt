@@ -53,10 +53,11 @@ class PlayerLookUiTest {
 
     private class Window(override val isFullscreen: Boolean) : WindowControls { override fun toggleFullscreen() {} }
 
-    private fun player(width: Int, height: Int, full: Boolean = false, touch: Boolean = width < 1000, font: Float = 1f, live: Boolean = false, subtitles: Boolean = true, dark: Boolean = false, skip: String? = null, check: ComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(width, height) {
+    private fun player(width: Int, height: Int, full: Boolean = false, touch: Boolean = width < 1000, font: Float = 1f, live: Boolean = false, subtitles: Boolean = true, dark: Boolean = false, skip: String? = null, first: PlaybackStatus = PlaybackStatus.PLAYING, check: ComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(width, height) {
         val f = buildFixture(dark, withDownloads = false, extractorOverride = Sea(live, subtitles), http = {
             if (skip != null && "skipSegments" in it.url) HttpResponse(200, """[{"videoID":"sail1","segments":[{"UUID":"u1","segment":[700,900],"category":"$skip","actionType":"skip","videoDuration":1845}]}]""") else HttpResponse(404, "")
         })
+        f.controller.status = first
         if (skip != null) f.settings.set(Settings.sponsorBlockActions.getValue(skip), SegmentActionSetting.PROMPT)
         f.navigator.push(Route.Video(video))
         setContent { CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalWindowControls provides Window(full), LocalVelaPlatform provides (if (touch) VelaPlatform.ANDROID else VelaPlatform.DESKTOP)) { AppUnderTest(f) } }
@@ -141,6 +142,18 @@ class PlayerLookUiTest {
             val skip = box("sponsorblock.prompt")
             assertTrue(skip.width > 60f && skip.left >= 0f && has("player.playPause"), "${m.name}: $skip")
             for (b in buttons) for (n in all(b)) { val r = n.boundsInRoot; assertTrue(!r.overlaps(skip.deflate(0.5f)) || b == "player.seek" && n.positionInRoot.y + n.size.height / 2f - 10f >= skip.bottom, "${m.name}: $b $r under $skip") }
+        }
+    }
+
+    /** Also before it ever played, as after the app is opened again: paused, with a picture. */
+    @Test fun besideThePictureIsOnlyBlack() {
+        for ((name, w, h) in listOf(Triple("upright", 360, 793), Triple("full", 800, 360), Triple("beside", 800, 360))) player(w, h, full = name != "upright", first = PlaybackStatus.PAUSED) { f ->
+            if (name == "beside") tap("player.comments")
+            runOnUiThread { (f.services.player as FakeHost).square = true }; settle(); mainClock.advanceTimeBy(6_000); settle(); picture("bars-$name")
+            assertTrue(!has("player.poster"))
+            val b = box("player.view"); val p = onRoot().captureToImage().toPixelMap()
+            for (y in listOf(0.3f, 0.4f)) for (x in listOf(b.left + 4f, b.right - 4f)) p[x.toInt(), (b.top + b.height * y).toInt()].let { assertTrue(it.red < 0.1f && it.green < 0.1f && it.blue < 0.1f, "$name: $it at $x") }
+            runOnUiThread { f.controller.state.value = com.greenaltambe.vela.player.PlayerState(PlaybackStatus.BUFFERING) }; settle(); picture("loading-$name"); assertTrue(has("player.poster"), "the poster until something has loaded")
         }
     }
 
