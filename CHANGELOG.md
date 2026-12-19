@@ -38,7 +38,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Your queue stands above Up next on the video page, with a handle to move each video, Shuffle and Clear. The Autoplay switch is there too.
 - A phone held sideways and not in full screen shows the video on the left and the rest of the page on the right.
 - Desktop: the side bar folds by itself beside an open video. Up next, Comments and Chapters share the right column, and the description opens under the title.
-- In full screen, About, Comments, Chapters and Next are in one dark panel beside the video.
+- In full screen, About, Comments, Chapters and Next are in one dark panel beside the video. About has the page's own buttons: Like, Dislike, Save, Share and Download.
+- Speed, caption style, volume boost, the Shorts options and the download menus follow the new design.
+- The Skip button for sponsors and other segments has a place of its own in every size of the player. It is there in full screen too.
 - The replies of a comment have a small, even highlight, and "Show more comments" is a clear button under the last one.
 - Links and times in descriptions and comments are in the theme's red.
 - Every page has a top bar of the same height, with the title in line with the page. On a phone it no longer shows the Vela mark.
@@ -49,8 +51,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- The progress line of the minimised video is its lowest edge, with no pale line under it, and it hides as soon as you drag the video open.
+- Back from full screen, the video page is where you left it instead of scrolled down a little.
 - When the next videos cannot be loaded, the video page says so and offers Retry.
-- Android: a menu opened while the phone is sideways is the side panel again, not the desktop's card, and the Interface size setting no longer scales phones.
+- Android: a menu opened while the phone is sideways is a card at the side of the screen, not the desktop's, and the Interface size setting no longer scales phones.
 - Android: the clock and signal icons in the status bar are readable on Shorts, on the incognito bar, and when Vela's theme differs from the phone's.
 
 ## [0.8.7]

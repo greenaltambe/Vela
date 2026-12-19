@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import com.greenaltambe.vela.ui.components.LoadingSpinner
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -73,6 +75,9 @@ import androidx.compose.foundation.layout.displayCutout
 import com.greenaltambe.vela.ui.components.metrics
 import com.greenaltambe.vela.ui.theme.LocalProgressStyle
 import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaActionGroup
+import com.greenaltambe.vela.ui.designsystem.VelaChoiceTiles
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -153,6 +158,8 @@ fun PlayerView(
     isLive: Boolean = false,
     /** Drawn over the picture, above the controls' bottom edge: SponsorBlock's skip prompt and "skipped, Undo" notice. */
     overlay: @Composable () -> Unit = {},
+    /** Whether [overlay] shows anything now. The upright player then gives it the chapter's place. */
+    overlayShown: Boolean = false,
     /** Autoplay-next (a setting the page owns); both null hides the row in the settings sheet. */
     autoplay: Boolean? = null,
     onAutoplayChange: ((Boolean) -> Unit)? = null,
@@ -245,6 +252,9 @@ fun PlayerView(
     val endEdge = if (beside) styles.edge(full) else maxOf(styles.edge(full), cutout.calculateEndPadding(direction) + Spacing.sm)
     /** The empty part of a button around its icon: rows reach this much past the edge, so that the icons stand on it. */
     val around = (styles.button - styles.icon) / 2
+    // A small picture has no room between the round buttons and the row below them, so there the skip button stands in that row, beside full screen.
+    val overRow = !desktop && !full
+    var timeWidth by remember { mutableStateOf(0) }
     val aboveControls = if (desktop) styles.line(full) + Spacing.md else styles.row(full) + styles.button + Spacing.xs
     val boxModifier = if (fullscreen || wide) modifier.fillMaxSize() else modifier.fillMaxWidth().aspectRatio(16f / 9f)
     val onMedia = ExtraColors.onMedia
@@ -298,7 +308,7 @@ fun PlayerView(
             value = if (track == null || fetch == null) emptyList() else fetch(track.url)?.let { com.greenaltambe.vela.library.Vtt.parse(it) }.orEmpty()
         }
         val shownCues = if (active && cues.isNotEmpty()) remember(cues, position / 100) { com.greenaltambe.vela.library.Vtt.active(cues, position) } else emptyList()
-        if (shownCues.isNotEmpty()) CaptionOverlay(shownCues, captionStyle, fullscreen, bottomInset = if (showControls) aboveControls + Spacing.sm else Spacing.md, modifier = Modifier.matchParentSize())
+        if (shownCues.isNotEmpty()) CaptionOverlay(shownCues, captionStyle, fullscreen, bottomInset = if (overlayShown && (overRow || showControls)) aboveControls + (if (overRow) 0.dp else OVERLAY_ROOM) else if (showControls) aboveControls + Spacing.sm else Spacing.md, modifier = Modifier.matchParentSize())
 
         // Fullscreen only (the small player's vertical swipes belong to the page): up or down on the left half changes the brightness, on the right half the volume.
         val levels = com.greenaltambe.vela.ui.platform.LocalPlayerLevels.current
@@ -467,7 +477,7 @@ fun PlayerView(
             }
         }
         val skipButton: @Composable (Boolean, (() -> Unit)?) -> Unit = { forward, go ->
-            ControlButton({ touch(); go?.invoke() }, enabled = go != null, pressShift = if (forward) 5.dp else (-5).dp, modifier = Modifier.testTag(if (forward) "player.next" else "player.previous")) {
+            ControlButton({ touch(); go?.invoke() }, enabled = go != null, modifier = Modifier.testTag(if (forward) "player.next" else "player.previous")) {
                 Icon(if (forward) AppIcons.skipNext else AppIcons.skipPrevious, if (forward) "Next video" else "Previous video", if (desktop) icon else Modifier.size(styles.icon * 1.25f), tint = onMedia.copy(alpha = if (go != null) 1f else 0.4f))
             }
         }
@@ -481,7 +491,7 @@ fun PlayerView(
             if (live) PlayerLive(behind?.takeIf { it >= LIVE_EDGE_MS }, watching, { touch(); session.goLive() }, m)
             else PlayerTime(
                 "${if (showRemaining) "-" + formatTimestamp(((duration - shown).coerceAtLeast(0)) / 1000) else formatTimestamp(shown / 1000)} / ${formatTimestamp(duration / 1000)}",
-                { touch(); haptics.tick(); showRemaining = !showRemaining }, if (if (desktop) room < 560.dp else beside) null else currentChapter(chapters, shown)?.title, { touch(); if (onOpenChapters != null) onOpenChapters() else chaptersOpen = true }, m,
+                { touch(); haptics.tick(); showRemaining = !showRemaining }, if (if (desktop) room < 560.dp else beside || overlayShown && !full) null else currentChapter(chapters, shown)?.title, { touch(); if (onOpenChapters != null) onOpenChapters() else chaptersOpen = true }, m,
             )
         }
         val dragging = preview != null
@@ -525,7 +535,7 @@ fun PlayerView(
 
                 // Bottom. The time lies under the line's reach and the buttons over it, so a press on a button is never taken for the line.
                 val endButtons = if (failed != null) 1 else if (full) 3 else 1
-                if (!desktop && failed == null) away(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = startEdge - TIME_ROOM, end = endEdge - around + styles.button * endButtons, bottom = styles.row(full))) { timeLine(Modifier) }
+                if (!desktop && failed == null) away(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = startEdge - TIME_ROOM, end = endEdge - around + styles.button * endButtons, bottom = styles.row(full))) { timeLine(Modifier.wrapContentWidth(Alignment.Start).onSizeChanged { timeWidth = it.width }) }
                 if (failed == null) Scrubber(
                     value = seekAt,
                     onPreview = { preview = it; touches++ },
@@ -588,10 +598,17 @@ fun PlayerView(
             }
         }
 
-        // The skip prompt and the "skipped, Undo" notice outlive the controls, so they have a place of their own: the bottom-right corner, just above the
-        // time / chapter row (as in YouTube), and drawn after the controls so no button of theirs can lie over it.
-        if (controlsEnabled) Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = endEdge, bottom = aboveControls),
+        // The skip prompt and the "skipped, Undo" notice outlive the controls, so they have a place of their own, which no button and no icon ever shares: above the
+        // row of buttons at the right, and in a small picture in that row, between the time and the full screen button. While the line is dragged the picture of
+        // where you are going has that room.
+        if (controlsEnabled && preview == null) Box(
+            Modifier.align(Alignment.BottomEnd).then(
+                if (!overRow) Modifier.padding(start = startEdge, end = endEdge, bottom = aboveControls)
+                else Modifier.padding(
+                    start = startEdge + (if (showControls) with(density) { timeWidth.toDp() } else 0.dp), end = endEdge + (if (showControls && window != null) styles.icon + Spacing.smd else 0.dp), bottom = styles.row(full),
+                ).height(styles.button),
+            ).testTag("player.overlay"),
+            contentAlignment = Alignment.CenterEnd,
         ) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides onMedia) { overlay() }
         }
@@ -693,26 +710,25 @@ internal fun CaptionStyleContent(style: com.greenaltambe.vela.core.settings.Capt
             )),
         )
     }
-    Column(Modifier.padding(horizontal = Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val sheet = VelaTheme.styles.sheet
+    Column(verticalArrangement = Arrangement.spacedBy(sheet.gap)) {
         Box(
-            Modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.large)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.secondary))).testTag("caption.preview"),
-            contentAlignment = Alignment.BottomCenter,
-        ) { CaptionBubble(sample, style, fullscreen = false, placedInBox = false, Modifier.padding(bottom = Spacing.md)) }
-                Text("Size", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        ChoiceChipGrid(
-            options = com.greenaltambe.vela.core.settings.CaptionSize.entries, isSelected = { it == style.size }, label = { it.label }, onSelect = { onChange(style.copy(size = it)) },
-            columns = 4, tag = { "caption.size.${it.name.lowercase()}" },
-        )
-                Text("Background", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        ChoiceChipGrid(
-            options = com.greenaltambe.vela.core.settings.CaptionBackground.entries, isSelected = { it == style.background }, label = { it.label }, onSelect = { onChange(style.copy(background = it)) },
-            columns = 3, tag = { "caption.background.${it.name.lowercase()}" },
-        )
+            Modifier.fillMaxWidth().height(72.dp).clip(sheet.groupShape)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.onSurfaceVariant))).testTag("caption.preview"),
+            contentAlignment = Alignment.Center,
+        ) { CaptionBubble(sample, style, fullscreen = false, placedInBox = false, Modifier) }
+        ChoiceTitle("Size")
+        VelaChoiceTiles(com.greenaltambe.vela.core.settings.CaptionSize.entries.map { v -> VelaAction(v.label, selected = v == style.size, tag = "caption.size.${v.name.lowercase()}") { onChange(style.copy(size = v)) } }, columns = 4)
+        ChoiceTitle("Background")
+        VelaChoiceTiles(com.greenaltambe.vela.core.settings.CaptionBackground.entries.map { v -> VelaAction(v.label, selected = v == style.background, tag = "caption.background.${v.name.lowercase()}") { onChange(style.copy(background = v)) } }, columns = 3)
+        VelaActionGroup(listOf(VelaAction("Use the creator's style", supporting = "Colours, bold and position", checked = style.creatorStyle, tag = "caption.creatorStyle") { onChange(style.copy(creatorStyle = !style.creatorStyle)) }))
     }
-    PlayerMenuRow(
-        "Use the creator's style", selected = false, onClick = { onChange(style.copy(creatorStyle = !style.creatorStyle)) }, index = 2,
-        supporting = "Colours, bold and position, such as a chat overlay in a corner", supportingLines = 3,
-        trailing = { androidx.compose.material3.Switch(style.creatorStyle, { onChange(style.copy(creatorStyle = it)) }, Modifier.testTag("caption.creatorStyle")) },
-    )
 }
+
+/** The name over a line of choices inside a menu. */
+@Composable
+private fun ChoiceTitle(text: String) =
+    Text(text, Modifier.padding(start = Spacing.xs, top = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** The height of a skip button with the room over it, which captions keep free. */
+private val OVERLAY_ROOM = 48.dp

@@ -209,7 +209,8 @@ class DownloadLiveTest {
             // Download from the video page: the dialog, a quality, confirm.
             onNodeWithTag("video.list").performScrollToNode(hasTestTag("video.download"))
             onNodeWithTag("video.download").performClick()
-            onNodeWithTag("download.quality.720").performClick()
+            onNodeWithTag("download.quality").performClick(); waitForIdle()
+            onNodeWithTag("download.quality.720").performClick(); waitForIdle()
             onNodeWithTag("download.confirm").performClick()
             println("UI download queued: ${manager.items.value.map { it.state to it.qualityLabel }}")
             assertEquals(1, manager.items.value.size)

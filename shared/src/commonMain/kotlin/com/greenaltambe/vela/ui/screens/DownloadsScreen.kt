@@ -4,6 +4,7 @@ package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaActionPage
 import com.greenaltambe.vela.ui.components.listHeading
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
@@ -73,8 +74,7 @@ fun formatBytes(bytes: Long): String {
 /** Quality choices of the download dialog; null is "best available". */
 val DownloadHeights: List<Int?> = listOf(null, 2160, 1440, 1080, 720, 480, 360)
 
-/** Pick quality / audio-only for one or many videos, then queue them. Defaults come from the download settings. */
-@OptIn(ExperimentalLayoutApi::class)
+/** What to download, for one or many videos, in the form of the other menus: the quality, three switches and Download. Defaults come from the download settings. */
 @Composable
 fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, /** A download these choices take the place of. */ replaces: Long? = null, onDismiss: () -> Unit) {
     val downloads = services.downloads ?: return
@@ -82,26 +82,27 @@ fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, /** A down
     var preferAvc by remember { mutableStateOf(services.settings.resolve(Settings.downloadsPreferAvc)) }
     var subtitles by remember { mutableStateOf(services.settings.resolve(Settings.downloadsSubtitles)) }
     var height by remember { mutableStateOf(services.settings.resolve(Settings.downloadsDefaultQuality).height) }
+    fun name(h: Int?) = if (h == null) "Best" else "${h}p"
 
-    val start = VelaAction("Download", AppIcons.download, tag = "download.confirm") {
+    val title = if (videos.size == 1) "Download" else "Download ${videos.size} videos"
+    val start = VelaAction("Download", AppIcons.download, supporting = if (services.isPrivate) "Downloads stay in your library after incognito." else null, tag = "download.confirm") {
         services.player?.onBeforePlayback() // asks for the notification permission once on Android; no-op elsewhere
         replaces?.let { downloads.manager.remove(it) }
         videos.forEach { downloads.manager.enqueue(DownloadRequest(it, audioOnly = audioOnly, maxHeight = height, preferAvc = preferAvc, subtitles = subtitles, incognito = services.isPrivate)) }
-        onDismiss()
     }
-    com.greenaltambe.vela.ui.designsystem.VelaInfoSheet(
-        if (videos.size == 1) "Download" else "Download ${videos.size} videos", onDismiss, Modifier.testTag("download.sheet"), listOf(start), about = if (videos.size == 1) videos.first().title else null,
-    ) {
-        if (!audioOnly) FlowRow(horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm)) {
-            DownloadHeights.forEach { h -> com.greenaltambe.vela.ui.designsystem.VelaChip(if (h == null) "Best" else "${h}p", h == height, { height = h }, Modifier.testTag("download.quality.${h ?: "best"}")) }
-        }
-        com.greenaltambe.vela.ui.designsystem.VelaActionGroup(listOfNotNull(
-            VelaAction("Sound only", AppIcons.audioTrack, "A much smaller file", checked = audioOnly, tag = "download.audioOnly") { audioOnly = !audioOnly },
-            VelaAction("Subtitles", AppIcons.captions, "Kept for watching offline", checked = subtitles, tag = "download.subtitles") { subtitles = !subtitles },
-            if (audioOnly) null else VelaAction("Prefer H.264", AppIcons.tune, "Plays on every device", checked = preferAvc, tag = "download.preferAvc") { preferAvc = !preferAvc },
-        ))
-        if (services.isPrivate) Text("Downloads stay in your library after incognito.", Modifier.testTag("download.incognitoNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    val qualities = VelaActionPage("Quality", listOf(DownloadHeights.map { h -> VelaAction(name(h), selected = h == height, stays = true, tag = "download.quality.${h ?: "best"}") { height = h } }))
+    com.greenaltambe.vela.ui.designsystem.VelaItemMenu(
+        onDismiss, emptyList(),
+        listOf(
+            listOfNotNull(
+                if (audioOnly) null else VelaAction("Quality", AppIcons.quality, value = name(height), page = qualities, tag = "download.quality"),
+                VelaAction("Sound only", AppIcons.audioTrack, "A much smaller file", checked = audioOnly, tag = "download.audioOnly") { audioOnly = !audioOnly },
+                VelaAction("Subtitles", AppIcons.captions, "Kept for watching offline", checked = subtitles, tag = "download.subtitles") { subtitles = !subtitles },
+                if (audioOnly) null else VelaAction("Prefer H.264", AppIcons.tune, "Plays on every device", checked = preferAvc, tag = "download.preferAvc") { preferAvc = !preferAvc },
+            ),
+        ),
+        Modifier.testTag("download.sheet"), title = title, main = start,
+    ) { if (videos.size == 1) com.greenaltambe.vela.ui.designsystem.VelaVideoSubject(videos.first()) else Text(title, style = MaterialTheme.typography.titleMedium) }
 }
 
 /**

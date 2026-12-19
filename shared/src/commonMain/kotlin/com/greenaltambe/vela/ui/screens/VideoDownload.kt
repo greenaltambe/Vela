@@ -14,8 +14,10 @@ import com.greenaltambe.vela.data.DownloadState
 import com.greenaltambe.vela.downloads.DownloadRequest
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.designsystem.VelaAction
-import com.greenaltambe.vela.ui.designsystem.VelaActionSheet
 import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
+import com.greenaltambe.vela.ui.designsystem.VelaVideoSubject
+import com.greenaltambe.vela.ui.theme.DarkTheme
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.theme.AppIcons
 
@@ -24,7 +26,7 @@ import com.greenaltambe.vela.ui.theme.AppIcons
  * shows how far it is and offers pause and cancel, tries again after a failure, and once saved offers to delete it. Null where there are no downloads.
  */
 @Composable
-fun rememberDownloadAction(services: AppServices, video: VideoSummary): VelaAction? {
+fun rememberDownloadAction(services: AppServices, video: VideoSummary, /** Over a film that fills the screen. */ dark: Boolean = false): VelaAction? {
     val downloads = services.downloads ?: return null
     val manager = downloads.manager
     val toasts = LocalUndoToasts.current
@@ -36,20 +38,24 @@ fun rememberDownloadAction(services: AppServices, video: VideoSummary): VelaActi
     // Read again whenever the downloads change, so a delete or a finished download shows here at once.
     val stored = remember(video.id, all) { downloads.offline(video.id) != null }
 
-    changing?.let { id -> DownloadDialog(services, listOf(video), replaces = id, onDismiss = { changing = null }) }
-    if (askDelete) VelaDialog(
-        "Delete this download?", { askDelete = false },
-        VelaAction("Delete", destructive = true, tag = "video.download.deleteConfirm") { current?.let { manager.remove(it.id) }; askDelete = false; toasts.show("Download deleted") },
-        text = "The saved copy is removed from this device. You can download it again later.", dismissLabel = "Keep",
-    )
-    if (options && current != null) VelaActionSheet(
-        listOf(
-            if (current.state == DownloadState.PAUSED) VelaAction("Go on downloading", AppIcons.download, tag = "video.download.resume") { manager.resume(current.id) }
-            else VelaAction("Pause", AppIcons.pause, tag = "video.download.pause") { manager.pause(current.id) },
-            VelaAction("Cancel the download", AppIcons.close, destructive = true, tag = "video.download.cancel") { manager.remove(current.id) },
-        ),
-        onDismiss = { options = false }, title = "Download",
-    )
+    val menus: @Composable () -> Unit = {
+        changing?.let { id -> DownloadDialog(services, listOf(video), replaces = id, onDismiss = { changing = null }) }
+        if (askDelete) VelaDialog(
+            "Delete this download?", { askDelete = false },
+            VelaAction("Delete", destructive = true, tag = "video.download.deleteConfirm") { current?.let { manager.remove(it.id) }; askDelete = false; toasts.show("Download deleted") },
+            text = "The saved copy is removed from this device. You can download it again later.", dismissLabel = "Keep",
+        )
+        if (options && current != null) VelaItemMenu(
+            { options = false }, emptyList(),
+            listOf(listOf(
+                if (current.state == DownloadState.PAUSED) VelaAction("Go on downloading", AppIcons.download, tag = "video.download.resume") { manager.resume(current.id) }
+                else VelaAction("Pause", AppIcons.pause, tag = "video.download.pause") { manager.pause(current.id) },
+                VelaAction("Cancel the download", AppIcons.close, destructive = true, tag = "video.download.cancel") { manager.remove(current.id) },
+            )),
+            Modifier.testTag("video.download.menu"), title = "Download",
+        ) { VelaVideoSubject(video) }
+    }
+    if (dark) DarkTheme(menus) else menus()
 
     if (current?.state == DownloadState.COMPLETED || (current == null && stored)) return VelaAction("Downloaded", AppIcons.downloaded, short = "Saved", selected = true, tag = "video.downloaded") { askDelete = true }
     if (current == null) return VelaAction("Download", AppIcons.download, tag = "video.download") {

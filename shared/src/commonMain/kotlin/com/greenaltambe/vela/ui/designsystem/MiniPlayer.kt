@@ -78,6 +78,7 @@ class MiniPlayerMore(val onPrevious: () -> Unit, val onNext: (() -> Unit)?, val 
 fun VelaMiniPlayerContent(
     title: String, channel: String, playing: Boolean, progress: () -> Float, onOpen: () -> Unit, onToggle: () -> Unit, onClose: () -> Unit,
     modifier: Modifier = Modifier, more: MiniPlayerMore? = null, size: MiniPlayerSize = rememberMiniPlayerSize(),
+    atRest: () -> Boolean = { true },
 ) = BoxWithConstraints(modifier.fillMaxWidth().height(size.height).clickable(onClickLabel = "Open the video page", onClick = onOpen)) {
     val s = VelaTheme.styles.miniBar
     val cardWidth = maxWidth
@@ -101,18 +102,19 @@ fun VelaMiniPlayerContent(
             }
         } else IconButton(onClose, Modifier.testTag("mini.close")) { Icon(AppIcons.close, "Close player") }
     }
-    PlayedLine(progress, Color.Transparent, Modifier.align(Alignment.BottomStart))
+    PlayedLine(progress, Color.Transparent, Modifier.align(Alignment.BottomStart), atRest)
 }
 
 private val BUTTON = 48.dp
 
-/** How much of a video has played: a flat line along the bottom of a minimised player. [progress] (0 to 1) is read while drawing only. */
+/** How much of a video has played: a flat line along the bottom of a minimised player. [progress] (0 to 1) and [visible] are read while drawing only.
+ * It is the lowest thing there, so an outline goes under it, and it is gone as soon as the player is dragged open. */
 @Composable
-fun PlayedLine(progress: () -> Float, track: Color, modifier: Modifier = Modifier) {
+fun PlayedLine(progress: () -> Float, track: Color, modifier: Modifier = Modifier, visible: () -> Boolean = { true }) {
     val played = Accent.seek
     Spacer(
         modifier.fillMaxWidth().height(VelaTheme.styles.miniBar.progress).testTag("mini.progress")
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }
-            .drawBehind { drawRect(track); drawRect(played, Offset.Zero, Size(size.width * progress(), size.height)) },
+            .drawBehind { if (!visible()) return@drawBehind; drawRect(track); drawRect(played, Offset.Zero, Size(size.width * progress(), size.height)) },
     )
 }

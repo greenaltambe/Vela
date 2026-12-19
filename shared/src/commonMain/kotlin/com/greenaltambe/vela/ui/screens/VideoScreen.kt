@@ -226,7 +226,9 @@ fun VideoScreen(
         }
     }
     // Created before any early return so the scroll positions survive fullscreen and Picture-in-Picture.
-    val detailsState = rememberLazyListState()
+    // One for each arrangement: they begin with different blocks, and a list keeps its place by the block on top. Turning the phone for full screen and back would
+    // otherwise come back with the title scrolled away.
+    val detailsStates = VideoPageLayout.entries.associateWith { rememberLazyListState() }
     val sideState = rememberLazyListState()
     val containerSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -470,7 +472,29 @@ fun VideoScreen(
             }
         }
     }
+    val skipOverlay: @Composable () -> Unit = { SponsorBlockOverlay(prompt, notice, onAccept = sponsorBlock::acceptPrompt, onUndo = { n -> sponsorBlock.undo(n); notice = null }) }
     val rowGap = Arrangement.spacedBy(VelaTheme.styles.videoPage.gap)
+    // The viewer's own like and dislike need the account; the counts are Return YouTube Dislike's. With it off or out of reach the words stand there.
+    fun rate(target: VideoRating) {
+        val actions = services.actions?.takeIf { services.accounts.active.value.isSignedIn }
+        if (actions == null) { actionNote = if (services.isPrivate) "Rating is not available in incognito" else "Sign in to rate videos"; return }
+        val before = liked to disliked
+        liked = target == VideoRating.LIKE; disliked = target == VideoRating.DISLIKE
+        scope.launch {
+            when (val done = actions.rate(video.id, target)) {
+                is ActionResult.Failed -> { liked = before.first; disliked = before.second; actionError = "Could not rate on the account: ${done.message}" }
+                else -> { if (done is ActionResult.Queued) actionNote = done.message; services.playlistService.noteRating(video, target) }
+            }
+        }
+    }
+    val isSaved = rememberAsync(video.id, saveRevision, keepWhileLoading = true, first = { false }, compute = { services.playlists.all().any { services.playlists.contains(it.id, video.id) } })
+    val pageActions = VideoActions(
+        like = VelaAction(votes?.let { "Like, ${compact(it.likes)}" } ?: "Like", AppIcons.of(IconSlot.LIKE, liked), short = votes?.let { compact(it.likes) }, selected = liked, tag = "video.votes") { rate(if (liked) VideoRating.NONE else VideoRating.LIKE) },
+        dislike = VelaAction(votes?.let { "Dislike, ${compact(it.dislikes)}" } ?: "Dislike", AppIcons.of(IconSlot.DISLIKE, disliked), short = votes?.let { compact(it.dislikes) }, selected = disliked, tag = "video.dislike") { rate(if (disliked) VideoRating.NONE else VideoRating.DISLIKE) },
+        save = VelaAction(if (isSaved) "Saved" else "Save", AppIcons.of(IconSlot.SAVE, isSaved), tag = "video.save") { saveMenu = true },
+        share = VelaAction("Share", AppIcons.share, tag = "video.share") { shareOpen = true },
+        download = rememberDownloadAction(services, video, dark = fullscreenShown),
+    )
     val panel: @Composable (VideoPart, PanelForm, Modifier) -> Unit = { open, form, m ->
         VelaPanel(
             parts.map { PanelPart(it.id, if (it == VideoPart.NEXT && form == PanelForm.CARD) "Next" else it.label) }, open.id, { id -> parts.firstOrNull { it.id == id }?.let(show) }, m.testTag("video.panel"), form,
@@ -480,11 +504,8 @@ fun VideoScreen(
             when {
                 page == TRANSCRIPT -> TranscriptPart(captionTracks, position, aboutActions.onSeek, padding)
                 id == VideoPart.ABOUT.id -> AboutPart(about, aboutActions, padding, extra = if (form != PanelForm.CARD) null else ({
-                    // The page's buttons are not on screen in full screen.
-                    Row(horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm)) {
-                        VelaButton("Save", { saveMenu = true }, Modifier.testTag("video.fs.save"), ButtonKind.SECONDARY, AppIcons.save)
-                        VelaButton("Share", { shareOpen = true }, Modifier.testTag("video.fs.share"), ButtonKind.SECONDARY, AppIcons.share)
-                    }
+                    // The page's own buttons are not on screen beside a full-screen picture or in the wide view.
+                    VideoTiles(pageActions)
                 }))
                 id == VideoPart.COMMENTS.id -> CommentsPart(
                     comments, commentsState, hasMore = commentsNext != null, loadingMore = commentsLoading,
@@ -520,7 +541,7 @@ fun VideoScreen(
             // The panel's own switch leads to the comments while it is open, and a small picture has no room for the button.
             onOpenComments = if (inPip || talk.isEmpty() || sidePanel) null else ({ toggle(talk.first()) }),
             onOpenPanel = if (inPip || sidePanel || !com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) null else ({ show(openFirst) }), beside = sidePanel && !inPip,
-            isLive = liveNow, watching = watching,
+            isLive = liveNow, watching = watching, overlay = skipOverlay, overlayShown = prompt != null || notice != null,
             // Chapters open beside the picture, like the description and the comments.
             onOpenChapters = if (inPip || chapters.isEmpty()) null else ({ toggle(VideoPart.CHAPTERS) }),
             autoplay = autoplay, onAutoplayChange = setAutoplay,
@@ -623,7 +644,7 @@ fun VideoScreen(
                 openNormally = incognitoActions?.takeIf { services.isPrivate }?.let { a -> { a.openNormally(video) } },
                 tryAccountNow = services.accounts.active.value.takeIf { it.isSignedIn && !services.isPrivate }?.let { a -> { services.governors.forAccount(a.id).tryNow() } },
                 wide = wide, onToggleWide = if (canWiden) ({ navigator.wideVideo = !wide }) else null, onOpenPanel = if (wide && shownPart == null) ({ show(openFirst) }) else null, watching = watching,
-                overlay = { SponsorBlockOverlay(prompt, notice, onAccept = sponsorBlock::acceptPrompt, onUndo = { n -> sponsorBlock.undo(n); notice = null }) },
+                overlay = skipOverlay, overlayShown = prompt != null || notice != null,
             ) else Box(Modifier.fillMaxSize().padding(Spacing.gutter), contentAlignment = Alignment.Center) {
                 Text("No video player is available on this system: nothing will play. (On Linux install mpv-libs.)", Modifier.testTag("video.noPlayer"), maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
@@ -641,27 +662,6 @@ fun VideoScreen(
     }
     if (channelsOpen) ChannelsSheet(services, channels, { channelsOpen = false }) { c -> channelsOpen = false; openOne(c) }
 
-    // The viewer's own like and dislike need the account; the counts are Return YouTube Dislike's. With it off or out of reach the words stand there.
-    fun rate(target: VideoRating) {
-        val actions = services.actions?.takeIf { services.accounts.active.value.isSignedIn }
-        if (actions == null) { actionNote = if (services.isPrivate) "Rating is not available in incognito" else "Sign in to rate videos"; return }
-        val before = liked to disliked
-        liked = target == VideoRating.LIKE; disliked = target == VideoRating.DISLIKE
-        scope.launch {
-            when (val done = actions.rate(video.id, target)) {
-                is ActionResult.Failed -> { liked = before.first; disliked = before.second; actionError = "Could not rate on the account: ${done.message}" }
-                else -> { if (done is ActionResult.Queued) actionNote = done.message; services.playlistService.noteRating(video, target) }
-            }
-        }
-    }
-    val isSaved = rememberAsync(video.id, saveRevision, keepWhileLoading = true, first = { false }, compute = { services.playlists.all().any { services.playlists.contains(it.id, video.id) } })
-    val pageActions = VideoActions(
-        like = VelaAction(votes?.let { "Like, ${compact(it.likes)}" } ?: "Like", AppIcons.of(IconSlot.LIKE, liked), short = votes?.let { compact(it.likes) }, selected = liked, tag = "video.votes") { rate(if (liked) VideoRating.NONE else VideoRating.LIKE) },
-        dislike = VelaAction(votes?.let { "Dislike, ${compact(it.dislikes)}" } ?: "Dislike", AppIcons.of(IconSlot.DISLIKE, disliked), short = votes?.let { compact(it.dislikes) }, selected = disliked, tag = "video.dislike") { rate(if (disliked) VideoRating.NONE else VideoRating.DISLIKE) },
-        save = VelaAction(if (isSaved) "Saved" else "Save", AppIcons.of(IconSlot.SAVE, isSaved), tag = "video.save") { saveMenu = true },
-        share = VelaAction("Share", AppIcons.share, tag = "video.share") { shareOpen = true },
-        download = rememberDownloadAction(services, video),
-    )
     // What is rarely needed is in the three dots beside the title.
     val canContribute = host != null && !services.isPrivate && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.showContribute)
     val rare = listOfNotNull(
@@ -786,7 +786,7 @@ fun VideoScreen(
         modifier.fillMaxSize().drawBehind {
             val p = progressNow()
             if (p > 0.05f) drawRect(bg, alpha = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f))
-            if (blackTop) drawRect(black, size = androidx.compose.ui.geometry.Size(this.size.width, picture.top * p), alpha = p)
+            if (blackTop) drawRect(black, size = androidx.compose.ui.geometry.Size(this.size.width, picture.top * p), alpha = ((p - 0.5f) / 0.5f).coerceIn(0f, 1f))
         },
     ) {
         // Once the page has been shown it stays composed (hidden, and clipped away by the sheet while it is a card): composing it again every time
@@ -797,7 +797,7 @@ fun VideoScreen(
             val end = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() } + space.sm
             when (layout) {
                 VideoPageLayout.UPRIGHT -> PageArea(under, progressNow) {
-                    LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsState, PaddingValues(start = gutter, end = gutter, top = pageStyle.top, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) {
+                    LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsStates.getValue(layout), PaddingValues(start = gutter, end = gutter, top = pageStyle.top, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) {
                         item(key = "title") { VideoTitle(shownTitle, meta, loadingInfo, { show(VideoPart.ABOUT) }, menu = dots) }
                         page()
                     }
@@ -806,13 +806,13 @@ fun VideoScreen(
                 VideoPageLayout.SIDEWAYS -> {
                     PageArea(under, progressNow) { VideoTitle(shownTitle, meta, loadingInfo, { show(VideoPart.ABOUT) }, Modifier.padding(top = space.sm), oneLine = true, menu = dots) }
                     PageArea(beside, progressNow) {
-                        LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsState, PaddingValues(start = space.md, end = space.md, top = space.smd, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) { page() }
+                        LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsStates.getValue(layout), PaddingValues(start = space.md, end = space.md, top = space.smd, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) { page() }
                         PanelOver(shownPart, fromBelow = false) { panel(it, PanelForm.BESIDE, Modifier.fillMaxSize()) }
                     }
                 }
                 VideoPageLayout.WIDE -> {
                     PageArea(under, progressNow) {
-                        LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsState, PaddingValues(start = space.smd, end = space.smd, top = pageStyle.top, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) {
+                        LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsStates.getValue(layout), PaddingValues(start = space.smd, end = space.smd, top = pageStyle.top, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) {
                             item(key = "title") { WideTitle(shownTitle, { aboutOpen = !aboutOpen }) }
                             item(key = "actions") { VideoActionLine(pageActions, channels, openChannel, menu = dots, control = subscribe) }
                             if (contributing && canContribute) item(key = "contribute") { contribute() }

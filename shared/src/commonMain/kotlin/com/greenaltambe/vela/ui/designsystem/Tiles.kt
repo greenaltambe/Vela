@@ -2,8 +2,11 @@ package com.greenaltambe.vela.ui.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -76,6 +79,39 @@ internal fun tileWidths(needed: List<Dp>, room: Dp, even: Boolean): List<Dp>? {
     val rest = (room - long.fold(0.dp) { a, b -> a + b }) / (needed.size - long.size).coerceAtLeast(1)
     return if (long.size == needed.size || needed.any { it <= same && it > rest }) null else needed.map { if (it > same) it else rest }
 }
+
+/**
+ * Short choices of one kind, such as speeds, as tiles of one size with the chosen one filled: at most [columns] in a line, and fewer where the words need it. Choosing
+ * leaves the menu open, so the next one can be tried.
+ */
+@Composable
+fun VelaChoiceTiles(options: List<VelaAction>, columns: Int, modifier: Modifier = Modifier) {
+    val s = VelaTheme.styles.sheet
+    val c = MaterialTheme.colorScheme
+    val word = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widest = remember(options.map { it.label }, word, density) { with(density) { options.maxOf { measurer.measure(it.label, word, density = density).size.width }.toDp() } + CHOICE_ROOM }
+    BoxWithConstraints(modifier) {
+        val perLine = (columns downTo 1).firstOrNull { (maxWidth - s.gap * (it - 1)) / it >= widest } ?: 1
+        Column(verticalArrangement = Arrangement.spacedBy(s.gap)) {
+            options.chunked(perLine).forEach { line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(s.gap)) {
+                    line.forEach { a ->
+                        Box(
+                            a.tagged().weight(1f).clip(s.groupShape).background(if (a.selected) c.primary else VelaTheme.surfaces.sheetGroup)
+                                .selectable(a.selected, enabled = a.enabled, role = Role.RadioButton, onClick = a.onClick).heightIn(min = s.rowHeight),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(a.label, style = word, color = if (a.selected) c.onPrimary else c.onSurface, maxLines = 1) }
+                    }
+                    repeat(perLine - line.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+private val CHOICE_ROOM = 8.dp
 
 @Composable
 private fun Tile(a: VelaAction, s: TileStyle, modifier: Modifier, onClick: () -> Unit) {

@@ -30,6 +30,7 @@ import com.greenaltambe.vela.player.SessionState
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaActionGroup
 import com.greenaltambe.vela.ui.designsystem.VelaActionPage
+import com.greenaltambe.vela.ui.designsystem.VelaChoiceTiles
 import com.greenaltambe.vela.ui.designsystem.VelaPagedMenu
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.VelaTheme
@@ -71,7 +72,7 @@ internal fun PlayerSettings(host: PlayerHost, options: PlayerOptions, start: Lis
     val quality = VelaActionPage(PlayerPages.QUALITY, listOf((listOf<Int?>(null) + ready?.heights.orEmpty()).map { h ->
         VelaAction(if (h == null) "Auto" else "${h}p", selected = h == max, tag = "player.quality.${h ?: "auto"}") { session.selectQuality(h) }
     }))
-    val speeds = VelaActionPage(PlayerPages.SPEED) { SpeedMenuContent(speed, narrow = true) { session.setSpeed(it) } }
+    val speeds = VelaActionPage(PlayerPages.SPEED, value = formatSpeed(speed)) { SpeedMenuContent(speed) { session.setSpeed(it) } }
     val style = options.onCaptionStyle?.let { change ->
         VelaAction("Caption style", AppIcons.captions, value = options.captionStyle.size.label, page = VelaActionPage("Caption style") { CaptionStyleContent(options.captionStyle, change) }, tag = "player.settings.captionStyle")
     }
@@ -125,9 +126,9 @@ internal fun describeTimer(mode: SleepTimerMode) = when (mode) {
 @Composable
 private fun BoostContent(boost: VolumeBoost, onChange: (VolumeBoost) -> Unit) {
     val space = VelaTheme.spacing
-    Column(Modifier.padding(space.xs), verticalArrangement = Arrangement.spacedBy(space.sm)) {
-        ChoiceChipGrid(options = VolumeBoost.entries, isSelected = { it == boost }, label = { it.label }, onSelect = onChange, columns = 3, tag = { "boost.${it.name.lowercase()}" })
-        Text("Makes quiet videos louder than your phone's maximum.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(VelaTheme.styles.sheet.gap)) {
+        VelaChoiceTiles(VolumeBoost.entries.map { b -> VelaAction(b.label, selected = b == boost, tag = "boost.${b.name.lowercase()}") { onChange(b) } }, columns = 4)
+        Text("Makes quiet videos louder than your phone's maximum.", Modifier.padding(horizontal = space.xs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Only where it matters: at +6 dB and above, in the container colour Material uses for caution.
         androidx.compose.animation.AnimatedVisibility(boost.db >= 6) {
             Row(

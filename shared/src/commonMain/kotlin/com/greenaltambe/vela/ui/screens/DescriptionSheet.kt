@@ -76,8 +76,8 @@ import kotlin.time.Instant
 fun AboutPart(about: VideoAbout, actions: AboutActions, padding: PaddingValues, modifier: Modifier = Modifier, extra: (@Composable () -> Unit)? = null) {
     val space = VelaTheme.spacing
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).testTag("video.descriptionSheet"), verticalArrangement = Arrangement.spacedBy(space.smd)) {
-        extra?.invoke()
         Text(about.title.colorEmoji(), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLargeEmphasized)
+        extra?.invoke()
         VideoNumbers(about)
         DescriptionText(about, actions)
         VelaLinkCard(listOfNotNull(

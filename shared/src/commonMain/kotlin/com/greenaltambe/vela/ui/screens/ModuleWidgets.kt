@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
 import com.greenaltambe.vela.ui.designsystem.VelaMenu
 import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import com.greenaltambe.vela.ui.designsystem.VelaButton
@@ -68,27 +69,30 @@ import com.greenaltambe.vela.ui.components.SectionHeader
 import kotlinx.coroutines.launch
 
 /**
- * Over the picture, bottom-right (the player places it): the Skip button of a "prompt" segment, and the notice of an automatic skip with Undo.
+ * Over the picture, bottom-right (the player places it): the Skip button of a "prompt" segment, or the notice of an automatic skip with Undo. Never both: there is room for one.
  * Both are quiet pills in the player's own language: a translucent scrim, a thin ring in the palette gradient, a squeeze and a buzz on press, and a
  * slide in from the edge.
  */
 @Composable
 fun SponsorBlockOverlay(prompt: Segment?, notice: SkipNotice?, onAccept: () -> Unit, onUndo: (SkipNotice) -> Unit) {
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.CenterEnd) {
+        // In the row of buttons of a small picture it is as low as the words beside it, and says less where its name does not fit.
+        val low = maxHeight <= LOW_ROOM
+        val room = maxWidth
         AnimatedVisibility(prompt != null, enter = slideInHorizontally { it / 2 } + fadeIn(), exit = slideOutHorizontally { it / 2 } + fadeOut()) {
             // Keep the last prompt while the exit plays.
             val shown = remember { mutableStateOf(prompt) }
             if (prompt != null) shown.value = prompt
             shown.value?.let { seg ->
                 val label = SegmentCategory.fromId(seg.category)?.label ?: seg.category
-                SkipPill(if (seg.isPoint) "Jump to highlight" else "Skip ${label.lowercase()}", AppIcons.skipNext, onAccept, Modifier.testTag("sponsorblock.prompt"))
+                SkipPill(if (seg.isPoint) "Jump to highlight" else "Skip ${label.lowercase()}", AppIcons.skipNext, onAccept, low, room, short = if (seg.isPoint) "Highlight" else "Skip", modifier = Modifier.testTag("sponsorblock.prompt"))
             }
         }
-        AnimatedVisibility(notice != null, enter = slideInHorizontally { it / 2 } + fadeIn(), exit = slideOutHorizontally { it / 2 } + fadeOut()) {
+        AnimatedVisibility(notice != null && prompt == null, enter = slideInHorizontally { it / 2 } + fadeIn(), exit = slideOutHorizontally { it / 2 } + fadeOut()) {
             val shown = remember { mutableStateOf(notice) }
             if (notice != null) shown.value = notice
             shown.value?.let { n ->
-                SkipPill("Skipped ${n.label.lowercase()}", null, { onUndo(n) }, Modifier.testTag("sponsorblock.notice"), action = "Undo", actionTag = "sponsorblock.undo")
+                SkipPill("Skipped ${n.label.lowercase()}", null, { onUndo(n) }, low, room, short = "Skipped", modifier = Modifier.testTag("sponsorblock.notice"), action = "Undo", actionTag = "sponsorblock.undo")
             }
         }
     }
@@ -96,29 +100,39 @@ fun SponsorBlockOverlay(prompt: Segment?, notice: SkipNotice?, onAccept: () -> U
 
 /** One pill of the overlay. A tap anywhere on it acts; with an [action] the pill reads "message, Undo" and the action word is the accent. */
 @Composable
-private fun SkipPill(message: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, action: String? = null, actionTag: String? = null) {
+private fun SkipPill(message: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, onClick: () -> Unit, low: Boolean, room: androidx.compose.ui.unit.Dp, short: String, modifier: Modifier = Modifier, action: String? = null, actionTag: String? = null) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val motion = LocalMotion.current
     val haptics = com.greenaltambe.vela.ui.player.rememberPlayerHaptics()
     val scale by animateFloatAsState(if (pressed && !motion.reduced) 0.93f else 1f, com.greenaltambe.vela.ui.look.VelaMotion.bouncy(motion), label = "skipPillScale")
-    val ring by animateFloatAsState(if (pressed) 1f else 0.55f, com.greenaltambe.vela.ui.look.VelaMotion.tween(motion, com.greenaltambe.vela.ui.look.VelaMotion.Level.QUICK), label = "skipPillRing")
-    val wake = Accent.colors
+    val word = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Everything in the pill but the message: the paddings, then the icon or the action with its gap.
+    val rest = Spacing.md * 2 + Spacing.xs + (if (icon != null) ICON else 0.dp) + (if (action != null) Spacing.xs + with(density) { measurer.measure(action, word).size.width.toDp() } else 0.dp)
+    val text = if (with(density) { measurer.measure(message, word).size.width.toDp() } + rest <= room) message else short
+    // With very large text the word matters more than its icon.
+    val bare = action == null && with(density) { measurer.measure(text, word).size.width.toDp() } + rest > room
     Row(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
             .background(ExtraColors.mediaScrim.copy(alpha = 0.72f))
-            .border(1.5.dp, Brush.horizontalGradient(wake.map { it.copy(alpha = ring) }), CircleShape)
+            .border(1.dp, ExtraColors.onMedia.copy(alpha = 0.3f), CircleShape)
+            .semantics(mergeDescendants = true) { contentDescription = if (action != null) "$message, $action" else message }
             .clickable(interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Button) { haptics.confirm(); onClick() }
-            .heightIn(min = 40.dp).padding(start = if (icon != null) Spacing.sm else Spacing.md, end = Spacing.md),
+            .heightIn(min = if (low) 32.dp else 40.dp).padding(start = if (icon != null) Spacing.sm else Spacing.md, end = if (bare) Spacing.sm else Spacing.md),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = ExtraColors.onMedia)
-        Text(message, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, color = ExtraColors.onMedia)
-        if (action != null) Text(action, Modifier.padding(start = Spacing.xs).testTag(actionTag.orEmpty()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, color = wake.last())
+        if (icon != null && !bare) Icon(icon, null, Modifier.size(ICON), tint = ExtraColors.onMedia)
+        Text(text, Modifier.weight(1f, fill = false), style = word, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = ExtraColors.onMedia)
+        if (action != null) Text(action, Modifier.padding(start = Spacing.xs).testTag(actionTag.orEmpty()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, color = Accent.colors.last())
     }
 }
+
+private val ICON = 20.dp
+private val LOW_ROOM = 48.dp
 
 /**
  * Marking a sponsor segment and suggesting a DeArrow thumbnail. Everything is explicit: nothing is sent until the

@@ -109,7 +109,8 @@ private fun EmptyPage() {
 private fun PreviewCard(modifier: Modifier) {
     val s = VelaTheme.styles.miniBar
     val size = rememberMiniPlayerSize()
-    Box(modifier.padding(horizontal = s.margin).fillMaxWidth().floatingShadow(s.shadow, s.shape).background(VelaTheme.surfaces.floating, s.shape).border(VelaTheme.cardBorder, s.shape)) {
+    Box(modifier.padding(horizontal = s.margin).fillMaxWidth().floatingShadow(s.shadow, s.shape).clip(s.shape).background(VelaTheme.surfaces.floating)) {
+        Box(Modifier.matchParentSize().border(VelaTheme.cardBorder, s.shape))
         Box(Modifier.align(Alignment.CenterStart).padding(start = s.padding).size(size.picture).clip(RoundedCornerShape(s.pictureRadius)).background(MaterialTheme.colorScheme.primaryContainer))
         VelaMiniPlayerContent("Minimised video", "Channel", playing = true, progress = { 0.4f }, {}, {}, {}, size = size)
     }

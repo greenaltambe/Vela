@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -33,7 +34,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -96,13 +99,14 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.SheetAnchor
 import com.greenaltambe.vela.ui.components.SheetHandle
-import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.components.sheetIsPanel
 import com.greenaltambe.vela.ui.look.VelaMotion
@@ -117,7 +121,7 @@ import kotlinx.coroutines.delay
 
 /** The list behind an action, such as the playlists behind "Save to playlist". [content] stands above the list, for what is not a row, such as a slider. */
 @Immutable
-class VelaActionPage(val title: String, val groups: List<List<VelaAction>> = emptyList(), val content: (@Composable () -> Unit)? = null)
+class VelaActionPage(val title: String, val groups: List<List<VelaAction>> = emptyList(), /** What is chosen now, at the end of the title's line. */ val value: String? = null, val content: (@Composable () -> Unit)? = null)
 
 /** The page that the titles in [path] lead to, or null for the first one. */
 internal fun List<List<VelaAction>>.pageAt(path: List<String>): VelaActionPage? {
@@ -132,16 +136,17 @@ internal fun List<List<VelaAction>>.pageAt(path: List<String>): VelaActionPage? 
  *
  * With touch it is a sheet low on the screen: the [subject] (what it acts on), up to four [quick] actions as tiles, then [groups] of rows. With a mouse it is a
  * menu beside [anchor], or at the pointer without one, with the same actions in the same order. An action with a [VelaAction.page] opens that list: in place
- * of the first one in the sheet, with a way back, and beside it in the menu. Keep it to about seven rows, the harsh one last, and leave out what does not apply.
+ * of the first one in the sheet, with a way back, and beside it in the menu. [main] is for a menu that prepares something, such as a download: one filled button under
+ * the rows, with its `supporting` text above it. Keep it to about seven rows, the harsh one last, and leave out what does not apply.
  */
 @Composable
 fun VelaItemMenu(
     onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, modifier: Modifier = Modifier, anchor: IntRect? = null, title: String? = null,
-    subject: @Composable () -> Unit,
+    main: VelaAction? = null, subject: @Composable () -> Unit,
 ) {
     val shown = groups.filter { it.isNotEmpty() }
-    if (LocalVelaPlatform.current.pointer) AnchoredMenu(onDismiss, listOf(quick).filter { it.isNotEmpty() } + shown, anchor, modifier, title)
-    else ItemSheet(onDismiss, quick, shown, modifier, title, subject = subject)
+    if (LocalVelaPlatform.current.pointer) AnchoredMenu(onDismiss, listOf(quick).filter { it.isNotEmpty() } + shown, anchor, modifier, title, main)
+    else ItemSheet(onDismiss, quick, shown, modifier, title, main = main, subject = subject)
 }
 
 
@@ -156,16 +161,16 @@ internal fun sheetBottom(inset: Dp, s: SheetStyle): Pair<Dp, Dp> = if (inset > G
 private val GESTURE_BAR_MAX = 32.dp
 
 @Composable
-internal fun ItemSheet(onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, modifier: Modifier, title: String?, start: List<String> = emptyList(), subject: (@Composable () -> Unit)?) {
+internal fun ItemSheet(onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, modifier: Modifier, title: String?, start: List<String> = emptyList(), main: VelaAction? = null, subject: (@Composable () -> Unit)?) {
     var open by remember { mutableStateOf(start) }
     val window = LocalWindowInfo.current.containerSize
     val body = @Composable { bottom: Dp ->
         PlatformBackHandler(open.isNotEmpty()) { open = open.dropLast(1) }
-        ItemSheetBody(open, { open = it }, onDismiss, quick, groups, bottom, subject)
+        ItemSheetBody(open, { open = it }, onDismiss, quick, groups, bottom, main, subject)
     }
-    if (sheetIsPanel(window.width, window.height)) { VelaSheet(onDismiss, modifier, title) { body(0.dp) }; return }
-
     val s = VelaTheme.styles.sheet
+    if (sheetIsPanel(window.width, window.height)) { SideCard(onDismiss, modifier, title) { Box(Modifier.padding(top = s.padding)) { body(s.padding) } }; return }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.Transparent, tonalElevation = 0.dp,
         dragHandle = null, contentWindowInsets = { WindowInsets(0, 0, 0, 0) }, sheetMaxWidth = s.maxWidth,
@@ -183,10 +188,29 @@ internal fun ItemSheet(onDismiss: () -> Unit, quick: List<VelaAction>, groups: L
     }
 }
 
+/** The same sheet on a phone held sideways: a floating card low at the end of the screen, no wider than it needs to be, so that the video beside it stays in view. */
+@Composable
+private fun SideCard(onDismiss: () -> Unit, modifier: Modifier, title: String?, content: @Composable () -> Unit) {
+    val s = VelaTheme.styles.sheet
+    val motion = LocalMotion.current
+    val visible = remember { MutableTransitionState(motion.reduced).apply { targetState = true } }
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))) {
+            Box(Modifier.fillMaxSize().clearAndSetSemantics { }.pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); onDismiss() } })
+            AnimatedVisibility(visible, Modifier.align(Alignment.BottomEnd), enter = if (motion.reduced) fadeIn() else slideInHorizontally { it / 4 } + fadeIn()) {
+                Surface(
+                    Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(s.margin).then(modifier).width(VelaTheme.styles.player.menuWidth).semantics { if (title != null) paneTitle = title },
+                    shape = s.shape, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface,
+                ) { content() }
+            }
+        }
+    }
+}
+
 /** The inside of the sheet under its pull bar, with [bottom] as its lower margin. [open] are the titles that lead to the page shown, none for the first one. */
 @Composable
 internal fun ItemSheetBody(
-    open: List<String>, onOpen: (List<String>) -> Unit, onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, bottom: Dp, subject: (@Composable () -> Unit)?,
+    open: List<String>, onOpen: (List<String>) -> Unit, onDismiss: () -> Unit, quick: List<VelaAction>, groups: List<List<VelaAction>>, bottom: Dp, main: VelaAction? = null, subject: (@Composable () -> Unit)?,
 ) {
     val s = VelaTheme.styles.sheet
     val motion = LocalMotion.current
@@ -198,16 +222,30 @@ internal fun ItemSheetBody(
                 if (subject != null) Box(Modifier.padding(bottom = s.padding - s.gap).testTag("menu.subject")) { subject() }
                 if (quick.isNotEmpty()) QuickActions(quick, onDismiss)
             } else MenuRow(
-                VelaAction(page.title, AppIcons.back, tag = "menu.back") {}, { onOpen(at.dropLast(1)) }, s.rowHeight, s.icon, s.avatar, s.rowAvatar, Modifier.clip(s.groupShape).semantics { heading() }, iconLabel = "Back", title = true,
+                VelaAction(page.title, AppIcons.back, value = page.value, tag = "menu.back") {}, { onOpen(at.dropLast(1)) }, s.rowHeight, s.icon, s.avatar, s.rowAvatar, Modifier.clip(s.groupShape).semantics { heading() }, iconLabel = "Back", title = true,
             )
             page?.content?.invoke()
             (page?.groups?.filter { it.isNotEmpty() } ?: groups).forEach { group ->
                 Column(Modifier.fillMaxWidth().clip(s.groupShape).background(VelaTheme.surfaces.sheetGroup).testTag("menu.group")) {
-                    group.forEach { a -> MenuRow(a, { if (a.page != null) onOpen(at + a.page.title) else { if (a.checked == null) onDismiss(); a.onClick() } }, s.rowHeight, s.icon, s.avatar, s.rowAvatar) }
+                    group.forEach { a -> MenuRow(a, { press(a, at, onOpen, onDismiss) }, s.rowHeight, s.icon, s.avatar, s.rowAvatar) }
                 }
             }
+            if (page == null && main != null) MainButton(main, onDismiss)
         }
     }
+}
+
+/** What a row does in a menu whose lists open in place. */
+private fun press(a: VelaAction, at: List<String>, onOpen: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    if (a.page != null) { onOpen(at + a.page.title); return }
+    if (a.stays) onOpen(at.dropLast(1)) else if (a.checked == null) onDismiss()
+    a.onClick()
+}
+
+@Composable
+private fun MainButton(a: VelaAction, onDismiss: () -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm)) {
+    if (a.supporting != null) Text(a.supporting, Modifier.padding(horizontal = VelaTheme.spacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    VelaButton(a.label, { onDismiss(); a.onClick() }, a.tagged().fillMaxWidth(), icon = a.icon, enabled = a.enabled)
 }
 
 /** The actions used most, as tiles of one width: in one line, or two by two where a word would not fit its tile (large text, a narrow phone). */
@@ -295,13 +333,13 @@ private val STACK_GAP = 1.5.dp
 
 /**
  * A menu whose lists open in place, with a way back, in every form: for settings that lie more than one step deep, such as the player's. With touch it is the same
- * sheet as [VelaItemMenu]'s. With a mouse it is a card whose lower right corner stays at [corner] (window pixels). With [beside] it is a card at the top right that
+ * sheet as [VelaItemMenu]'s. With a mouse it is a card whose lower right corner stays at [corner] (window pixels), or one beside the pointer. With [beside] it is a card at the top right that
  * dims nothing, for what fills the screen; it is then drawn where it is called, over the whole of its parent, and its room to the sides is [margins].
  * [start] opens a list straight away.
  */
 @Composable
 fun VelaPagedMenu(
-    onDismiss: () -> Unit, groups: List<List<VelaAction>>, modifier: Modifier = Modifier, title: String? = null, start: List<String> = emptyList(), corner: IntOffset = IntOffset.Zero, beside: Boolean = false, margins: PaddingValues = PaddingValues(0.dp),
+    onDismiss: () -> Unit, groups: List<List<VelaAction>>, modifier: Modifier = Modifier, title: String? = null, start: List<String> = emptyList(), corner: IntOffset? = null, beside: Boolean = false, margins: PaddingValues = PaddingValues(0.dp),
 ) {
     val shown = groups.filter { it.isNotEmpty() }
     val width = VelaTheme.styles.player.menuWidth
@@ -315,12 +353,13 @@ fun VelaPagedMenu(
             Surface(
                 Modifier.align(Alignment.TopEnd).padding(margins).then(named).width(minOf(width, maxWidth)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown() } },
                 shape = s.shape, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = VelaTheme.styles.menu.shadow,
-            ) { Box(Modifier.padding(top = s.padding)) { ItemSheetBody(open, { open = it }, onDismiss, emptyList(), shown, s.padding, null) } }
+            ) { Box(Modifier.padding(top = s.padding)) { ItemSheetBody(open, { open = it }, onDismiss, emptyList(), shown, s.padding, subject = null) } }
         }
         LocalVelaPlatform.current.pointer -> {
             val gap = with(LocalDensity.current) { VelaTheme.spacing.xs.roundToPx() }
             var open by remember { mutableStateOf(start) }
             val focus = remember { FocusRequester() }
+            val at = remember { SheetAnchor.last ?: IntOffset.Zero }
             // Esc goes one step back, a press anywhere else closes it whole.
             Popup(WholeWindow, onDismissRequest = { if (open.isEmpty()) onDismiss() else open = open.dropLast(1) }, properties = PopupProperties(focusable = true)) {
                 Box(Modifier.fillMaxSize()) {
@@ -328,8 +367,11 @@ fun VelaPagedMenu(
                     val s = VelaTheme.styles.menu
                     Surface(
                         Modifier.layout { measurable, constraints ->
-                            val card = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (corner.y - gap).coerceIn(0, constraints.maxHeight)))
-                            layout(constraints.maxWidth, constraints.maxHeight) { card.place((corner.x - card.width).coerceIn(gap, (constraints.maxWidth - card.width - gap).coerceAtLeast(gap)), corner.y - card.height) }
+                            val card = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = ((corner?.y ?: (constraints.maxHeight - gap)) - gap).coerceIn(0, constraints.maxHeight)))
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                if (corner == null) card.place(menuPlace(IntRect(at, IntSize.Zero), IntSize(card.width, card.height), IntSize(constraints.maxWidth, constraints.maxHeight), gap))
+                                else card.place((corner.x - card.width).coerceIn(gap, (constraints.maxWidth - card.width - gap).coerceAtLeast(gap)), corner.y - card.height)
+                            }
                         }.width(width).then(named).focusRequester(focus).focusable().movesWithArrows(),
                         shape = s.shape, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = s.shadow, border = VelaTheme.cardBorder,
                     ) { PagedCardBody(open, { open = it }, onDismiss, shown) }
@@ -337,7 +379,7 @@ fun VelaPagedMenu(
                 LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             }
         }
-        else -> ItemSheet(onDismiss, emptyList(), shown, modifier, title, start, null)
+        else -> ItemSheet(onDismiss, emptyList(), shown, modifier, title, start, subject = null)
     }
 }
 
@@ -352,13 +394,13 @@ internal fun PagedCardBody(open: List<String>, onOpen: (List<String>) -> Unit, o
         val page = groups.pageAt(at)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(s.padding)) {
             if (page != null) {
-                MenuRow(VelaAction(page.title, AppIcons.back, tag = "menu.back") {}, { onOpen(at.dropLast(1)) }, s.rowHeight, icon, s.avatar, s.rowAvatar, Modifier.clip(s.itemShape).semantics { heading() }, iconLabel = "Back", title = true)
+                MenuRow(VelaAction(page.title, AppIcons.back, value = page.value, tag = "menu.back") {}, { onOpen(at.dropLast(1)) }, s.rowHeight, icon, s.avatar, s.rowAvatar, Modifier.clip(s.itemShape).semantics { heading() }, iconLabel = "Back", title = true)
                 page.content?.invoke()
             }
             (page?.groups?.filter { it.isNotEmpty() } ?: groups).forEachIndexed { i, group ->
                 if (i > 0) HorizontalDivider(Modifier.padding(vertical = s.padding), color = VelaTheme.surfaces.cardOutline)
                 group.forEach { a ->
-                    MenuRow(a, { if (a.page != null) onOpen(at + a.page.title) else { if (a.checked == null) onDismiss(); a.onClick() } }, s.rowHeight, icon, s.avatar, s.rowAvatar, Modifier.clip(s.itemShape))
+                    MenuRow(a, { press(a, at, onOpen, onDismiss) }, s.rowHeight, icon, s.avatar, s.rowAvatar, Modifier.clip(s.itemShape))
                 }
             }
         }
@@ -402,7 +444,7 @@ private object WholeWindow : PopupPositionProvider {
 private const val HOVER_MS = 180L
 
 @Composable
-private fun AnchoredMenu(onDismiss: () -> Unit, groups: List<List<VelaAction>>, anchor: IntRect?, modifier: Modifier, title: String?) {
+private fun AnchoredMenu(onDismiss: () -> Unit, groups: List<List<VelaAction>>, anchor: IntRect?, modifier: Modifier, title: String?, main: VelaAction? = null) {
     val density = LocalDensity.current
     val at = remember { anchor ?: (SheetAnchor.last ?: IntOffset.Zero).let { IntRect(it, IntSize.Zero) } }
     val gap = with(density) { VelaTheme.spacing.xs.roundToPx() }
@@ -426,8 +468,9 @@ private fun AnchoredMenu(onDismiss: () -> Unit, groups: List<List<VelaAction>>, 
                             open = title
                         },
                         modifier.focusRequester(focus).focusable().onPlaced { menu = it }.semantics { if (title != null) paneTitle = title },
+                        main,
                     )
-                    if (page != null) MenuCard(page.groups.filter { it.isNotEmpty() }, onDismiss, null, null, Modifier.testTag("menu.side").semantics { paneTitle = page.title })
+                    if (page != null) MenuCard(page.groups.filter { it.isNotEmpty() }, onDismiss, null, { _, _ -> open = null }, Modifier.testTag("menu.side").semantics { paneTitle = page.title })
                 }) { measurables, constraints ->
                     val window = IntSize(constraints.maxWidth, constraints.maxHeight)
                     val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (window.height - 2 * gap).coerceAtLeast(0))
@@ -450,16 +493,16 @@ private fun AnchoredMenu(onDismiss: () -> Unit, groups: List<List<VelaAction>>, 
 
 /** One card of the menu. [onOpen] opens the list behind a row, or closes it (null) when the pointer rests on a row without one. */
 @Composable
-private fun MenuCard(groups: List<List<VelaAction>>, onDismiss: () -> Unit, open: String?, onOpen: ((String?, LayoutCoordinates?) -> Unit)?, modifier: Modifier) {
+private fun MenuCard(groups: List<List<VelaAction>>, onDismiss: () -> Unit, open: String?, onOpen: ((String?, LayoutCoordinates?) -> Unit)?, modifier: Modifier, main: VelaAction? = null) {
     val s = VelaTheme.styles.menu
     Surface(
         Modifier.width(s.width).then(modifier).movesWithArrows(),
         shape = s.shape, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = s.shadow, border = VelaTheme.cardBorder,
-    ) { MenuCardBody(groups, onDismiss, open, onOpen) }
+    ) { MenuCardBody(groups, onDismiss, open, onOpen, main) }
 }
 
 @Composable
-internal fun MenuCardBody(groups: List<List<VelaAction>>, onDismiss: () -> Unit, open: String?, onOpen: ((String?, LayoutCoordinates?) -> Unit)?) {
+internal fun MenuCardBody(groups: List<List<VelaAction>>, onDismiss: () -> Unit, open: String?, onOpen: ((String?, LayoutCoordinates?) -> Unit)?, main: VelaAction? = null) {
     val s = VelaTheme.styles.menu
     Column(Modifier.verticalScroll(rememberScrollState()).padding(s.padding)) {
         groups.forEachIndexed { i, group ->
@@ -470,10 +513,11 @@ internal fun MenuCardBody(groups: List<List<VelaAction>>, onDismiss: () -> Unit,
                 var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 if (onOpen != null) LaunchedEffect(hovered) { if (hovered) { delay(HOVER_MS); if (a.page?.title != open) onOpen(a.page?.title, place) } }
                 MenuRow(
-                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { if (a.checked == null) onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar, s.rowAvatar,
+                    a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { if (a.stays) onOpen?.invoke(null, null) else if (a.checked == null) onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar, s.rowAvatar,
                     Modifier.onPlaced { place = it }.clip(s.itemShape).background(if (a.page != null && a.page.title == open) VelaTheme.surfaces.field else Color.Transparent), source = source,
                 )
             }
         }
+        if (main != null) MainButton(main, onDismiss, Modifier.padding(top = s.padding))
     }
 }

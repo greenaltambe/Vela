@@ -203,6 +203,20 @@ class NavigationLookUiTest {
         for (p in listOf(Route.Home, Route.Explore, Route.Subscriptions, Route.Library)) { f.navigator.selectTab(p); waitForIdle(); screenshot("nav-full-${p::class.simpleName}") }
     }
 
+    @Test fun theProgressLineIsTheLowestEdgeOfTheMiniPlayerAndGoesWithTheFirstMovement() = runDesktopComposeUiTest(360, 780) {
+        val f = buildFixture(withDownloads = false).floatingBar().mini()
+        setContent { AppUnderTest(f) }; waitForIdle()
+        runOnUiThread { f.controller.state.value = f.controller.state.value.let { it.copy(positionMs = it.durationMs * 9 / 10) } }; mainClock.advanceTimeBy(1000); waitForIdle()
+        fun red(y: Int) = onRoot().captureToImage().toPixelMap()[150, y].let { it.red > 0.6f && it.green < 0.4f && it.blue < 0.4f }
+        val card = at("component.mini_player"); val last = card.bottom.toInt() - 1
+        assertTrue(red(last), "no edge under the line"); screenshot("nav-mini-line")
+        val sheet = f.navigator.playerSheetState!!
+        runOnUiThread { kotlinx.coroutines.runBlocking { sheet.snapProgress(0.03f) } }; waitForIdle(); screenshot("nav-mini-opening-3")
+        val top = at("mini.progress"); assertTrue((top.top.toInt() - 2..top.bottom.toInt() + 2).none { red(it) }, "the line is gone as soon as the card opens")
+        for (p in listOf(0.1f, 0.3f)) { runOnUiThread { kotlinx.coroutines.runBlocking { sheet.snapProgress(p) } }; waitForIdle(); screenshot("nav-mini-opening-${(p * 100).toInt()}") }
+        runOnUiThread { kotlinx.coroutines.runBlocking { sheet.snapProgress(0f) } }; waitForIdle(); assertTrue(red(last), "and back with the closed card")
+    }
+
     @Test fun theMiniPlayersPictureFollowsItsCorners() {
         val s = com.greenaltambe.vela.ui.theme.VelaStyles.of(VelaPlatform.ANDROID).miniBar
         val density = Density(1f); val card = s.shape.topStart.toPx(androidx.compose.ui.geometry.Size(328f, 56f), density)

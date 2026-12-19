@@ -5,10 +5,14 @@ package com.greenaltambe.vela.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.Density
+import com.greenaltambe.vela.core.http.HttpResponse
+import com.greenaltambe.vela.core.settings.SegmentActionSetting
+import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.extractor.*
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.ui.nav.Route
@@ -49,8 +53,11 @@ class PlayerLookUiTest {
 
     private class Window(override val isFullscreen: Boolean) : WindowControls { override fun toggleFullscreen() {} }
 
-    private fun player(width: Int, height: Int, full: Boolean = false, touch: Boolean = width < 1000, font: Float = 1f, live: Boolean = false, subtitles: Boolean = true, dark: Boolean = false, check: ComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(width, height) {
-        val f = buildFixture(dark, withDownloads = false, extractorOverride = Sea(live, subtitles))
+    private fun player(width: Int, height: Int, full: Boolean = false, touch: Boolean = width < 1000, font: Float = 1f, live: Boolean = false, subtitles: Boolean = true, dark: Boolean = false, skip: String? = null, check: ComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(width, height) {
+        val f = buildFixture(dark, withDownloads = false, extractorOverride = Sea(live, subtitles), http = {
+            if (skip != null && "skipSegments" in it.url) HttpResponse(200, """[{"videoID":"sail1","segments":[{"UUID":"u1","segment":[700,900],"category":"$skip","actionType":"skip","videoDuration":1845}]}]""") else HttpResponse(404, "")
+        })
+        if (skip != null) f.settings.set(Settings.sponsorBlockActions.getValue(skip), SegmentActionSetting.PROMPT)
         f.navigator.push(Route.Video(video))
         setContent { CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalWindowControls provides Window(full), LocalVelaPlatform provides (if (touch) VelaPlatform.ANDROID else VelaPlatform.DESKTOP)) { AppUnderTest(f) } }
         settle(); waitUntil(timeoutMillis = 10_000) { has("player.seek") }; settle()
@@ -119,6 +126,42 @@ class PlayerLookUiTest {
         onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(100f, 180f)) }; settle(); assertTrue(!has("player.menu"), "a tap beside it closes it")
         tap("player.comments"); picture("full-beside")
         assertTrue(!has("player.comments") && !has("player.speed") && !has("player.back") && has("player.settings") && has("player.fullscreen"), "fewer buttons beside the panel")
+    }
+
+    /** In every mode, with the longest name there is, and with large text. */
+    @Test fun theSkipButtonCoversNothing() {
+        val buttons = listOf("player.back", "player.close", "player.captions", "player.settings", "player.previous", "player.playPause", "player.next", "player.time", "player.chapterTitle", "player.comments", "player.speed", "player.fullscreen", "player.mute", "player.volume", "player.wide", "player.panel", "player.seek")
+        data class Mode(val name: String, val w: Int, val h: Int, val full: Boolean = false, val touch: Boolean = true, val font: Float = 1f, val panel: String? = null)
+        for (m in listOf(
+            Mode("upright", 360, 793), Mode("narrow", 320, 640), Mode("upright-200", 360, 793, font = 2f), Mode("sideways", 800, 360), Mode("full", 800, 360, true), Mode("full-low", 640, 320, true), Mode("beside", 800, 360, true, panel = "player.comments"),
+            Mode("desktop", 1280, 800, touch = false), Mode("desktop-full", 1280, 720, true, false), Mode("desktop-narrow", 1000, 640, touch = false),
+        )) player(m.w, m.h, m.full, m.touch, m.font, skip = "interaction") {
+            m.panel?.let { tap(it) }
+            waitUntil(timeoutMillis = 5_000) { has("sponsorblock.prompt") }; settle(); picture("skip-${m.name}")
+            val skip = box("sponsorblock.prompt")
+            assertTrue(skip.width > 60f && skip.left >= 0f && has("player.playPause"), "${m.name}: $skip")
+            for (b in buttons) for (n in all(b)) { val r = n.boundsInRoot; assertTrue(!r.overlaps(skip.deflate(0.5f)) || b == "player.seek" && n.positionInRoot.y + n.size.height / 2f - 10f >= skip.bottom, "${m.name}: $b $r under $skip") }
+        }
+    }
+
+    @Test fun previousAndNextStayInPlaceWhileHeld() = player(360, 793) {
+        fun shot() = onNodeWithTag("video.player", useUnmergedTree = true).captureToImage().toPixelMap()
+        val before = shot()
+        onNodeWithTag("player.next", useUnmergedTree = true).performTouchInput { down(center) }; mainClock.advanceTimeBy(400); waitForIdle()
+        val held = shot(); val b = box("player.next")
+        fun white(p: androidx.compose.ui.graphics.PixelMap) = (b.left.toInt() until b.right.toInt()).flatMap { x -> (b.top.toInt() until b.bottom.toInt()).map { y -> x to y } }.filter { (x, y) -> p[x, y].let { it.red > 0.8f && it.green > 0.8f && it.blue > 0.8f } }
+        assertEquals(white(before).minOf { it.first }, white(held).minOf { it.first }, "the icon does not move")
+        onNodeWithTag("player.next", useUnmergedTree = true).performTouchInput { cancel() }
+    }
+
+    @Test fun theListsOfTheGear() {
+        for ((name, w, h) in listOf(Triple("phone", 360, 793), Triple("full", 800, 360), Triple("desktop", 1280, 800))) player(w, h, full = name == "full", dark = name == "full") { f ->
+            tap("player.settings"); tap("player.settings.speed")
+            onAllNodesWithTag("player.speed.chip", useUnmergedTree = true).let { chips -> assertEquals(12, chips.fetchSemanticsNodes().size); chips[6].performScrollTo().performClick() }; settle()
+            assertEquals(1.5f, f.controller.state.value.speed); assertTrue(has("player.speed.chip"), "the list stays, to try another"); picture("list-speed-$name")
+            tap("menu.back"); tap("player.settings.captions"); picture("list-captions-$name"); tap("menu.back"); tap("player.settings.sleep"); picture("list-sleep-$name"); tap("menu.back")
+            tap("player.settings.more"); tap("player.settings.captionStyle"); picture("list-style-$name")
+        }
     }
 
     @Test fun withoutCaptionsThereIsNoButton() = player(360, 793, subtitles = false) {

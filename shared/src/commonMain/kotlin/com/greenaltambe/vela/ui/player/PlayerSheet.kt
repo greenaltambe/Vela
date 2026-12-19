@@ -167,6 +167,7 @@ fun PlayerSheet(
     val translucentMini = frosted && !floating
     val cardPicture = with(density) { val w = cardSize.picture.width.toPx(); val h = cardSize.picture.height.toPx(); val x = cardStyle.padding.toPx(); val y = (cardHeightPx - h) / 2; Rect(x, y, x + w, y + h) }
     val playedNow = { controllerFlow.value.let { c -> if (c.durationMs > 0) (c.positionMs.toFloat() / c.durationMs).coerceIn(0f, 1f) else 0f } }
+    val atRest = { progressNow() <= AT_REST }
     val togglePlay = { if (miniPlaying) host.session.pause() else host.session.play() }
     // Coarse flag: composition only changes when it flips, not on every frame in between.
     val showCardControls by remember(sheetState) { derivedStateOf { sheetState.progress < 0.6f } }
@@ -376,17 +377,17 @@ fun PlayerSheet(
                 ) }
             }
 
-            if (showCardControls) Box(Modifier.matchParentSize().graphicsLayer { alpha = ((0.6f - progressNow()) / 0.6f).coerceIn(0f, 1f) }) {
+            if (showCardControls) Box(Modifier.matchParentSize().graphicsLayer { val gone = if (floating) 0.6f else WORDS_UNTIL; alpha = ((gone - progressNow()) / gone).coerceIn(0f, 1f) }) {
                 if (floating) FloatingPipOverlay(
                     video = video, playing = miniPlaying, progress = playedNow, hasNext = sheetState.skips.hasNext,
-                    onExpand = { sheetState.expand() }, onToggle = togglePlay, onClose = { sheetState.dismiss() }, onPrevious = sheetState::skipPrevious, onNext = sheetState::skipNext,
+                    onExpand = { sheetState.expand() }, onToggle = togglePlay, onClose = { sheetState.dismiss() }, onPrevious = sheetState::skipPrevious, onNext = sheetState::skipNext, atRest = atRest,
                 ) else {
+                    // In a dark theme the shadow does not show, and over a light page the edge helps too. The progress line lies on it.
+                    Box(Modifier.matchParentSize().border(VelaTheme.cardBorder, cardStyle.shape))
                     com.greenaltambe.vela.ui.designsystem.VelaMiniPlayerContent(
-                        video.title, video.channelName, miniPlaying, playedNow, onOpen = { sheetState.expand() }, onToggle = togglePlay, onClose = { sheetState.dismiss() }, size = cardSize,
+                        video.title, video.channelName, miniPlaying, playedNow, onOpen = { sheetState.expand() }, onToggle = togglePlay, onClose = { sheetState.dismiss() }, size = cardSize, atRest = atRest,
                         more = com.greenaltambe.vela.ui.designsystem.MiniPlayerMore(sheetState::skipPrevious, if (sheetState.skips.hasNext) sheetState::skipNext else null, { sheetState.expand() }) { MiniTime(controllerFlow) },
                     )
-                    // In a dark theme the shadow does not show, and over a light page the edge helps too.
-                    Box(Modifier.matchParentSize().border(VelaTheme.cardBorder, cardStyle.shape))
                 }
             }
         }
@@ -395,6 +396,12 @@ fun PlayerSheet(
 
 /** How far the card may have opened and still be see-through. */
 private const val FROSTED_UNTIL = 0.02f
+
+/** The progress line belongs to the closed card: it is gone with the first movement. */
+private const val AT_REST = 0.005f
+
+/** The card's words and buttons are gone before the growing picture reaches them. */
+private const val WORDS_UNTIL = 0.1f
 
 /** The position and the length, on a wide mini player. Its own composable, so that a tick recomposes nothing else. */
 @Composable

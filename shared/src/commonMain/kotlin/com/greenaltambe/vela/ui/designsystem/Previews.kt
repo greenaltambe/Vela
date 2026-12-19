@@ -158,6 +158,7 @@ private fun ActionSamples() = Stack {
     val save = VelaAction("Save", AppIcons.save) {}
     val share = VelaAction("Share", AppIcons.share) {}
     VelaActionTiles(listOf(like, dislike, save, share, VelaAction("Downloading", AppIcons.download, short = "42%", progress = 0.42f) {}))
+    VelaChoiceTiles(listOf("0.5×", "1×", "1.5×", "2×").map { VelaAction(it, selected = it == "1×") }, columns = 4)
     VelaActionBar(listOf(like, dislike), listOf(VelaAction("Download", AppIcons.download) {}), listOf(save, share))
 }
 

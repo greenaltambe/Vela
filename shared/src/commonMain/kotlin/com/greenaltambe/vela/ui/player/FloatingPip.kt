@@ -171,7 +171,7 @@ fun rememberFloatingMini(services: AppServices): Boolean {
 @Composable
 fun FloatingPipOverlay(
     video: VideoSummary, playing: Boolean, progress: () -> Float, hasNext: Boolean,
-    onExpand: () -> Unit, onToggle: () -> Unit, onClose: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier,
+    onExpand: () -> Unit, onToggle: () -> Unit, onClose: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier, atRest: () -> Boolean = { true },
 ) {
     val s = VelaTheme.styles.floatingVideo
     val hover = remember { MutableInteractionSource() }
@@ -205,8 +205,8 @@ fun FloatingPipOverlay(
                 }
             }
         }
-        PlayedLine(progress, white.copy(alpha = 0.25f), Modifier.align(Alignment.BottomStart))
         Box(Modifier.fillMaxSize().border(1.dp, white.copy(alpha = 0.18f), s.shape))
+        PlayedLine(progress, white.copy(alpha = 0.25f), Modifier.align(Alignment.BottomStart), atRest)
     }
 }
 

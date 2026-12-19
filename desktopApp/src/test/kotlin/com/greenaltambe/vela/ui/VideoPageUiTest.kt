@@ -2,7 +2,12 @@
 
 package com.greenaltambe.vela.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.Density
@@ -174,10 +179,31 @@ class VideoPageUiTest {
     @Test fun fullScreen() = page(800, 360, full = true) {
         onNodeWithTag("player.surface", useUnmergedTree = true).performClick(); settle()
         tap("player.fullscreen-title"); picture("full-about")
+        // The page's own buttons, as wide as the numbers under them.
+        assertTrue(has("video.votes") && has("video.dislike") && has("video.save") && has("video.share") && has("video.download"))
+        val tiles = box("video.actions"); assertTrue(near(tiles.left, box("video.panel").left + 12f, 3f) && near(tiles.right, box("video.panel").right - 12f, 3f), "$tiles in ${box("video.panel")}")
+        tap("video.save"); picture("full-save"); assertTrue(has("video.save.new")); onNodeWithTag("video.save.watchLater", useUnmergedTree = true).performClick(); settle()
         val panel = box("video.panel")
         assertTrue(near(panel.top, 8f) && near(panel.right, 792f) && panel.width in 300f..350f, "a card beside the picture: $panel")
         tap("video.panel.next"); assertTrue(has("video.side")); picture("full-next")
         tap("video.panel.close"); assertTrue(!has("video.side"))
+    }
+
+    @Test fun backFromFullScreenThePageIsWhereItWas() = runDesktopComposeUiTest(800, 800) {
+        val f = fixture(); f.navigator.push(Route.Video(video))
+        var sideways by mutableStateOf(false); var full by mutableStateOf(false)
+        val window = object : WindowControls { override val isFullscreen get() = full; override fun toggleFullscreen() { full = !full } }
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f), LocalWindowControls provides window, LocalVelaPlatform provides VelaPlatform.ANDROID) {
+                androidx.compose.foundation.layout.Box(if (sideways) androidx.compose.ui.Modifier.size(793.dp, 360.dp) else androidx.compose.ui.Modifier.size(360.dp, 793.dp)) { AppUnderTest(f) }
+            }
+        }
+        settle(); waitUntil(timeoutMillis = 10_000) { has("video.titleBlock") }; settle()
+        val before = box("video.titleBlock")
+        // The phone turns a moment before or after the film fills the screen, on the way in and on the way out.
+        sideways = true; settle(); full = true; settle(); assertTrue(has("player.fullscreen-title") || !has("video.titleBlock"))
+        full = false; settle(); sideways = false; settle()
+        assertEquals(before, box("video.titleBlock"), "the title is under the picture again")
     }
 
     @Test fun whatIsHiddenIsNowhere() = page(360, 793, f = fixture().also { it.settings.set(Settings.hideComments, true); it.settings.set(Settings.hideRelated, true) }) {
@@ -199,7 +225,11 @@ class VideoPageUiTest {
         tap("video.download")
         assertEquals(1, f.services.downloads!!.manager.items.value.count { it.videoId == video.id })
         assertTrue(has("video.download.progress")); picture("phone-download")
-        onNodeWithText("Change", useUnmergedTree = true).performClick(); settle(); picture("phone-download-change")
+        tap("video.download.progress"); picture("phone-download-menu")
+        assertTrue(has("menu.group") && box("video.download.pause").top < box("video.download.cancel").top)
+        tap("video.download.pause"); assertTrue(!has("video.download.pause")); tap("video.download.progress"); assertTrue(has("video.download.resume"))
+        tap("video.download.cancel"); assertTrue(has("video.download"))
+        tap("video.download"); onAllNodesWithText("Change", useUnmergedTree = true).onLast().performClick(); settle(); picture("phone-download-change"); assertTrue(has("download.confirm"))
     }
 
     @Test fun theRareThingsAreInTheThreeDots() = page(360, 793, f = fixture().also { it.settings.set(Settings.showContribute, true) }) { tap("video.more"); picture("phone-menu"); assertTrue(has("video.download.options")); tap("contribute.toggle"); picture("phone-contribute"); tap("contribute.close"); assertTrue(!has("contribute.close")) }
@@ -247,6 +277,7 @@ class VideoPageUiTest {
         page(360, 793, dark = true) { tap("video.share"); picture("buttons-share-dark") }
         page(360, 793) {
             tap("video.more"); tap("video.download.options"); picture("buttons-download")
+            tap("download.quality"); picture("buttons-download-quality"); tap("download.quality.720"); assertTrue(has("download.confirm") && has("download.quality"), "a quality leads back to the choices")
             tap("download.audioOnly"); assertTrue(!has("download.preferAvc") && has("download.confirm")); picture("buttons-download-sound")
         }
         page(1280, 800) { tap("video.share"); picture("buttons-share-desktop") }
