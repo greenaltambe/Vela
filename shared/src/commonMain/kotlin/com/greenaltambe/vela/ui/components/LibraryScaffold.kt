@@ -72,6 +72,8 @@ fun LibraryScaffold(
     state: LazyListState = rememberLazyListState(),
     /** A column of its own to the left of the list (a playlist's header on a wide window). */
     side: (@Composable () -> Unit)? = null,
+    /** A column of its own to the right of the list (shortcuts, on a wide window); the list is then capped narrower so a row is never a long line. */
+    endSide: (@Composable () -> Unit)? = null,
     /** For a list with [listHeading]s: which heading the row with this key belongs under. Shown below a translucent bar once that heading has scrolled away. */
     headingOf: ((Any) -> String?)? = null,
     content: LazyListScope.() -> Unit,
@@ -129,7 +131,11 @@ fun LibraryScaffold(
             )
         }
         Box(place, contentAlignment = Alignment.TopCenter) {
-            if (side == null) list(Modifier.widthIn(max = 1040.dp).fillMaxSize())
+            if (endSide != null) Row(Modifier.widthIn(max = 1180.dp).fillMaxSize()) {
+                list(Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.width(ENDSIDE_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = Spacing.gutter, top = Spacing.sm + com.greenaltambe.vela.ui.nav.LocalTopBarInset.current)) { endSide() }
+            }
+            else if (side == null) list(Modifier.widthIn(max = 1040.dp).fillMaxSize())
             else Row(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.width(PLAYLIST_HEADER_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = Spacing.gutter, top = Spacing.sm + com.greenaltambe.vela.ui.nav.LocalTopBarInset.current, bottom = 96.dp + com.greenaltambe.vela.ui.nav.LocalBarInset.current).testTag("playlist.side"),
@@ -141,6 +147,8 @@ fun LibraryScaffold(
         }
     }
 }
+
+private val ENDSIDE_WIDTH = 300.dp
 
 /** The heading of the rows now passing under the bar, floating just below it; hidden while a heading of the list itself is there. */
 @Composable

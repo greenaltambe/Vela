@@ -45,6 +45,7 @@ class NotificationRepository(private val db: VelaDatabase, private val accountId
     fun unreadCount(): Int = q.unreadCount(accountId).executeAsOne().toInt()
 
     fun markRead(id: Long, at: Instant) { q.markRead(at.toEpochMilliseconds(), id); changed() }
+    fun markUnread(id: Long) { q.markUnread(id); changed() }
     fun markAllRead(at: Instant) { q.markAllRead(at.toEpochMilliseconds(), accountId); changed() }
     fun delete(id: Long) { q.delete(id); changed() }
     fun clear() { q.clear(accountId); changed() }

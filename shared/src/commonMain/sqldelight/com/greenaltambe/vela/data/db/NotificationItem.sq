@@ -29,6 +29,9 @@ SELECT COUNT(*) FROM NotificationItem WHERE accountId = ? AND readAt IS NULL;
 markRead:
 UPDATE NotificationItem SET readAt = ? WHERE id = ? AND readAt IS NULL;
 
+markUnread:
+UPDATE NotificationItem SET readAt = NULL WHERE id = ?;
+
 markAllRead:
 UPDATE NotificationItem SET readAt = ? WHERE accountId = ? AND readAt IS NULL;
 
