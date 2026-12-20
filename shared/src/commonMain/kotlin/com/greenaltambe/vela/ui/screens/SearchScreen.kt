@@ -190,7 +190,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
     }
 
     var sheet by remember { mutableStateOf(false) }
-    if (sheet) SearchFilterSheet(filters, { filters = it }, { sheet = false })
+    if (sheet) SearchFilterSheet(filters, { filters = it }, { sheet = false }, shown = shown.size, loaded = shownAll.size)
     val shortsOn = services.settings.shortsEnabled()
     val types = remember(shortsOn) { listOfNotNull(SearchType.ALL, SearchType.VIDEOS, SearchType.SHORTS.takeIf { shortsOn }, SearchType.LIVE, SearchType.CHANNELS, SearchType.PLAYLISTS) }
     // Videos, Shorts and Live are views of the same loaded results; when one has few entries the next pages are fetched (a few, behind the placeholders).
@@ -228,14 +228,14 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             // A results page: the top bar's pill shows what was searched (and opens the typing view); here only back and the filters.
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 48.dp).padding(horizontal = Spacing.xs)) {
                 IconButton(onClick = { navigator.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("nav.back")) { Icon(AppIcons.back, "Back") }
-                if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(!filters.isDefault) { sheet = true } }
+                if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(filters.activeCount) { sheet = true } }
             }
         } else if (desktop) {
             // One centred column for the field and the lists under it, so their edges line up; the back and filter buttons sit at the window's sides.
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 64.dp).padding(horizontal = Spacing.xs)) {
                 IconButton(onClick = { navigator.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("nav.back")) { Icon(AppIcons.back, "Back") }
                 com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.align(Alignment.Center).widthIn(max = SearchColumnMax).fillMaxWidth(fieldShare), focusRequester = focus)
-                if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(!filters.isDefault) { sheet = true } }
+                if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(filters.activeCount) { sheet = true } }
             }
         } else Row(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 56.dp).padding(horizontal = Spacing.xs),
@@ -245,14 +245,13 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             Box(Modifier.weight(1f).padding(end = if (tuneVisible) Spacing.xs else Spacing.gutter - Spacing.xs), contentAlignment = Alignment.CenterEnd) {
                 com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.fillMaxWidth(fieldShare), focusRequester = focus)
             }
-            if (tuneVisible) FilterTuneButton(!filters.isDefault) { sheet = true }
+            if (tuneVisible) FilterTuneButton(filters.activeCount) { sheet = true }
         }
         if (!typing && query.isNotBlank()) {
             SearchTypeChips(type, types, { type = it }, Modifier.padding(bottom = Spacing.sm))
             if (type != SearchType.CHANNELS && type != SearchType.PLAYLISTS && type != SearchType.SHORTS) {
                 // Never an unexplained empty list: say when Settings > Feed rules (minimum length, hide watched, keywords) hid results.
                 (results.items.size - shownAll.size).takeIf { it > 0 }?.let { Text("$it result${if (it == 1) "" else "s"} hidden by your filters or blocklist.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.gutter).testTag("search.hiddenByFeed")) }
-                if (!filters.isDefault && shown.isEmpty() && shownAll.isNotEmpty()) Text("Nothing in the ${shownAll.size} loaded results matches. Filters apply to loaded results; load more or relax them.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.gutter).testTag("search.filterEmpty"))
             }
         }
     }) { place ->
@@ -270,17 +269,13 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                 // The start page: only while nothing is typed. Typing hides it, leaving the field and its suggestions.
                 if (text.isBlank()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { SearchStart(navigator, history, onFill = { text = "$it " }, onRemove = { services.searchHistory.remove(it); historyRevision++ }, onClear = { if (services.syncService.config.value.isSetUp && com.greenaltambe.vela.sync.SyncKind.HISTORY in services.syncService.config.value.kinds) confirmClearSearches = true else { services.searchHistory.clear(); historyRevision++ } }) }
             } else {
-                when (type) {
-                    SearchType.CHANNELS -> SearchKindList(channelFeed, "search.channels.list", { moreChannels(true) }) { c ->
-                        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { navigator.push(Route.Channel(c.id, c.name)) }.padding(Spacing.md).testTag("search.channel"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                            com.greenaltambe.vela.ui.components.Avatar(c.name, size = 64.dp, url = c.avatarUrl)
-                            Column(Modifier.weight(1f)) {
-                                Text(c.name.colorEmoji(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                com.greenaltambe.vela.ui.components.formatCount(c.subscriberCount)?.let { Text("$it subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                                if (c.description.isNotBlank()) Text(c.description.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
+                val filteredOut = !filters.isDefault && shown.isEmpty() && shownAll.isNotEmpty() && !searching && (type == SearchType.ALL || type == SearchType.VIDEOS || type == SearchType.LIVE)
+                if (filteredOut) Column(Modifier.fillMaxSize().padding(top = Spacing.xl).testTag("search.filterEmpty"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    EmptyState("Nothing in the ${shownAll.size} results loaded so far matches. Filters work on what is already loaded.")
+                    if (results.continuation != null) com.greenaltambe.vela.ui.designsystem.VelaButton("Load more results", { load(more = true) }, Modifier.testTag("search.filterEmpty.more"))
+                    com.greenaltambe.vela.ui.designsystem.VelaButton("Clear filters", { filters = com.greenaltambe.vela.extractor.SearchFilters(shortsOnly = filters.shortsOnly) }, Modifier.testTag("search.filterEmpty.clear"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT)
+                } else when (type) {
+                    SearchType.CHANNELS -> SearchKindList(channelFeed, "search.channels.list", { moreChannels(true) }) { c -> ChannelResultRow(services, navigator, c) }
                     SearchType.PLAYLISTS -> SearchKindList(playlistFeed, "search.playlists.list", { morePlaylists(true) }) { p -> PlaylistRow(p) { navigator.push(Route.ChannelPlaylist(p.id, p.title)) } }
                     SearchType.SHORTS -> if (view.isEmpty()) SearchKindList(shortsFeed, "search.shorts.list", { moreShorts(true) }) { }
                         else ShortsGrid(view, onOpen = { v -> navigator.openFrom(view, v, com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS)) }, onEndReached = { if (shortsFeed.next != null) moreShorts(true) })
@@ -339,7 +334,7 @@ private fun <T> SearchKindList(feed: TabFeed<T>, tag: String, onMore: () -> Unit
             ListState.Ready -> {}
         }
         items(feed.items) { row(it) }
-        if (feed.next != null) item { TextButton(onClick = onMore, enabled = !feed.loading) { Text("Load more", maxLines = 1) } }
+        if (feed.next != null) item { com.greenaltambe.vela.ui.designsystem.VelaButton("Load more", onMore, Modifier.testTag("search.loadMore"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT, enabled = !feed.loading) }
     }
 }
 
@@ -361,5 +356,26 @@ private fun SearchStart(navigator: Navigator, history: List<String>, onFill: (St
                 }
             }
         }
+    }
+}
+
+/** A channel in the results as a flat row, as in Library: its picture, the name, the subscribers and a line of the description, and Subscribe at the end. */
+@Composable
+private fun ChannelResultRow(services: AppServices, navigator: Navigator, c: com.greenaltambe.vela.extractor.ChannelRef) {
+    var subscribed by remember(c.id) { mutableStateOf(services.subscriptions.isSubscribed(c.id)) }
+    val change = com.greenaltambe.vela.ui.screens.rememberSubscriptionChange(services)
+    Row(Modifier.fillMaxWidth().testTag("search.channel"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.smd)) {
+        Row(
+            Modifier.weight(1f).clip(com.greenaltambe.vela.ui.theme.VelaTheme.styles.video.pressShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { navigator.push(Route.Channel(c.id, c.name)) }.padding(vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            com.greenaltambe.vela.ui.components.Avatar(c.name, size = 56.dp, url = c.avatarUrl)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(c.name.colorEmoji(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                com.greenaltambe.vela.ui.components.formatCount(c.subscriberCount)?.let { Text("$it subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                if (c.description.isNotBlank()) Text(c.description.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        com.greenaltambe.vela.ui.screens.ChannelSubscribeButton(subscribed, { change(c.id, c.name, c.avatarUrl, !subscribed) { subscribed = it } }, Modifier.testTag("search.channel.subscribe"))
     }
 }

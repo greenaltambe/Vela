@@ -79,48 +79,59 @@ fun SearchTypeChips(type: SearchType, types: List<SearchType>, onType: (SearchTy
     }
 }
 
-/** The tune button at the end of the search bar; a dot shows that a filter is on. */
+/** How many of the filters are on: a length and an order other than the source's. */
+val SearchFilters.activeCount: Int get() = (if (duration != DurationFilter.ANY) 1 else 0) + (if (sort != SearchSort.RELEVANCE) 1 else 0)
+
+/** The filter button of the results page: an icon with the count of what is on at the end of the search bar, and on a wide window a button with its name. */
 @Composable
-fun FilterTuneButton(active: Boolean, onClick: () -> Unit) {
+fun FilterTuneButton(count: Int, onClick: () -> Unit) {
+    if (com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) {
+        com.greenaltambe.vela.ui.designsystem.VelaButton(if (count > 0) "Filters $count" else "Filters", onClick, Modifier.testTag("search.filter.tune"), com.greenaltambe.vela.ui.designsystem.ButtonKind.SECONDARY, AppIcons.tune)
+        return
+    }
     Box {
-        IconButton(onClick = onClick, modifier = Modifier.testTag("search.filter.tune")) { Icon(AppIcons.tune, "Filters") }
-        if (active) Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).testTag("search.filter.active"))
+        com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.tune, if (count > 0) "Filters, $count on" else "Filters", onClick, Modifier.testTag("search.filter.tune"))
+        if (count > 0) Text(
+            "$count", Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).background(MaterialTheme.colorScheme.primary, CircleShape).padding(horizontal = 5.dp).testTag("search.filter.active"),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary,
+        )
     }
 }
 
-/** Length and order, as the choices they are: segmented buttons for the length, a radio list for the order. */
+/** Length and order, on the app's own controls: the chips for the length, radio rows for the order, and one button that says how many results are left. */
 @Composable
-fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters) -> Unit, onDismiss: () -> Unit) {
-    com.greenaltambe.vela.ui.components.VelaSheet(onDismiss, Modifier.testTag("search.filter.sheet")) {
-        Column(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters) -> Unit, onDismiss: () -> Unit, shown: Int = 0, loaded: Int = 0) {
+    com.greenaltambe.vela.ui.components.VelaSheet(onDismiss, Modifier.testTag("search.filter.sheet"), title = "Filters") {
+        Column(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Filters", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onChange(SearchFilters(shortsOnly = filters.shortsOnly)) }, enabled = !filters.isDefault, modifier = Modifier.testTag("search.filter.reset")) { Text("Reset") }
+                com.greenaltambe.vela.ui.designsystem.VelaButton("Reset", { onChange(SearchFilters(shortsOnly = filters.shortsOnly)) }, Modifier.testTag("search.filter.reset"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT, enabled = !filters.isDefault)
             }
-            Text("Length", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            val lengths = DurationFilter.entries
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                lengths.forEachIndexed { i, d ->
-                    SegmentedButton(
-                        selected = filters.duration == d, onClick = { onChange(filters.copy(duration = d)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, lengths.size), modifier = Modifier.testTag("search.filter.duration.${d.name}"),
-                        label = { Text(when (d) { DurationFilter.ANY -> "Any"; DurationFilter.SHORT -> "< 4 min"; DurationFilter.MEDIUM -> "4-20 min"; DurationFilter.LONG -> "> 20 min" }, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) },
+            Text("Length", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Spacing.sm))
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                DurationFilter.entries.forEach { d ->
+                    com.greenaltambe.vela.ui.designsystem.VelaChip(
+                        when (d) { DurationFilter.ANY -> "Any"; DurationFilter.SHORT -> "Under 4 min"; DurationFilter.MEDIUM -> "4 to 20 min"; DurationFilter.LONG -> "Over 20 min" },
+                        filters.duration == d, { onChange(filters.copy(duration = d)) }, Modifier.testTag("search.filter.duration.${d.name}"),
                     )
                 }
             }
-            Text("Order", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SearchSort.entries.forEachIndexed { i, s ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(segmentedShape(i, SearchSort.entries.size)).background(MaterialTheme.colorScheme.surfaceContainer)
-                            .clickable { onChange(filters.copy(sort = s)) }.heightIn(min = 52.dp).padding(horizontal = Spacing.md).testTag("search.filter.sort.${s.name}"),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        RadioButton(selected = filters.sort == s, onClick = null)
-                        Text(s.label, style = MaterialTheme.typography.bodyLarge)
-                    }
+            Text("Order", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Spacing.sm))
+            SearchSort.entries.forEach { s ->
+                Row(
+                    Modifier.fillMaxWidth().clip(com.greenaltambe.vela.ui.theme.VelaTheme.styles.video.pressShape)
+                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onChange(filters.copy(sort = s)) }.heightIn(min = 48.dp).testTag("search.filter.sort.${s.name}"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.smd),
+                ) {
+                    androidx.compose.material3.RadioButton(selected = filters.sort == s, onClick = null)
+                    Text(s.label, style = MaterialTheme.typography.bodyLarge)
                 }
             }
+            com.greenaltambe.vela.ui.designsystem.VelaButton(
+                if (loaded == 0) "Show results" else "Show $shown result${if (shown == 1) "" else "s"}", onDismiss,
+                Modifier.fillMaxWidth().padding(top = Spacing.md).testTag("search.filter.done"),
+            )
+            if (loaded > 0) Text("Applies to the $loaded results loaded so far.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Spacing.xs))
         }
     }
 }
@@ -185,30 +196,26 @@ fun TopChannelCard(channel: com.greenaltambe.vela.extractor.ChannelRef, subscrib
                 com.greenaltambe.vela.ui.components.formatCount(channel.subscriberCount)?.let { Text("$it subscribers", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (channel.description.isNotBlank()) Text(channel.description.colorEmoji(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Row(Modifier.animateContentSize(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween), verticalAlignment = Alignment.CenterVertically) {
-                com.greenaltambe.vela.ui.components.SubscribeButton(subscribed, onSubscribe, Modifier.testTag("search.topChannel.subscribe"), position = if (subscribed && bell != null) com.greenaltambe.vela.ui.components.ActionPosition.LEADING else com.greenaltambe.vela.ui.components.ActionPosition.ALONE)
-                androidx.compose.animation.AnimatedVisibility(subscribed && bell != null, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut()) { bell?.invoke() }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                com.greenaltambe.vela.ui.screens.ChannelSubscribeButton(subscribed, onSubscribe, Modifier.testTag("search.topChannel.subscribe"))
+                if (subscribed) bell?.invoke()
             }
         }
         return
     }
-    Column(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraLarge).clickable(onClick = onOpen).padding(Spacing.md).testTag("search.topChannel"),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
+    // On a phone the channel stands on the page itself, as a row of Library does: no card around it.
+    Column(modifier.fillMaxWidth().clip(com.greenaltambe.vela.ui.theme.VelaTheme.styles.video.pressShape).clickable(onClick = onOpen).padding(vertical = Spacing.sm).testTag("search.topChannel"), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            com.greenaltambe.vela.ui.components.Avatar(channel.name, size = 72.dp, url = channel.avatarUrl)
+            com.greenaltambe.vela.ui.components.Avatar(channel.name, size = 64.dp, url = channel.avatarUrl)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(channel.name.colorEmoji(), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                com.greenaltambe.vela.ui.components.formatCount(channel.subscriberCount)?.let { Text("$it subscribers", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Text(channel.name.colorEmoji(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                com.greenaltambe.vela.ui.components.formatCount(channel.subscriberCount)?.let { Text("$it subscribers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (channel.description.isNotBlank()) Text(channel.description.colorEmoji(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Row(Modifier.animateContentSize(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                com.greenaltambe.vela.ui.components.SubscribeButton(subscribed, onSubscribe, Modifier.testTag("search.topChannel.subscribe"), position = if (subscribed && bell != null) com.greenaltambe.vela.ui.components.ActionPosition.LEADING else com.greenaltambe.vela.ui.components.ActionPosition.ALONE)
-                androidx.compose.animation.AnimatedVisibility(subscribed && bell != null, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + androidx.compose.animation.fadeOut()) { bell?.invoke() }
-            }
-            com.greenaltambe.vela.ui.components.SecondaryButton("Go to channel", onOpen, Modifier.weight(1f).testTag("search.topChannel.open"))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            com.greenaltambe.vela.ui.screens.ChannelSubscribeButton(subscribed, onSubscribe, Modifier.testTag("search.topChannel.subscribe"))
+            if (subscribed) bell?.invoke()
         }
     }
 }

@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Search results: the Channels tab is flat rows with Subscribe at the end, the top channel on a phone stands on the page without a card, and the filter button shows how many filters are on (on a wide window it is a button called Filters). The filter sheet uses the app's chips and radio rows and ends in a button that says how many results are left. When filters leave nothing, the page offers Load more results and Clear filters.
 - Notifications: flat rows like Home and Library, with a dot and a bold name for unread ones. Chips narrow the list (All, Unread, Videos, Downloads, Alerts). Three or more videos from one channel on the same day fold into one row that opens in place. The three dots open the shared action menu (mark as read or unread, go to the channel, that channel's bell, remove), swiping a row removes it with Undo, a failed download has Try again and a health alert has Open Health, and on a wide window shortcuts to the notification settings stand beside the list.
 - Channel pages: the tabs are the same chips as Home, and the videos are Home's rows on a phone and Home's grid on a wide window. A soft wash of a colour picked for the channel sits behind the header, and once a channel has ten or more videos loaded a line says how often it posts, with a bar for each of the last twelve weeks. The folded bar keeps Subscribe. On desktop the channel's identity stays in a column beside the tabs.
 - Explore uses Home's video rows too.
