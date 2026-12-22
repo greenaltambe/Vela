@@ -84,22 +84,22 @@ fun DiagnosticsScreen(extractor: Extractor, log: DiagnosticsLog, moduleLog: Modu
     // One list from top to bottom, so all of it scrolls, also under see-through bars.
     LazyColumn(
         modifier.fillMaxSize().testTag("diagnostics.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(horizontal = Spacing.gutter)),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (rebuildCaches != null) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 VelaButton("Rebuild caches", { rebuilt = runCatching { rebuildCaches() }.getOrElse { "Rebuild failed: ${it.message}" } }, Modifier.testTag("diagnostics.rebuildCaches"), ButtonKind.SECONDARY)
                 rebuilt?.let { Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("diagnostics.rebuildResult")) }
             }
         }
         if (exportLog != null) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 VelaButton("Export log", { exported = runCatching { "Saved to ${exportLog()}" }.getOrElse { "Export failed: ${it.message}" } }, Modifier.testTag("diagnostics.exportLog"), ButtonKind.SECONDARY)
                 exported?.let { Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("diagnostics.exportResult")) }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedTextField(query, { query = it }, label = { Text("Search (lists streams on click)") }, singleLine = true)
                 VelaButton("Search", { search() }, enabled = query.isNotBlank())
                 if (results.continuation != null) VelaButton("Load more", { search(more = true) })
@@ -107,9 +107,9 @@ fun DiagnosticsScreen(extractor: Extractor, log: DiagnosticsLog, moduleLog: Modu
         }
         if (faults != null) item {
             val active by faults.fault.collectAsState()
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Simulate a failure (debug only): ${active.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("faults.active"))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     com.greenaltambe.vela.extractor.chain.SimulatedFault.entries.forEach { f ->
                         VelaButton(f.label, { faults.set(f) }, Modifier.testTag("faults.${f.name}"), ButtonKind.SECONDARY)
                     }
@@ -120,7 +120,7 @@ fun DiagnosticsScreen(extractor: Extractor, log: DiagnosticsLog, moduleLog: Modu
         streamSummary?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium) } }
         items(results.items) { video -> Text("${video.title}  (${video.channelName})", Modifier.clickable { load(video) }.fillMaxWidth().heightIn(min = 48.dp), maxLines = 2, style = MaterialTheme.typography.bodyMedium) }
         if (downloads != null) item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Downloads", style = MaterialTheme.typography.titleMedium)
                 Text("Merging: ${downloads.merger.description}", maxLines = 3, style = MaterialTheme.typography.bodySmall)
                 downloads.diagnostics().forEach { Text(it, maxLines = 3, style = MaterialTheme.typography.bodySmall) }

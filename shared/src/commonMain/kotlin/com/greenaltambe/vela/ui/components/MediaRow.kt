@@ -75,7 +75,7 @@ fun MediaRow(
             if (dimmed) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.4f)))
             if (duration != null) Text(
                 duration, style = MaterialTheme.typography.labelSmall, color = ExtraColors.onMedia,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(ExtraColors.mediaBackground.copy(alpha = 0.75f), CircleShape).padding(horizontal = 6.dp, vertical = 1.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.xs).background(ExtraColors.mediaBackground.copy(alpha = 0.75f), CircleShape).padding(horizontal = 6.dp, vertical = 1.dp),
             )
             if (progress != null && progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(ExtraColors.mediaBackground.copy(alpha = 0.5f))) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(progressColor ?: com.greenaltambe.vela.ui.theme.Accent.seek))

@@ -1,11 +1,10 @@
 package com.greenaltambe.vela.ui.components
 
+import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -65,8 +63,8 @@ fun ImageViewer(urls: List<String>, startIndex: Int, onDismiss: () -> Unit) {
                     contentScale = ContentScale.Fit,
                 )
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp).testTag("imageViewer.close"), colors = IconButtonDefaults.iconButtonColors(containerColor = ExtraColors.mediaBackground.copy(alpha = 0.5f), contentColor = ExtraColors.onMedia)) { Icon(AppIcons.close, "Close") }
-            if (urls.size > 1) Text("${pager.currentPage + 1} / ${urls.size}", color = ExtraColors.onMedia, style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(20.dp).background(ExtraColors.mediaBackground.copy(alpha = 0.5f), MaterialTheme.shapes.large).padding(horizontal = 12.dp, vertical = 4.dp))
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(Spacing.sm).testTag("imageViewer.close"), colors = IconButtonDefaults.iconButtonColors(containerColor = ExtraColors.mediaBackground.copy(alpha = 0.5f), contentColor = ExtraColors.onMedia)) { Icon(AppIcons.close, "Close") }
+            if (urls.size > 1) Text("${pager.currentPage + 1} / ${urls.size}", color = ExtraColors.onMedia, style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(20.dp).background(ExtraColors.mediaBackground.copy(alpha = 0.5f), MaterialTheme.shapes.large).padding(horizontal = Spacing.smd, vertical = Spacing.xs))
         }
     }
 }

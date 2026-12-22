@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.components
 
+import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.heightIn
@@ -56,7 +57,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -248,7 +248,7 @@ private fun AnchoredCard(onDismiss: () -> Unit, modifier: Modifier, title: Strin
                 Box {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSheetPanel provides true) {
                         // The content brings the rest of the room under it, so the last row is as far from the edge as from the sides.
-                        Column(Modifier.padding(top = 24.dp, bottom = 8.dp), content = content)
+                        Column(Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), content = content)
                     }
                     IconButton(onDismiss, Modifier.align(Alignment.TopEnd).size(48.dp).testTag("sheet.close")) { Icon(AppIcons.close, "Close") }
                 }

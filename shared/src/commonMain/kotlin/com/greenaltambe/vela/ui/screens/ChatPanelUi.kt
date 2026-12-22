@@ -80,7 +80,7 @@ fun ChatPart(chat: LiveChatState, padding: PaddingValues, modifier: Modifier = M
 private fun LivePill() {
     val pulse by rememberInfiniteTransition(label = "livePulse").animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "liveDot")
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
-        Row(Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Box(Modifier.size(8.dp).graphicsLayer { alpha = pulse }.clip(CircleShape).background(MaterialTheme.colorScheme.error))
             Text("LIVE", style = MaterialTheme.typography.labelSmall)
         }
@@ -104,7 +104,7 @@ private fun MessageList(lines: List<ChatMessage>, bottom: Dp) {
                 color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shadowElevation = 3.dp,
                 modifier = Modifier.testTag("video.chat.latest"),
             ) {
-                Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Icon(AppIcons.arrowDown, null, Modifier.size(16.dp))
                     Text("Latest", style = MaterialTheme.typography.labelLarge)
                 }

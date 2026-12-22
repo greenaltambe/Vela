@@ -53,22 +53,19 @@ data class SpacingTokens(
 val LocalSpacing = staticCompositionLocalOf { SpacingTokens() }
 
 /**
- * `Spacing.sm`, `Spacing.gutter`: the one spacing scale of the app (4, 8, 12, 16, 24, 32 dp). The page margins ([gutter], [contentPadding]) follow the
- * density setting; the plain steps are fixed, and a screen gets the setting's by reading `VelaTheme.spacing` instead, as the shared components do.
+ * `Spacing.sm`, `Spacing.gutter`: the one spacing scale of the app (4, 8, 12, 16, 24, 32 dp when comfortable). All of it follows the density setting, the same
+ * numbers as `VelaTheme.spacing`; only [minTouch] never changes.
  */
 object Spacing {
-    private val t = SpacingTokens()
-    val xs: Dp = t.xsDp.dp
-    val sm: Dp = t.smDp.dp
-    val smd: Dp = t.smdDp.dp
-    val md: Dp = t.mdDp.dp
-    val lg: Dp = t.lgDp.dp
-    val xl: Dp = t.xlDp.dp
+    val xs: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.xs
+    val sm: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.sm
+    val smd: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.smd
+    val md: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.md
+    val lg: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.lg
+    val xl: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.xl
 
     /** Minimum size of anything tappable. */
-    val minTouch: Dp = t.minTouchDp.dp
-
-    val pagePadding: PaddingValues = PaddingValues(md)
+    val minTouch: Dp = SpacingTokens().minTouchDp.dp
 
     /** The content margin for the current window class: use this for every screen's horizontal edge. */
     val gutter: Dp @Composable @ReadOnlyComposable get() = LocalSpacing.current.gutterFor(LocalWindowSize.current).dp

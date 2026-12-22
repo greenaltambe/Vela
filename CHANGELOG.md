@@ -36,6 +36,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
+- Density (Settings > Customize > Size) now changes the spacing on every screen. Before, some pages only followed it at their edges.
 - Playlist questions, YouTube feeds, your own feeds, automatic downloads, the blocklist, Health, the profile menu, About, updates and the break and bedtime reminders use the app's own controls. A new download rule is picked from a list you can search when it is long.
 - Sync, Backup, Accounts, Account activity and the questions they ask use the app's own buttons, cards, dialogs and menus. Empty pages and errors look the same everywhere, and a long error is no longer cut off.
 - A channel's playlist and the Recently watched shelf use the same video rows and cards as every other page. In a wide window a row's picture keeps its size.
