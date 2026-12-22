@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.0]
+
 ### Added
 - Search results and Explore now draw their videos with the same cards and rows as Home (before they still used the older cards and menu). On the results page the Shorts and channel shelves, the Shorts tiles, headings, back button and the clear-searches question use the shared components too.
 - Search results: the Channels tab is flat rows with Subscribe at the end, the top channel on a phone stands on the page without a card, and the filter button shows how many filters are on (on a wide window it is a button called Filters). The filter sheet uses the app's chips and radio rows and ends in a button that says how many results are left. When filters leave nothing, the page offers Load more results and Clear filters.
@@ -565,7 +567,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.8.7...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/greenaltambe/Vela/compare/v0.8.7...v0.9.0
 [0.8.7]: https://github.com/greenaltambe/Vela/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/greenaltambe/Vela/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/greenaltambe/Vela/compare/v0.8.4...v0.8.5
