@@ -72,14 +72,14 @@ class SubscriptionsLookUiTest {
     private val desktop = Look("desktop", 1200, 760, VelaPlatform.DESKTOP)
 
     private fun page(
-        look: Look, route: Route = Route.Subscriptions, channels: Boolean = true, failing: Set<String> = emptySet(), seen: kotlin.time.Duration? = 12.hours, prepare: (Fixture) -> Unit = {}, then: DesktopComposeUiTest.(Fixture) -> Unit,
+        look: Look, route: Route = Route.Subscriptions, channels: Boolean = true, pictures: Boolean = true, failing: Set<String> = emptySet(), seen: kotlin.time.Duration? = 12.hours, prepare: (Fixture) -> Unit = {}, then: DesktopComposeUiTest.(Fixture) -> Unit,
     ) = runDesktopComposeUiTest(look.width, look.height) {
         val f = buildFixture(withDownloads = false, extractorOverride = Source(failing))
         f.settings.set(LookSettings.theme, if (look.dark) ThemeMode.DARK else ThemeMode.LIGHT)
         val subs = f.services.subscriptions
         subs.all().forEach { subs.unsubscribe(it.channelId) }
         if (channels) {
-            names.forEachIndexed { i, n -> subs.subscribe("UC$i", n, DrawnPictures.channel(n, i), now - 90.days) }
+            names.forEachIndexed { i, n -> subs.subscribe("UC$i", n, if (pictures) DrawnPictures.channel(n, i) else null, now - 90.days) }
             FeedRepository(f.services.database).replaceAll((videos + shorts).map { FeedEntry(it, it.uploadedAt, now) })
             for (v in videos.take(4)) f.services.notifications.add(NotificationKind.UPLOAD, v.id, v.title, now, channelId = v.channelId, channelName = v.channelName, videoId = v.id)
             f.services.subscriptionGroups.create("Cooking", setOf("UC1", "UC4")); f.services.subscriptionGroups.create("On the water", setOf("UC0", "UC6", "UC11")); f.services.subscriptionGroups.create("Slow evenings", setOf("UC9"))
@@ -210,10 +210,11 @@ class SubscriptionsLookUiTest {
         assertTrue(onNodeWithText("Salt & Rope").fetchSemanticsNode().boundsInRoot.top < onNodeWithText("Small Kitchen").fetchSemanticsNode().boundsInRoot.top)
     }
 
-    @Test fun channelRowsKeepTheSameMarginOnBothSides() = page(phone, Route.ManageSubscriptions) {
+    // Without pictures: one that is not loaded yet, or cannot be, would leave the left edge to the name beside it. The plain circle is always there.
+    @Test fun channelRowsKeepTheSameMarginOnBothSides() = page(phone, Route.ManageSubscriptions, pictures = false) {
         val shot = onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toPixelMap()
         val row = box("subs.channelTile"); val ground = shot[2, row.center.y.toInt()]
-        val ink = (0 until shot.width).filter { x -> (row.top.toInt() until row.bottom.toInt()).any { y -> val c = shot[x, y]; kotlin.math.abs(c.red - ground.red) + kotlin.math.abs(c.green - ground.green) > 0.3f } }
+        val ink = (0 until shot.width).filter { x -> (row.top.toInt() until row.bottom.toInt()).any { y -> val c = shot[x, y]; kotlin.math.abs(c.red - ground.red) + kotlin.math.abs(c.green - ground.green) > 0.1f } }
         assertEquals(ink.first().toFloat(), (shot.width - 1 - ink.last()).toFloat(), 1.5f, "left and right of the row")
         val bar = box("subs.more")
         val dots = (bar.left.toInt() until shot.width).filter { x -> (bar.top.toInt() until bar.bottom.toInt()).any { y -> kotlin.math.abs(shot[x, y].red - ground.red) > 0.3f } }
