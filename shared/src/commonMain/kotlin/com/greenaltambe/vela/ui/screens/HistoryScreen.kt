@@ -5,22 +5,16 @@ package com.greenaltambe.vela.ui.screens
 import com.greenaltambe.vela.ui.components.listHeading
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,11 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.auth.HistorySyncStatus
 import com.greenaltambe.vela.core.settings.AccountHistorySync
@@ -158,9 +150,9 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         days.forEach { day ->
             listHeading("day-${day.label}", underBar) { DayLabel(day.label) }
             items(day.records, key = { "h-${it.id}" }, contentType = { "history" }) { r ->
-                HistoryRow(services, navigator, r, progress[r.videoId], r.videoId in selected, selected.isNotEmpty(), { toggle(r.videoId) },
+                HistoryRow(services, r, progress[r.videoId], r.videoId in selected, selected.isNotEmpty(), { toggle(r.videoId) },
                     onOpen = { navigator.openFrom(records.map(::summary).distinctBy { it.id }, summary(r), com.greenaltambe.vela.ui.nav.ShortsFrom("History", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST)) },
-                    onRemove = { delete(listOf(r.videoId)) }, onSave = { saveFor = listOf(summary(r)) }, onDownload = { downloadFor = listOf(summary(r)) })
+                    onRemove = { delete(listOf(r.videoId)) })
             }
         }
         if (loaded != null && loaded.size >= limit) item(key = "load-older") {
@@ -209,8 +201,8 @@ internal fun DayLabel(text: String, modifier: Modifier = Modifier, floating: Boo
 
 @Composable
 private fun HistoryRow(
-    services: AppServices, navigator: Navigator, r: WatchRecord, watched: Float?, selected: Boolean, selecting: Boolean,
-    toggle: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onSave: () -> Unit, onDownload: () -> Unit,
+    services: AppServices, r: WatchRecord, watched: Float?, selected: Boolean, selecting: Boolean,
+    toggle: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit,
 ) {
     val v = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000, isShort = r.isShort)
     // A right click on the row opens the same menu as its three dots.

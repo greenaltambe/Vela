@@ -12,12 +12,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.IntRect
 import com.greenaltambe.vela.ui.components.ErrorRow
 import com.greenaltambe.vela.ui.designsystem.ActionPill
-import com.greenaltambe.vela.ui.designsystem.ButtonKind
 import com.greenaltambe.vela.ui.designsystem.PanelForm
 import com.greenaltambe.vela.ui.designsystem.PanelPage
 import com.greenaltambe.vela.ui.designsystem.PanelPart
 import com.greenaltambe.vela.ui.designsystem.VelaAction
-import com.greenaltambe.vela.ui.designsystem.VelaButton
 import com.greenaltambe.vela.ui.designsystem.VelaLink
 import com.greenaltambe.vela.ui.designsystem.VelaLinkCard
 import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
@@ -98,8 +96,6 @@ import com.greenaltambe.vela.player.videoIdOrNull
 import com.greenaltambe.vela.ui.components.formatViews
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.LocalWindowWidthDp
-import com.greenaltambe.vela.ui.layout.WindowSizeClass
-import com.greenaltambe.vela.ui.components.SubscribeButton
 import com.greenaltambe.vela.ui.components.formatAge
 import com.greenaltambe.vela.ui.components.formatCount
 import com.greenaltambe.vela.ui.nav.startVideo
@@ -113,7 +109,6 @@ import com.greenaltambe.vela.ui.player.playerVerticalSwipe
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import com.greenaltambe.vela.ui.player.SeekMarker
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.layout.positionInRoot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first

@@ -70,7 +70,6 @@ class DownloadRepository(private val db: VelaDatabase, private val accountId: ()
     fun setProgress(id: Long, done: Long, total: Long?) { q.updateProgress(done, total, clock.now().toEpochMilliseconds(), id) }
     fun setUrl(id: Long, url: String?, expiresAt: Instant?) { q.updateResolvedUrl(url, expiresAt?.toEpochMilliseconds(), clock.now().toEpochMilliseconds(), id) }
     fun setPaths(id: Long, video: String?, audio: String?, merged: String?) { q.updatePaths(video, audio, merged, clock.now().toEpochMilliseconds(), id) }
-    fun setRetry(id: Long, count: Long) { q.updateRetry(count, clock.now().toEpochMilliseconds(), id) }
     fun resetForRetry(id: Long) { q.resetForRetry(clock.now().toEpochMilliseconds(), id) }
     fun delete(id: Long) { q.delete(id) }
 

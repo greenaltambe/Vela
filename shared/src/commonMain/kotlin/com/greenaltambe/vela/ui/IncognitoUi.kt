@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.privacy.IncognitoSwitch
 import com.greenaltambe.vela.ui.nav.Navigator
@@ -92,16 +90,5 @@ fun StillIncognitoDialog(onStay: () -> Unit, onExit: () -> Unit) {
         text = { Text("You were away for a while and incognito is still on: nothing you watch or search is being recorded.") },
         confirmButton = { TextButton(onClick = onStay, modifier = Modifier.testTag("incognito.stay")) { Text("Stay") } },
         dismissButton = { TextButton(onClick = onExit, modifier = Modifier.testTag("incognito.leave")) { Text("Exit") } },
-    )
-}
-
-/** "Open in incognito" for the small drop-down menus of rows (cards use the video sheet). Nothing when already incognito. */
-@Composable
-fun IncognitoMenuItem(services: AppServices, video: VideoSummary, onDone: () -> Unit) {
-    val actions = LocalIncognitoActions.current ?: return
-    if (services.isPrivate) return
-    DropdownMenuItem(
-        text = { Text(actions.openLabel) }, leadingIcon = { Icon(AppIcons.incognito, null) },
-        onClick = { onDone(); actions.openInIncognito(video) }, modifier = Modifier.testTag("video.menu.incognito"),
     )
 }

@@ -1,9 +1,6 @@
 package com.greenaltambe.vela.ui.components
 
 import com.greenaltambe.vela.ui.theme.IconSlot
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.greenaltambe.vela.ui.theme.AppIcons
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,10 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.greenaltambe.vela.extractor.Chapter
-import com.greenaltambe.vela.extractor.Comment
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.library.formatTimestamp
 import com.greenaltambe.vela.ui.look.ComponentIds
 import kotlin.time.Clock
 
@@ -261,42 +254,6 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, action: @Composa
     }
 }
 
-@Composable
-fun CommentItem(comment: Comment, replies: List<Comment>?, repliesLoading: Boolean, onToggleReplies: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().testTag(ComponentIds.COMMENT_ITEM), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(comment.author.colorEmoji(), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (comment.publishedText.isNotEmpty()) Text(comment.publishedText, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (comment.isPinned) Text("Pinned", style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.primary)
-        }
-        Text(com.greenaltambe.vela.extractor.plainDescription(comment.text).colorEmoji(), style = MaterialTheme.typography.bodyMedium, maxLines = 12, overflow = TextOverflow.Ellipsis)
-        val likes = formatCount(comment.likeCount.takeIf { it > 0 })
-        if (likes != null) Text("$likes likes", style = MaterialTheme.typography.bodySmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (comment.replyCount > 0 && comment.repliesContinuation != null) {
-            TextButton(onClick = onToggleReplies) {
-                Text(if (replies != null) "Hide replies" else if (repliesLoading) "Loading replies..." else "${comment.replyCount} replies", maxLines = 1)
-            }
-        }
-        replies?.forEach { reply ->
-            Column(Modifier.padding(start = Spacing.lg)) {
-                Text(reply.author.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(reply.text.colorEmoji(), style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-fun ChapterRow(chapter: Chapter, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = Spacing.minTouch).clip(MaterialTheme.shapes.medium).testTag(ComponentIds.CHAPTER_ROW).clickable(onClick = onClick).padding(horizontal = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Text(formatTimestamp(chapter.startSeconds), style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.primary)
-        Text(chapter.title.colorEmoji(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-    }
-}
-
 /** What a tab shows in the bar and the rail. Labels are short enough for a 320 dp bar. */
 data class NavEntry(val tab: NavTab, val label: String) {
     /** The name where there is room for it: the open side bar. */
@@ -417,38 +374,6 @@ fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Mod
         onClick = onClick, shapes = ButtonDefaults.shapes(), modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight), enabled = enabled,
         contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
     ) { Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-}
-
-/** Where an [ActionChip] sits in a connected group: alone, or the first / last of two that touch. */
-enum class ActionPosition { ALONE, LEADING, TRAILING }
-
-/**
- * The video page's actions (Like, Dislike, Download, Save, Share): Material's expressive toggle buttons. A button that is on turns primary and its
- * shape morphs from round to square; Like and Dislike sit as one connected group ([ActionPosition]).
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun ActionChip(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    selectedIcon: ImageVector? = null,
-    enabled: Boolean = true,
-    position: ActionPosition = ActionPosition.ALONE,
-) {
-    ToggleButton(
-        checked = selected, onCheckedChange = { onClick() }, enabled = enabled, modifier = modifier,
-        shapes = when (position) {
-            ActionPosition.LEADING -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-            ActionPosition.TRAILING -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-            ActionPosition.ALONE -> ToggleButtonDefaults.shapes()
-        },
-    ) {
-        Icon(if (selected && selectedIcon != null) selectedIcon else icon, null, Modifier.size(ToggleButtonDefaults.IconSize))
-        if (label.isNotBlank()) { Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing)); Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) }
-    }
 }
 
 /** A text button: Material's own. */

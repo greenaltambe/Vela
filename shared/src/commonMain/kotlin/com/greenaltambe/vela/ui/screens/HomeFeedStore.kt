@@ -64,7 +64,6 @@ class HomeFeedStore {
     fun shelf(account: String, id: String): Pair<Instant, com.greenaltambe.vela.home.ShelfData?>? = shelves["$account|$id"]
     fun isFresh(at: Instant, now: Instant) = (now - at).inWholeMilliseconds < SHELF_MAX_AGE_MS
     fun keepShelf(account: String, id: String, at: Instant, data: com.greenaltambe.vela.home.ShelfData?) { shelves["$account|$id"] = at to data }
-    fun forgetShelves() = shelves.clear()
 
     /** Everything loaded, as if Home had never been opened. */
     fun clear() {

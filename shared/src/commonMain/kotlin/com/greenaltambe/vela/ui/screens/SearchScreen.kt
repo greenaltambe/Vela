@@ -1,6 +1,5 @@
 package com.greenaltambe.vela.ui.screens
 
-import androidx.compose.foundation.layout.offset
 import com.greenaltambe.vela.ui.components.OwnBarPage
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.extractor.map
@@ -9,7 +8,6 @@ import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.clickable
 import com.greenaltambe.vela.extractor.VideoSummary
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
@@ -22,9 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -253,8 +248,8 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
         Box(place, contentAlignment = Alignment.TopCenter) {
             if (typing) {
                 LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.suggestions"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    itemsIndexed(suggestions, key = { _, it -> it }) { i, q ->
-                        SearchTextRow(q, AppIcons.search, i, suggestions.size, onClick = { submit(q) }) {
+                    items(suggestions, key = { it }) { q ->
+                        SearchTextRow(q, AppIcons.search, onClick = { submit(q) }) {
                             com.greenaltambe.vela.ui.search.SearchFillButton(q, { text = "$it " }, Modifier.testTag("search.suggestion.fill"))
                         }
                     }
@@ -344,8 +339,8 @@ private fun SearchStart(navigator: Navigator, history: List<String>, onFill: (St
         if (history.isEmpty()) item { EmptyState("Search for videos, channels and topics.") }
         else {
             item(key = "recent-h") { Row(verticalAlignment = Alignment.CenterVertically) { com.greenaltambe.vela.ui.designsystem.VelaSectionHeader("Recent", Modifier.weight(1f)); com.greenaltambe.vela.ui.designsystem.VelaButton("Clear", onClear, Modifier.testTag("search.clearHistory"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT) } }
-            itemsIndexed(history, key = { _, q -> "r-$q" }) { i, q ->
-                SearchTextRow(q, AppIcons.history, i, history.size, onClick = { navigator.replace(Route.Search(q)) }, modifier = Modifier.testTag("search.recent")) {
+            items(history, key = { "r-$it" }) { q ->
+                SearchTextRow(q, AppIcons.history, onClick = { navigator.replace(Route.Search(q)) }, modifier = Modifier.testTag("search.recent")) {
                     Row {
                         com.greenaltambe.vela.ui.search.SearchFillButton(q, onFill, Modifier.testTag("search.recent.fill"))
                         com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.close, "Remove \"$q\" from history", { onRemove(q) }, Modifier.testTag("search.recent.remove"))

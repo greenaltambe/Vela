@@ -194,7 +194,6 @@ SOFTWARE.
 | androidx.lifecycle:lifecycle-viewmodel | 2.11.0 | The Apache Software License, Version 2.0 |
 | androidx.lifecycle:lifecycle-viewmodel-android | 2.11.0 | The Apache Software License, Version 2.0 |
 | androidx.lifecycle:lifecycle-viewmodel-compose | 2.11.0 | The Apache Software License, Version 2.0 |
-| androidx.lifecycle:lifecycle-viewmodel-compose-android | 2.11.0 | The Apache Software License, Version 2.0 |
 | androidx.lifecycle:lifecycle-viewmodel-compose-desktop | 2.11.0 | The Apache Software License, Version 2.0 |
 | androidx.lifecycle:lifecycle-viewmodel-desktop | 2.11.0 | The Apache Software License, Version 2.0 |
 | androidx.lifecycle:lifecycle-viewmodel-ktx | 2.11.0 | The Apache Software License, Version 2.0 |
@@ -312,15 +311,6 @@ SOFTWARE.
 | org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose-android | 2.11.0 | The Apache Software License, Version 2.0 |
 | org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose-desktop | 2.11.0 | The Apache Software License, Version 2.0 |
 | org.jetbrains.androidx.lifecycle:lifecycle-runtime-desktop | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-android | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose-android | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose-desktop | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-desktop | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate-android | 2.11.0 | The Apache Software License, Version 2.0 |
-| org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate-desktop | 2.11.0 | The Apache Software License, Version 2.0 |
 | org.jetbrains.androidx.navigationevent:navigationevent-compose | 1.1.0 | The Apache Software License, Version 2.0 |
 | org.jetbrains.androidx.navigationevent:navigationevent-compose-desktop | 1.1.0 | The Apache Software License, Version 2.0 |
 | org.jetbrains.androidx.savedstate:savedstate | 1.3.6 | The Apache Software License, Version 2.0 |

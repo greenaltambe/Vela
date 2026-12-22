@@ -1,7 +1,5 @@
 package com.greenaltambe.vela.downloads
 
-import com.greenaltambe.vela.extractor.AudioStream
-import com.greenaltambe.vela.extractor.VideoStream
 import com.greenaltambe.vela.player.StreamSelector
 import com.greenaltambe.vela.player.VideoCodec
 
@@ -20,7 +18,6 @@ enum class Container(val extension: String) { MP4("mp4"), WEBM("webm"), MKV("mkv
  * codecs allow it, otherwise it keeps the two files separate (see AndroidMediaMerger).
  */
 object Containers {
-    fun forPair(video: VideoStream, audio: AudioStream): Container = forCodecs(video.codec, audio.codec)
 
     /**
      * The ideal container (see above) if the merger can write it, else the first of MP4, WebM, MKV that it can (a

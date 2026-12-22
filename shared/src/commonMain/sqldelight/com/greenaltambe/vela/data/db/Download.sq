@@ -90,9 +90,6 @@ UPDATE Download SET planJson = ?, qualityLabel = ?, bytesTotal = ?, updatedAt = 
 updatePaths:
 UPDATE Download SET videoPath = ?, audioPath = ?, mergedPath = ?, updatedAt = ? WHERE id = ?;
 
-updateRetry:
-UPDATE Download SET retryCount = ?, updatedAt = ? WHERE id = ?;
-
 resetForRetry:
 UPDATE Download SET state = 'QUEUED', errorMessage = NULL, retryCount = 0, updatedAt = ? WHERE id = ?;
 

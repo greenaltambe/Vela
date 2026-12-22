@@ -4,20 +4,16 @@ package com.greenaltambe.vela.ui.search
 
 import com.greenaltambe.vela.ui.components.colorEmoji
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -26,41 +22,25 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.greenaltambe.vela.extractor.DurationFilter
 import com.greenaltambe.vela.extractor.SearchFilters
 import com.greenaltambe.vela.extractor.SearchSort
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.ChipRow
-import com.greenaltambe.vela.ui.components.formatViews
-import com.greenaltambe.vela.ui.settings.segmentedShape
 import androidx.compose.ui.graphics.graphicsLayer
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -139,11 +119,11 @@ fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters) -> Unit,
 
 /**
  * A row of the search lists: an icon at the page's margin, a line of text, and up to one trailing button. The button goes through `VelaRowEnd`, so that its icon
- * ends as far from the right edge as the first icon begins from the left. [index] and [count] are kept for callers that still pass them.
+ * ends as far from the right edge as the first icon begins from the left.
  */
 @Composable
 fun SearchTextRow(
-    text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, index: Int, count: Int, onClick: () -> Unit, modifier: Modifier = Modifier,
+    text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(

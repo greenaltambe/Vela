@@ -52,15 +52,10 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.shortsEnabled
 import com.greenaltambe.vela.extractor.*
 import com.greenaltambe.vela.ui.components.*
-import com.greenaltambe.vela.ui.look.ComponentIds
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
-// Preserved for backwards compatibility
-enum class ChannelTab(val label: String) { HOME("Home"), VIDEOS("Videos"), SHORTS("Shorts"), LIVE("Live"), PLAYLISTS("Playlists"), ABOUT("About") }
-enum class ChannelSort(val label: String) { LATEST("Latest"), POPULAR("Popular"), OLDEST("Oldest") }
 
 /**
  * A channel page: one scrolling list holding the header (banner, picture, subscribe), the pinned tab row and the open tab's content, under a small top

@@ -9,34 +9,11 @@ import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
 import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
 import com.greenaltambe.vela.ui.designsystem.VelaVideoSubject
 import com.greenaltambe.vela.ui.theme.AppIcons
-import androidx.compose.foundation.shape.ZeroCornerSize
-import com.greenaltambe.vela.ui.theme.Spacing
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,11 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.Settings
@@ -59,7 +33,6 @@ import com.greenaltambe.vela.feed.WatchedLookup
 import com.greenaltambe.vela.feed.standardFeedPipeline
 import com.greenaltambe.vela.modules.dearrow.DeArrowStep
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
-import com.greenaltambe.vela.modules.ryd.summary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -210,23 +183,6 @@ private fun rememberChannels(services: AppServices, video: VideoSummary): List<c
     return channels
 }
 
-/** A menu entry that opens the share sheet where the platform has one; on desktop (none) it copies the video's link instead. */
-@Composable
-fun ShareMenuItem(video: VideoSummary, onDone: () -> Unit) {
-    val share = com.greenaltambe.vela.ui.platform.LocalShare.current
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    DropdownMenuItem(
-        text = { Text(if (share != null) "Share" else "Copy link") },
-        leadingIcon = { androidx.compose.material3.Icon(AppIcons.share, null) },
-        onClick = {
-            onDone()
-            val link = "https://youtu.be/${video.id}"
-            if (share != null) share(video.title, link) else clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
-        },
-        modifier = Modifier.testTag("video.menu.share"),
-    )
-}
-
 /** Runs the YouTube part of [markAsWatched]: it must outlive the menu, which closes as soon as the item is chosen. */
 private val markWatchedScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
@@ -293,14 +249,6 @@ fun rememberFiltered(services: AppServices, videos: List<VideoSummary>, surface:
 
 /** Only the ids this many deep are prefetched (DeArrow, RYD): the rest are fetched when the list is scrolled that far. */
 const val PREFETCH_LIMIT = 60
-
-/** "👍 1.2K  👎 12" for a card when the setting is on and the numbers are known; null otherwise. */
-@Composable
-fun rydBadge(services: AppServices, videoId: String): String? {
-    val revision by services.modules.ryd.revision.collectAsState()
-    if (!services.settings.resolve(Settings.rydInFeed) || !services.modules.ryd.isEnabled(services.settings)) return null
-    return remember(revision, videoId) { services.modules.ryd.cached(videoId)?.summary() }
-}
 
 fun <T> ExtractorResult<T>.errorText(): String? =
     (this as? ExtractorResult.Failure)?.error?.let { "${it.reason}: ${it.message}" }

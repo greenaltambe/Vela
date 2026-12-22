@@ -19,12 +19,6 @@ import com.greenaltambe.vela.ui.nav.Navigator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-enum class SheetValue {
-    COLLAPSED,
-    EXPANDED,
-    DISMISSED,
-}
-
 /** What "previous" and "next" are for the playing video. The video page says so, also while it is minimised; see [PlayerSheetState.skips]. */
 @Stable
 class PlayerSkips {

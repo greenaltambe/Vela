@@ -19,7 +19,6 @@ class BlockRules(channelIds: Set<String>, keywords: List<String>) {
     val isEmpty: Boolean get() = ids.isEmpty() && words.isEmpty()
 
     fun blocks(v: VideoSummary): Boolean = (v.channelId.isNotBlank() && v.channelId in ids) || words.any { v.title.contains(it, ignoreCase = true) }
-    fun blocksChannel(channelId: String): Boolean = channelId.isNotBlank() && channelId in ids
 
     companion object { val None = BlockRules(emptySet(), emptyList()) }
 }
