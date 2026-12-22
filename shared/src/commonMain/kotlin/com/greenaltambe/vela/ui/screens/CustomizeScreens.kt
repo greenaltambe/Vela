@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -258,7 +257,7 @@ private fun LazyListScope.homeItems(services: AppServices, revision: Int, toasts
                     val faint = Modifier.alpha(if (enabled) 1f else 0f)
                     VelaIconButton(AppIcons.arrowUp, "Move ${shelf.label} up", { save(on.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }, faint.testTag("home.shelfUp.${shelf.name}"), enabled && i > 0)
                     VelaIconButton(AppIcons.arrowDown, "Move ${shelf.label} down", { save(on.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }, faint.testTag("home.shelfDown.${shelf.name}"), enabled && i < on.lastIndex)
-                    Switch(enabled, { checked -> save(if (checked) on + shelf else on - shelf) }, Modifier.testTag("home.shelfToggle.${shelf.name}"))
+                    com.greenaltambe.vela.ui.designsystem.VelaRowSwitch(enabled, { checked -> save(if (checked) on + shelf else on - shelf) }, Modifier.testTag("home.shelfToggle.${shelf.name}"))
                 }
             },
         )

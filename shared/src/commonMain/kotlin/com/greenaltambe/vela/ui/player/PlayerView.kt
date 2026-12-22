@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.player
 
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.BorderStroke
@@ -22,13 +23,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,16 +39,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.PaddingValues
@@ -88,8 +80,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.greenaltambe.vela.extractor.Chapter
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.library.SleepTimerMode
-import com.greenaltambe.vela.library.SleepTimerPresets
 import com.greenaltambe.vela.library.currentChapter
 import com.greenaltambe.vela.library.formatTimestamp
 import com.greenaltambe.vela.player.PlaybackStats
@@ -438,12 +428,10 @@ fun PlayerView(
                     }
                     if (openNormally != null) action("Open normally", "player.openNormally", openNormally)
                 }
-                if (confirmingTry) androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { confirmingTry = false },
-                    title = { Text("Try the account now?") },
-                    text = { Text("The pause protects the account. Trying early sends one request; if Google pushes back again the pause gets longer.") },
-                    confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmingTry = false; tryAccountNow?.invoke(); session.start(video.id, video) }, modifier = Modifier.testTag("player.tryAccountNowConfirm")) { Text("Try now") } },
-                    dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmingTry = false }) { Text("Keep paused") } },
+                if (confirmingTry) VelaDialog(
+                    "Try the account now?", { confirmingTry = false },
+                    VelaAction("Try now", tag = "player.tryAccountNowConfirm") { confirmingTry = false; tryAccountNow?.invoke(); session.start(video.id, video) }, dismissLabel = "Keep paused",
+                    text = "The pause protects the account. Trying early sends one request; if Google pushes back again the pause gets longer.",
                 )
             }
         }
@@ -633,12 +621,12 @@ fun PlayerView(
             )
         }
     }
-    if (showStats) AlertDialog(
-        onDismissRequest = { showStats = false },
-        title = { Text("Stats for nerds") },
-        text = { Text(statsText(stats, sessionState), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("player.stats")) },
-        confirmButton = { TextButton(onClick = { showStats = false }) { Text("Close") } },
-    )
+    if (showStats) VelaDialog(
+        "Stats for nerds", { showStats = false },
+        confirm = null, dismissLabel = "Close",
+    ) {
+        Text(statsText(stats, sessionState), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("player.stats"))
+    }
 }
 
 private fun statsText(stats: PlaybackStats, state: SessionState): String = buildString {

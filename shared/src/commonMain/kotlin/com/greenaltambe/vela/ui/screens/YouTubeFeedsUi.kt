@@ -1,40 +1,28 @@
 package com.greenaltambe.vela.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaInfoSheet
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.auth.AccountActions
 import com.greenaltambe.vela.auth.ActionResult
 import com.greenaltambe.vela.auth.HomeChip
 import com.greenaltambe.vela.ui.designsystem.VelaTextField
-import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.SecondaryButton
-import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.theme.AppIcons
-import com.greenaltambe.vela.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
 /** Why a change did not happen, in the viewer's words; null when it did. */
@@ -73,28 +61,24 @@ private fun rememberFeedChange(): FeedChange {
 internal fun NewYouTubeFeedSheet(actions: AccountActions, onDismiss: () -> Unit, onMade: suspend (String) -> Unit) {
     var description by remember { mutableStateOf("") }
     val change = rememberFeedChange()
-    VelaSheet({ if (!change.busy) onDismiss() }, Modifier.testTag("ytfeed.sheet")) {
-        Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("New YouTube feed", style = MaterialTheme.typography.headlineSmall)
-            Text("YouTube makes it in your account, so it also shows in its own apps. This is an experimental feature of YouTube: what it picks may not always fit.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            VelaTextField(
-                description, { description = it; change.problem = null }, "Describe what you want to see", enabled = !change.busy,
-                placeholder = "Calm videos about chess endgames", singleLine = false, minLines = 2, fieldTag = "ytfeed.description",
-            )
-            if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
-            change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
-            Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-                SecondaryButton("Cancel", onDismiss, enabled = !change.busy)
-                PrimaryButton("Create", {
-                    change.run {
-                        val (result, name) = actions.createCustomFeed(description.trim())
-                        val problem = result.problem()
-                        if (problem == null && name != null) { onDismiss(); onMade(name) }
-                        problem
-                    }
-                }, modifier = Modifier.testTag("ytfeed.create"), enabled = !change.busy && description.isNotBlank())
+    VelaInfoSheet("New YouTube feed", { if (!change.busy) onDismiss() }, Modifier.testTag("ytfeed.sheet"), form = true, actions = listOf(
+        VelaAction("Create", enabled = !change.busy && description.isNotBlank(), tag = "ytfeed.create") {
+            change.run {
+                val (result, name) = actions.createCustomFeed(description.trim())
+                val problem = result.problem()
+                if (problem == null && name != null) { onDismiss(); onMade(name) }
+                problem
             }
-        }
+        },
+        VelaAction("Cancel", enabled = !change.busy, onClick = onDismiss),
+    )) {
+        Text("YouTube makes it in your account, so it also shows in its own apps. This is an experimental feature of YouTube: what it picks may not always fit.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        VelaTextField(
+            description, { description = it; change.problem = null }, "Describe what you want to see", enabled = !change.busy,
+            placeholder = "Calm videos about chess endgames", singleLine = false, minLines = 2, fieldTag = "ytfeed.description",
+        )
+        if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
+        change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
     }
 }
 
@@ -114,29 +98,25 @@ internal fun ChangeYouTubeFeedSheet(actions: AccountActions, chip: HomeChip, onD
         result.problem()
     }
     androidx.compose.runtime.LaunchedEffect(chip) { read() }
-    VelaSheet({ if (!change.busy || held == null) onDismiss() }, Modifier.testTag("ytfeed.sheet")) {
-        Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("What \"${chip.label}\" shows", style = MaterialTheme.typography.headlineSmall)
-            Text("YouTube picks the videos again from this description, and may give the feed a new name.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (held != null) VelaTextField(
-                description, { description = it; change.problem = null }, "Describe what you want to see", enabled = !change.busy,
-                singleLine = false, minLines = 2, fieldTag = "ytfeed.description",
-            )
-            if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
-            change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
-            Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-                SecondaryButton("Cancel", onDismiss, enabled = !change.busy || held == null)
-                if (held == null) PrimaryButton("Try again", { read() }, modifier = Modifier.testTag("ytfeed.retry"), enabled = !change.busy)
-                else PrimaryButton("Update", {
-                    change.run {
-                        val (result, name) = actions.changeCustomFeed(chip, description.trim())
-                        val problem = result.problem()
-                        if (problem == null) { onDismiss(); onChanged(name ?: chip.label) }
-                        problem
-                    }
-                }, modifier = Modifier.testTag("ytfeed.update"), enabled = !change.busy && description.isNotBlank() && description.trim() != held?.trim())
+    VelaInfoSheet("What \"${chip.label}\" shows", { if (!change.busy || held == null) onDismiss() }, Modifier.testTag("ytfeed.sheet"), form = true, actions = listOf(
+        if (held == null) VelaAction("Try again", enabled = !change.busy, tag = "ytfeed.retry") { read() }
+        else VelaAction("Update", enabled = !change.busy && description.isNotBlank() && description.trim() != held?.trim(), tag = "ytfeed.update") {
+            change.run {
+                val (result, name) = actions.changeCustomFeed(chip, description.trim())
+                val problem = result.problem()
+                if (problem == null) { onDismiss(); onChanged(name ?: chip.label) }
+                problem
             }
-        }
+        },
+        VelaAction("Cancel", enabled = !change.busy || held == null, onClick = onDismiss),
+    )) {
+        Text("YouTube picks the videos again from this description, and may give the feed a new name.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (held != null) VelaTextField(
+            description, { description = it; change.problem = null }, "Describe what you want to see", enabled = !change.busy,
+            singleLine = false, minLines = 2, fieldTag = "ytfeed.description",
+        )
+        if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
+        change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
     }
 }
 
@@ -151,51 +131,36 @@ internal fun EditYouTubeFeedSheet(
     var confirming by remember { mutableStateOf(false) }
     val change = rememberFeedChange()
     val toasts = LocalUndoToasts.current
-    VelaSheet({ if (!change.busy) onDismiss() }, Modifier.testTag("ytfeed.sheet")) {
-        Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("Edit YouTube feed", style = MaterialTheme.typography.headlineSmall)
-            VelaTextField(
-                name, { name = it.take(handle.maxNameLength); change.problem = null }, "Name", enabled = !change.busy && handle.renameParams != null,
-                supporting = "${name.length} of ${handle.maxNameLength}", fieldTag = "ytfeed.name",
-            )
-            if (chip.token != null) androidx.compose.material3.OutlinedButton(onClick = onChangeVideos, enabled = !change.busy, modifier = Modifier.fillMaxWidth().testTag("ytfeed.change")) {
-                Icon(AppIcons.tune, null, Modifier.size(18.dp)); Text("  Change what it shows")
+    VelaInfoSheet("Edit YouTube feed", { if (!change.busy) onDismiss() }, Modifier.testTag("ytfeed.sheet"), form = true, actions = listOf(
+        VelaAction("Save", enabled = !change.busy && name.isNotBlank() && handle.renameParams != null, tag = "ytfeed.save") {
+            val next = name.trim()
+            if (next == chip.label) onDismiss() else change.run {
+                val problem = actions.renameCustomFeed(chip, next).problem()
+                if (problem == null) { onDismiss(); onRenamed(next) }
+                problem
             }
-            if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
-            change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
-            Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                if (handle.deleteToken != null) TextButton(
-                    onClick = { confirming = true }, enabled = !change.busy,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.testTag("ytfeed.delete"),
-                ) { Icon(AppIcons.delete, null, Modifier.size(18.dp)); Text("  Delete") }
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-                    SecondaryButton("Cancel", onDismiss, enabled = !change.busy)
-                    PrimaryButton("Save", {
-                        val next = name.trim()
-                        if (next == chip.label) onDismiss() else change.run {
-                            val problem = actions.renameCustomFeed(chip, next).problem()
-                            if (problem == null) { onDismiss(); onRenamed(next) }
-                            problem
-                        }
-                    }, modifier = Modifier.testTag("ytfeed.save"), enabled = !change.busy && name.isNotBlank() && handle.renameParams != null)
-                }
-            }
-        }
+        },
+        VelaAction("Cancel", enabled = !change.busy, onClick = onDismiss),
+    )) {
+        VelaTextField(
+            name, { name = it.take(handle.maxNameLength); change.problem = null }, "Name", enabled = !change.busy && handle.renameParams != null,
+            supporting = "${name.length} of ${handle.maxNameLength}", fieldTag = "ytfeed.name",
+        )
+        if (chip.token != null) VelaButton("Change what it shows", onChangeVideos, Modifier.fillMaxWidth().testTag("ytfeed.change"), ButtonKind.SECONDARY, AppIcons.tune, !change.busy)
+        if (change.busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("ytfeed.busy"))
+        change.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("ytfeed.problem")) }
+        if (handle.deleteToken != null) VelaButton("Delete", { confirming = true }, Modifier.testTag("ytfeed.delete"), ButtonKind.TEXT, AppIcons.delete, !change.busy, destructive = true)
     }
-    if (confirming) AlertDialog(
-        onDismissRequest = { confirming = false },
-        title = { Text("Delete this feed?") },
-        text = { Text("\"${chip.label}\" is removed from your YouTube account. This cannot be undone.") },
-        confirmButton = {
-            TextButton(onClick = {
+    if (confirming) VelaDialog(
+        "Delete this feed?", { confirming = false },
+        VelaAction("Delete", destructive = true, tag = "ytfeed.confirm") {
                 confirming = false
                 change.run {
                     val problem = actions.deleteCustomFeed(chip).problem()
                     if (problem == null) { onDismiss(); toasts.show("${chip.label} deleted from YouTube"); onDeleted() }
                     problem
                 }
-            }, modifier = Modifier.testTag("ytfeed.confirm")) { Text("Delete") }
-        },
-        dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep") } },
+            }, dismissLabel = "Keep",
+        text = "\"${chip.label}\" is removed from your YouTube account. This cannot be undone.",
     )
 }

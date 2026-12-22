@@ -1,10 +1,9 @@
 package com.greenaltambe.vela.ui
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,30 +56,20 @@ fun WellbeingDialog(hold: Hold, services: AppServices, navigator: Navigator, res
     }
     val icon = when (hold.kind) { LimitKind.BREAK -> AppIcons.timer; LimitKind.SHORTS -> AppIcons.shorts; LimitKind.BEDTIME -> AppIcons.history }
 
-    AlertDialog(
-        onDismissRequest = { stop() },
-        icon = { Icon(icon, null) },
-        title = { Text(title) },
-        text = { Text(text, modifier = Modifier.testTag("wellbeing.text")) },
-        confirmButton = {
-            when (hold.kind) {
-                LimitKind.BREAK -> TextButton(onClick = { stop() }, modifier = Modifier.testTag("break.pause")) { Text(if (locked) "OK" else "Pause and rest") }
-                LimitKind.SHORTS -> TextButton(onClick = { stop() }, modifier = Modifier.testTag("shorts.leave")) { Text("Leave Shorts") }
-                LimitKind.BEDTIME -> TextButton(onClick = { stop() }, modifier = Modifier.testTag("bedtime.stop")) { Text(if (locked) "OK" else "Stop for tonight") }
-            }
-        },
-        dismissButton = {
-            Row {
-                if (hold.kind == LimitKind.BEDTIME && navigator.nowPlaying != null && !services.isPrivate)
-                    TextButton(onClick = { saveForTomorrow() }, modifier = Modifier.testTag("bedtime.save")) { Text("Save for tomorrow") }
-                if (!locked) {
-                    val ready = waitLeft == 0L
-                    val (label, tag) = when (hold.kind) { LimitKind.BREAK -> "Keep watching" to "break.keep"; LimitKind.SHORTS -> "5 more minutes" to "shorts.more"; LimitKind.BEDTIME -> "Keep watching" to "bedtime.keep" }
-                    // Playback that the limit paused (the Shorts, a Delay) goes on; a reminder paused nothing.
-                    TextButton(onClick = { if (guard.carryOn() && (hold.kind == LimitKind.SHORTS || hold.strictness == Strictness.DELAY)) resume() }, enabled = ready, modifier = Modifier.testTag(tag)) { Text(carryOnLabel(label)) }
-                }
-            }
-        },
-        modifier = Modifier.testTag("wellbeing.dialog"),
-    )
+    val stop = when (hold.kind) {
+        LimitKind.BREAK -> VelaAction(if (locked) "OK" else "Pause and rest", tag = "break.pause") { stop() }
+        LimitKind.SHORTS -> VelaAction("Leave Shorts", tag = "shorts.leave") { stop() }
+        LimitKind.BEDTIME -> VelaAction(if (locked) "OK" else "Stop for tonight", tag = "bedtime.stop") { stop() }
+    }
+    val others = buildList {
+        if (hold.kind == LimitKind.BEDTIME && navigator.nowPlaying != null && !services.isPrivate) add(VelaAction("Save for tomorrow", tag = "bedtime.save") { saveForTomorrow() })
+        if (!locked) {
+            val (label, tag) = when (hold.kind) { LimitKind.BREAK -> "Keep watching" to "break.keep"; LimitKind.SHORTS -> "5 more minutes" to "shorts.more"; LimitKind.BEDTIME -> "Keep watching" to "bedtime.keep" }
+            // Playback that the limit paused (the Shorts, a Delay) goes on; a reminder paused nothing.
+            add(VelaAction(carryOnLabel(label), enabled = waitLeft == 0L, tag = tag) { if (guard.carryOn() && (hold.kind == LimitKind.SHORTS || hold.strictness == Strictness.DELAY)) resume() })
+        }
+    }
+    VelaDialog(title, { stop() }, stop, Modifier.testTag("wellbeing.dialog"), dismissLabel = null, others = others, icon = icon) {
+        Text(text, Modifier.testTag("wellbeing.text"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

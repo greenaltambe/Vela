@@ -29,8 +29,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.background
-import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.SecondaryButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.heightIn

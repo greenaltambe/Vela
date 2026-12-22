@@ -1,7 +1,6 @@
 package com.greenaltambe.vela.ui.components
 
 import com.greenaltambe.vela.ui.theme.IconSlot
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
@@ -23,15 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.only
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -184,9 +179,7 @@ fun VelaTopBar(
                 var open by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { open = true }, modifier = Modifier.testTag("nav.overflow")) { Icon(AppIcons.more, "More options") }
-                    DropdownMenu(open, { open = false }) {
-                        menu.forEach { a -> DropdownMenuItem(text = { Text(a.label, maxLines = 1) }, onClick = { open = false; a.onClick() }) }
-                    }
+                    com.greenaltambe.vela.ui.designsystem.VelaMenu(open, { open = false }, menu.map { a -> com.greenaltambe.vela.ui.designsystem.VelaAction(a.label, onClick = a.onClick) })
                 }
             }
             // Material ends its bar 4 dp from the edge; the button brings the rest of the margin.
@@ -209,33 +202,6 @@ private fun TitleWithRegion(title: String, region: String?, style: androidx.comp
         )
     }
 }
-
-/** The main button: Material's expressive filled button (medium size, its shape morphs while pressed) with a text label. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(
-        onClick = onClick, shapes = ButtonDefaults.shapes(), modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight), enabled = enabled,
-        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-    ) { Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-}
-
-/** The quieter button next to a [PrimaryButton]: Material's expressive outlined button, same size. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    androidx.compose.material3.OutlinedButton(
-        onClick = onClick, shapes = ButtonDefaults.shapes(), modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight), enabled = enabled,
-        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-    ) { Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-}
-
-/** A text button: Material's own. */
-@Composable
-fun LinkButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    TextButton(onClick = onClick, modifier = modifier, enabled = enabled) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-}
-
 
 /**
  * The desktop top bar's search: a pill that opens the search page, which has the recent searches and the suggestions. The page's own field

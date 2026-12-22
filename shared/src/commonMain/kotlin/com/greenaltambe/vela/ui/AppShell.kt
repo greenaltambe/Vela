@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.ui
 
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import com.greenaltambe.vela.ui.nav.holdsClicks
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -54,7 +56,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -81,7 +82,6 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
-import com.greenaltambe.vela.ui.nav.topLevel
 import com.greenaltambe.vela.ui.platform.LocalInPictureInPicture
 import com.greenaltambe.vela.ui.platform.LocalWindowControls
 import com.greenaltambe.vela.ui.platform.PlatformBackHandler
@@ -216,14 +216,11 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
     navigator.heldBack?.let { held ->
         val bedtimeHeld = remember(held) { services.wellbeing.bedtimeNow() }
         LaunchedEffect(held) { dialogHaptics.perform(com.greenaltambe.vela.ui.player.HapticKind.HEAVY) }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { navigator.dropHeldBack() },
-            icon = { androidx.compose.material3.Icon(com.greenaltambe.vela.ui.theme.AppIcons.history, null) },
-            title = { androidx.compose.material3.Text(if (bedtimeHeld) "It's bedtime" else if (held.inARow == 1) "That was the video you chose" else "${held.inARow} videos in a row") },
-            text = { androidx.compose.material3.Text(if (bedtimeHeld) "At bedtime nothing plays by itself. Play the next one, or stop for now?" else "You asked Vela to stop here. Play the next one, or stop for now?") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { navigator.dropHeldBack() }, modifier = Modifier.testTag("stopAfter.stop")) { androidx.compose.material3.Text("Stop here") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { navigator.playHeldBack() }, modifier = Modifier.testTag("stopAfter.next")) { androidx.compose.material3.Text("Play next") } },
-            modifier = Modifier.testTag("stopAfter.dialog"),
+        VelaDialog(
+            if (bedtimeHeld) "It's bedtime" else if (held.inARow == 1) "That was the video you chose" else "${held.inARow} videos in a row", { navigator.dropHeldBack() },
+            VelaAction("Stop here", tag = "stopAfter.stop") { navigator.dropHeldBack() }, Modifier.testTag("stopAfter.dialog"), dismissLabel = null,
+            others = listOf(VelaAction("Play next", tag = "stopAfter.next") { navigator.playHeldBack() }), icon = com.greenaltambe.vela.ui.theme.AppIcons.history,
+            text = if (bedtimeHeld) "At bedtime nothing plays by itself. Play the next one, or stop for now?" else "You asked Vela to stop here. Play the next one, or stop for now?",
         )
     }
 

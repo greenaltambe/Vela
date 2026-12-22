@@ -133,6 +133,10 @@ fun VelaSwitchRow(
     )
 }
 
+/** The switch at the end of a row that does something else when it is pressed, or has more at its end. A row that only switches is a [VelaSwitchRow]. */
+@Composable
+fun VelaRowSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) = Switch(checked, onChange, modifier)
+
 /** A row of a list to choose several things from, such as the channels of a group. */
 @Composable
 fun VelaCheckRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, supporting: String? = null, leading: (@Composable () -> Unit)? = null) =

@@ -99,7 +99,7 @@ fun AccountOnboardingDialog(services: AppServices, onDismiss: () -> Unit, onAcce
         Text("Remove everything: Accounts > Remove, or Sign out everywhere. Both delete the stored cookies from this device.", style = MaterialTheme.typography.bodyMedium)
         VelaCardGroup {
             VelaCheckRow("I understand the risk to this account", understandsTerms, { understandsTerms = it }, Modifier.testTag("onboarding.terms"))
-            VelaCheckRow("This is a throwaway account, or I accept the risk for it", throwaway, { throwaway = it }, Modifier.testTag("onboarding.throwaway"))
+            VelaCheckRow("This is a throwaway account", throwaway, { throwaway = it }, Modifier.testTag("onboarding.throwaway"), "Or I accept the risk for it")
         }
         Text("Off by default: Vela does not tell YouTube what you watch. You can turn that on in Settings > Privacy; it then adds what you watch to your YouTube history, like the official app.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("onboarding.noReporting"))
     }
@@ -120,8 +120,9 @@ fun AccountActivityScreen(services: AppServices, navigator: Navigator, modifier:
     )
     com.greenaltambe.vela.ui.settings.SettingsScaffold("Account activity", modifier, onBack = { navigator.back() }, listTag = "activity.list") {
         item(key = "summary") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("${rows.size} request(s) with ${account.label}", Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The buttons go under the words where large text leaves no room beside them.
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text("${rows.size} request(s) with ${account.label}", Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 VelaButton("Refresh", { revision++ }, kind = ButtonKind.TEXT)
                 VelaButton("Clear", { clearing = true }, Modifier.testTag("activity.purge"), ButtonKind.TEXT, enabled = rows.isNotEmpty())
             }

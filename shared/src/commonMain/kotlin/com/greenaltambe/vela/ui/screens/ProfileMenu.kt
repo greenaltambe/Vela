@@ -1,5 +1,8 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaListItem
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -16,10 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -305,12 +306,10 @@ fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Un
             MenuLine("About", "profile.about", AppIcons.info, supporting = newer?.let { "Version ${it.version} is available." }) { showAbout = true }
         }
     }
-    if (confirmSignOut) AlertDialog(
-        onDismissRequest = { confirmSignOut = false },
-        title = { Text("Sign out of ${account.displayName}?") },
-        text = { Text("The sign-in is removed from this device. Subscriptions and history already copied here stay.") },
-        confirmButton = { TextButton(onClick = { services.accounts.signOut(account.id); confirmSignOut = false; onDismiss() }, modifier = Modifier.testTag("profile.signOut.confirm")) { Text("Sign out") } },
-        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+    if (confirmSignOut) VelaDialog(
+        "Sign out of ${account.displayName}?", { confirmSignOut = false },
+        VelaAction("Sign out", tag = "profile.signOut.confirm") { services.accounts.signOut(account.id); confirmSignOut = false; onDismiss() },
+        text = "The sign-in is removed from this device. Subscriptions and history already copied here stay.",
     )
     if (showAbout) AboutDialog(services) { showAbout = false }
 }
@@ -318,29 +317,20 @@ fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Un
 /** One line of the profile menu: a Material list item (icon, text) that closes the menu when it acts. */
 @Composable
 private fun MenuLine(label: String, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, leading: (@Composable () -> Unit)? = null, supporting: String? = null, onClick: () -> Unit) {
-    androidx.compose.material3.ListItem(
-        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = supporting?.let { s -> { Text(s, maxLines = 3, overflow = TextOverflow.Ellipsis) } },
-        leadingContent = leading ?: icon?.let { i -> { androidx.compose.material3.Icon(i, null) } },
-        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).testTag(tag),
-    )
+    VelaListItem(label, Modifier.testTag(tag), supporting, icon, onClick, leading = leading)
 }
 
 @Composable
 fun AboutDialog(services: AppServices, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("About Vela") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.verticalScroll(rememberScrollState()).testTag("about.text")) {
-                services.updates?.let { com.greenaltambe.vela.ui.UpdateSection(it) }
-                Text("A YouTube client that keeps working: several sources for every video, your data on your device.", style = MaterialTheme.typography.bodyMedium)
-                Text("NewPipeExtractor ${com.greenaltambe.vela.health.NewPipeVersion.VERSION}; yt-dlp (checked ${com.greenaltambe.vela.health.GeneratedVersions.YTDLP_VERIFIED}).", style = MaterialTheme.typography.bodySmall)
-                Text("Vela is free software under the GNU General Public License v3.0 or later. It is an independent project, not affiliated with or endorsed by YouTube or Google.", style = MaterialTheme.typography.bodySmall)
-                Text("Open-source parts include NewPipeExtractor and youtubedl-android (GPL-3.0), yt-dlp (Unlicense), Python and QuickJS, libmpv (GPL/LGPL), AndroidX, Compose, OkHttp, SQLDelight and Coil (Apache-2.0), Material icons and symbols (Apache-2.0), Fluent icons (MIT, Copyright (c) 2020 Microsoft Corporation), Phosphor icons (MIT, Copyright (c) 2023 Phosphor Icons), Simple Icons (CC0). The full list with licences is THIRD_PARTY_NOTICES.md in the source repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+    VelaDialog(
+        "About Vela", onDismiss,
+        confirm = null, dismissLabel = "Close",
+        modifier = Modifier.testTag("about.text"),
+    ) {
+        services.updates?.let { com.greenaltambe.vela.ui.UpdateSection(it) }
+        Text("A YouTube client that keeps working: several sources for every video, your data on your device.", style = MaterialTheme.typography.bodyMedium)
+        Text("NewPipeExtractor ${com.greenaltambe.vela.health.NewPipeVersion.VERSION}; yt-dlp (checked ${com.greenaltambe.vela.health.GeneratedVersions.YTDLP_VERIFIED}).", style = MaterialTheme.typography.bodySmall)
+        Text("Vela is free software under the GNU General Public License v3.0 or later. It is an independent project, not affiliated with or endorsed by YouTube or Google.", style = MaterialTheme.typography.bodySmall)
+        Text("Open-source parts include NewPipeExtractor and youtubedl-android (GPL-3.0), yt-dlp (Unlicense), Python and QuickJS, libmpv (GPL/LGPL), AndroidX, Compose, OkHttp, SQLDelight and Coil (Apache-2.0), Material icons and symbols (Apache-2.0), Fluent icons (MIT, Copyright (c) 2020 Microsoft Corporation), Phosphor icons (MIT, Copyright (c) 2023 Phosphor Icons), Simple Icons (CC0). The full list with licences is THIRD_PARTY_NOTICES.md in the source repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

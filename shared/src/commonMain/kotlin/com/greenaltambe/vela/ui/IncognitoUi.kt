@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.ui
 
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -83,12 +84,9 @@ fun IncognitoBar(onExit: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 fun StillIncognitoDialog(onStay: () -> Unit, onExit: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onStay,
-        icon = { Icon(AppIcons.incognito, null) },
-        title = { Text("Still incognito") },
-        text = { Text("You were away for a while and incognito is still on: nothing you watch or search is being recorded.") },
-        confirmButton = { TextButton(onClick = onStay, modifier = Modifier.testTag("incognito.stay")) { Text("Stay") } },
-        dismissButton = { TextButton(onClick = onExit, modifier = Modifier.testTag("incognito.leave")) { Text("Exit") } },
+    VelaDialog(
+        "Still incognito", onStay, VelaAction("Stay", tag = "incognito.stay", onClick = onStay), dismissLabel = null,
+        others = listOf(VelaAction("Exit", tag = "incognito.leave", onClick = onExit)), icon = AppIcons.incognito,
+        text = "You were away for a while and incognito is still on: nothing you watch or search is being recorded.",
     )
 }

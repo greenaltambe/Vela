@@ -1,5 +1,9 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
+import com.greenaltambe.vela.ui.designsystem.VelaChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,9 +44,7 @@ import com.greenaltambe.vela.feed.LocalFeedSource
 import com.greenaltambe.vela.feed.matchingChannels
 import com.greenaltambe.vela.home.HomeFilter
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
-import com.greenaltambe.vela.ui.components.PrimaryButton
 import com.greenaltambe.vela.ui.components.RefreshBox
-import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.components.VelaSearchField
 import com.greenaltambe.vela.ui.components.VelaSheet
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
@@ -123,7 +120,7 @@ internal fun LocalFeedSheet(services: AppServices, feed: LocalFeed?, onDismiss: 
                 draft = if (pick == Picking.INCLUDE) draft.copy(include = picked) else draft.copy(exclude = picked); problem = null
             }) { picking = null }
         } else Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(if (feed == null) "New feed" else "Edit feed", style = MaterialTheme.typography.headlineSmall)
+            Text(if (feed == null) "New feed" else "Edit feed", style = MaterialTheme.typography.titleLarge)
             // The rules scroll; the buttons stay.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("feed.rules"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 VelaTextField(draft.name, { draft = draft.copy(name = it); problem = null }, "Name", fieldTag = "feed.name")
@@ -137,29 +134,29 @@ internal fun LocalFeedSheet(services: AppServices, feed: LocalFeed?, onDismiss: 
                 }
                 AgeChoice("Published within", NEWER, draft.newerThanDays, "feed.newer") { draft = draft.copy(newerThanDays = it); problem = null }
                 AgeChoice("Older than", OLDER, draft.olderThanDays, "feed.older") { draft = draft.copy(olderThanDays = it); problem = null }
-                com.greenaltambe.vela.ui.designsystem.VelaCardGroup {
+                VelaCardGroup {
                     VelaSwitchRow("Live now only", draft.liveOnly, { draft = draft.copy(liveOnly = it) }, Modifier.testTag("feed.live"))
                     VelaSwitchRow("Hide watched", draft.hideWatched, { draft = draft.copy(hideWatched = it) }, Modifier.testTag("feed.hideWatched"))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    OutlinedButton(onClick = { picking = Picking.INCLUDE }, modifier = Modifier.weight(1f).testTag("feed.include")) { Text(if (draft.include.isEmpty()) "Only channels…" else "Only ${draft.include.size}", maxLines = 1) }
-                    OutlinedButton(onClick = { picking = Picking.EXCLUDE }, modifier = Modifier.weight(1f).testTag("feed.exclude")) { Text(if (draft.exclude.isEmpty()) "Never channels…" else "Never ${draft.exclude.size}", maxLines = 1) }
+                    VelaButton(if (draft.include.isEmpty()) "Only channels…" else "Only ${draft.include.size}", { picking = Picking.INCLUDE }, Modifier.weight(1f).testTag("feed.include"), ButtonKind.SECONDARY)
+                    VelaButton(if (draft.exclude.isEmpty()) "Never channels…" else "Never ${draft.exclude.size}", { picking = Picking.EXCLUDE }, Modifier.weight(1f).testTag("feed.exclude"), ButtonKind.SECONDARY)
                 }
                 if (feed != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text("Place in the row", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    TextButton(onClick = { store.move(feed.id, -1) }, modifier = Modifier.testTag("feed.earlier")) { Text("Earlier") }
-                    TextButton(onClick = { store.move(feed.id, 1) }, modifier = Modifier.testTag("feed.later")) { Text("Later") }
+                    VelaButton("Earlier", { store.move(feed.id, -1) }, Modifier.testTag("feed.earlier"), ButtonKind.TEXT)
+                    VelaButton("Later", { store.move(feed.id, 1) }, Modifier.testTag("feed.later"), ButtonKind.TEXT)
                 }
             }
             problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("feed.problem")) }
             Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                if (feed != null) TextButton(
-                    onClick = { val before = store.all(); store.delete(feed.id); onDeleted(); onDismiss(); toasts.show("${feed.name} deleted") { store.restore(before) } },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.testTag("feed.delete"),
-                ) { Icon(AppIcons.delete, null, Modifier.size(18.dp)); Text("  Delete") }
+                if (feed != null) VelaButton(
+                    "Delete", { val before = store.all(); store.delete(feed.id); onDeleted(); onDismiss(); toasts.show("${feed.name} deleted") { store.restore(before) } },
+                    Modifier.testTag("feed.delete"), ButtonKind.TEXT, AppIcons.delete, destructive = true,
+                )
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-                    SecondaryButton("Cancel", onDismiss)
-                    PrimaryButton("Save", {
+                    VelaButton("Cancel", onDismiss, kind = ButtonKind.SECONDARY)
+                    VelaButton("Save", {
                         val next = rules()
                         val wrong = next.contradiction()
                         if (wrong != null) problem = wrong else {
@@ -184,7 +181,7 @@ private fun AgeChoice(title: String, choices: List<Pair<Int?, String>>, chosen: 
     Column {
         Text(title, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            for ((days, label) in choices) FilterChip(selected = chosen == days, onClick = { onChoose(days) }, label = { Text(label) }, modifier = Modifier.testTag("$tag.${days ?: "any"}"))
+            for ((days, label) in choices) VelaChip(label, chosen == days, { onChoose(days) }, Modifier.testTag("$tag.${days ?: "any"}"))
         }
     }
 }
@@ -203,7 +200,7 @@ private fun FeedChannels(services: AppServices, title: String, chosen: Set<Strin
     val shown = remember(channels, query) { matchingChannels(channels, query) { it.second } }
     val focus = LocalFocusManager.current
     Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         if (channels.isEmpty()) Text("You are not subscribed to any channel yet.", style = MaterialTheme.typography.bodyMedium)
         else {
             VelaSearchField(query, { query = it }, onSubmit = { focus.clearFocus() }, modifier = Modifier.fillMaxWidth(), placeholder = "Search your channels", tag = "feed.channelSearch")
@@ -216,7 +213,7 @@ private fun FeedChannels(services: AppServices, title: String, chosen: Set<Strin
             }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.End) {
-            PrimaryButton("Done", onDone, modifier = Modifier.testTag("feed.channelsDone"))
+            VelaButton("Done", onDone, modifier = Modifier.testTag("feed.channelsDone"))
         }
     }
 }

@@ -138,9 +138,9 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
             Text("The code is the key that locks your data. Every device must use the same one. Nobody without it can read the files, not even the service that stores them.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when (haveCode) {
-                null -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
-                    VelaButton("This is my first device", { haveCode = false; code = generateSyncCode() }, Modifier.weight(1f).testTag("sync.newCode"))
-                    VelaButton("I already have a code", { haveCode = true; code = "" }, Modifier.weight(1f).testTag("sync.haveCode"), kind = ButtonKind.SECONDARY)
+                null -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    VelaButton("This is my first device", { haveCode = false; code = generateSyncCode() }, Modifier.fillMaxWidth().testTag("sync.newCode"))
+                    VelaButton("I already have a code", { haveCode = true; code = "" }, Modifier.fillMaxWidth().testTag("sync.haveCode"), kind = ButtonKind.SECONDARY)
                 }
                 false -> {
                     CodeDisplay(code)

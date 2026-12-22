@@ -1,17 +1,15 @@
 package com.greenaltambe.vela.ui
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,11 +47,11 @@ fun UpdateSection(updater: AppUpdater, offerCheck: Boolean = true) {
         state.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("update.problem")) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (release != null && updater.canDownload(release) && !state.downloading) {
-                if (state.file == null) OutlinedButton(updater::download, Modifier.testTag("update.download")) { Text("Download and open") }
-                else OutlinedButton(updater::openDownloaded, Modifier.testTag("update.open")) { Text("Open the file") }
+                if (state.file == null) VelaButton("Download and open", updater::download, Modifier.testTag("update.download"), ButtonKind.SECONDARY)
+                else VelaButton("Open the file", updater::openDownloaded, Modifier.testTag("update.open"), ButtonKind.SECONDARY)
             }
-            if (release != null) TextButton({ runCatching { uri.openUri(release.pageUrl) } }, Modifier.testTag("update.page")) { Text("Release page") }
-            if (offerCheck && !state.checking && !state.downloading) TextButton(updater::checkNow, Modifier.testTag("update.check")) { Text("Check for updates") }
+            if (release != null) VelaButton("Release page", { runCatching { uri.openUri(release.pageUrl) } }, Modifier.testTag("update.page"), ButtonKind.TEXT)
+            if (offerCheck && !state.checking && !state.downloading) VelaButton("Check for updates", updater::checkNow, Modifier.testTag("update.check"), ButtonKind.TEXT)
         }
     }
 }
@@ -63,10 +61,11 @@ fun UpdateSection(updater: AppUpdater, offerCheck: Boolean = true) {
 fun UpdatePrompt(updater: AppUpdater) {
     val state by updater.state.collectAsState()
     if (!state.announce || state.release == null) return
-    AlertDialog(
-        onDismissRequest = updater::dismiss,
-        title = { Text("Update available") },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()).testTag("update.prompt")) { UpdateSection(updater, offerCheck = false) } },
-        confirmButton = { TextButton(updater::dismiss, Modifier.testTag("update.later")) { Text(if (state.file == null && !state.downloading) "Later" else "Close") } },
-    )
+    VelaDialog(
+        "Update available", updater::dismiss,
+        confirm = null, dismissLabel = if (state.file == null && !state.downloading) "Later" else "Close", dismissTag = "update.later",
+        modifier = Modifier.testTag("update.prompt"),
+    ) {
+         UpdateSection(updater, offerCheck = false)
+    }
 }

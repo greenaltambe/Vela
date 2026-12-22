@@ -2,14 +2,13 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaListItem
 import com.greenaltambe.vela.ui.designsystem.EmptyState
 import com.greenaltambe.vela.ui.theme.AppIcons
-import com.greenaltambe.vela.ui.settings.groupedItemColors
-import com.greenaltambe.vela.ui.settings.groupedItemShapes
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -29,9 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import com.greenaltambe.vela.AppServices
-import com.greenaltambe.vela.ui.components.PrimaryButton
 import com.greenaltambe.vela.ui.nav.Navigator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -58,7 +55,7 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
                 w.copyLines().forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("health.copy")) }
                 if (st.name == "yt-dlp" && services.managedYtDlp != null) {
                     if (st.newerAvailable && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.ytDlpAutoUpdate) != com.greenaltambe.vela.core.settings.YtDlpAutoUpdate.OFF)
-                        PrimaryButton("Install yt-dlp ${st.latest}", { scope.launch { services.managedYtDlp.install(st.latest!!) } }, modifier = Modifier.fillMaxWidth().testTag("health.installYtDlp"))
+                        VelaButton("Install yt-dlp ${st.latest}", { scope.launch { services.managedYtDlp.install(st.latest!!) } }, modifier = Modifier.fillMaxWidth().testTag("health.installYtDlp"))
                     // Also when nothing is newer: the last update (or rollback) stays visible.
                     if (ytdlpMessage.isNotEmpty()) Text("Last yt-dlp update: $ytdlpMessage", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("health.ytdlpStatus"))
                 }
@@ -66,7 +63,7 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
         }
         item(key = "run") {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                PrimaryButton(if (running) "Checking…" else "Run checks now", { scope.launch { services.releases.forEach { runCatching { it.check.check(force = true) } }; health.run() } }, enabled = !running, modifier = Modifier.fillMaxWidth().testTag("health.run"))
+                VelaButton(if (running) "Checking…" else "Run checks now", { scope.launch { services.releases.forEach { runCatching { it.check.check(force = true) } }; health.run() } }, enabled = !running, modifier = Modifier.fillMaxWidth().testTag("health.run"))
                 Text("Checks use only the sources that need no account. Last run: ${health.lastRun()?.toString()?.substring(0, 16)?.replace('T', ' ') ?: "never"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.md))
             }
         }
@@ -82,21 +79,16 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
             settingsSection("tier-$key", title, rows, { it }) { row ->
                 val at = t.latestRunAt?.toString()?.substring(0, 16)?.replace('T', ' ')
                 when {
-                    row == "summary" -> SegmentedListItem(
-                        onClick = { open[key] = open[key] != true }, shapes = groupedItemShapes(), colors = groupedItemColors(),
-                        // One sentence from the latest run only: older runs can never contradict it.
-                        supportingContent = {
-                            Text(
-                                when {
-                                    t.latest.isEmpty() -> "Not checked yet."
-                                    t.healthy -> "Working (run $at, ${t.latest.size} checks passed)."
-                                    else -> "Failing in the latest run ($at): ${t.failures.size} of ${t.latest.size} checks. ${t.lastFailureReason ?: "unknown"}" +
-                                        (t.lastGood?.let { " Last time a check passed: ${it.toString().substring(0, 16).replace('T', ' ')}." } ?: "")
-                                },
-                                maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("health.tier.$key"),
-                            )
+                    // One sentence from the latest run only: older runs can never contradict it.
+                    row == "summary" -> VelaListItem(
+                        title, Modifier.testTag("health.tier.$key"), when {
+                            t.latest.isEmpty() -> "Not checked yet."
+                            t.healthy -> "Working (run $at, ${t.latest.size} checks passed)."
+                            else -> "Failing in the latest run ($at): ${t.failures.size} of ${t.latest.size} checks. ${t.lastFailureReason ?: "unknown"}" +
+                                (t.lastGood?.let { " Last time a check passed: ${it.toString().substring(0, 16).replace('T', ' ')}." } ?: "")
                         },
-                        trailingContent = {
+                        onClick = { open[key] = open[key] != true },
+                        trailing = {
                             val (label, container, content) = when {
                                 t.latest.isEmpty() -> Triple("Unknown", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                                 t.healthy -> Triple("OK", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
@@ -104,13 +96,12 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
                             }
                             Surface(shape = CircleShape, color = container, contentColor = content) { Text(label, Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs), style = MaterialTheme.typography.labelLarge) }
                         },
-                    ) { Text(title) }
+                    )
                     row.startsWith("check-") -> HealthRow(t.latest[row.removePrefix("check-").toInt()])
-                    row == "history" -> SegmentedListItem(
-                        onClick = { open["$key.history"] = open["$key.history"] != true }, shapes = groupedItemShapes(), colors = groupedItemColors(),
-                        trailingContent = { Icon(if (open["$key.history"] == true) AppIcons.chevronUp else AppIcons.chevronDown, null) },
-                        modifier = Modifier.testTag("health.history.$key"),
-                    ) { Text(if (open["$key.history"] == true) "Hide history" else "History (${t.runs.size} earlier runs)") }
+                    row == "history" -> VelaListItem(
+                        if (open["$key.history"] == true) "Hide history" else "History (${t.runs.size} earlier runs)", Modifier.testTag("health.history.$key"), onClick = { open["$key.history"] = open["$key.history"] != true },
+                        trailing = { Icon(if (open["$key.history"] == true) AppIcons.chevronUp else AppIcons.chevronDown, null) },
+                    )
                     else -> {
                         val run = t.runs[row.removePrefix("run-").toInt()]
                         InfoRow("Run ${run.first().at.toString().substring(0, 16).replace('T', ' ')}: ${run.count { it.ok }} ok, ${run.count { !it.ok }} failed" + run.filter { !it.ok }.joinToString("") { "\n${it.check}${it.detail?.let { d -> " - $d" } ?: ""}" })
@@ -155,9 +146,8 @@ fun HealthStartEffect(services: AppServices) {
 
 @Composable
 private fun HealthRow(r: com.greenaltambe.vela.health.CanaryResult) {
-    SegmentedListItem(
-        onClick = {}, enabled = false, shapes = groupedItemShapes(), colors = groupedItemColors(),
-        leadingContent = { Icon(if (r.ok) AppIcons.check else AppIcons.close, if (r.ok) "ok" else "failed", tint = if (r.ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error) },
-        supportingContent = { Text("${r.millis} ms${r.detail?.let { " · $it" } ?: ""}", maxLines = 3, overflow = TextOverflow.Ellipsis) },
-    ) { Text(r.check, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    VelaListItem(
+        r.check, supporting = "${r.millis} ms${r.detail?.let { " · $it" } ?: ""}",
+        leading = { Icon(if (r.ok) AppIcons.check else AppIcons.close, if (r.ok) "ok" else "failed", tint = if (r.ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error) },
+    )
 }

@@ -12,28 +12,16 @@ import kotlin.test.assertTrue
  */
 class SharedWidgetScanTest {
     private val banned = listOf(
-        "DropdownMenu", "DropdownMenuItem", "ExpressiveChip", "FilledTonalButton", "OutlinedButton", "TextButton", "Switch", "FilterChip", "AssistChip", "AlertDialog",
-        "ModalBottomSheet", "PrimaryButton", "SecondaryButton", "Button", "FilledTonalIconButton",
+        "DropdownMenu", "DropdownMenuItem", "FilledTonalButton", "OutlinedButton", "TextButton", "Switch", "FilterChip", "AssistChip", "AlertDialog",
+        "ModalBottomSheet", "Button", "FilledTonalIconButton",
     ).map { Regex("(?<![A-Za-z])${it}\\(") }
     private val allowed = setOf("designsystem", "theme", "look", "debug")
 
     private val baseline = mapOf(
-        "AppShell.kt" to 3,
-        "IncognitoUi.kt" to 4,
-        "UpdateUi.kt" to 6,
-        "WellbeingDialog.kt" to 6,
-        "components/Components.kt" to 5,
+        "IncognitoUi.kt" to 1,
         "components/VelaSheet.kt" to 1,
-        "player/PlayerView.kt" to 6,
-        "screens/BlocklistScreen.kt" to 2,
-        "screens/CustomizeScreens.kt" to 1,
-        "screens/DownloadRulesScreen.kt" to 6,
+        "player/PlayerView.kt" to 1,
         "screens/DownloadsScreen.kt" to 1,
-        "screens/HealthScreen.kt" to 2,
-        "screens/LocalFeedsUi.kt" to 9,
-        "screens/PlaylistUi.kt" to 12,
-        "screens/ProfileMenu.kt" to 5,
-        "screens/YouTubeFeedsUi.kt" to 12,
     )
 
     @Test fun noScreenGrowsItsOldWidgets() {
