@@ -135,16 +135,16 @@ object Settings {
         info = "The speed while you hold your finger on the video, or the space bar. It goes back when you let go.",
     )
     val swipeBrightness = Setting(
-        key = "playback.swipeBrightness", default = true, scope = SettingScope.GLOBAL, label = "Swipe for brightness",
+        key = "playback.swipeBrightness", onlyOn = SettingPlatform.ANDROID, default = true, scope = SettingScope.GLOBAL, label = "Swipe for brightness",
         keywords = listOf("swipe", "gesture", "brightness", "screen", "dim", "fullscreen", "left"),
         codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
-        info = "In fullscreen, swiping up or down on the left side of the video changes the screen's brightness. Off, a swipe there acts like one in the middle. Android only.",
+        info = "In fullscreen, swiping up or down on the left side of the video changes the screen's brightness. Off, a swipe there acts like one in the middle.",
     )
     val swipeVolume = Setting(
-        key = "playback.swipeVolume", default = true, scope = SettingScope.GLOBAL, label = "Swipe for volume",
+        key = "playback.swipeVolume", onlyOn = SettingPlatform.ANDROID, default = true, scope = SettingScope.GLOBAL, label = "Swipe for volume",
         keywords = listOf("swipe", "gesture", "volume", "sound", "loud", "fullscreen", "right"),
         codec = SettingCodecs.boolean, section = SettingSection.PLAYBACK,
-        info = "In fullscreen, swiping up or down on the right side of the video changes the volume. Off, a swipe there acts like one in the middle. Android only.",
+        info = "In fullscreen, swiping up or down on the right side of the video changes the volume. Off, a swipe there acts like one in the middle.",
     )
 
     val maxQualityUnmetered = maxQualitySetting(
@@ -153,7 +153,7 @@ object Settings {
     )
 
     val maxQualityMetered = maxQualitySetting(
-        key = "playback.maxQualityCellular", default = MaxQuality.P720, label = "Maximum quality on mobile data",
+        key = "playback.maxQualityCellular", onlyOn = SettingPlatform.ANDROID, default = MaxQuality.P720, label = "Maximum quality on mobile data",
         keywords = listOf("quality", "resolution", "cellular", "mobile", "metered", "data", "720p", "cap"),
     )
 
@@ -311,7 +311,7 @@ object Settings {
     )
 
     val volumeBoost = Setting(
-        key = "playback.volumeBoost", default = VolumeBoost.OFF, scope = SettingScope.GLOBAL, label = "Volume boost",
+        key = "playback.volumeBoost", onlyOn = SettingPlatform.ANDROID, default = VolumeBoost.OFF, scope = SettingScope.GLOBAL, label = "Volume boost",
         keywords = listOf("volume", "boost", "louder", "quiet", "loudness", "gain", "amplify", "db"),
         codec = SettingCodecs.enum(VolumeBoost.entries), section = SettingSection.PLAYBACK, choices = VolumeBoost.entries.map { SettingChoice(it.name, it.label) },
     )
@@ -346,7 +346,7 @@ object Settings {
 
     /** Resolved from PATH when it is a bare name. Desktop only; Android has no yt-dlp tier. */
     val ytDlpPath = Setting(
-        key = "ytdlp.path",
+        key = "ytdlp.path", onlyOn = SettingPlatform.DESKTOP,
         default = "yt-dlp",
         scope = SettingScope.GLOBAL,
         label = "yt-dlp location",
@@ -662,7 +662,7 @@ object Settings {
     )
 
     val downloadsWifiOnly = Setting(
-        key = "downloads.wifiOnly", default = true, scope = SettingScope.GLOBAL,
+        key = "downloads.wifiOnly", onlyOn = SettingPlatform.ANDROID, default = true, scope = SettingScope.GLOBAL,
         label = "Download on Wi-Fi / unmetered connections only",
         keywords = listOf("download", "wifi", "wi-fi", "mobile data", "metered", "cellular"),
         codec = SettingCodecs.boolean, section = SettingSection.DOWNLOADS,
@@ -828,11 +828,11 @@ object Settings {
     )
 
     val notifyBackground = Setting(
-        key = "notify.background", default = true, scope = SettingScope.GLOBAL, label = "Check for new videos in the background",
+        key = "notify.background", onlyOn = SettingPlatform.ANDROID, default = true, scope = SettingScope.GLOBAL, label = "Check for new videos in the background",
         keywords = listOf("notifications", "new videos", "uploads", "background", "check"), codec = SettingCodecs.boolean, section = SettingSection.FEED,
     )
     val notifySystem = Setting(
-        key = "notify.system", default = true, scope = SettingScope.GLOBAL, label = "Show system notifications",
+        key = "notify.system", onlyOn = SettingPlatform.ANDROID, default = true, scope = SettingScope.GLOBAL, label = "Show system notifications",
         keywords = listOf("notifications", "alerts", "system", "push"), codec = SettingCodecs.boolean, section = SettingSection.FEED,
     )
     val notifyDownloads = Setting(
@@ -929,23 +929,27 @@ object Settings {
         downloadsWifiOnly, downloadsConcurrent, downloadsDeleteAfterWatch, downloadsStorageCapGb, autoDownloadDeleteDays, downloadsCommentPages,
     ) + sponsorBlockActions.values + LookSettings.all
 
+    /** What the settings screens of [platform] show: a setting that only the other app reads is left out. Sync and backups always use [all]. */
+    fun shownOn(platform: SettingPlatform?): List<Setting<*>> = if (platform == null) all else all.filter { it.onlyOn == null || it.onlyOn == platform }
+
     /**
-     * Settings whose label or keywords match every word of [query] (case-insensitive substring match),
-     * label matches first, then registry order. A blank query matches nothing.
+     * Settings whose title on screen, label or keywords match every word of [query] (case-insensitive substring match),
+     * title and label matches first, then registry order. A blank query matches nothing.
      */
     fun search(query: String, settings: List<Setting<*>> = all): List<Setting<*>> {
         val words = query.lowercase().split(' ', '\t').filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
         return settings
             .filter { setting ->
-                val haystack = listOf(setting.label) + setting.keywords
+                val haystack = listOf(setting.title, setting.label) + setting.keywords
                 words.all { word -> haystack.any { it.contains(word, ignoreCase = true) } }
             }
-            .sortedBy { setting -> if (words.all { setting.label.contains(it, ignoreCase = true) }) 0 else 1 }
+            .sortedBy { setting -> if (words.all { setting.label.contains(it, ignoreCase = true) } || words.all { setting.title.contains(it, ignoreCase = true) }) 0 else 1 }
     }
 
-    private fun maxQualitySetting(key: String, default: MaxQuality, label: String, keywords: List<String>) = Setting(
+    private fun maxQualitySetting(key: String, default: MaxQuality, label: String, keywords: List<String>, onlyOn: SettingPlatform? = null) = Setting(
         key = key,
+        onlyOn = onlyOn,
         default = default,
         scope = SettingScope.CHANNEL,
         label = label,

@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
         AppServices(
             com.greenaltambe.vela.extractor.CaptchaAwareExtractor(com.greenaltambe.vela.extractor.TimeoutExtractor(runtime.chain), runtime.captcha), runtime.settings, runtime.log, runtime.database, host,
             utcOffsetMinutes = { TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000 },
+            settingPlatform = com.greenaltambe.vela.core.settings.SettingPlatform.ANDROID,
             modules = runtime.modules,
             downloads = runtime.downloads,
             accounts = runtime.accounts,

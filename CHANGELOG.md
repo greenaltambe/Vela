@@ -36,6 +36,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
+- Settings that do nothing in the app you are using are no longer shown: mobile data quality, the swipe gestures, volume boost, Wi-Fi only downloads, background checks and system notifications on desktop, and the yt-dlp location on Android. Their values are kept, so sync and backups still carry them.
+- "Tell YouTube what I watch" is on the Privacy page (before: Account safety).
+- The menu of Customize says "Reset all of Customize", which is what it does, and it resets the minimised video's style too.
 - A live video with a chat has its comments too, after the chat.
 - The Shorts menu has Copy link again, and the description of a video has Copy description again.
 - "Sync now" in Library says how many new videos came in.
@@ -80,6 +83,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- Changing the caption size, background or creator style in Settings, in another tab or by sync now reaches a video or Short that is already open.
+- The settings search finds every setting by the title it has on screen.
+- The Backup page no longer promises per-channel and per-video settings, which cannot be made yet.
 - Transcript in the description did nothing in the desktop's wide view while the panel beside the video was closed. It opens the panel now, and Back closes it.
 - The press highlight of a row's three dots was cut at the right edge in History, playlists, Downloads and the Library's playlist list. It is whole now, as on Home, and a test checks it.
 - In History, Watch later, playlists, Downloads and the Library's playlist list the three dots stood much further from the right edge than the pictures from the left. Both sides now match, and a test keeps it so.

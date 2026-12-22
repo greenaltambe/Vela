@@ -148,7 +148,7 @@ internal fun SettingsHome(services: AppServices, navigator: Navigator, selectedI
     var query by remember { mutableStateOf("") }
     val revision by services.settings.revision.collectAsState()
     val account by services.accounts.active.collectAsState()
-    val results = remember(query) { if (query.isBlank()) emptyList() else Settings.search(query) }
+    val results = remember(query) { if (query.isBlank()) emptyList() else Settings.search(query, services.shownSettings) }
     val wide = LocalWindowSize.current == WindowSizeClass.EXPANDED
     // On a wide window the right pane is replaced by the next page; on a phone the next page is pushed.
     val go: (Route) -> Unit = { r -> if (wide && navigator.current != Route.Settings && navigator.current.isSettingsPane()) navigator.replace(r) else navigator.push(r) }
@@ -183,7 +183,7 @@ internal fun SettingsHome(services: AppServices, navigator: Navigator, selectedI
                 VelaListItem(
                     page.title, Modifier.testTag("settings.page.${page.id}"), icon = page.tileIcon(), onClick = { go(page.route()) }, selected = page.id == selectedId,
                     trailing = { Icon(AppIcons.chevronRight, null) },
-                    below = { Text(remember(revision) { SettingsSummaries.of(page, services.settings) }, Modifier.testTag("settings.summary.${page.id}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    below = { Text(remember(revision) { SettingsSummaries.of(page, services.settings, services.settingPlatform) }, Modifier.testTag("settings.summary.${page.id}"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 )
             }
         }
@@ -219,7 +219,8 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
         SettingsScaffold("Settings", modifier, onBack = { navigator.back() }, listTag = "settings.pageList") { item { EmptyState("This settings page does not exist.") } }
         return
     }
-    val sections = remember(page) { SettingsPages.sectionsOf(page) }
+    // Resetting the page resets what it shows: a setting only the other app reads keeps its value, which sync would carry there.
+    val sections = remember(page) { SettingsPages.sectionsOf(page, services.shownSettings) }
     val all = remember(sections) { sections.flatMap { it.settings } }
     var segmentsOpen by remember(pageId) { mutableStateOf(highlight?.startsWith("sponsorblock.action.") == true) }
     val rowsBySection = sections.map { it to rowsOf(it.settings, segmentsOpen) }

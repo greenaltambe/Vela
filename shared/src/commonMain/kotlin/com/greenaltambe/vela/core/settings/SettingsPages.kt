@@ -45,7 +45,7 @@ object SettingsPages {
         SettingsPage("notifications", "Notifications", SettingsGroup.YOUR_FEED, 15, owns = prefix("notify.")),
         SettingsPage("shorts", "Shorts", SettingsGroup.YOUR_FEED, 5, owns = keys("feed.shortsMode", "feed.shortsDailyLimit")),
         SettingsPage("accounts", "Accounts", SettingsGroup.ACCOUNT_AND_SAFETY, 6, SettingsLink.ACCOUNTS),
-        SettingsPage("safety", "Account safety", SettingsGroup.ACCOUNT_AND_SAFETY, 7) { it.key.startsWith("account.") || it.key in safetyKeys },
+        SettingsPage("safety", "Account safety", SettingsGroup.ACCOUNT_AND_SAFETY, 7) { (it.key.startsWith("account.") && it.key != "account.reportActivity") || it.key in safetyKeys },
         SettingsPage("privacy", "Privacy", SettingsGroup.ACCOUNT_AND_SAFETY, 8, owns = keys("account.reportActivity", "history.accountSync")),
         SettingsPage("downloads", "Downloads", SettingsGroup.OFFLINE, 9) { it.key.startsWith("downloads.") && it.key !in storageKeys && !it.key.startsWith("downloads.auto.") },
         SettingsPage("auto", "Automatic downloads", SettingsGroup.OFFLINE, 10, SettingsLink.DOWNLOAD_RULES, owns = prefix("downloads.auto.")),
@@ -90,7 +90,6 @@ object SettingsPages {
         "safety" -> when {
             s.key.startsWith("account.budget.") -> "Request limits"
             s.key.startsWith("playback.allow") -> "Content"
-            s.key in setOf("account.reportActivity", "account.profilesExperimental", "session.nowPlaying") -> "Reporting"
             else -> "When the account is used"
         }
         "feed" -> if (s.key.startsWith("feed.hide") || s.key.startsWith("feed.watched") || s.key.startsWith("feed.min")) "Hide videos" else "Keyword rules"
@@ -138,7 +137,8 @@ object SettingsSummaries {
     private fun onOff(b: Boolean) = if (b) "on" else "off"
     private fun num(f: Float) = if (f == f.toLong().toFloat()) f.toLong().toString() else f.toString()
 
-    fun of(page: SettingsPage, s: SettingsResolver): String = when (page.id) {
+    /** [platform] leaves out what that app does not show; null counts everything. */
+    fun of(page: SettingsPage, s: SettingsResolver, platform: SettingPlatform? = null): String = when (page.id) {
         "customize" -> "${s.label(LookSettings.theme)} · ${s.label(LookSettings.iconTheme)} icons · ${s.label(LookSettings.progressStyle)} progress bar"
         "playback" -> "${s.label(Settings.maxQualityUnmetered)} on Wi-Fi · ${num(s.v(Settings.defaultPlaybackSpeed))}x${if (s.v(Settings.audioOnly)) " · audio only" else ""}"
         "extras" -> "SponsorBlock ${onOff(s.v(Settings.sponsorBlockEnabled))} · RYD ${onOff(s.v(Settings.returnYouTubeDislikeEnabled))} · DeArrow ${onOff(s.v(Settings.deArrowEnabled))}"
@@ -149,7 +149,7 @@ object SettingsSummaries {
             s.v(Settings.minLengthSeconds).takeIf { it > 0 }?.let { add("min ${(it / 60).toInt().coerceAtLeast(1)} min") }
             if (s.v(Settings.blockKeywords).isNotBlank() || s.v(Settings.allowKeywords).isNotBlank()) add("keyword rules")
         }.joinToString(" · ")
-        "notifications" -> "Background checks ${onOff(s.v(Settings.notifyBackground))} · system alerts ${onOff(s.v(Settings.notifySystem))}"
+        "notifications" -> if (platform == SettingPlatform.DESKTOP) "Download results ${onOff(s.v(Settings.notifyDownloads))}" else "Background checks ${onOff(s.v(Settings.notifyBackground))} · system alerts ${onOff(s.v(Settings.notifySystem))}"
         "shorts" -> s.label(Settings.shortsMode)
         "wellbeing" -> buildList {
             s.v(Settings.stopAfter).takeIf { it != StopAfter.OFF }?.let { add("stop ${it.label.lowercase()}") }
@@ -164,7 +164,7 @@ object SettingsSummaries {
         "accounts" -> "Sign in, switch, add"
         "safety" -> "Account ${s.label(Settings.accountFallbackMode).lowercase()} · age-restricted ${onOff(s.v(Settings.allowAgeRestricted))}${if (s.v(Settings.accountKillSwitch)) " · PAUSED" else ""}"
         "privacy" -> (if (s.v(Settings.accountReportActivity)) "Tells YouTube what you watch" else "What you watch stays on this device") + " · account history: ${s.label(Settings.historyAccountSync).lowercase()}"
-        "downloads" -> "${s.label(Settings.downloadsDefaultQuality)}${if (s.v(Settings.downloadsWifiOnly)) " · Wi-Fi only" else ""} · ${num(s.v(Settings.downloadsConcurrent))} at once"
+        "downloads" -> "${s.label(Settings.downloadsDefaultQuality)}${if (platform != SettingPlatform.DESKTOP && s.v(Settings.downloadsWifiOnly)) " · Wi-Fi only" else ""} · ${num(s.v(Settings.downloadsConcurrent))} at once"
         "auto" -> "Rules for new videos"
         "playlists" -> "Sync: ${s.label(Settings.libraryAccountSync).lowercase()}"
         "blocklist" -> "Hide channels and words everywhere"

@@ -56,6 +56,19 @@ class BackupTest {
         assertEquals("false", SqlDelightSettingsStore(other).get("home.youtubeGroups", SettingLayer.Global))
     }
 
+    @Test fun aSettingTheOtherAppHidesIsStillSyncedAndBackedUp() {
+        val synced = listOf("playback.maxQualityCellular", "playback.swipeBrightness", "playback.swipeVolume", "playback.volumeBoost")
+        for (k in synced) assertTrue(com.greenaltambe.vela.sync.SettingsDomain.syncable(k), k)
+        val db = createDatabase(JvmDatabaseDriverFactory())
+        SqlDelightSettingsStore(db).apply { put("playback.swipeVolume", SettingLayer.Global, "false"); put("notify.background", SettingLayer.Global, "false") }
+        val desktop = createDatabase(JvmDatabaseDriverFactory())
+        com.greenaltambe.vela.sync.SettingsDomain(desktop).apply(com.greenaltambe.vela.sync.SettingsDomain(db).read())
+        assertEquals("false", SqlDelightSettingsStore(desktop).get("playback.swipeVolume", SettingLayer.Global))
+        assertTrue(com.greenaltambe.vela.sync.SettingsDomain(desktop).read().any { (k, v) -> k.endsWith("/playback.swipeVolume") && v == "false" }, "and it goes on to the next device")
+        val restored = createDatabase(JvmDatabaseDriverFactory()); BackupService(restored).restore(BackupService(db).create())
+        assertEquals("false", SqlDelightSettingsStore(restored).get("notify.background", SettingLayer.Global))
+    }
+
     @Test fun restoringTwiceOrOverExistingDataMergesAndNeverDeletesOrDuplicates() {
         val text = BackupService(filled()).create()
         val db = createDatabase(JvmDatabaseDriverFactory())

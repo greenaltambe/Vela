@@ -21,6 +21,11 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun everySettingIsFoundByTheTitleItHasOnScreen() {
+        for (s in Settings.all) assertTrue(s in Settings.search(s.title), "\"${s.title}\" does not find ${s.key}")
+    }
+
+    @Test
     fun labelMatchesRankAboveKeywordMatches() {
         // "feed" is a label-less keyword of Shorts; "account" is in the fallback label and as a keyword elsewhere.
         val fake = listOf(

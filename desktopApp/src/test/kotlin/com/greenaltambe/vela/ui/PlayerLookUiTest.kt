@@ -220,6 +220,13 @@ class PlayerLookUiTest {
         runOnUiThread { f.navigator.playerSheetState!!.collapse() }; settle(); picture("wide-small")
     }
 
+    @Test fun aCaptionSizeChangedInSettingsReachesTheOpenVideo() = player(360, 793) { f ->
+        onNodeWithTag("player.captions", useUnmergedTree = true).performTouchInput { longClick() }; settle()
+        assertTrue(onAllNodesWithText("Huge", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        runOnUiThread { f.settings.set(Settings.captionSize, com.greenaltambe.vela.core.settings.CaptionSize.HUGE) }; settle()
+        assertTrue(onAllNodesWithText("Huge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), "the row of the caption style says so at once")
+    }
+
     @Test fun inTheWideViewTheTranscriptOpensThePanelAndClosesIt() = player(1280, 800) {
         tap("player.wide"); assertTrue(!has("video.panel"))
         tap("video.descriptionCard"); onNodeWithTag("video.transcriptCard", useUnmergedTree = true).performScrollTo(); tap("video.transcriptCard"); picture("wide-transcript")

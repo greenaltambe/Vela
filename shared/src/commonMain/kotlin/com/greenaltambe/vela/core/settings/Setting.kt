@@ -42,6 +42,9 @@ enum class SettingSection(val title: String) {
 /** One selectable value of an enumerated setting; [raw] is what the codec stores. */
 class SettingChoice(val raw: String, val label: String)
 
+/** The two apps. A setting that only one of them reads names it in [Setting.onlyOn]. */
+enum class SettingPlatform { ANDROID, DESKTOP }
+
 /** Allowed numeric span for a slider-style setting. */
 class SettingRange(val min: Double, val max: Double, val step: Double? = null) {
     init { require(min < max) { "Empty range $min..$max" } }
@@ -72,4 +75,6 @@ class Setting<T>(
     val dependsOn: SettingDependency<*>? = null,
     /** For typed text: what is wrong with a value, in words for the viewer, or null when it is fine. Choices and [range] are checked anyway. */
     val problem: (T) -> String? = { null },
+    /** The app that reads it, where the other does not: the other hides the row. The value is still kept, synced and backed up there. Null: both. */
+    val onlyOn: SettingPlatform? = null,
 )

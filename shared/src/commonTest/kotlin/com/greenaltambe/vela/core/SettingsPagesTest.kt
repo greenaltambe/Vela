@@ -38,6 +38,21 @@ class SettingsPagesTest {
         assertEquals(playing.indexOf("playback.swipeBrightness") + 1, playing.indexOf("playback.swipeVolume"))
     }
 
+    @Test fun aSettingOnlyTheOtherAppReadsIsLeftOutOfThePagesAndTheSearch() {
+        val phone = listOf("playback.maxQualityCellular", "playback.swipeBrightness", "playback.swipeVolume", "playback.volumeBoost", "downloads.wifiOnly", "notify.background", "notify.system")
+        val android = Settings.shownOn(SettingPlatform.ANDROID).map { it.key }; val desktop = Settings.shownOn(SettingPlatform.DESKTOP).map { it.key }
+        assertEquals(phone.toSet(), android.toSet() - desktop.toSet()); assertEquals(setOf("ytdlp.path"), desktop.toSet() - android.toSet())
+        val here = Settings.shownOn(SettingPlatform.DESKTOP)
+        assertEquals(listOf("notify.downloads"), SettingsPages.sectionsOf(SettingsPages.byId("notifications")!!, here).flatMap { it.settings }.map { it.key })
+        assertTrue(Settings.search("mobile data", here).isEmpty())
+        for (p in SettingsPages.all.filter { it.link == SettingsLink.NONE }) for (on in SettingPlatform.entries) assertTrue(SettingsPages.sectionsOf(p, Settings.shownOn(on)).isNotEmpty(), "${p.id} is not empty on $on")
+        assertEquals("Download results on", SettingsSummaries.of(SettingsPages.byId("notifications")!!, s, SettingPlatform.DESKTOP))
+    }
+
+    @Test fun thePrivacyPageHasWhatItsSummaryTells() {
+        assertEquals(setOf("account.reportActivity", "history.accountSync"), SettingsPages.settingsOf(SettingsPages.byId("privacy")!!).map { it.key }.toSet())
+    }
+
     @Test fun summariesAreGeneratedFromTheCurrentValues() {
         val feed = SettingsPages.byId("feed")!!
         assertEquals("show watched", SettingsSummaries.of(feed, s))

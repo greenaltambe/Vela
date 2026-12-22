@@ -108,7 +108,12 @@ class AppServices(
     val updates: com.greenaltambe.vela.update.AppUpdater? = null,
     /** Digital wellbeing's limits; Android passes the one its playback service also ticks, so background listening counts. */
     wellbeingGuard: com.greenaltambe.vela.wellbeing.WellbeingGuard? = null,
+    /** Which app this is, so the settings screens leave out what only the other one reads; null (tests) shows every setting. */
+    val settingPlatform: com.greenaltambe.vela.core.settings.SettingPlatform? = null,
 ) {
+    /** The settings that do something in this app, for the screens and their search. */
+    val shownSettings: List<com.greenaltambe.vela.core.settings.Setting<*>> by lazy { com.greenaltambe.vela.core.settings.Settings.shownOn(settingPlatform) }
+
     private val privacy = Privacy(incognito, always = origin != null)
     /** Incognito here, now: this is an incognito tab, or the app-wide switch is on. Observable: a screen that reads it follows it. */
     val isPrivate: Boolean get() = privacy.isPrivate
@@ -246,6 +251,6 @@ class AppServices(
         source, settings, log, database, player, clock, utcOffsetMinutes, modules.forIncognitoTab(), downloads, accounts, accountLogin, accountWebLogin,
         accountActions, accountProfiles, accountReads, accountSync, health, releases, managedYtDlp, faults, exportLog, autoDownloader, liveChat, captcha, solveCaptcha,
         backupFiles, rebuildCaches, syncFolders, deviceName, lanTransport, webDavFactory, backupStorage, backupFolders, networkType, syncWork, audit, governors,
-        incognito, origin = origin ?: this, updates = updates,
+        incognito, origin = origin ?: this, updates = updates, settingPlatform = settingPlatform,
     )
 }

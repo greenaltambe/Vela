@@ -94,7 +94,7 @@ fun DownloadRulesScreen(services: AppServices, navigator: Navigator, modifier: M
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) { listOf(360, 480, 720, 1080, null).forEach { h -> com.greenaltambe.vela.ui.components.ExpressiveChip(height == h, h?.let { "${it}p" } ?: "Best", { height = h }) } }
                 VelaCardGroup {
                     VelaSwitchRow("Audio only", audio, { audio = it }, Modifier.testTag("rules.audio"), "Download just the sound.")
-                    VelaSwitchRow("Only on Wi-Fi", wifi, { wifi = it }, Modifier.testTag("rules.wifi"), "Wait for an unmetered connection.")
+                    if (com.greenaltambe.vela.core.settings.Settings.downloadsWifiOnly in services.shownSettings) VelaSwitchRow("Only on Wi-Fi", wifi, { wifi = it }, Modifier.testTag("rules.wifi"), "Wait for an unmetered connection.")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm)) {
                     SecondaryButton("Cancel", { editing = null }, modifier = Modifier.weight(1f))

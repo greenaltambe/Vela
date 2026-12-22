@@ -47,6 +47,27 @@ class SettingsUiTest {
         assertTrue(f.settings.resolve(Settings.deArrowEnabled) && !f.settings.resolve(Settings.returnYouTubeDislikeEnabled))
     }
 
+    @Test fun onDesktopWhatOnlyThePhoneReadsIsHiddenAndResettingThePageLeavesItAlone() = runDesktopComposeUiTest(400, 1400) {
+        val f = buildFixture(withDownloads = false, settingPlatform = com.greenaltambe.vela.core.settings.SettingPlatform.DESKTOP)
+        f.settings.set(Settings.swipeVolume, false); f.settings.set(Settings.autoplayNext, !Settings.autoplayNext.default)
+        f.navigator.selectTab(Route.Settings); f.navigator.push(Route.SettingsPage("playback"))
+        setContent { AppUnderTest(f) }; waitForIdle(); waitUntil(timeoutMillis = 5000) { onAllNodesWithTag("settings.placeholder").fetchSemanticsNodes().isEmpty() }
+        assertTrue(onAllNodesWithTag("setting.playback.autoplayNext").fetchSemanticsNodes().isNotEmpty() && onAllNodesWithTag("setting.playback.swipeVolume").fetchSemanticsNodes().isEmpty())
+        onNodeWithTag("settings.pageMenu").performClick(); onNodeWithTag("settings.resetPage").performClick(); waitForIdle()
+        assertEquals(Settings.autoplayNext.default, f.settings.resolve(Settings.autoplayNext))
+        assertTrue(!f.settings.resolve(Settings.swipeVolume), "the phone's choice stays, or sync would undo it there")
+    }
+
+    @Test fun resettingCustomizeSaysThatItResetsAllOfItAndTakesTheMinimisedVideoToo() = runDesktopComposeUiTest(400, 900) {
+        val f = buildFixture(withDownloads = false)
+        val other = com.greenaltambe.vela.core.settings.MiniPlayerStyle.entries.first { it != Settings.miniPlayerStyle.default }
+        f.settings.set(Settings.miniPlayerStyle, other); f.settings.set(LookSettings.showNavLabels, !LookSettings.showNavLabels.default)
+        f.navigator.selectTab(Route.Settings); f.navigator.push(Route.Customize)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        onNodeWithTag("customize.menu").performClick(); onNodeWithText("Reset all of Customize").performClick(); waitForIdle()
+        assertEquals(Settings.miniPlayerStyle.default, f.settings.resolve(Settings.miniPlayerStyle)); assertEquals(LookSettings.showNavLabels.default, f.settings.resolve(LookSettings.showNavLabels))
+    }
+
     @Test fun searchJumpsToTheSettingsPageAndHighlightsTheRow() = runDesktopComposeUiTest(400, 900) {
         val f = buildFixture(withDownloads = false)
         f.navigator.selectTab(Route.Settings)

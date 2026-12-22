@@ -342,7 +342,7 @@ private fun NotificationShortcuts(services: AppServices, navigator: Navigator) {
     val revision by services.settings.revision.collectAsState()
     val on = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.notifySystem) }
     VelaCardGroup(Modifier.testTag("notifications.shortcuts")) {
-        VelaListItem("System notifications", supporting = "New videos and alerts on this device", value = if (on) "On" else "Off", onClick = { navigator.push(Route.SettingsPage("notifications")) })
+        if (com.greenaltambe.vela.core.settings.Settings.notifySystem in services.shownSettings) VelaListItem("System notifications", supporting = "New videos and alerts on this device", value = if (on) "On" else "Off", onClick = { navigator.push(Route.SettingsPage("notifications")) })
         VelaListItem("Bell for every channel", supporting = "Opens All channels", onClick = { navigator.push(Route.ManageSubscriptions) }, trailing = { Icon(AppIcons.chevronRight, null) })
         VelaListItem("All notification settings", onClick = { navigator.push(Route.SettingsPage("notifications")) }, trailing = { Icon(AppIcons.chevronRight, null) })
     }

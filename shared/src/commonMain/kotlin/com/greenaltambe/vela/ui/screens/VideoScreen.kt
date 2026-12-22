@@ -236,7 +236,8 @@ fun VideoScreen(
     val density = androidx.compose.ui.platform.LocalDensity.current
 
     val seekStep = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.seekStepSeconds).toInt()
-    var captionStyle by remember { mutableStateOf(com.greenaltambe.vela.core.settings.CaptionStyle.read(services.settings)) }
+    // Read again when a setting changes: in Settings, in another tab, or by sync.
+    val captionStyle = remember(wellbeingRevision) { com.greenaltambe.vela.core.settings.CaptionStyle.read(services.settings) }
     val holdSpeedSetting = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.holdSpeed)
     val swipeBrightness = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.swipeBrightness)
     val swipeVolume = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.swipeVolume)
@@ -552,7 +553,7 @@ fun VideoScreen(
             autoplay = autoplay, onAutoplayChange = setAutoplay,
             repeat = navigator.repeatOne, onRepeatChange = { navigator.repeatOne = it },
             seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
-            captionStyle = captionStyle, onCaptionStyleChange = { captionStyle = it; it.write(services.settings) },
+            captionStyle = captionStyle, onCaptionStyleChange = { it.write(services.settings) },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
             modifier = modifier.fillMaxSize()
                 .onGloballyPositioned { swipeRoot = it.positionInRoot() }
@@ -641,7 +642,7 @@ fun VideoScreen(
                 onOpenChapters = if (chapters.isNotEmpty()) ({ show(VideoPart.CHAPTERS) }) else null,
                 autoplay = autoplay, onAutoplayChange = setAutoplay,
                 repeat = navigator.repeatOne, onRepeatChange = { navigator.repeatOne = it },
-                captionStyle = captionStyle, onCaptionStyleChange = { captionStyle = it; it.write(services.settings) },
+                captionStyle = captionStyle, onCaptionStyleChange = { it.write(services.settings) },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
                 controlsEnabled = (fullyExpanded && !inPip),
                 isLive = liveNow, resolvingNote = resolvingNote, storyboard = info?.storyboard,

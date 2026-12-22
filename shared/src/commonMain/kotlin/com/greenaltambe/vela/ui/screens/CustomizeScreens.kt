@@ -86,13 +86,13 @@ object CustomizePages {
     fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideChannelTabsOnScroll", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.motion.reduced")
 }
 
-/** The top bar's menu of a Customize screen: "Reset this page" for the settings [settings] on it, with one Undo. */
+/** The top bar's menu of a Customize screen: [label] resets [settings], with one Undo. On the hub that is every page under it too, and the label says so. */
 @Composable
-private fun CustomizeMenu(resolver: SettingsResolver, settings: List<Setting<*>>, toasts: UndoToasts, resetTag: String) {
+private fun CustomizeMenu(resolver: SettingsResolver, settings: List<Setting<*>>, toasts: UndoToasts, resetTag: String, label: String = "Reset this page") {
     var menu by remember { mutableStateOf(false) }
     Box {
         VelaIconButton(AppIcons.more, "More options", { menu = true }, Modifier.testTag("customize.menu"))
-        VelaMenu(menu, { menu = false }, listOf(VelaAction("Reset this page", AppIcons.refresh, tag = resetTag) { resetPage(resolver, settings, toasts) }))
+        VelaMenu(menu, { menu = false }, listOf(VelaAction(label, AppIcons.refresh, tag = resetTag) { resetPage(resolver, settings, toasts) }))
     }
 }
 
@@ -104,7 +104,7 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
     val s = services.settings
     SettingsScaffold(
         "Customize Vela", modifier, onBack = { navigator.back() }, listTag = "customize.list",
-        actions = { CustomizeMenu(s, LookSettings.all, toasts, "customize.reset") },
+        actions = { CustomizeMenu(s, SettingsPages.settingsOf(SettingsPages.byId("customize")!!), toasts, "customize.reset", "Reset all of Customize") },
     ) {
         settingsSection("look", "Look", listOf(LookSettings.theme, LookSettings.amoled), { it.key }) { st -> SettingItem(s, st, revision) }
         item(key = "colorScheme") { ColorSchemePicker(s, revision, toasts) }

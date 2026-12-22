@@ -469,7 +469,7 @@ private fun ShortsPages(
         onDispose { if (navigator.pageKeys === handler) navigator.pageKeys = null }
     }
     var captionsOn by remember { mutableStateOf(false) }
-    var captionStyle by remember { mutableStateOf(com.greenaltambe.vela.core.settings.CaptionStyle.read(services.settings)) }
+    val captionStyle = remember(shortsSettingsRevision) { com.greenaltambe.vela.core.settings.CaptionStyle.read(services.settings) }
     val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
     val activeCaption by (host?.session?.activeCaption ?: remember { kotlinx.coroutines.flow.MutableStateFlow<com.greenaltambe.vela.extractor.CaptionTrack?>(null) }).collectAsState()
     LaunchedEffect(captionsOn, captionTracks, activeCaption) { if (captionsOn && activeCaption == null && captionTracks.isNotEmpty()) host?.session?.selectCaption(host.session.defaultCaption()) }
@@ -521,7 +521,7 @@ private fun ShortsPages(
         items.getOrNull(pager.settledPage)?.let { v ->
             if (host != null) ShortsMenus(
                 services, navigator, host.session, v, menuOpen, menuAnchor, player.speed, onDismiss = { menuOpen = false },
-                captionStyle = captionStyle, onCaptionStyle = { captionStyle = it; it.write(services.settings) }, onCaptionsOn = { captionsOn = it }, onNote = { note = it },
+                captionStyle = captionStyle, onCaptionStyle = { it.write(services.settings) }, onCaptionsOn = { captionsOn = it }, onNote = { note = it },
             )
         }
         BoxWithConstraints(modifier.fillMaxSize().background(ground)) {

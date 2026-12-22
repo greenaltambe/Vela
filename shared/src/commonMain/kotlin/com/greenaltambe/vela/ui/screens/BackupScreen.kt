@@ -62,7 +62,7 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
 
     SettingsScaffold("Backup and restore", modifier, onBack = { navigator.back() }, listTag = "backup.list") {
         settingsSection("about", "", listOf("about"), { it }) { _ ->
-            InfoRow("A backup holds your settings (including per-channel and per-video overrides), subscriptions, local playlists and Watch later, and optionally history and search history. It never holds accounts, passwords, cookies or downloads.")
+            InfoRow("A backup holds your settings, subscriptions, local playlists and Watch later, and optionally history and search history. It never holds accounts, passwords, cookies or downloads.")
         }
         if (auto.isAvailable) {
             settingsSection("auto", "Automatic backups", listOf("on", "folder", "now"), { it }) { r ->
