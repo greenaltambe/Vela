@@ -55,6 +55,12 @@ class BackupUiTest {
         onNodeWithTag("backup.item.restore").performClick()
         waitUntil(timeoutMillis = 10_000) { runCatching { onNodeWithTag("backup.preview").assertExists() }.isSuccess }
         onNodeWithTag("backup.confirm").assertExists()
+        // Deleting one asks first.
+        onNodeWithTag("backup.item.$name").performClick(); waitForIdle()
+        onNodeWithTag("backup.item.delete").performClick(); waitForIdle()
+        assertEquals(1, kotlinx.coroutines.runBlocking { storage.list().size })
+        onNodeWithTag("backup.item.deleteConfirm").performClick()
+        waitUntil(timeoutMillis = 10_000) { kotlinx.coroutines.runBlocking { storage.list().isEmpty() } }
     }
 
     @Test fun aFileThatIsNotABackupIsExplainedAndNothingIsChanged() = runDesktopComposeUiTest(800, 1000) {

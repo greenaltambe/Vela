@@ -52,6 +52,7 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
     var items by remember { mutableStateOf<List<BackupItem>>(emptyList()) }
     var reload by remember { mutableStateOf(0) }
     var openItem by remember { mutableStateOf<BackupItem?>(null) }
+    var deleting by remember { mutableStateOf<BackupItem?>(null) }
     androidx.compose.runtime.LaunchedEffect(reload, externalLabel) { items = runCatching { auto.list() }.getOrDefault(emptyList()) }
     /** The restore of a file goes to the account it was made for (the local profile for older files). */
     fun serviceFor(text: String): BackupService? {
@@ -118,6 +119,13 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
         }
         message?.let { m -> item(key = "message") { Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) { Text(m, Modifier.padding(Spacing.md).testTag("backup.message")) } } }
     }
+    deleting?.let { b ->
+        com.greenaltambe.vela.ui.designsystem.VelaDialog(
+            "Delete this backup?", { deleting = null },
+            com.greenaltambe.vela.ui.designsystem.VelaAction("Delete", destructive = true, tag = "backup.item.deleteConfirm") { deleting = null; scope.launch { auto.delete(b); reload++ } },
+            text = "The backup from ${whenText(b.modifiedMs)} (${b.storage}) is deleted for good. What you have in Vela now stays as it is.",
+        )
+    }
     openItem?.let { it0 ->
         AlertDialog(
             onDismissRequest = { openItem = null }, title = { Text((it0.kind?.title ?: "Backup")) },
@@ -134,7 +142,7 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
             },
             dismissButton = {
                 Row {
-                    TextButton({ val i = it0; openItem = null; scope.launch { auto.delete(i); reload++ } }, Modifier.testTag("backup.item.delete")) { Text("Delete") }
+                    TextButton({ openItem = null; deleting = it0 }, Modifier.testTag("backup.item.delete")) { Text("Delete") }
                     TextButton({ openItem = null }) { Text("Cancel") }
                 }
             },

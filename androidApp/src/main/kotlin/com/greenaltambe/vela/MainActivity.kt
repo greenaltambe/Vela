@@ -19,6 +19,7 @@ import android.os.Bundle
 import androidx.annotation.RequiresApi
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +55,20 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.TimeZone
+
+/**
+ * What outlives the activity while the app runs: Android builds the activity again for a new font size, display size or language, and the pages, with
+ * what they had loaded, are then still there. (After the app itself was ended, [PAGES] brings the page stack back.)
+ */
+class KeptPages : androidx.lifecycle.ViewModel() {
+    val navigator = com.greenaltambe.vela.ui.nav.Navigator()
+    val homeFeed = com.greenaltambe.vela.ui.screens.HomeFeedStore()
+    /** An activity has shown them before. */
+    var used = false
+}
+
+/** The page stack's name in the activity's saved state. */
+private const val PAGES = "vela.pages"
 
 class MainActivity : ComponentActivity() {
     // The system document picker for backups. The launchers must exist before the activity is started, hence fields.
@@ -254,6 +269,11 @@ class MainActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, pipButtons, buttons, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         runtime.onSystemNext = systemNext
+        val again = kept.used
+        kept.used = true
+        // The Shorts feed asks through the activity that is gone; the page makes a new one and keeps its list and its place.
+        if (again) navigator.shortsFeed.feed = null
+        else if (!runtime.incognito.on) savedInstanceState?.getString(PAGES)?.let(navigator::restorePages)
         if (savedInstanceState == null) openLinkFrom(intent)
 
         // Keeps the PiP window's actions in step, and (API 31+) lets the system enter PiP on its own when the user leaves.
@@ -286,11 +306,18 @@ class MainActivity : ComponentActivity() {
                     putExtra(android.content.Intent.EXTRA_TEXT, if (title.isBlank()) url else "$title\n$url")
                 }
                 runCatching { startActivity(android.content.Intent.createChooser(send, null)) }
-            }) { NoLearningKeyboard(incognito) { App(services, navigator, startupAnimation = true) } }
+            }) { NoLearningKeyboard(incognito) { App(services, navigator, startupAnimation = !again, homeFeed = kept.homeFeed) } }
         }
     }
 
-    private val navigator = com.greenaltambe.vela.ui.nav.Navigator()
+    private val kept by viewModels<KeptPages>()
+    private val navigator get() = kept.navigator
+
+    /** Held by the system, and only until the app is closed: never in the settings, so not in sync or backups either. Nothing is kept in incognito. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!runtime.incognito.on) navigator.savePages()?.let { outState.putString(PAGES, it) }
+    }
 
     /** "Next" in the notification, on the lock screen and in other apps' media controls. */
     private val systemNext: suspend () -> Unit = { services.skipToNext(navigator) }

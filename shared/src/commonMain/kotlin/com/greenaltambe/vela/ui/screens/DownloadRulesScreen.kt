@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun DownloadRulesScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
+    val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
     var revision by remember { mutableStateOf(0) }
     val rules = remember(revision) { services.autoDownloadRules.rules() }
     var adding by remember { mutableStateOf(false) }
@@ -58,7 +59,7 @@ fun DownloadRulesScreen(services: AppServices, navigator: Navigator, modifier: M
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Switch(r.enabled, { services.autoDownloadRules.upsert(r.copy(enabled = it)); revision++ }, modifier = Modifier.testTag("rules.toggle.${r.target}"))
-                        IconButton(onClick = { services.autoDownloadRules.remove(r.target); revision++ }, modifier = Modifier.testTag("rules.delete.${r.target}")) { Icon(AppIcons.delete, "Delete the rule for ${r.name}") }
+                        IconButton(onClick = { services.autoDownloadRules.remove(r.target); revision++; toasts.show("Rule for ${r.name} deleted") { services.autoDownloadRules.upsert(r); revision++ } }, modifier = Modifier.testTag("rules.delete.${r.target}")) { Icon(AppIcons.delete, "Delete the rule for ${r.name}") }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().testTag("rules.row.${r.target}"),

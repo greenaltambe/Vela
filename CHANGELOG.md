@@ -84,6 +84,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- Android no longer goes back to Home when the system ends the app in the background, or when you change the font size, display size or language: the pages you were on come back. Nothing starts playing by itself, and pages visited in incognito are never kept.
+- Deleting a backup and clearing the account activity ask first, and deleting a download rule can be undone.
 - Changing the caption size, background or creator style in Settings, in another tab or by sync now reaches a video or Short that is already open.
 - The settings search finds every setting by the title it has on screen.
 - The Backup page no longer promises per-channel and per-video settings, which cannot be made yet.

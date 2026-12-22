@@ -66,6 +66,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
 
 - **One typed settings schema.** Every option is declared once (key, type, default, scope, label, keywords). The screens, backup and restore, validation and settings search all read it. An option can also say what is wrong with a typed value (`problem`) and which other option it needs (`dependsOn`): its row is then greyed out with the reason, and the stored value is kept. An option only one app reads says so (`onlyOn`): the other app's screens and search leave it out (`AppServices.shownSettings`), while sync and backups treat it like any other. Values live in the SQLite `Setting` table, with a layer for channels and videos; `SettingsResolver` reads and writes them and gives a `flow` per setting.
 - **Layered overrides:** global, then per channel, then per video.
+- **The page stack outlives the Android activity.** `KeptPages` (in `MainActivity.kt`) holds the `Navigator` and Home's list while the app runs. After the system ended the app, `PagesSnapshot` brings the pages back from the activity's saved state. It never holds a video, a Short or a page visited in incognito, and it is not a setting, so sync and backups do not see it. A new `Route` has to be added there.
 - **Feeds are pipelines** of steps (hide Shorts, hide watched, DeArrow titles). A new rule is a new step.
 - **Modules for add-ons.** SponsorBlock, Return YouTube Dislike and DeArrow sit behind a common interface and can each be switched off.
 - **Everything visual comes from the theme.** Colours, fonts, corner radius, spacing and icons come from the active theme, never written into a screen. A test (`ThemeSourceScanTest`) fails if a screen contains a raw colour, a fixed corner radius or a font size.
@@ -411,6 +412,8 @@ The one list of open work. **How to keep it:** one entry per item with the next 
 ### 6.3 To confirm (built and tested on desktop or by compile; not yet tried on a device)
 
 **Home's new look:** scrolling stays smooth on a low-end phone (Android 11 or 12), the three-dot buttons and "See all" are easy to hit with a thumb, and Android's "Remove animations" stops Home's motion after coming back to the app. Drawn and tested at phone, tablet and desktop sizes only.
+
+**Android keeps your place:** open a channel from the Library, then change the font size: the same page is there and a playing video goes on. With "Don't keep activities" on (developer options), leave the app and come back: the page is there and nothing starts by itself. In incognito the second one opens on Home. The page list is tested, the restart itself is not.
 
 **Android system media players (T51):** quick settings, lock screen and a launcher's player show picture and channel; play, pause and next work, also with the screen off. Tested in simulated Android and the desktop harness only.
 

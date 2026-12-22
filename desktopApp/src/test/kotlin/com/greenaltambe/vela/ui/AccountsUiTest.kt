@@ -136,6 +136,8 @@ class AccountsUiTest {
         waitForIdle()
         onNodeWithText("www.youtube.com", substring = true).assertIsDisplayed()
         onNodeWithTag("activity.purge").performClick(); waitForIdle()
+        assertEquals(1, f.services.audit.recent(g.id).size, "it asks first")
+        onNodeWithTag("activity.purgeConfirm").performClick(); waitForIdle()
         assertTrue(f.services.audit.recent(g.id).isEmpty())
     }
 }

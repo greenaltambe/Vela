@@ -28,6 +28,9 @@ class DownloadRulesUiTest {
         assertFalse(f.services.autoDownloadRules.ruleFor(key)!!.enabled)
         onNodeWithTag("rules.delete.$key").performClick(); waitForIdle()
         assertEquals(null, f.services.autoDownloadRules.ruleFor(key))
+        onNodeWithTag("undo.action").performClick(); waitForIdle()
+        assertFalse(assertNotNull(f.services.autoDownloadRules.ruleFor(key), "Undo brings the rule back").enabled, "as it was")
+        onNodeWithTag("rules.row.$key").assertIsDisplayed()
     }
 
     @Test fun theChannelPageSwitchCreatesARuleThatStartsNow() = runDesktopComposeUiTest(800, 1000) {

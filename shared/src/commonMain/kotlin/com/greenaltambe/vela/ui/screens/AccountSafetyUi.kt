@@ -117,12 +117,18 @@ fun AccountActivityScreen(services: AppServices, navigator: Navigator, modifier:
     val account by services.accounts.active.collectAsState()
     var revision by remember { mutableStateOf(0) }
     val rows = remember(revision, account.id) { services.audit.recent(account.id, 300) }
+    var clearing by remember { mutableStateOf(false) }
+    if (clearing) com.greenaltambe.vela.ui.designsystem.VelaDialog(
+        "Clear the account activity?", { clearing = false },
+        com.greenaltambe.vela.ui.designsystem.VelaAction("Clear", destructive = true, tag = "activity.purgeConfirm") { services.audit.purge(account.id); revision++; clearing = false },
+        text = "The list of requests made with this account is deleted from this device for good. The account itself and its limits stay as they are.",
+    )
     com.greenaltambe.vela.ui.settings.SettingsScaffold("Account activity", modifier, onBack = { navigator.back() }, listTag = "activity.list") {
         item(key = "summary") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${rows.size} request(s) with ${account.label}", Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { revision++ }) { Text("Refresh") }
-                TextButton(onClick = { services.audit.purge(account.id); revision++ }, modifier = Modifier.testTag("activity.purge")) { Text("Clear") }
+                TextButton(onClick = { clearing = true }, enabled = rows.isNotEmpty(), modifier = Modifier.testTag("activity.purge")) { Text("Clear") }
             }
         }
         if (rows.isEmpty()) item(key = "none") { EmptyState("The account has not been used yet.") }

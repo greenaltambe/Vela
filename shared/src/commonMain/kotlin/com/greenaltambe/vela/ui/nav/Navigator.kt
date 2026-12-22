@@ -333,6 +333,18 @@ class Navigator(start: Route = Route.Home) {
         stack.add(route)
     }
 
+    /** The pages to come back to after the system ended the app (see [PagesSnapshot]); null when nothing may be kept, as with pages visited in incognito. */
+    fun savePages(): String? = if (touchedIncognito) null else PagesSnapshot.encode(stack)
+
+    /** Puts back what [savePages] gave, on a page stack nobody has used yet. */
+    fun restorePages(saved: String) {
+        val pages = PagesSnapshot.decode(saved).map { it.allowed() }
+        if (pages.isEmpty() || stack.size > 1 || nowPlaying != null) return
+        lastAction = NavAction.TAB
+        stack.clear()
+        for (r in pages) if (stack.lastOrNull() != r) stack.add(r)
+    }
+
     /** Pops one screen; false if already at the root of a tab (the platform may then leave the app). */
     fun back(): Boolean {
         pendingOpen?.let { pendingOpen = null; pendingMini = it.first; return true }
