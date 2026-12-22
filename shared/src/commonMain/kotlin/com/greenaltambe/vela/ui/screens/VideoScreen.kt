@@ -469,7 +469,7 @@ fun VideoScreen(
                 else -> {}
             }
             items(relatedShown, key = { "rel-${it.id}" }) { v ->
-                VelaVideoRow(v, { navigator.replaceWithVideo(v) }, extras = relatedExtras(v), onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }) { VideoMenu(services, v, sharedCard = true) }
+                VelaVideoRow(v, { navigator.replaceWithVideo(v) }, extras = relatedExtras(v), onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }) { VideoMenu(services, v) }
             }
         }
     }

@@ -782,7 +782,7 @@ private fun LazyListScope.channelTabItems(
             when (val r = rows[i]) {
                 is ChannelRow.Videos -> Row(side.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(columnGap)) {
                     r.videos.forEach { v ->
-                        val menu: @Composable () -> Unit = { VideoMenu(services, v, sharedCard = true) }
+                        val menu: @Composable () -> Unit = { VideoMenu(services, v) }
                         val open = { navigator.push(Route.Video(v)) }
                         // On a channel's own page every video is by that channel, so only a video by someone else names its channel.
                         val channel: (() -> Unit)? = if (v.channelId.isNotBlank() && v.channelId != ownerId) ({ navigator.push(Route.Channel(v.channelId, v.channelName, "")) }) else null
@@ -867,7 +867,7 @@ private fun ChannelItemCard(
             com.greenaltambe.vela.ui.designsystem.VelaVideoCard(
                 v, { navigator.push(Route.Video(v)) }, Modifier, extras(v),
                 onChannelClick = if (v.channelId.isNotBlank() && v.channelId != ownerId) ({ navigator.push(Route.Channel(v.channelId, v.channelName, "")) }) else null,
-                menu = { VideoMenu(services, v, sharedCard = true) },
+                menu = { VideoMenu(services, v) },
             )
         }
         is ChannelItem.Playlist -> {

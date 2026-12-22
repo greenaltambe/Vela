@@ -75,18 +75,18 @@ class VelaAvatar(val url: String?)
 
 internal fun VelaAction.tagged(): Modifier = if (tag == null) Modifier else Modifier.testTag(tag)
 
-/** A short question that has to be answered first. [confirm] closes nothing by itself. For choices from a list use [VelaActionSheet]. */
+/** A short question that has to be answered first. [confirm] closes nothing by itself; it is null while there is nothing to confirm yet. For choices from a list use [VelaActionSheet]. */
 @Composable
 fun VelaDialog(
-    title: String, onDismiss: () -> Unit, confirm: VelaAction, modifier: Modifier = Modifier, text: String? = null, dismissLabel: String? = "Cancel",
-    content: (@Composable ColumnScope.() -> Unit)? = null,
-) = BasicAlertDialog(onDismiss) { DialogCard(title, onDismiss, confirm, modifier, text, dismissLabel, content) }
+    title: String, onDismiss: () -> Unit, confirm: VelaAction?, modifier: Modifier = Modifier, text: String? = null, dismissLabel: String? = "Cancel",
+    dismissTag: String? = null, /** A second thing to do, quieter than [confirm]. */ other: VelaAction? = null, content: (@Composable ColumnScope.() -> Unit)? = null,
+) = BasicAlertDialog(onDismiss) { DialogCard(title, onDismiss, confirm, modifier, text, dismissLabel, dismissTag, other, content) }
 
 /** What a [VelaDialog] shows, without the window around it: previews and the gallery draw it in place. */
 @Composable
 internal fun DialogCard(
-    title: String, onDismiss: () -> Unit, confirm: VelaAction, modifier: Modifier = Modifier, text: String? = null, dismissLabel: String? = "Cancel",
-    content: (@Composable ColumnScope.() -> Unit)? = null,
+    title: String, onDismiss: () -> Unit, confirm: VelaAction?, modifier: Modifier = Modifier, text: String? = null, dismissLabel: String? = "Cancel",
+    dismissTag: String? = null, /** A second thing to do, quieter than [confirm]. */ other: VelaAction? = null, content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val s = VelaTheme.styles.dialog
     val space = VelaTheme.spacing
@@ -99,8 +99,9 @@ internal fun DialogCard(
                 content?.invoke(this)
             }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                if (dismissLabel != null) VelaButton(dismissLabel, onDismiss, kind = ButtonKind.TEXT)
-                VelaButton(confirm.label, confirm.onClick, confirm.tagged(), icon = confirm.icon, enabled = confirm.enabled, destructive = confirm.destructive)
+                if (dismissLabel != null) VelaButton(dismissLabel, onDismiss, if (dismissTag == null) Modifier else Modifier.testTag(dismissTag), ButtonKind.TEXT)
+                if (other != null) VelaButton(other.label, other.onClick, other.tagged(), ButtonKind.TEXT, other.icon, other.enabled, other.destructive)
+                if (confirm != null) VelaButton(confirm.label, confirm.onClick, confirm.tagged(), icon = confirm.icon, enabled = confirm.enabled, destructive = confirm.destructive)
             }
         }
     }

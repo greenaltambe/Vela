@@ -65,7 +65,6 @@ import com.greenaltambe.vela.modules.sponsorblock.Segment
 import com.greenaltambe.vela.modules.sponsorblock.SegmentCategory
 import com.greenaltambe.vela.modules.sponsorblock.SkipNotice
 import com.greenaltambe.vela.modules.sponsorblock.SubmitOutcome
-import com.greenaltambe.vela.ui.components.SectionHeader
 import kotlinx.coroutines.launch
 
 /**

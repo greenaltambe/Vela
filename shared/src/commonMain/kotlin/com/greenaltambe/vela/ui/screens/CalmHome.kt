@@ -77,7 +77,7 @@ fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = M
             items(shownNewest, key = { "calm-${it.id}" }) { v ->
                 val open = { navigator.push(Route.Video(v)) }
                 val channel = { navigator.push(Route.Channel(v.channelId, v.channelName)) }
-                val menu: @Composable () -> Unit = { VideoMenu(services, v, sharedCard = true) }
+                val menu: @Composable () -> Unit = { VideoMenu(services, v) }
                 if (phone) VelaVideoRow(v, open, Modifier.testTag("calm.subscription"), extras(v), channel, menu = menu)
                 else VelaVideoCard(v, open, Modifier.testTag("calm.subscription"), extras(v), channel, menu = menu)
             }

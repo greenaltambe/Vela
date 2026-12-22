@@ -64,7 +64,7 @@ fun HomeSample(state: ListState, signedIn: Boolean = true, desktop: Boolean = fa
             val started = Injection(0, "continue") { VelaVideoShelf("Continue watching", sampleVideos.take(2), {}, onSeeAll = {}, extras = { CardExtras(watched = 0.4f) }, left = { "11 min left" }, menu = { SampleMenu() }) }
             val next = if (signedIn) Injection(0, "title") { VelaSectionHeader("For you") } else Injection(0, "signin") { SignInCard({}, {}) }
             val problem = state is ListState.Error || state is ListState.Empty
-            SharedCardList(
+            VideoList(
                 if (signedIn && state == ListState.Ready) (0..2).flatMap { n -> sampleVideos.map { it.copy(id = it.id + n) } } else emptyList(), state, if (problem) listOf(started) else listOf(started, next),
                 useGrid = desktop, rememberLazyGridState(), rememberLazyListState(), Modifier, "home.sample", null, null, 3, VelaAction("Browse Explore") {}, null, null,
             ) { v, m -> if (desktop) VelaVideoCard(v, {}, m) { SampleMenu() } else VelaVideoRow(v, {}, m) { SampleMenu() } }

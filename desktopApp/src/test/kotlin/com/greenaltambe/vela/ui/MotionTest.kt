@@ -2,12 +2,11 @@
 
 package com.greenaltambe.vela.ui
 
-import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import com.greenaltambe.vela.ui.components.SkeletonCard
+import com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton
 import com.greenaltambe.vela.ui.look.*
 import com.greenaltambe.vela.ui.theme.Appearance
 import com.greenaltambe.vela.ui.theme.AppTheme
@@ -23,7 +22,7 @@ class MotionTest {
 
     @Test fun skeletonShimmerRunsOnlyWhenMotionIsNotReduced() = runDesktopComposeUiTest(400, 600) {
         val l = mutableStateOf(look())
-        setContent { AppTheme(l.value, false) { Column { SkeletonCard(vertical = true); SkeletonCard(vertical = false) } } }
+        setContent { AppTheme(l.value, false) { Column { VelaVideoSkeleton(); VelaVideoSkeleton(row = true) } } }
         mainClock.autoAdvance = false; mainClock.advanceTimeBy(500)
         assertTrue(ActiveLoops.count >= 2, "positive control: the shimmer is a looping animation (${ActiveLoops.count})")
         l.value = look(reduce = true); mainClock.advanceTimeBy(100)
@@ -32,7 +31,7 @@ class MotionTest {
 
     @Test fun shimmerStopsWhileTheAppIsInTheBackground() = runDesktopComposeUiTest(400, 600) {
         val active = mutableStateOf(true)
-        setContent { AppTheme(look(), false) { CompositionLocalProvider(LocalAnimationsActive provides active.value) { SkeletonCard(vertical = true) } } }
+        setContent { AppTheme(look(), false) { CompositionLocalProvider(LocalAnimationsActive provides active.value) { VelaVideoSkeleton() } } }
         mainClock.autoAdvance = false; mainClock.advanceTimeBy(300)
         assertTrue(ActiveLoops.count > 0)
         active.value = false; mainClock.advanceTimeBy(100)

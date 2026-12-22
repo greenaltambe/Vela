@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -32,10 +30,6 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.CardExtras
 import com.greenaltambe.vela.ui.components.EmptyState
-import com.greenaltambe.vela.ui.components.ErrorRow
-import com.greenaltambe.vela.ui.components.SkeletonCard
-import com.greenaltambe.vela.ui.components.VideoCard
-import com.greenaltambe.vela.ui.components.VideoCardStyle
 import com.greenaltambe.vela.home.fullRows
 import com.greenaltambe.vela.ui.designsystem.VelaVideoCard
 import com.greenaltambe.vela.ui.designsystem.VelaVideoRow
@@ -70,15 +64,14 @@ fun rememberCardExtras(services: AppServices, videos: List<VideoSummary>): (Vide
     return { v -> CardExtras(watched = progress[v.id] ?: v.watchedPercent?.let { it / 100f }, downloaded = v.id in downloaded, badge = ryd[v.id]) }
 }
 
-/**
- * A scrolling list of videos that adapts to the window: COMPACT gets one column of vertical cards (thumbnail across the
- * width), MEDIUM and EXPANDED a grid of vertical cards at least ~280 dp wide (or, with [grid] false, a centred list of
- * horizontal rows, which is what search, playlists and history use everywhere). Loading, empty and error states replace
- * the items; [header] and [footer] sit above and below.
- */
 /** A list screen's remembered scroll position (see [VideoCollection]); held by whoever outlives the screen. */
 class ScrollMemory(var index: Int = 0, var offset: Int = 0)
 
+/**
+ * A scrolling list of videos that adapts to the window: rows on a phone, and in a wider window a grid whose rows are full before a block starts (or, with
+ * [grid] false, rows there too, as in a playlist, where the order counts). Loading, empty and error states replace the items; [header] and [footer] sit
+ * above and below.
+ */
 @Composable
 fun VideoCollection(
     services: AppServices,
@@ -97,8 +90,6 @@ fun VideoCollection(
     onEndReached: (() -> Unit)? = null,
     /** Where the list was scrolled to last time it was on screen, so coming back to it (after a video, another tab) does not jump to the top. */
     scroll: ScrollMemory? = null,
-    /** False on a channel's own page, where every video is by that channel. */
-    showChannelAvatar: Boolean = true,
     /** Blocks (carousels) set between the videos; see [Injection]. */
     injections: List<Injection> = emptyList(),
     /** How many placeholder cards stand in while [state] is Loading. */
@@ -108,14 +99,9 @@ fun VideoCollection(
     /** Channel pictures and card numbers a screen that also draws other rows (Home's shelves) has already read, so they are read once, not once per row. */
     sharedAvatars: Map<String, String?>? = null,
     sharedExtras: ((VideoSummary) -> CardExtras)? = null,
-    /**
-     * Draws the shared video cards (`ui/designsystem/Videos.kt`): rows on a phone, a grid elsewhere, whose rows are full before a block starts. Home and its
-     * feeds do; the parameter goes when the last list has moved over.
-     */
-    sharedCards: Boolean = false,
-    /** With [sharedCards]: somewhere else to go, beside Retry, when the list could not be loaded. */
+    /** Somewhere else to go, beside Retry, when the list could not be loaded. */
     errorAction: com.greenaltambe.vela.ui.designsystem.VelaAction? = null,
-    /** With [sharedCards]: blocks that depend on the number of columns, such as headings. They stand exactly where they say, also when that ends a row early. */
+    /** Blocks that depend on the number of columns, such as headings. They stand exactly where they say, also when that ends a row early. */
     marks: ((columns: Int) -> List<Injection>)? = null,
 ) {
     val size = LocalWindowSize.current
@@ -159,74 +145,22 @@ fun VideoCollection(
         if (useGrid) gridState.animateScrollToItem(0) else listState.animateScrollToItem(0)
     }
 
-    if (sharedCards) {
-        SharedCardList(
-            videos, state, injections, useGrid, gridState, listState, modifier, testTag, header, footer, skeletonCount, errorAction, marks,
+    // Rows in a wide window stay together in its middle; the picture is far from the menu otherwise.
+    val narrow = !grid && size != WindowSizeClass.COMPACT
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        VideoList(
+            videos, state, injections, useGrid, gridState, listState, if (narrow) Modifier.widthIn(max = ROWS_MAX) else Modifier, testTag, header, footer, skeletonCount, errorAction, marks,
             onEnd = if (onEndReached == null) null else { v -> if (v.id == prefetchId) LaunchedEffect(videos.size) { onEndReached() } },
         ) { v, m ->
             val menu: (@Composable () -> Unit)? = trailing?.let { t -> { t(v) } }
             if (useGrid) VelaVideoCard(v, { open(v) }, m, extras(v), { channel(v) }, menu = menu) else VelaVideoRow(v, { open(v) }, m, extras(v), { channel(v) }, menu = menu)
         }
-        return
-    }
-    val rows = remember(videos, injections.map { it.key to it.afterVideos }) { listRows(videos, injections) }
-    if (useGrid) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(minSize = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.gridMin), modifier.fillMaxSize().testTag(testTag), state = gridState, contentPadding = padding,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-        ) {
-            header?.let { h -> item(key = "list-header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { h() } }
-            // Blocks that belong above the first video come first, then the loading / empty / error state, then the videos with the other blocks between them.
-            // A problem (error, nothing to show) comes first, with the blocks under it; while loading, the blocks come first and the placeholders after them.
-            val problemFirst = state is ListState.Error || state is ListState.Empty
-            if (problemFirst) stateItems(state, skeletonCount) { SkeletonCard(vertical = true) }
-            gridItemsIndexed(rows.leading, key = { _, r -> r.key }, span = { _, _ -> GridItemSpan(maxLineSpan) }, contentType = { _, r -> (r as ListRow.Block).injection.contentType }) { _, r -> r.let { (it as ListRow.Block).injection.content() } }
-            if (!problemFirst) stateItems(state, skeletonCount) { SkeletonCard(vertical = true) }
-            gridItemsIndexed(rows.rest, key = { _, r -> r.key }, span = { _, r -> if (r is ListRow.Block) GridItemSpan(maxLineSpan) else GridItemSpan(1) }, contentType = { _, r -> if (r is ListRow.Block) r.injection.contentType else "video" }) { _, r ->
-                when (r) {
-                    is ListRow.Block -> r.injection.content()
-                    is ListRow.Video -> {
-                        val v = r.video
-                        VideoCard(v, { open(v) }, modifier = Modifier.appearOnce(v.id, r.index), style = VideoCardStyle.VERTICAL, extras = extras(v), onChannelClick = { channel(v) }, showChannelAvatar = showChannelAvatar, trailing = trailing?.let { t -> { t(v) } })
-                        if (onEndReached != null && v.id == prefetchId) LaunchedEffect(videos.size) { onEndReached() }
-                    }
-                }
-            }
-            // Only after the first video: a list whose only item is the footer anchors its scroll to it, and jumps down to the footer when the videos arrive.
-                footer?.takeIf { rows.rest.isNotEmpty() }?.let { f -> item(key = "list-footer", span = { GridItemSpan(maxLineSpan) }, contentType = "footer") { f() } }
-        }
-    } else {
-        val vertical = grid // a COMPACT feed uses vertical cards; list screens use horizontal rows
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                Modifier.widthIn(max = if (vertical) Int.MAX_VALUE.dp else 1040.dp).fillMaxSize().testTag(testTag),
-                state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(if (vertical) Spacing.lg else Spacing.md),
-            ) {
-                header?.let { h -> item(key = "list-header", contentType = "header") { h() } }
-                val problemFirst = state is ListState.Error || state is ListState.Empty
-                if (problemFirst) stateItems(state, skeletonCount) { SkeletonCard(vertical = vertical, fullBleed = vertical) }
-                items(rows.leading, key = { it.key }, contentType = { (it as ListRow.Block).injection.contentType }) { r -> (r as ListRow.Block).injection.content() }
-                if (!problemFirst) stateItems(state, skeletonCount) { SkeletonCard(vertical = vertical, fullBleed = vertical) }
-                items(rows.rest, key = { it.key }, contentType = { r -> if (r is ListRow.Block) r.injection.contentType else "video" }) { r ->
-                    when (r) {
-                        is ListRow.Block -> r.injection.content()
-                        is ListRow.Video -> {
-                            val v = r.video
-                            VideoCard(v, { open(v) }, modifier = Modifier.appearOnce(v.id, r.index), style = if (vertical) VideoCardStyle.VERTICAL else VideoCardStyle.HORIZONTAL, extras = extras(v), onChannelClick = { channel(v) }, showChannelAvatar = showChannelAvatar, fullBleed = vertical, trailing = trailing?.let { t -> { t(v) } })
-                            if (onEndReached != null && v.id == prefetchId) LaunchedEffect(videos.size) { onEndReached() }
-                        }
-                    }
-                }
-                // Only after the first video: a list whose only item is the footer anchors its scroll to it, and jumps down to the footer when the videos arrive.
-                footer?.takeIf { rows.rest.isNotEmpty() }?.let { f -> item(key = "list-footer", contentType = "footer") { f() } }
-            }
-        }
     }
 }
 
-/** The list itself with the shared video cards: one column of rows, or a grid in [useGrid]. [card] draws one video. */
+/** The list itself: one column of rows, or a grid in [useGrid]. [card] draws one video. */
 @Composable
-internal fun SharedCardList(
+internal fun VideoList(
     videos: List<VideoSummary>, state: ListState, injections: List<Injection>, useGrid: Boolean, gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     listState: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier, testTag: String, header: (@Composable () -> Unit)?, footer: (@Composable () -> Unit)?,
     skeletonCount: Int, errorAction: com.greenaltambe.vela.ui.designsystem.VelaAction?, marks: ((Int) -> List<Injection>)? = null, onEnd: (@Composable (VideoSummary) -> Unit)?, card: @Composable (VideoSummary, Modifier) -> Unit,
@@ -285,6 +219,9 @@ internal fun SharedCardList(
     }
 }
 
+/** How wide a list of rows may be. */
+private val ROWS_MAX = 1040.dp
+
 /** Rows that fill a phone's screen while the list loads. */
 private const val PHONE_SKELETONS = 6
 
@@ -318,22 +255,4 @@ private fun listRows(videos: List<VideoSummary>, injections: List<Injection>): L
         at[i + 1]?.forEach { rest += ListRow.Block(it) }
     }
     return ListRows(leading, rest)
-}
-
-private fun LazyListScope.stateItems(state: ListState, count: Int, skeleton: @Composable () -> Unit) {
-    when (state) {
-        ListState.Loading -> items(count, key = { "skeleton-$it" }, contentType = { "skeleton" }) { skeleton() }
-        ListState.Ready -> {}
-        is ListState.Empty -> item(key = "list-empty", contentType = "state") { EmptyState(state.message, actionLabel = state.actionLabel, onAction = state.onAction) }
-        is ListState.Error -> item(key = "list-error", contentType = "state") { ErrorRow(state.message, state.onRetry) }
-    }
-}
-
-private fun LazyGridScope.stateItems(state: ListState, count: Int, skeleton: @Composable () -> Unit) {
-    when (state) {
-        ListState.Loading -> items(count, key = { "skeleton-$it" }, contentType = { "skeleton" }) { skeleton() }
-        ListState.Ready -> {}
-        is ListState.Empty -> item(key = "list-empty", span = { GridItemSpan(maxLineSpan) }, contentType = "state") { EmptyState(state.message, actionLabel = state.actionLabel, onAction = state.onAction) }
-        is ListState.Error -> item(key = "list-error", span = { GridItemSpan(maxLineSpan) }, contentType = "state") { ErrorRow(state.message, state.onRetry) }
-    }
 }

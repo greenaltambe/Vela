@@ -290,7 +290,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                         val changeSubscription = rememberSubscriptionChange(services)
                         VideoCollection(
                             services, navigator, mainVideos, if (mainVideos.isEmpty() && type != SearchType.ALL && state == ListState.Ready && !searching) ListState.Empty("Nothing here for \"$query\".") else state,
-                            grid = true, testTag = "search.list", sharedCards = true, trailing = { v -> VideoMenu(services, v, sharedCard = true) }, shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS), scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
+                            grid = true, testTag = "search.list", trailing = { v -> VideoMenu(services, v) }, shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS), scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
                             // The channel card arrives after the first videos; the list jumps back up so it is not left above the view.
                             scrollToTopKey = top?.id,
                             header = if (top != null) ({
@@ -298,7 +298,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                                     TopChannelCard(top, topSubscribed, onSubscribe = {
                                         changeSubscription(top.id, top.name, top.avatarUrl, !topSubscribed) { topSubscribed = it }
                                     }, onOpen = { navigator.push(Route.Channel(top.id, top.name)) }, bell = { ChannelBell(services, top.id) })
-                                    if (latest != null) com.greenaltambe.vela.ui.designsystem.VelaVideoShelf("From ${top.name}", latest, { v -> navigator.push(Route.Video(v)) }, tag = "search.latest", extras = rememberCardExtras(services, latest), menu = { v -> VideoMenu(services, v, sharedCard = true) })
+                                    if (latest != null) com.greenaltambe.vela.ui.designsystem.VelaVideoShelf("From ${top.name}", latest, { v -> navigator.push(Route.Video(v)) }, tag = "search.latest", extras = rememberCardExtras(services, latest), menu = { v -> VideoMenu(services, v) })
                                 }
                             }) else null,
                             // More arrives by itself a few cards before the end; while it does, a placeholder card closes the list.

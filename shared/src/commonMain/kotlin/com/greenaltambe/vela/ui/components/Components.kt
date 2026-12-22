@@ -5,20 +5,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
-import com.greenaltambe.vela.ui.theme.ExtraColors
 import com.greenaltambe.vela.ui.theme.Spacing
-import com.greenaltambe.vela.ui.theme.Accent
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,13 +35,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.ui.semantics.selected
 import com.greenaltambe.vela.core.settings.NavTab
-import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,22 +52,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.look.ComponentIds
-import kotlin.time.Clock
-
-enum class VideoCardStyle {
-    /** Thumbnail across the full width, text below: phones. */
-    VERTICAL,
-
-    /** A thumbnail beside the text: lists (search, playlists, history) and wider windows. */
-    HORIZONTAL,
-}
 
 /** Everything a card can say beyond the video itself. */
 data class CardExtras(
@@ -89,128 +67,12 @@ data class CardExtras(
     val badge: String? = null,
 )
 
-/**
- * A video in any list. The thumbnail's corners, spacing and text come from the active Look. Titles take at most two
- * lines and everything else one, so a card is never taller than its content. A long press shows the original
- * title/thumbnail when DeArrow replaced them.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun VideoCard(
-    video: VideoSummary,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    style: VideoCardStyle = VideoCardStyle.HORIZONTAL,
-    extras: CardExtras = CardExtras(),
-    onChannelClick: (() -> Unit)? = null,
-    trailing: @Composable (() -> Unit)? = null,
-    /** False on a channel's own page, where every video is by that channel. */
-    showChannelAvatar: Boolean = true,
-    /** False on a channel's own page too: the name under every title says nothing there. */
-    showChannelName: Boolean = true,
-    /** VERTICAL only: the thumbnail runs the full width of the screen (still rounded), through the list's side gutters; the text keeps them. */
-    fullBleed: Boolean = false,
-    /** HORIZONTAL only: draw the row as a tonal container in this shape (a segmented stack passes [segmentedShape] here). */
-    containerShape: androidx.compose.ui.graphics.Shape? = null,
-) {
-    var showOriginal by remember(video.id) { mutableStateOf(false) }
-    val replaced = video.originalTitle != null || video.originalThumbnailUrl != null
-    val title = if (showOriginal) video.originalTitle ?: video.title else video.title
-    val thumbnail = if (showOriginal) video.originalThumbnailUrl ?: video.thumbnailUrl else video.thumbnailUrl
-    // Material's own press indication (the ripple, with its hover and focus states on desktop); a long press shows the original title and picture when DeArrow replaced them.
-    val request = remember { CardMenuRequest() }
-    val press = Modifier.combinedClickable(onClick = onClick, onLongClick = if (replaced) ({ showOriginal = !showOriginal }) else null).opensMenu(request)
-    // Corners: a thumbnail that runs to the screen edges is square (a curve cut by the edge leaves a dark notch); an inset one uses Material's small (8 dp) shape,
-    // and the row around it is 4 dp padding larger (12 dp) so the two curves stay concentric.
-    val thumbShape = if (style == VideoCardStyle.VERTICAL && fullBleed) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.small
-    val cardShape = if (style == VideoCardStyle.VERTICAL && fullBleed) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.medium
-
-    // On desktop a hover shows the whole title (the card cuts it at two lines). The tooltip box takes the caller's modifier, so the card inside does not repeat it.
-    val desktop = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
-    val inner = if (desktop) Modifier else modifier
-    val card: @Composable () -> Unit = {
-    if (style == VideoCardStyle.VERTICAL) {
-        val gutter = Spacing.gutter
-        Column(inner.then(if (fullBleed) Modifier.bleed(gutter) else Modifier).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(cardShape).then(press), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Thumbnail(video, thumbnail, extras, Modifier.fillMaxWidth().clip(thumbShape))
-            Row(Modifier.fillMaxWidth().padding(horizontal = if (fullBleed) gutter else Spacing.sm).padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-                if (showChannelAvatar) Avatar(video.channelName, onChannelClick, size = 40.dp, url = video.channelAvatarUrl)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title.colorEmoji(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("card.title"))
-                    if (showChannelName && video.channelName.isNotBlank()) Text(video.channelName.colorEmoji(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("card.channel"))
-                    val stats = remember(video.viewCount, video.uploadedAt, video.publishedText, extras.badge, showOriginal) { listOfNotNull(formatViews(video.viewCount), (formatAge(video.uploadedAt, Clock.System.now()) ?: video.publishedText), extras.badge, if (showOriginal) "original" else null).joinToString(" • ") }
-                    if (stats.isNotEmpty()) Text(stats, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("card.meta"))
-                }
-                trailing?.invoke()
-            }
-        }
-    } else {
-        val rowShape = containerShape ?: cardShape
-        val tonal = if (containerShape != null) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier
-        Row(inner.fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).clip(rowShape).then(tonal).then(press).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-            // The title starts at the thumbnail's top edge (as on YouTube), not centred beside it.
-            Thumbnail(video, thumbnail, extras, Modifier.fillMaxWidth(0.36f).widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.listPictureMax).clip(thumbShape))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title.colorEmoji(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("card.title"))
-                if (showChannelName && video.channelName.isNotBlank()) Text(
-                    video.channelName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("card.channel"),
-                )
-                val stats = remember(video.viewCount, video.uploadedAt, video.publishedText, extras.badge, showOriginal) { listOfNotNull(formatViews(video.viewCount), (formatAge(video.uploadedAt, Clock.System.now()) ?: video.publishedText), extras.badge, if (showOriginal) "original" else null).joinToString(" • ") }
-                if (stats.isNotEmpty()) Text(stats, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("card.meta"))
-            }
-            trailing?.invoke()
-        }
-    }
-    }
-    androidx.compose.runtime.CompositionLocalProvider(LocalCardMenuRequest provides request) {
-        if (desktop) TooltipBox(
-            positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(androidx.compose.material3.TooltipAnchorPosition.Below),
-            tooltip = { PlainTooltip(Modifier.widthIn(max = 420.dp)) { Text(title.colorEmoji()) } },
-            state = androidx.compose.material3.rememberTooltipState(),
-            modifier = modifier,
-        ) { card() } else card()
-    }
-}
-
 /** Lets this item be [extra] wider than its parent on each side (it is centred over the parent): used to run a card through a list's side gutters. */
 fun Modifier.bleed(extra: Dp): Modifier = this.layout { measurable, constraints ->
     val e = extra.roundToPx()
     val w = constraints.maxWidth + 2 * e
     val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
     layout(constraints.maxWidth, placeable.height) { placeable.place(-e, 0) }
-}
-
-@Composable
-private fun Thumbnail(video: VideoSummary, url: String?, extras: CardExtras, modifier: Modifier) {
-    Box(modifier.aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("card.thumbnail")) {
-        // Some feeds (Home recommendations, account playlists) arrive without a picture; YouTube serves one for every video id.
-        val shown = url ?: if (video.id.isNotBlank()) "https://i.ytimg.com/vi/${video.id}/mqdefault.jpg" else null
-        if (shown != null) AsyncImage(shown, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        // Material's own pairs (error/onError, primary/onPrimary): readable in both themes, unlike white text on the dark theme's pale error colour (1.7:1).
-        if (video.isLive) Badge("LIVE", MaterialTheme.colorScheme.error, Modifier.align(Alignment.TopStart).padding(Spacing.xs), textColor = MaterialTheme.colorScheme.onError)
-        else if (video.isShort) Badge("SHORT", MaterialTheme.colorScheme.primary, Modifier.align(Alignment.TopStart).padding(Spacing.xs), textColor = MaterialTheme.colorScheme.onPrimary)
-        else if (video.isMembersOnly) Badge("MEMBERS ONLY", MaterialTheme.colorScheme.tertiary, Modifier.align(Alignment.TopStart).padding(Spacing.xs).testTag("card.membersOnly"), textColor = MaterialTheme.colorScheme.onTertiary)
-        formatDuration(video.durationSeconds)?.takeIf { !video.isLive }?.let { Badge(it, ExtraColors.mediaScrim.copy(alpha = 0.8f), Modifier.align(Alignment.BottomEnd).padding(Spacing.xs)) }
-        if (extras.downloaded) Icon(
-            AppIcons.downloaded, "Downloaded",
-            Modifier.align(Alignment.TopEnd).padding(Spacing.xs).size(20.dp).testTag("card.downloaded"), tint = MaterialTheme.colorScheme.primary,
-        )
-        extras.watched?.takeIf { it > 0f }?.let { w ->
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.outline)) {
-                Box(Modifier.fillMaxWidth(w.coerceIn(0f, 1f)).fillMaxHeight().background(Accent.seekBrush).testTag("card.watched"))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Badge(text: String, background: androidx.compose.ui.graphics.Color, modifier: Modifier, textColor: androidx.compose.ui.graphics.Color = ExtraColors.onMedia) {
-    Text(
-        text, modifier.clip(MaterialTheme.shapes.extraSmall).background(background).padding(horizontal = 6.dp, vertical = 2.dp),
-        style = MaterialTheme.typography.labelSmall, color = textColor, maxLines = 1, softWrap = false,
-    )
 }
 
 /** The channel's picture; until avatars are available it is the first letter on the surface colour. */
@@ -243,14 +105,6 @@ fun ChannelRow(name: String, subtitle: String?, avatarUrl: String?, onClick: () 
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         trailing?.invoke()
-    }
-}
-
-@Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, action: @Composable (() -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().heightIn(min = Spacing.minTouch).testTag(ComponentIds.SECTION_HEADER), verticalAlignment = Alignment.CenterVertically) {
-        Text(title.colorEmoji(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        action?.invoke()
     }
 }
 

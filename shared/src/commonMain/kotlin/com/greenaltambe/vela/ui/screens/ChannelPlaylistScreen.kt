@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +40,10 @@ import com.greenaltambe.vela.ui.components.PlaylistActions
 import com.greenaltambe.vela.ui.components.PlaylistHeader
 import com.greenaltambe.vela.ui.components.SaveAction
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -160,10 +162,8 @@ fun ChannelPlaylistScreen(services: AppServices, navigator: Navigator, playlistI
             val problem = playlist.moreProblem
             if (problem != null) {
                 Note(problem.message, "playlist.moreProblem")
-                TextButton(onClick = { scope.launch { if (problem.expired) playlist.reload() else playlist.loadMore() } }, enabled = !playlist.loading, modifier = Modifier.testTag("playlist.retryMore")) {
-                    Text(if (problem.expired) "Refresh" else "Retry", maxLines = 1)
-                }
-            } else if (playlist.hasMore) TextButton(onClick = { scope.launch { playlist.loadMore() } }, enabled = !playlist.loading, modifier = Modifier.testTag("playlist.loadMore")) { Text("Load more", maxLines = 1) }
+                VelaButton(if (problem.expired) "Refresh" else "Retry", { scope.launch { if (problem.expired) playlist.reload() else playlist.loadMore() } }, Modifier.testTag("playlist.retryMore"), ButtonKind.TEXT, enabled = !playlist.loading)
+            } else if (playlist.hasMore) VelaButton("Load more", { scope.launch { playlist.loadMore() } }, Modifier.testTag("playlist.loadMore"), ButtonKind.TEXT, enabled = !playlist.loading)
         }
     }
 
@@ -225,21 +225,14 @@ private fun WholeListReader(services: AppServices, playlist: RemotePlaylist, onD
     if (playlist.complete) return
     val stated = playlist.details?.videoCount
     val soFar = "${playlist.videos.size}${stated?.let { " of $it" }.orEmpty()}"
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (short) "Not all of it could be read" else "Reading the playlist") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(if (short) "$soFar videos were read. ${playlist.moreProblem?.message.orEmpty()}" else "$soFar videos", modifier = Modifier.testTag("playlist.reading"))
-                if (!short) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            if (short) Row {
-                TextButton(onClick = { if (playlist.moreProblem?.expired == true) onDismiss() else attempt++ }, modifier = Modifier.testTag("playlist.readRetry")) { Text(if (playlist.moreProblem?.expired == true) "Close" else "Try again") }
-                TextButton(onClick = { short = false; use = true }, enabled = playlist.videos.isNotEmpty(), modifier = Modifier.testTag("playlist.readUse")) { Text("Use these ${playlist.videos.size}") }
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("playlist.readCancel")) { Text("Cancel") } },
-    )
+    val expired = playlist.moreProblem?.expired == true
+    VelaDialog(
+        if (short) "Not all of it could be read" else "Reading the playlist", onDismiss,
+        confirm = if (short) VelaAction("Use these ${playlist.videos.size}", enabled = playlist.videos.isNotEmpty(), tag = "playlist.readUse") { short = false; use = true } else null,
+        other = if (short) VelaAction(if (expired) "Close" else "Try again", tag = "playlist.readRetry") { if (expired) onDismiss() else attempt++ } else null,
+        dismissTag = "playlist.readCancel",
+    ) {
+        Text(if (short) "$soFar videos were read. ${playlist.moreProblem?.message.orEmpty()}" else "$soFar videos", modifier = Modifier.testTag("playlist.reading"))
+        if (!short) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
 }

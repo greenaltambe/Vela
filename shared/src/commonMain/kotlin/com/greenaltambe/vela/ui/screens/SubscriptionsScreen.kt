@@ -212,8 +212,8 @@ fun SubscriptionsScreen(services: AppServices, navigator: Navigator, modifier: M
         }
 
         VideoCollection(
-            services, navigator, shown, state, testTag = "subs.feed", shortsFrom = ShortsFrom("Subscriptions", ShortsFrom.LIST), sharedCards = true, marks = marks,
-            trailing = { v -> VideoMenu(services, v, sharedCard = true) },
+            services, navigator, shown, state, testTag = "subs.feed", shortsFrom = ShortsFrom("Subscriptions", ShortsFrom.LIST), marks = marks,
+            trailing = { v -> VideoMenu(services, v) },
             onEndReached = if (shown.size < all.size) ({ pageSize += PAGE; store.pageSize = pageSize }) else null,
             scroll = store.scroll, scrollToTopKey = selectedGroup ?: "all",
             header = if (!ownTitle && channels.isEmpty() && !store.syncing) null else ({

@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class SharedWidgetScanTest {
     private val banned = listOf(
         "DropdownMenu", "DropdownMenuItem", "ExpressiveChip", "FilledTonalButton", "OutlinedButton", "TextButton", "Switch", "FilterChip", "AssistChip", "AlertDialog",
-        "ModalBottomSheet", "SkeletonCard", "VideoCard", "PrimaryButton", "SecondaryButton", "Button", "FilledTonalIconButton",
+        "ModalBottomSheet", "PrimaryButton", "SecondaryButton", "Button", "FilledTonalIconButton",
     ).map { Regex("(?<![A-Za-z])${it}\\(") }
     private val allowed = setOf("designsystem", "theme", "look", "debug")
 
@@ -23,7 +23,6 @@ class SharedWidgetScanTest {
         "IncognitoUi.kt" to 4,
         "UpdateUi.kt" to 6,
         "WellbeingDialog.kt" to 6,
-        "components/Carousel.kt" to 2,
         "components/Components.kt" to 5,
         "components/DesktopSearchPill.kt" to 1,
         "components/States.kt" to 1,
@@ -34,13 +33,11 @@ class SharedWidgetScanTest {
         "screens/BackupScreen.kt" to 7,
         "screens/BlocklistScreen.kt" to 2,
         "screens/ChannelLinkScreen.kt" to 2,
-        "screens/ChannelPlaylistScreen.kt" to 6,
         "screens/CustomizeScreens.kt" to 1,
         "screens/DownloadRulesScreen.kt" to 6,
         "screens/DownloadsScreen.kt" to 1,
         "screens/HealthScreen.kt" to 2,
         "screens/HistoryScreen.kt" to 2,
-        "screens/Lists.kt" to 6,
         "screens/LocalFeedsUi.kt" to 9,
         "screens/PlaylistUi.kt" to 12,
         "screens/ProfileMenu.kt" to 5,
@@ -60,21 +57,5 @@ class SharedWidgetScanTest {
         }.filterValues { it > 0 }
         val worse = found.filter { (file, n) -> n > (baseline[file] ?: 0) }.map { (file, n) -> "$file: $n old widgets, ${baseline[file] ?: 0} allowed" }
         assertTrue(worse.isEmpty(), "use the design system's components (ui/designsystem) instead of Material's or the older ones:\n" + worse.joinToString("\n"))
-    }
-
-    /** Files that still draw a video list with the old cards; a new list, or one moved over, is never added here. */
-    private val oldVideoLists = setOf("screens/ChannelPlaylistScreen.kt")
-
-    /** A list of videos that does not say `sharedCards = true` is drawn with the old cards, as Explore and Search once were. */
-    @Test fun everyVideoListUsesTheSharedCards() {
-        val root = File("src/commonMain/kotlin/com/greenaltambe/vela/ui")
-        val bad = root.walkTopDown().filter { it.extension == "kt" }.mapNotNull { f ->
-            val rel = f.relativeTo(root).invariantSeparatorsPath
-            val text = f.readLines().filter { !it.trim().startsWith("*") && !it.trim().startsWith("//") }
-            val calls = text.count { Regex("""(?<![A-Za-z])VideoCollection\(""").containsMatchIn(it) && !Regex("""\bfun\s""").containsMatchIn(it) }
-            val shared = text.count { "sharedCards = true" in it }
-            if (calls > shared && rel !in oldVideoLists) "$rel: $calls video lists, $shared with sharedCards = true" else null
-        }.toList()
-        assertTrue(bad.isEmpty(), "draw video lists with the shared cards (sharedCards = true):\n" + bad.joinToString("\n"))
     }
 }

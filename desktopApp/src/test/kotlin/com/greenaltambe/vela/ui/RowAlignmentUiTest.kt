@@ -9,7 +9,7 @@ import androidx.compose.ui.test.*
 import com.greenaltambe.vela.core.settings.InMemorySettingsStore
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.ui.components.MediaRow
-import com.greenaltambe.vela.ui.components.VideoCard
+import com.greenaltambe.vela.ui.designsystem.VelaVideoRow
 import com.greenaltambe.vela.ui.theme.AppTheme
 import org.junit.Test
 import kotlin.math.abs
@@ -21,12 +21,14 @@ class RowAlignmentUiTest {
         setContent {
             AppTheme(SettingsResolver(InMemorySettingsStore())) {
                 Column {
-                    VideoCard(FakeData.videos[0], {}, Modifier.testTag("row.card"))
+                    VelaVideoRow(FakeData.videos[0], {}, Modifier.testTag("row.card"))
                     MediaRow("A playlist video", null, {}, {}, Modifier.testTag("row.media"), duration = "7:10", supporting = listOf("A channel"))
                 }
             }
         }
         waitForIdle()
+        val picture = onNode(hasTestTag("card.thumbnail") and hasAnyAncestor(hasTestTag("row.card")), useUnmergedTree = true).getBoundsInRoot()
+        assertTrue((picture.right - picture.left).value <= 129f, "the picture keeps its size in a window of $width px: $picture")
         for (row in listOf("row.card", "row.media")) {
             val thumb = onNode(hasTestTag("card.thumbnail") and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true).getBoundsInRoot()
             val title = onNode(hasTestTag("card.title") and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true).getBoundsInRoot()

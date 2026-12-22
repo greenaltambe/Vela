@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +21,6 @@ import com.greenaltambe.vela.extractor.PagedList
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.extractor.videoPagedList
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
-import com.greenaltambe.vela.ui.components.HScrollRow
 import com.greenaltambe.vela.ui.designsystem.VelaSearchButton
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -106,7 +102,7 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     val shown = rememberFiltered(services, videos.items, DeArrowSurface.FEED)
     com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; load(more = false) }, modifier = modifier) {
         VideoCollection(
-            services, navigator, shown, state, Modifier, testTag = "explore.list", sharedCards = true, trailing = { v -> VideoMenu(services, v, sharedCard = true) }, shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Explore", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scroll = entry.scroll,
+            services, navigator, shown, state, Modifier, testTag = "explore.list", trailing = { v -> VideoMenu(services, v) }, shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Explore", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scroll = entry.scroll,
             header = {
                 val ownTitle = com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

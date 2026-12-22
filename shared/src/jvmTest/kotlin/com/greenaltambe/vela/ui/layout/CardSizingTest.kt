@@ -11,13 +11,13 @@ import kotlin.test.assertTrue
 class CardSizingTest {
     @Test fun mediumKeepsTheOldWidths() {
         val c = CardSizing(CardSize.MEDIUM)
-        assertEquals(280.dp, c.gridMin); assertEquals(280.dp, c.shelfCard); assertEquals(150.dp, c.shortCard)
+        assertEquals(224.dp, c.videoMin); assertEquals(280.dp, c.shelfCard); assertEquals(150.dp, c.shortCard)
         assertEquals(120.dp, c.shelfShort(phone = true)); assertEquals(150.dp, c.shelfShort(phone = false))
-        assertEquals(340.dp, c.carouselWidth(true)); assertEquals(320.dp, c.carouselWidth(false)); assertEquals(168.dp, c.listPictureMax)
+        assertEquals(128.dp, c.rowPicture)
     }
 
     @Test fun biggerSizesGiveFewerColumnsOnTheSameWindow() {
-        val cols = CardSize.entries.map { gridColumns(1856f, CardSizing(it).gridMin.value, 16f) }
+        val cols = CardSize.entries.map { gridColumns(1856f, CardSizing(it).videoMin.value, 16f) }
         assertEquals(cols.sortedDescending(), cols)
         assertTrue(cols.first() > cols.last())
     }

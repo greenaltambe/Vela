@@ -103,7 +103,7 @@ fun QueueRows(services: AppServices, videos: List<VideoSummary>, extras: (VideoS
                                 },
                                 contentAlignment = Alignment.CenterEnd,
                             ) { Icon(AppIcons.dragHandle, "Drag to reorder", Modifier.size(s.menuDots), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            VideoMenu(services, v, sharedCard = true, onRemoveFromQueue = { onRemove(v) })
+                            VideoMenu(services, v, onRemoveFromQueue = { onRemove(v) })
                         }
                     }
                 }

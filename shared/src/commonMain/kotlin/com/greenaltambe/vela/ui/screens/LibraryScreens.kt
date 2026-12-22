@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -148,7 +146,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
                 else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md)) { tiles.forEach { LibraryTile(it, compact, Modifier.weight(1f)) } }
             }
             if (recent.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                WatchRecordCarousel("Recently watched", recent, navigator, tag = "library.recent", onSeeAll = { navigator.push(Route.History) })
+                WatchedShelf("Recently watched", recent, navigator, tag = "library.recent")
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 // With large text the title has its own line, so it is never squeezed out by the chips.

@@ -69,7 +69,6 @@ import com.greenaltambe.vela.data.DownloadState
 import com.greenaltambe.vela.downloads.DownloadItem
 import com.greenaltambe.vela.downloads.DownloadRequest
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.ui.components.SectionHeader
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.platform.rememberFolderPicker

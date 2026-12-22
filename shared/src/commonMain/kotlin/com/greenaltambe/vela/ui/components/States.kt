@@ -8,54 +8,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.ui.look.shimmer
-
-/** A placeholder shaped like a video card, shown while a list loads. The blocks shimmer, unless motion is reduced or the app is in the background (then they are flat). */
-@Composable
-fun SkeletonCard(vertical: Boolean, modifier: Modifier = Modifier, fullBleed: Boolean = false) {
-    if (vertical) {
-        val gutter = Spacing.gutter
-        Column(modifier.then(if (fullBleed) Modifier.bleed(gutter) else Modifier).fillMaxWidth().testTag("skeleton"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(if (fullBleed) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.small).shimmer())
-            Row(Modifier.padding(horizontal = if (fullBleed) gutter else Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Box(Modifier.size(40.dp).clip(CircleShape).shimmer())
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Box(Modifier.fillMaxWidth().height(14.dp).clip(MaterialTheme.shapes.small).shimmer())
-                    Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(MaterialTheme.shapes.small).shimmer())
-                }
-            }
-        }
-    } else {
-        // Same geometry as the horizontal VideoCard: the card's inner padding, a 0.36 thumbnail capped at 168 dp, the same gap.
-        Row(modifier.fillMaxWidth().testTag("skeleton").padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Box(Modifier.fillMaxWidth(0.36f).widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.listPictureMax).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).shimmer())
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Box(Modifier.fillMaxWidth().height(14.dp).clip(MaterialTheme.shapes.small).shimmer())
-                Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(MaterialTheme.shapes.small).shimmer())
-                Box(Modifier.fillMaxWidth(0.4f).height(12.dp).clip(MaterialTheme.shapes.small).shimmer())
-            }
-        }
-    }
-}
 
 /**
  * A placeholder shaped like a comment: the round picture, a short name line, two lines of text and the likes line. [avatar] is the picture's size

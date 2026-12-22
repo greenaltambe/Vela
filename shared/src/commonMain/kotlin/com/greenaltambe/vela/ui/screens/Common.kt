@@ -11,9 +11,6 @@ import com.greenaltambe.vela.ui.designsystem.VelaVideoSubject
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.extractor.ExtractorResult
@@ -45,7 +41,6 @@ fun VideoMenu(
     onNotInterested: (() -> Unit)? = null, onHideChannel: (() -> Unit)? = null,
     /** Continue watching only: take this video off the shelf (it returns when watched again), or delete every watch of it from this device's history. */
     onRemoveFromContinue: (() -> Unit)? = null, onRemoveFromHistory: (() -> Unit)? = null,
-    /** On the shared cards, which have no channel picture: the dots keep to the card's edge, and the menu has "Go to channel". */ sharedCard: Boolean = false,
     /** Called after "Mark as watched" and after its Undo, for a list that shows what the history holds (Continue watching). */
     onMarkedWatched: (() -> Unit)? = null,
     /** In the queue: take it out again. */ onRemoveFromQueue: (() -> Unit)? = null,
@@ -81,10 +76,7 @@ fun VideoMenu(
     val show = { anchor = dots?.takeIf { it.isAttached }?.let { c -> androidx.compose.ui.unit.IntRect(c.positionInWindow().round(), c.size) }; open = true }
     Box(modifier.onGloballyPositioned { dots = it }) {
         if (button != null) button("More options for ${video.title}", show)
-        else if (sharedCard) VelaMoreButton("More options for ${video.title}", show, Modifier.testTag("video.menu"))
-        else IconButton(onClick = show, modifier = Modifier.testTag("video.menu")) {
-            Icon(AppIcons.more, "More options for ${video.title}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        else VelaMoreButton("More options for ${video.title}", show, Modifier.testTag("video.menu"))
         if (open) VideoMenuActions(
             services, video, anchor, onDismiss = { open = false }, onDownload = { download = true }, onNewPlaylist = { creating = true }, onNotInterested, onHideChannel,
             onRemoveFromContinue, onRemoveFromHistory, onMarkedWatched, onRemoveFromQueue, page, before, last,

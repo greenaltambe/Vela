@@ -29,7 +29,6 @@ import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.data.WatchRecord
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
-import com.greenaltambe.vela.ui.components.formatDuration
 import com.greenaltambe.vela.ui.components.formatLeft
 import com.greenaltambe.vela.ui.designsystem.ButtonKind
 import com.greenaltambe.vela.ui.designsystem.VelaAction
@@ -52,7 +51,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.greenaltambe.vela.ui.nav.Navigator
@@ -71,7 +69,6 @@ import com.greenaltambe.vela.home.MIN_SHELF_VIDEOS
 import com.greenaltambe.vela.home.isNewSince
 import com.greenaltambe.vela.home.planSlots
 import com.greenaltambe.vela.ui.components.CardExtras
-import com.greenaltambe.vela.ui.components.VideoCarousel
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -471,9 +468,8 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
         com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; announceHidden = true; shelfTick++; load(more = false) }, modifier = box) {
             VideoCollection(
                 services, navigator, shown, listState, Modifier, testTag = "home.list", shortsFrom = ShortsFrom("Home", ShortsFrom.LIST), scroll = if (chipLabel == null) store?.scroll else null,
-                trailing = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { notInterested(v) }, onHideChannel = { hideChannel(v) }) },
+                trailing = { v -> VideoMenu(services, v, onNotInterested = { notInterested(v) }, onHideChannel = { hideChannel(v) }) },
                 injections = injections,
-                sharedCards = true,
                 errorAction = if (feedFailed && feed.isEmpty) VelaAction("Browse Explore", tag = "home.explore") { navigator.selectTab(Route.Explore) } else null,
                 skeletonCount = 3,
                 scrollToTopKey = Triple(filter, chipLabel, accountId),
@@ -560,7 +556,7 @@ private fun ShelfContent(
         title, shown, subtitle = subtitle, onSeeAll = seeAll, tag = tag, extras = marked,
         onOpen = { v -> navigator.openFrom(shown, v, ShortsFrom(title, ShortsFrom.ROW)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
-        menu = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
+        menu = { v -> VideoMenu(services, v, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
 }
 
@@ -581,7 +577,7 @@ private fun YouTubeGroup(
         group.title, videos, subtitle = group.subtitle, tag = tag, extras = extras,
         onOpen = { v -> navigator.openFrom(videos, v, ShortsFrom(group.title, ShortsFrom.ROW)) },
         onChannel = { v -> navigator.push(Route.Channel(v.channelId, v.channelName, if (v.channelId.isBlank()) v.id else "")) },
-        menu = { v -> VideoMenu(services, v, sharedCard = true, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
+        menu = { v -> VideoMenu(services, v, onNotInterested = { onNotInterested(v) }, onHideChannel = { onHideChannel(v) }) },
     )
 }
 
@@ -593,7 +589,7 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
         records, navigator, tag = "home.continueWatching", channelNames = channelNames,
         menu = { v ->
             VideoMenu(
-                services, v, sharedCard = true,
+                services, v,
                 onRemoveFromContinue = {
                     if (services.history.dismissContinue(v.id)) {
                         onRemoved()
@@ -611,13 +607,18 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
     )
 }
 
-/** Started videos in the shared cards: how far each got as the line on its picture, and under the title the channel (where it is known) and what is left. */
+/** Started videos: how far each got as the line on its picture, and under the title the channel (where it is known) and what is left. */
 @Composable
-internal fun ContinueShelf(records: List<WatchRecord>, navigator: Navigator, tag: String, channelNames: Map<String, String> = emptyMap(), menu: (@Composable (VideoSummary) -> Unit)? = null) {
+internal fun ContinueShelf(records: List<WatchRecord>, navigator: Navigator, tag: String, channelNames: Map<String, String> = emptyMap(), menu: (@Composable (VideoSummary) -> Unit)? = null) =
+    WatchedShelf("Continue watching", records, navigator, tag, channelNames, menu)
+
+/** A shelf of the watch history, which "See all" opens. */
+@Composable
+internal fun WatchedShelf(title: String, records: List<WatchRecord>, navigator: Navigator, tag: String, channelNames: Map<String, String> = emptyMap(), menu: (@Composable (VideoSummary) -> Unit)? = null) {
     val videos = remember(records, channelNames) { records.map { it.toVideo(channelNames) } }
     val byId = remember(records) { records.associateBy { it.videoId } }
     VelaVideoShelf(
-        "Continue watching", videos, { v -> navigator.push(Route.Video(v)) }, tag = tag, onSeeAll = { navigator.push(Route.History) },
+        title, videos, { v -> navigator.push(Route.Video(v)) }, tag = tag, onSeeAll = { navigator.push(Route.History) },
         extras = { v -> CardExtras(watched = byId[v.id]?.watchedPart()) },
         left = { v -> byId[v.id]?.let { formatLeft(it.durationMs - it.positionMs) } },
         menu = menu,
@@ -628,26 +629,6 @@ private fun WatchRecord.toVideo(channelNames: Map<String, String>) =
     VideoSummary(id = videoId, title = title, channelId = channelId, channelName = channelNames[channelId].orEmpty(), durationSeconds = durationMs.takeIf { it > 0 }?.div(1000))
 
 private fun WatchRecord.watchedPart(): Float? = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else null
-
-/** Watch-history rows as a carousel of the standard card: progress on the picture, "7:34 left" as the numbers; the history keeps no channel name, so only the channels you subscribe to show one (no picture). */
-@Composable
-fun WatchRecordCarousel(
-    title: String, records: List<WatchRecord>, navigator: Navigator, tag: String, onSeeAll: (() -> Unit)? = null, channelNames: Map<String, String> = emptyMap(),
-    trailing: @Composable ((VideoSummary) -> Unit)? = null,
-) {
-    val videos = remember(records, channelNames) { records.map { it.toVideo(channelNames) } }
-    val byId = remember(records) { records.associateBy { it.videoId } }
-    VideoCarousel(
-        title, videos, tag = tag, onSeeAll = onSeeAll, showChannelAvatar = false,
-        extras = { v ->
-            val r = byId[v.id]
-            val left = r?.takeIf { it.durationMs > 0 && it.positionMs < it.durationMs }?.let { formatDuration((it.durationMs - it.positionMs) / 1000) }?.let { "$it left" }
-            CardExtras(watched = r?.watchedPart(), badge = left)
-        },
-        onOpen = { v -> navigator.push(Route.Video(v)) },
-        trailing = trailing,
-    )
-}
 
 /** The whole list behind a shelf's "See all". */
 @Composable
@@ -664,5 +645,5 @@ fun HomeShelfScreen(services: AppServices, navigator: Navigator, shelfId: String
         state = if (loaded == null) ListState.Empty("Nothing to show here right now.") else ListState.Ready
     }
     val videos = rememberFiltered(services, data?.videos.orEmpty(), DeArrowSurface.FEED)
-    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId", shortsFrom = ShortsFrom(shelf?.label ?: "Home", ShortsFrom.LIST), trailing = { v -> VideoMenu(services, v, sharedCard = true) }, sharedCards = true)
+    VideoCollection(services, navigator, videos, state, modifier, testTag = "home.shelfList.$shelfId", shortsFrom = ShortsFrom(shelf?.label ?: "Home", ShortsFrom.LIST), trailing = { v -> VideoMenu(services, v) })
 }
