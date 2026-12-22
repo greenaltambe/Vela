@@ -411,6 +411,8 @@ The one list of open work. **How to keep it:** one entry per item with the next 
 
 **Home's new look:** scrolling stays smooth on a low-end phone (Android 11 or 12), the three-dot buttons and "See all" are easy to hit with a thumb, and Android's "Remove animations" stops Home's motion after coming back to the app. Drawn and tested at phone, tablet and desktop sizes only.
 
+**The redesign on a phone, and the update from 0.8.7:** install over 0.8.7 and check that the account, playlists, downloads and settings are there. Then look at Sync, Accounts, Backup, Downloads, the playlist questions and the channel page, in both densities and with the largest text. A database with the layout of 0.8.7 and every setting of it changed came through the update complete on desktop (22 December 2026); the installed app itself was not updated.
+
 **Android keeps your place:** open a channel from the Library, then change the font size: the same page is there and a playing video goes on. With "Don't keep activities" on (developer options), leave the app and come back: the page is there and nothing starts by itself. In incognito the second one opens on Home. The page list is tested, the restart itself is not.
 
 **Android system media players (T51):** quick settings, lock screen and a launcher's player show picture and channel; play, pause and next work, also with the screen off. Tested in simulated Android and the desktop harness only.

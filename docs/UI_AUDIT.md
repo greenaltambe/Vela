@@ -1,6 +1,6 @@
 # UI audit for the revamp
 
-State of the UI on 18 December 2026, at commit `20e6550` (version 0.8.7). Nothing in the code was changed for it.
+State of the UI on 18 December 2026, at commit `20e6550` (version 0.8.7). Nothing in the code was changed for it. Notes in bold say what was fixed on `ui-revamp` since then, last brought up to date on 22 December 2026.
 
 **How it was made.** By reading the code, by text scans over `shared/src/commonMain/.../ui`, and by looking at screenshots of the app (dark desktop, light phone, Classic colours on both). Nothing was run on a phone for this audit. Counts come from pattern matching, so read them as sizes, not exact totals. File paths are relative to `shared/src/commonMain/kotlin/com/greenaltambe/vela/` unless they say otherwise. Findings marked *(code only)* have not been reproduced on a device.
 
@@ -185,7 +185,7 @@ A change to dialogs, menus, text buttons or icon buttons therefore has to be mad
 
 Loading is uneven too. Home, Channel, Search, History, Comments, Video and `Lists.kt` show placeholders, while Shorts and `ChannelLinkScreen` show a spinner. `PlaylistScreen` shows "Reading the playlist…" in its empty state.
 
-**Deleting things.** Downloads, subscription groups and history entries can be undone, and removing an account or a feed asks first. Deleting a backup, deleting a download rule and clearing the account activity log do neither (M17).
+**Deleting things.** Downloads, subscription groups and history entries can be undone, and removing an account or a feed asks first. Deleting a backup and clearing the account activity log now ask first, and a deleted download rule can be undone (M17, fixed on `ui-revamp`).
 
 ---
 
@@ -223,9 +223,9 @@ Not every `dp` value is wrong. Drawing code such as the seek bar needs its own n
 | Text entry dialogs | `NameDialog`, `SettingTextDialog`, `TextDialog` |
 | Cards | seven private cards in `SyncScreen.kt` alone |
 | Comments panel | two `CommentsPanel` overloads |
-| Settings route check | `isSettingsPaneRoute()` in `AppShell.kt`, `isSettingsPane()` in `SettingsHost.kt` |
+| Settings route check | two functions, now one: `isSettingsPane()` in `SettingsHost.kt` |
 
-**Leftovers:** `CommentItem` and `ChapterRow` in `Components.kt` are imported but never called. `compose-multiplatform.xml` is a template image nothing refers to. A debug `println("SCROLLDBG…")` is still in `HScrollRow.kt` (tracked as T73 in the guide).
+**Leftovers (removed on `ui-revamp`):** `CommentItem` and `ChapterRow` in `Components.kt` are imported but never called. `compose-multiplatform.xml` is a template image nothing refers to. A debug `println("SCROLLDBG…")` is still in `HScrollRow.kt` (tracked as T73 in the guide).
 
 ---
 
@@ -247,7 +247,7 @@ There is **one flat back stack and no nested graphs, no drawer and no Navigation
 - **The video page** is not a normal destination. `PlayerSheet` sits above all pages and shrinks into a docked or floating mini player.
 - **All page changes** use one transition, `VelaMotion.pageTransition`.
 
-The back stack is kept in memory only. `MainActivity` creates a new `Navigator` each time it starts and saves nothing, so the user's place can be lost (M13).
+The page stack outlives the activity, and is saved for when Android ends the app (`KeptPages` and `PagesSnapshot`, M13).
 
 ---
 
@@ -261,7 +261,7 @@ The back stack is kept in memory only. `MainActivity` creates a new `Navigator` 
 `VelaSheet.kt:123` and `App.kt:19` take "`LocalWindowControls` is set" to mean desktop. `MainActivity.kt:278` sets it on Android too. As a result, a phone held sideways gets the desktop's anchored card instead of the side panel, and the desktop-only Interface size setting also scales phones. Other code uses `LocalVolumeSlider` as the desktop check. The comment in `PlatformUi.kt` says `LocalWindowControls` stays null on Android, which is wrong.
 *Fix:* the agreed `VelaPlatform` value, used everywhere.
 
-**H2. No component layer for the most used controls.**
+**H2. No component layer for the most used controls.** **Fixed on `ui-revamp`:** the shared components in `ui/designsystem`, kept in use by `SharedWidgetScanTest`.
 Dialogs, dropdown menus, text buttons and icon buttons have no shared version that is really used (section 5). Any restyle has to touch dozens of files, and desktop density cannot be set in one place.
 *Fix:* the component plan.
 
@@ -280,21 +280,21 @@ A group with several rows has rounded outer corners, but a group with one row is
 **M3. The same video looks different on one page.** **Fixed on Home and the video page on `ui-revamp`**; other pages follow as they move over.
 Shelf cards are wider and have no channel picture. Grid cards are narrower and have one. Desktop Home and Search show them directly above each other. On the phone, shelf cards are inset with round corners, and the feed card below runs edge to edge with square ones.
 
-**M4. Row thumbnails have no common size.**
+**M4. Row thumbnails have no common size.** **Fixed on `ui-revamp`** (T68).
 On desktop, a channel playlist shows thumbnails about three times as wide as your own playlist does. This is the known bug T68: the 168 dp limit is ignored in wide windows.
 
-**M5. Errors and loading are handled differently per screen.** **Fixed on Home and the video page on `ui-revamp`.**
+**M5. Errors and loading are handled differently per screen.** **Fixed on `ui-revamp`:** one empty state, one error state and one error row.
 For errors, some screens offer a retry, some show red text, and Shorts uses the empty state. For loading, some show placeholders, some a spinner, and the playlist page a line of text (section 5).
 
-**M6. Repeated rows, menus, chips and dialogs.** **The three-dot video menu is fixed everywhere on `ui-revamp`**; the video page's own rows, panels and questions use the shared parts too; the player, Shorts and profile menus follow with their screens. See section 6.
+**M6. Repeated rows, menus, chips and dialogs.** **Fixed on `ui-revamp`** on every screen. See section 6.
 
-**M7. Spacing and sizes drift.** 96 raw padding calls use values such as 1, 2, 6, 7, 10, 12 and 13 dp, next to a 4 / 8 / 16 / 24 scale. Button, row, icon and avatar sizes have no tokens, and neither has opacity.
+**M7. Spacing and sizes drift.** **The gaps of the spacing scale follow the Density setting on `ui-revamp`**; sizes inside drawings and a few odd gaps are still numbers. 96 raw padding calls use values such as 1, 2, 6, 7, 10, 12 and 13 dp, next to a 4 / 8 / 16 / 24 scale. Button, row, icon and avatar sizes have no tokens, and neither has opacity.
 
 **M8. No typography of its own.**
 The theme never decides how Vela's text should look. It takes Material's defaults, so there is no defined style for a page title, section header, card title or supporting line. Each file picks a Material style and often changes its weight: 50 times in 20 files. Material 3 already has emphasised versions of every style (`titleMediumEmphasized` and so on), and none is used.
 *Fix:* a `VelaTypography.kt` in `ui/theme` that sets the normal and emphasised styles once, and names for the roles the app needs. Screens then stop setting `fontWeight`. Keeping the system font or choosing a brand font is a design choice to make there.
 
-**M9. Text at 200% is not tested.** **Tested for Home, the navigation and the video page on `ui-revamp`.** *(code only)* `LayoutInvariantsTest` checks a list of pages at 130% font size, and nothing checks 200%. 14 files use fixed heights, which can cut off larger text. The phone screenshot of Library already cuts "Downloads" to "Downlo…".
+**M9. Text at 200% is not tested.** **Tested for Home, the navigation and the video page on `ui-revamp`**; Accounts, Account activity, Backup, Download rules, Blocklist and Health were looked at in pictures. *(code only)* `LayoutInvariantsTest` checks a list of pages at 130% font size, and nothing checks 200%. 14 files use fixed heights, which can cut off larger text. The phone screenshot of Library already cuts "Downloads" to "Downlo…".
 
 **M10. No dynamic colour.**
 *Decided 18 December 2026: add Material You as one more palette.* Android provides these colours from version 12 on, and Vela supports Android 7 and later. On older phones and on desktop the option should be hidden, and a synced or restored setting should fall back to Vela Red. It also has to work with the pure black option and the fixed colours over video.
@@ -303,7 +303,7 @@ The theme never decides how Vela's text should look. It takes Material's default
 
 **M12. Alpha version of Material.** Expressive APIs can change with each update. Wrapping them in Vela components keeps such changes in one place.
 
-**M13. The user's place is lost when Android restarts the screen.** *(code only)*
+**M13. The user's place is lost when Android restarts the screen.** **Fixed on `ui-revamp`**, not yet tried on a phone. *(code only)*
 The back stack is not saved. After Android ends the app in the background, or after a change of system font size, display size or language, Vela opens on Home. A video link opened from another app is not opened again either.
 *Fix:* save and restore the route list.
 
@@ -317,7 +317,7 @@ Cards mix corner sizes and background colours in 14 combinations. Thumbnails use
 Screens have calmer versions of their animations for `MotionTokens.reduced`, but no setting or system option turns it on. The old setting was removed. Android's own "remove animations" option may still stop many animations, which was not tested.
 *Fix:* follow the system option on Android, and offer one setting that also covers desktop.
 
-**M17. Some deletions cannot be undone and do not ask.** This affects backups, download rules and the account activity log (section 5).
+**M17. Some deletions cannot be undone and do not ask.** **Fixed on `ui-revamp`.** This affects backups, download rules and the account activity log (section 5).
 
 ### Low
 
@@ -339,9 +339,9 @@ Screens have calmer versions of their animations for `MotionTokens.reduced`, but
 
 **L9.** Five icon buttons are drawn smaller than 48 dp (section 6).
 
-**L10.** Leftovers: unused composables, template image, debug print, duplicated settings route check.
+**L10.** **Fixed on `ui-revamp`.** Leftovers: unused composables, template image, debug print, duplicated settings route check.
 
-**L11.** `ThemeSourceScanTest` does not catch raw spacing, opacity, font weights, or corner radii written as named arguments (section 3).
+**L11.** **Gaps of the spacing scale are caught on `ui-revamp`.** `ThemeSourceScanTest` does not catch other raw spacing, opacity, font weights, or corner radii written as named arguments (section 3).
 
 **L12.** **`VideoScreen.kt` is split on `ui-revamp`.** Four very large files, led by `ChannelScreen.kt` with 1,289 lines. Split each one when its screen is moved to the new components.
 
