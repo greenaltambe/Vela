@@ -198,7 +198,7 @@ Report vulnerabilities privately (see `SECURITY.md`). What counts: credential le
 | Licence notices | `./gradlew generateThirdPartyNotices` (rewrite) or `checkThirdPartyNotices` (verify) |
 | Live tests (real network and tools, never in CI) | `./gradlew :extractor-newpipe:liveTest :extractor-ytdlp:liveTest` and the other modules' `liveTest` |
 
-Run `./gradlew generateThirdPartyNotices` after changing dependencies; CI checks that `THIRD_PARTY_NOTICES.md` matches. Screenshot tests write to `desktopApp/build/screens`. `./gradlew :desktopApp:test --tests '*DesignSystemUiTest'` draws every shared component there, in light, dark, pure black and large text, for phone and desktop; Android Studio shows the same in `ui/designsystem/Previews.kt`. Big builds can use a lot of memory: run them in a limited scope.
+Run `./gradlew generateThirdPartyNotices` after changing dependencies; CI checks that `THIRD_PARTY_NOTICES.md` matches. Screenshot tests write to `desktopApp/build/screens`. Tests that only draw pictures and check nothing start with `picturesOnly()` and are skipped unless you ask: `./gradlew :desktopApp:test -Ppictures --tests '*ScreenshotsTest'`. `./gradlew :desktopApp:test --tests '*DesignSystemUiTest'` draws every shared component there, in light, dark, pure black and large text, for phone and desktop; Android Studio shows the same in `ui/designsystem/Previews.kt`. Big builds can use a lot of memory: run them in a limited scope.
 
 ### 3.3 Versions
 

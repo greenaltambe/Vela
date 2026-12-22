@@ -46,6 +46,8 @@ dependencies {
 tasks.withType<Test>().matching { it.name == "test" }.configureEach {
     // Where the screenshot tests write their PNGs.
     systemProperty("vela.screens.dir", layout.buildDirectory.dir("screens/12-screens").get().asFile.path)
+    // Tests that only draw pictures run on request: ./gradlew :desktopApp:test -Ppictures --tests '*ScreenshotsTest'
+    if (providers.gradleProperty("pictures").isPresent) systemProperty("vela.pictures", "true")
     val tmp = System.getProperty("java.io.tmpdir", "/tmp")
     val skikoDir = File(tmp, ".skiko").apply { mkdirs() }
     systemProperty("skiko.data.dir", skikoDir.path)

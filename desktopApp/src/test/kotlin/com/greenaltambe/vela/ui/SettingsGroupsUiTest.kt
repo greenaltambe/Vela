@@ -55,6 +55,7 @@ class SettingsGroupsUiTest {
     }
 
     @Test fun screenshots() {
+        picturesOnly()
         for (dark in listOf(false, true)) for (wide in listOf(false, true)) for (density in LayoutDensity.entries) {
             if (dark && density == LayoutDensity.COMPACT) continue
             val pages = mapOf("home" to Route.Settings, "playback" to Route.SettingsPage("playback"), "extras" to Route.SettingsPage("extras"), "customize" to Route.Customize, "icons" to Route.CustomizePage("icons"), "shelves" to Route.CustomizePage("home"), "accounts" to Route.Accounts, "backup" to Route.Backup)

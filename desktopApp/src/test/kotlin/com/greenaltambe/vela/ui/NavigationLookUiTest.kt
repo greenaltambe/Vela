@@ -301,6 +301,7 @@ class NavigationLookUiTest {
     }
 
     @Test fun picturesInTheDark() {
+        picturesOnly()
         for ((w, h) in listOf(360 to 780, 1280 to 800)) runDesktopComposeUiTest(w, h) {
             val f = buildFixture(dark = true, withDownloads = false).floatingBar().mini(); f.settings.set(Settings.miniPlayerStyle, MiniPlayerStyle.BAR)
             setContent { if (w > 1000) Desktop { AppUnderTest(f) } else AppUnderTest(f) }; waitForIdle(); screenshot("nav-dark-$w")

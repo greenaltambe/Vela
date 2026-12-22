@@ -72,6 +72,7 @@ import java.nio.file.Files
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 /** Realistic, awkward data: long titles, long channel names, huge numbers, live / short / downloaded / watched states. */
 object FakeData {
@@ -230,6 +231,9 @@ val Screens = listOf(
 /** Where a test's screenshots go: `build/screens/<sub>` (never inside the working tree's tracked files). */
 fun screensDir(sub: String): File? = File("build/screens/$sub").also { it.mkdirs() }
 
+/** First line of a test that only draws pictures and checks nothing: skipped unless asked for with `-Ppictures`. */
+fun picturesOnly() = org.junit.Assume.assumeTrue("only with -Ppictures", System.getProperty("vela.pictures") == "true")
+
 /** Writes the current window as a PNG under the screens directory (only when the build set it), and returns the file. */
 fun DesktopComposeUiTest.screenshot(name: String): File? {
     val dir = System.getProperty("vela.screens.dir") ?: return null
@@ -237,6 +241,18 @@ fun DesktopComposeUiTest.screenshot(name: String): File? {
     val image = onAllNodes(androidx.compose.ui.test.isRoot()).onLast().captureToImage()
     val data = Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG) ?: return null
     return File(dir, "$name.png").also { it.parentFile.mkdirs(); it.writeBytes(data.bytes) }
+}
+
+/** Thirty videos watched over three days, so that History is long enough to scroll. */
+fun Fixture.longHistory() {
+    val history = com.greenaltambe.vela.data.SqlDelightWatchHistoryRepository(services.database)
+    val now = kotlin.time.Clock.System.now()
+    for (day in 0 until 3) repeat(10) { n ->
+        val at = now - day.days - n.minutes
+        val v = FakeData.videos[n % FakeData.videos.size]
+        val id = history.begin("local", "d$day-$n", v.channelId, "Day $day video $n", at, 1_000, 600_000, 1_000)
+        history.update(id, at, 1_000, 600_000, 1_000)
+    }
 }
 
 /** The full-width bottom bar with names and all five tabs, in place of the floating one the app starts with. */

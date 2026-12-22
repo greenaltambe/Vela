@@ -100,6 +100,7 @@ class SubscriptionsLookUiTest {
     private fun DesktopComposeUiTest.texts(s: String) = onAllNodesWithText(s, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test fun screenshots() {
+        picturesOnly()
         for (l in listOf(phone, Look("phone-dark", 360, 780, VelaPlatform.ANDROID, dark = true), Look("phone-narrow", 320, 640, VelaPlatform.ANDROID), Look("phone-large-text", 360, 780, VelaPlatform.ANDROID, font = 2f), Look("phone-sideways", 800, 360, VelaPlatform.ANDROID), Look("tablet", 800, 1100, VelaPlatform.ANDROID), desktop, Look("desktop-dark", 1200, 760, VelaPlatform.DESKTOP, dark = true))) {
             page(l) { screenshot("subscriptions/${l.name}"); onNodeWithTag("subs.feed").performScrollToIndex(6); settle(); screenshot("subscriptions/${l.name}-scrolled") }
             page(l, Route.ManageSubscriptions) { screenshot("subscriptions/${l.name}-channels"); onAllNodesWithTag("subs.channelMenu")[1].performClick(); settle(); screenshot("subscriptions/${l.name}-channels-menu") }

@@ -12,7 +12,6 @@ import com.greenaltambe.vela.extractor.*
 import com.greenaltambe.vela.ui.nav.Route
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Test
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -54,8 +53,6 @@ class ScreenStatesTest {
         "video (comments)" to { f -> f.navigator.selectTab(Route.Library); f.navigator.push(Route.Video(FakeData.videos[0])) },
     )
 
-    private fun errorShown() = true
-
     @Test fun everyNetworkScreenEndsInAnErrorWithRetryForEachKindOfFailureAndRetryWorks() {
         for (mode in listOf(Mode.NETWORK, Mode.CAPTIVE_PORTAL, Mode.HANG)) for ((name, open) in screens) runDesktopComposeUiTest(800, 1000) {
             val flaky = Flaky(mode)
@@ -73,7 +70,6 @@ class ScreenStatesTest {
             // The next videos under the comments failed too and have a Retry of their own.
             if (name.startsWith("video")) waitUntil("the comments are there after Retry after $mode", 10_000) { onAllNodesWithTagExists("comment.item") }
             else waitUntil("the error is gone after Retry on $name after $mode", 10_000) { !onAllNodesWithTagExists("error.retry") }
-            assertTrue(true, "$name after $mode")
         }
     }
 

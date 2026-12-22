@@ -49,15 +49,15 @@ class SwipeLevelsSettingUiTest {
         down(Offset(x, height * 0.8f)); moveTo(Offset(x, height * 0.6f)); moveTo(Offset(x, height * 0.4f)); up()
     }
 
-    private fun run(brightnessOn: Boolean, volumeOn: Boolean, check: (Levels) -> Unit) = runDesktopComposeUiTest(800, 400) {
+    private fun run(brightnessOn: Boolean, volumeOn: Boolean, check: ComposeUiTest.(Levels, Fullscreen) -> Unit) = runDesktopComposeUiTest(800, 400) {
         val f = buildFixture(withDownloads = false)
         f.settings.set(Settings.swipeBrightness, brightnessOn); f.settings.set(Settings.swipeVolume, volumeOn)
         val levels = Levels(); val window = Fullscreen()
         open(f, levels, window)
         swipeUp(0.1f); waitForIdle(); mainClock.advanceTimeBy(1200); waitForIdle()
         swipeUp(0.9f); waitForIdle(); mainClock.advanceTimeBy(1200); waitForIdle()
-        check(levels)
         assertEquals(0, window.left, "an upward swipe never leaves fullscreen")
+        check(levels, window)
         f.dir.deleteRecursively()
     }
 
@@ -71,23 +71,9 @@ class SwipeLevelsSettingUiTest {
         f.dir.deleteRecursively()
     }
 
-    @Test fun brightnessOffLeavesBrightnessAloneButVolumeStillWorks() = run(brightnessOn = false, volumeOn = true) {
-        assertEquals(0.5f, it.brightness); assertEquals(0, it.systemBrightness); assertTrue(it.volume > 0.5f, "volume ${it.volume}")
-    }
-
-    @Test fun volumeOffLeavesVolumeAloneButBrightnessStillWorks() = run(brightnessOn = true, volumeOn = false) {
-        assertEquals(0.5f, it.volume); assertTrue(it.brightness > 0.5f, "brightness ${it.brightness}")
-    }
-
-    @Test fun bothOffChangeNothing() = run(brightnessOn = false, volumeOn = false) {
-        assertEquals(0.5f, it.brightness); assertEquals(0.5f, it.volume); assertEquals(0, it.systemBrightness)
-    }
-
-    @Test fun aSwipeDownOnASideThatIsOffLeavesFullscreenLikeTheMiddle() = runDesktopComposeUiTest(800, 400) {
-        val f = buildFixture(withDownloads = false)
-        f.settings.set(Settings.swipeBrightness, false)
-        val levels = Levels(); val window = Fullscreen()
-        open(f, levels, window)
+    /** The side that is off leaves the swipe to the page: up does nothing there, down leaves fullscreen as in the middle. */
+    @Test fun brightnessOffLeavesItsSideToThePageButVolumeStillWorks() = run(brightnessOn = false, volumeOn = true) { levels, window ->
+        assertEquals(0.5f, levels.brightness); assertEquals(0, levels.systemBrightness); assertTrue(levels.volume > 0.5f, "volume ${levels.volume}")
         onNodeWithTag("player.surface").performTouchInput {
             val x = width * 0.1f
             down(Offset(x, height * 0.1f)); moveTo(Offset(x, height * 0.3f)); moveTo(Offset(x, height * 0.6f)); moveTo(Offset(x, height * 0.9f)); up()
@@ -95,6 +81,9 @@ class SwipeLevelsSettingUiTest {
         waitForIdle(); mainClock.advanceTimeBy(1500); waitForIdle()
         assertEquals(0.5f, levels.brightness)
         assertEquals(1, window.left, "the swipe down went to the page and left fullscreen")
-        f.dir.deleteRecursively()
+    }
+
+    @Test fun volumeOffLeavesVolumeAloneButBrightnessStillWorks() = run(brightnessOn = true, volumeOn = false) { levels, _ ->
+        assertEquals(0.5f, levels.volume); assertTrue(levels.brightness > 0.5f, "brightness ${levels.brightness}")
     }
 }

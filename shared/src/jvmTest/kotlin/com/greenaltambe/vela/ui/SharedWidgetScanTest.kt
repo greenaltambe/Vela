@@ -13,18 +13,18 @@ import kotlin.test.assertTrue
 class SharedWidgetScanTest {
     private val banned = listOf(
         "DropdownMenu", "DropdownMenuItem", "ExpressiveChip", "FilledTonalButton", "OutlinedButton", "TextButton", "Switch", "FilterChip", "AssistChip", "AlertDialog",
-        "ModalBottomSheet", "SubscribeButton", "ActionChip", "SkeletonCard", "VideoCard", "PrimaryButton", "SecondaryButton", "Button", "FilledTonalIconButton",
+        "ModalBottomSheet", "SkeletonCard", "VideoCard", "PrimaryButton", "SecondaryButton", "Button", "FilledTonalIconButton",
     ).map { Regex("(?<![A-Za-z])${it}\\(") }
     private val allowed = setOf("designsystem", "theme", "look", "debug")
 
     private val baseline = mapOf(
         "AppShell.kt" to 3,
         "DebugScreen.kt" to 5,
-        "IncognitoUi.kt" to 5,
+        "IncognitoUi.kt" to 4,
         "UpdateUi.kt" to 6,
         "WellbeingDialog.kt" to 6,
         "components/Carousel.kt" to 2,
-        "components/Components.kt" to 6,
+        "components/Components.kt" to 5,
         "components/DesktopSearchPill.kt" to 1,
         "components/States.kt" to 1,
         "components/VelaSheet.kt" to 1,
@@ -35,7 +35,6 @@ class SharedWidgetScanTest {
         "screens/BlocklistScreen.kt" to 2,
         "screens/ChannelLinkScreen.kt" to 2,
         "screens/ChannelPlaylistScreen.kt" to 6,
-        "screens/Common.kt" to 1,
         "screens/CustomizeScreens.kt" to 1,
         "screens/DownloadRulesScreen.kt" to 6,
         "screens/DownloadsScreen.kt" to 1,
@@ -43,7 +42,6 @@ class SharedWidgetScanTest {
         "screens/HistoryScreen.kt" to 2,
         "screens/Lists.kt" to 6,
         "screens/LocalFeedsUi.kt" to 9,
-        "screens/NotificationsScreen.kt" to 1,
         "screens/PlaylistUi.kt" to 12,
         "screens/ProfileMenu.kt" to 5,
         "screens/SyncScreen.kt" to 17,

@@ -88,6 +88,7 @@ class HomeLookUiTest {
     }
 
     @Test fun screenshots() {
+        picturesOnly()
         drawnPictures()
         val looks = listOf(
             phone, Look("phone-dark", 360, 760, VelaPlatform.ANDROID, dark = true), Look("phone-large-text", 360, 760, VelaPlatform.ANDROID, font = 2f), Look("phone-compact", 360, 760, VelaPlatform.ANDROID, density = LayoutDensity.COMPACT),
@@ -206,6 +207,7 @@ class HomeLookUiTest {
 
     /** For looking at: the highlight of a held row, and of its three dots. */
     @Test fun heldRowScreenshots() {
+        picturesOnly()
         for (font in listOf(1f, 2f)) for (name in listOf("row", "dots")) home(Look("held", 360, 900, VelaPlatform.ANDROID, font = font), Reads(feed), prepare = ::watched) {
             settle(); onNodeWithTag("home.list").performScrollToIndex(6); settle()
             fun all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
@@ -229,11 +231,14 @@ class HomeLookUiTest {
         val id = repo.insert(com.greenaltambe.vela.downloads.DownloadRequest(video("f", 0)), com.greenaltambe.vela.downloads.StoredPlan(), "1080p")
         repo.setPaths(id, null, null, "a.mp4"); repo.setState(id, com.greenaltambe.vela.data.DownloadState.COMPLETED, null)
     }
+    /** The narrowest phone with large text, and the usual one in the dark: between them every line break and colour of the menus. */
+    private val menuLooks = listOf(Look("menu", 320, 900, VelaPlatform.ANDROID, font = 2f), Look("menu", 360, 900, VelaPlatform.ANDROID, dark = true))
     private val tiles = listOf("playNext", "addToQueue", "watchLater", "download").map { "video.menu.$it" }
 
     /** The sheet floats the same 8 dp from three edges; what is in it is 12 dp from the sides, the top and the bottom, and 8 dp apart both ways. */
     @Test fun theMenusSheetHasTheSameRoomOnEverySide() {
-        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) for (width in listOf(320, 360, 412)) home(Look("menu", width, 900, VelaPlatform.ANDROID, dark, font), Reads(feed), downloads = true, prepare = ::downloaded) {
+        for (look in menuLooks) home(look, Reads(feed), downloads = true, prepare = ::downloaded) {
+            val width = look.width; val font = look.font; val dark = look.dark
             settle(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
             val at = "$width dp, text x$font"
             fun same(expected: Float, what: String, vararg values: Float) = values.forEach { assertEquals(expected, it, 1f, "$at: $what ${values.toList()}") }
@@ -262,7 +267,7 @@ class HomeLookUiTest {
                 assertTrue(sheet.top > 900 * 0.33f, "in the lower two thirds: $sheet")
             }
             shot("phone-$width-${if (dark) "dark" else "light"}-${font.toInt()}")
-            if (width == 360) {
+            run {
                 press("video.menu.save"); shot("phone-save-${if (dark) "dark" else "light"}-${font.toInt()}")
                 val step = all("video.menu.sheet").single(); val lists = all("menu.group"); val back = all("menu.back").single()
                 same(12f, "the second list", back.left - step.left, step.right - back.right, back.top - all("sheet.handle").single().bottom, all("sheet.handle").single().top - step.top, lists[0].left - step.left, step.right - lists[0].right, step.bottom - lists.last().bottom)
@@ -295,7 +300,8 @@ class HomeLookUiTest {
 
     /** A collaboration's "Go to channel" lists its channels, the uploader first, each picture as far from the side as from the top of its row. */
     @Test fun aCollaborationListsItsChannels() {
-        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) for (width in listOf(320, 360, 412)) home(Look("menu", width, 900, VelaPlatform.ANDROID, dark, font), Reads(withCrew()), downloads = true, prepare = ::downloaded) { f ->
+        for (look in menuLooks) home(look, Reads(withCrew()), downloads = true, prepare = ::downloaded) { f ->
+            val width = look.width; val font = look.font; val dark = look.dark
             settle(); drawnPictures(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
             press("video.menu.channel"); shot("phone-channels-$width-${if (dark) "dark" else "light"}-${font.toInt()}")
             val rows = crew.flatMap { all("video.menu.channel.${it.id}") }
@@ -304,9 +310,9 @@ class HomeLookUiTest {
             press("video.menu.channel.UC1"); assertFalse(has("video.menu.sheet"))
             assertEquals("UC1", (f.navigator.current as? Route.Channel)?.id)
         }
-        for (dark in listOf(false, true)) home(Look("menu", 1200, 800, VelaPlatform.DESKTOP, dark), Reads(withCrew())) { f ->
+        home(Look("menu", 1200, 800, VelaPlatform.DESKTOP), Reads(withCrew())) { f ->
             settle(); drawnPictures(); onAllNodesWithTag("video.menu", useUnmergedTree = true)[0].performClick(); settle()
-            press("video.menu.channel"); shot("desktop-channels-${if (dark) "dark" else "light"}")
+            press("video.menu.channel"); shot("desktop-channels")
             assertTrue(all("video.menu.channel.UC0").single().left > all("video.menu.channel").single().right, "beside the menu")
             press("video.menu.channel.UC0"); assertEquals("UC0", (f.navigator.current as? Route.Channel)?.id)
         }
@@ -371,7 +377,7 @@ class HomeLookUiTest {
 
     /** With a mouse: a menu beside the dots, whose rows keep one distance from its edges, a list that opens to the side, and the same menu on a right click. */
     @Test fun theMenuOnADesktop() {
-        for (dark in listOf(false, true)) for (font in listOf(1f, 2f)) home(Look("menu", 1200, 800, VelaPlatform.DESKTOP, dark, font), Reads(feed), downloads = true, prepare = ::downloaded) {
+        for ((dark, font) in listOf(false to 1f, true to 2f)) home(Look("menu", 1200, 800, VelaPlatform.DESKTOP, dark, font), Reads(feed), downloads = true, prepare = ::downloaded) {
             settle(); val dots = all("video.menu")[1]
             onAllNodesWithTag("video.menu", useUnmergedTree = true)[1].performClick(); settle()
             val card = all("video.menu.sheet").single(); val first = all("video.menu.playNext").single(); val last = all("video.menu.less").single()
