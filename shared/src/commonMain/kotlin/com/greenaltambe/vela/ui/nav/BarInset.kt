@@ -65,7 +65,7 @@ fun barPadding(base: PaddingValues): PaddingValues {
 
 /**
  * The pages whose lists add these insets themselves, so they can show through the bars. The others are padded by the shell and simply end at the bars' edges:
- * the video and the passing page that looks a channel up. A new page has to be put on one side or the other.
+ * the passing page that looks a channel up (and a video, which is never the page). A new page has to be put on one side or the other.
  */
 fun Route.drawsUnderBar(): Boolean = when (this) {
     is Route.Video, is Route.ChannelLink -> false
@@ -75,4 +75,13 @@ fun Route.drawsUnderBar(): Boolean = when (this) {
     Route.Settings, Route.Customize, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.DownloadRules, Route.Blocklist, Route.WatchStats, Route.Diagnostics,
     is Route.Search, is Route.Channel, is Route.ChannelPlaylist, is Route.Playlist, is Route.HomeShelf, is Route.SettingsPage, is Route.CustomizePage,
     -> true
+}
+
+/** Whether the shell draws the top bar of this page. The other pages have a bar of their own: a search field, a collapsing title, or none. A new page has to be put on one side or the other. */
+fun Route.usesShellBar(): Boolean = when (this) {
+    Route.Home, Route.Explore, Route.Subscriptions, Route.Library, Route.Diagnostics, is Route.ChannelPlaylist, is Route.ChannelLink, is Route.HomeShelf -> true
+    is Route.Video, Route.Shorts, is Route.ShortsPlayer, is Route.Search, is Route.Channel, is Route.Playlist,
+    Route.History, Route.Downloads, Route.DownloadRules, Route.Notifications, Route.ManageSubscriptions,
+    Route.Settings, Route.Customize, is Route.CustomizePage, is Route.SettingsPage, Route.Accounts, Route.AccountActivity, Route.Health, Route.Backup, Route.Sync, Route.Blocklist, Route.WatchStats,
+    -> false
 }

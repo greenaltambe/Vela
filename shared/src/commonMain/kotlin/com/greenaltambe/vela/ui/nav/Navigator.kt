@@ -6,7 +6,21 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.input.key.KeyEvent
 import com.greenaltambe.vela.extractor.VideoSummary
+import com.greenaltambe.vela.library.YoutubeLink
+import com.greenaltambe.vela.library.YoutubeLinks
+import com.greenaltambe.vela.player.PlaybackOverrides
+import com.greenaltambe.vela.ui.player.PlayerSheetState
+import com.greenaltambe.vela.ui.screens.ChannelStore
+import com.greenaltambe.vela.ui.screens.ExploreStore
+import com.greenaltambe.vela.ui.screens.PlaylistStore
+import com.greenaltambe.vela.ui.screens.SearchStore
+import com.greenaltambe.vela.ui.screens.ShortsFeedStore
+import com.greenaltambe.vela.ui.screens.SubscriptionsStore
+import com.greenaltambe.vela.ui.screens.VideoPageCache
+import kotlin.random.Random
 
 /** Every place the app can show. Top-level destinations are the four in the bottom bar / side rail. */
 sealed interface Route {
@@ -18,7 +32,11 @@ sealed interface Route {
     data object Settings : Route
     /** [edit]: the typing view (field, suggestions, recent searches) with [query] already in the field, opened from the top bar's search pill on a results page. */
     data class Search(val query: String = "", val edit: Boolean = false) : Route
-    /** [asVideoPage]: show a Short on the ordinary video page too (the Shorts player's "Open"), instead of in the Shorts player. */
+    /**
+     * A request to open a video, never a page of the stack: [Navigator.push] hands it to the player sheet, which covers whatever page is open.
+     *
+     * [asVideoPage]: show a Short on the ordinary video page too (the Shorts player's "Open"), instead of in the Shorts player.
+     */
     data class Video(val video: VideoSummary, val startSeconds: Long? = null, val asVideoPage: Boolean = false) : Route
     /**
      * A Short opened from a card elsewhere: the Shorts player, starting on it.
@@ -28,9 +46,9 @@ sealed interface Route {
      * [from]: the list it was opened from, named in the place of the bottom bar.
      */
     data class ShortsPlayer(val video: VideoSummary, val following: List<VideoSummary> = emptyList(), val stayOnChannel: Boolean = false, val fromYouTubeRow: Boolean = false, val from: ShortsFrom? = null) : Route
-    /** [viaVideoId]: when the id is not known (a listing that carries none), the channel is found from this video once the page is open, behind a loader. */
     /** A YouTube playlist from a channel's Playlists tab (not one of the app's own, which are [Playlist]). */
     data class ChannelPlaylist(val id: String, val title: String) : Route
+    /** [viaVideoId]: when the id is not known (a listing that carries none), the channel is found from this video once the page is open, behind a loader. */
     data class Channel(val id: String, val name: String, val viaVideoId: String = "") : Route
     /** A channel known only by the name in its address: looked up, then replaced by its [Channel] page. */
     data class ChannelLink(val path: String, val url: String) : Route
@@ -79,10 +97,10 @@ fun Route.topLevel(): Route = when (this) {
 /** What the last navigation did, so the shell can animate it: tabs crossfade and slide a little, pushes slide in, pops slide out. */
 enum class NavAction { TAB, PUSH, POP, REPLACE }
 
-/** A back stack plus the "what is playing" state the docked mini player needs. */
+/** A back stack plus the "what is playing" state the docked mini player needs. The video page is not in the stack: it is the player sheet, over the page that is. */
 @Stable
-class Navigator(start: Route = Route.Home) {
-    private val stack = mutableStateListOf(start)
+class Navigator {
+    private val stack = mutableStateListOf<Route>(Route.Home)
 
     /** An open asked for before the sheet existed (before the first composition: a link at start-up): it opens as soon as the sheet is attached. */
     private var pendingOpen: Pair<VideoSummary, Long?>? = null
@@ -92,19 +110,19 @@ class Navigator(start: Route = Route.Home) {
     var sheetWasExpanded: Boolean = false
     // What a tab's pages loaded. They live here, with the page stack, not in the shell: a desktop tab that is switched away from drops its
     // shell, and coming back must not fetch the related videos, results or channel again.
-    val videoPageCache = com.greenaltambe.vela.ui.screens.VideoPageCache()
-    val shortsFeed = com.greenaltambe.vela.ui.screens.ShortsFeedStore()
-    val exploreStore = com.greenaltambe.vela.ui.screens.ExploreStore()
-    val subscriptionsStore = com.greenaltambe.vela.ui.screens.SubscriptionsStore()
-    val channelStore = com.greenaltambe.vela.ui.screens.ChannelStore()
-    val playlistStore = com.greenaltambe.vela.ui.screens.PlaylistStore()
-    val searchStore = com.greenaltambe.vela.ui.screens.SearchStore()
+    val videoPageCache = VideoPageCache()
+    val shortsFeed = ShortsFeedStore()
+    val exploreStore = ExploreStore()
+    val subscriptionsStore = SubscriptionsStore()
+    val channelStore = ChannelStore()
+    val playlistStore = PlaylistStore()
+    val searchStore = SearchStore()
 
     /** The shell's keyboard shortcuts. The desktop window hands it the keys nothing in the page took (focus can be nowhere: the player's controls fade away with the control that had it). */
-    var keyHandler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
+    var keyHandler: ((KeyEvent) -> Boolean)? = null
 
     /** A page's own keys (the Shorts player's), tried before the shell's while that page shows. The page sets it and clears it when it leaves. */
-    var pageKeys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
+    var pageKeys: ((KeyEvent) -> Boolean)? = null
 
     /** Bumped by Ctrl+R on a page that has no refresh of its own: the page is built again and refetches (see [refreshPage]). */
     var pageRefresh by mutableIntStateOf(0)
@@ -132,7 +150,7 @@ class Navigator(start: Route = Route.Home) {
         forgetPages()
         touchedIncognito = false
     }
-    var playerSheetState: com.greenaltambe.vela.ui.player.PlayerSheetState? = null
+    var playerSheetState: PlayerSheetState? = null
         set(value) {
             field = value
             val pending = pendingOpen
@@ -148,21 +166,15 @@ class Navigator(start: Route = Route.Home) {
     var lastAction: NavAction by mutableStateOf(NavAction.TAB)
         private set
 
+    /** The page that is open. An open video covers it and leaves it as it is, so closing the video shows it again. */
     val current: Route get() = stack.last()
+    /** The page Back leads to; null at the start of a tab. */
+    val previous: Route? get() = stack.getOrNull(stack.size - 2)
     val canGoBack: Boolean get() = stack.size > 1
-
-    /**
-     * The screen the app shows UNDER the video page: [current] itself, or, while the video page is on top, the route beneath it. The shell keeps this
-     * screen composed the whole time, so closing the video reveals it as it was instead of rebuilding it.
-     */
-    /** Whether the screen under the video page has somewhere to go Back to (its own top bar shows Back or the app mark). */
-    val baseCanGoBack: Boolean get() = if (current is Route.Video) stack.dropLast(1).size > 1 else canGoBack
-
-    val baseRoute: Route get() = if (current is Route.Video) stack.dropLast(1).lastOrNull { it !is Route.Video } ?: home else current
 
     private var nowPlayingState: VideoSummary? by mutableStateOf(null)
 
-    /** The video the player is on (the mini player shows it when [current] is not its page). Another video that did not start by itself starts the count of [inARow] again. */
+    /** The video the player is on (the mini player shows it while the video page is closed). Another video that did not start by itself starts the count of [inARow] again. */
     var nowPlaying: VideoSummary?
         get() = nowPlayingState
         internal set(v) {
@@ -378,7 +390,7 @@ class Navigator(start: Route = Route.Home) {
     fun clearQueue() { queue = emptyList(); queueNumber++ }
 
     /** Puts the queue in a random order ([random] is a parameter so a test can fix it). */
-    fun shuffleQueue(random: kotlin.random.Random = kotlin.random.Random) { if (queue.size > 1) queue = queue.shuffled(random) }
+    fun shuffleQueue(random: Random = Random) { if (queue.size > 1) queue = queue.shuffled(random) }
 
     /** Moves the queued video at [from] so it sits at [to] (both are queue positions); anything out of range does nothing. */
     fun moveInQueue(from: Int, to: Int) {
@@ -412,10 +424,7 @@ class Navigator(start: Route = Route.Home) {
         val prev = played.lastOrNull() ?: return null
         played = played.dropLast(1)
         nowPlaying = prev
-        playerSheetState?.open(prev) ?: run {
-            lastAction = if (current is Route.Video) NavAction.REPLACE else NavAction.PUSH
-            if (current is Route.Video) stack[stack.lastIndex] = Route.Video(prev) else stack.add(Route.Video(prev))
-        }
+        openInSheet(prev, null)
         return prev
     }
 
@@ -436,27 +445,24 @@ class Navigator(start: Route = Route.Home) {
 
     /** Opens what a YouTube address points at (a video, a playlist, a channel); false when [text] holds no such address. */
     fun openYoutubeLink(text: String): Boolean {
-        val link = com.greenaltambe.vela.library.YoutubeLinks.find(text) ?: return false
+        val link = YoutubeLinks.find(text) ?: return false
         when (link) {
             // Only the id is known: the page loads the title and the rest itself.
-            is com.greenaltambe.vela.library.YoutubeLink.Video -> if (link.isShort && shortsInPlayer) push(Route.ShortsPlayer(com.greenaltambe.vela.extractor.VideoSummary(link.id, "", "", "", isShort = true), stayOnChannel = true, from = ShortsFrom("From a link", ShortsFrom.CHANNEL)))
-            else push(Route.Video(com.greenaltambe.vela.extractor.VideoSummary(link.id, "", "", ""), link.startSeconds))
-            is com.greenaltambe.vela.library.YoutubeLink.Playlist -> push(Route.ChannelPlaylist(link.id, "Playlist"))
-            is com.greenaltambe.vela.library.YoutubeLink.Channel -> push(Route.Channel(link.id, ""))
-            is com.greenaltambe.vela.library.YoutubeLink.NamedChannel -> push(Route.ChannelLink(link.path, link.url))
+            is YoutubeLink.Video -> if (link.isShort && shortsInPlayer) push(Route.ShortsPlayer(VideoSummary(link.id, "", "", "", isShort = true), stayOnChannel = true, from = ShortsFrom("From a link", ShortsFrom.CHANNEL)))
+            else push(Route.Video(VideoSummary(link.id, "", "", ""), link.startSeconds))
+            is YoutubeLink.Playlist -> push(Route.ChannelPlaylist(link.id, "Playlist"))
+            is YoutubeLink.Channel -> push(Route.Channel(link.id, ""))
+            is YoutubeLink.NamedChannel -> push(Route.ChannelLink(link.path, link.url))
             // YouTube's hashtag page lists videos with the tag; Vela's search for "#tag" finds the same (owner's choice, report 239).
-            is com.greenaltambe.vela.library.YoutubeLink.Hashtag -> push(Route.Search("#${link.tag}"))
+            is YoutubeLink.Hashtag -> push(Route.Search("#${link.tag}"))
         }
         return true
     }
 
     /** For the mini player: reopens the page of what is playing. */
     fun expandNowPlaying() {
-        playerSheetState?.let {
-            it.expand()
-            return
-        }
-        nowPlaying?.let { if (current !is Route.Video) push(Route.Video(it)) }
+        val sheet = playerSheetState
+        if (sheet != null) sheet.expand() else nowPlaying?.let { push(Route.Video(it)) }
     }
 }
 
@@ -465,15 +471,15 @@ class Navigator(start: Route = Route.Home) {
 object NowPlayingSnapshot {
     private fun clean(s: String?) = s.orEmpty().replace('\t', ' ').replace('\n', ' ')
     /** [overrides]: the viewer's speed / quality picks, kept as two more fields so they survive the process being killed. */
-    fun encode(v: VideoSummary?, overrides: com.greenaltambe.vela.player.PlaybackOverrides? = null): String =
+    fun encode(v: VideoSummary?, overrides: PlaybackOverrides? = null): String =
         if (v == null) "" else listOf(v.id, v.title, v.channelId, v.channelName, v.thumbnailUrl, overrides?.speed?.toString(), overrides?.maxHeight?.toString()).joinToString("\t") { clean(it) }
     fun decode(raw: String): VideoSummary? = decodeAll(raw)?.first
-    fun decodeAll(raw: String): Pair<VideoSummary, com.greenaltambe.vela.player.PlaybackOverrides>? {
+    fun decodeAll(raw: String): Pair<VideoSummary, PlaybackOverrides>? {
         val p = raw.split('\t'); if (p.size < 5 || p[0].isBlank()) return null
         return VideoSummary(p[0], p[1], p[2], p[3], p[4].ifBlank { null }) to
-            com.greenaltambe.vela.player.PlaybackOverrides(p.getOrNull(5)?.toFloatOrNull(), p.getOrNull(6)?.toIntOrNull())
+            PlaybackOverrides(p.getOrNull(5)?.toFloatOrNull(), p.getOrNull(6)?.toIntOrNull())
     }
 }
 
 /** The app's one [Navigator], for places that only need to hand it a video (a card's menu adding to the queue). Null outside the app shell (previews, tests). */
-val LocalNavigator = androidx.compose.runtime.staticCompositionLocalOf<Navigator?> { null }
+val LocalNavigator = staticCompositionLocalOf<Navigator?> { null }

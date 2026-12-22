@@ -63,14 +63,10 @@ enum class CaptionBackground(val label: String) { OUTLINE("Outline"), SHADE("Sha
  */
 enum class MiniPlayerStyle { AUTOMATIC, BAR, FLOATING }
 
-/** What Home shows. RECOMMENDED only applies while a Google account is signed in; signed out (or when the account's feed fails) it is Trending. */
-
-/** The saved appearance to use; both follow nothing but their own palette except [DEFAULT], which follows system light/dark. */
-
-/** How DeArrow titles are cased. DeArrow titles are community-written; many are fine as submitted. */
 /** Mirrors the SponsorBlock engine's actions; kept here so the schema does not depend on the module. */
 enum class SegmentActionSetting { SKIP, MUTE, PROMPT, IGNORE }
 
+/** How DeArrow titles are cased. DeArrow titles are community-written; many are fine as submitted. */
 enum class TitleCasing { AS_SUBMITTED, SENTENCE_CASE, TITLE_CASE }
 
 /** Registry of every setting the app knows about. */
@@ -372,6 +368,7 @@ object Settings {
         ),
     )
 
+    /** No longer a setting anyone sees or that anything reads: what is watched is sent to the account only with [accountReportActivity] on (the app's own history is kept regardless). Kept so old stored values and tests still resolve. */
     val localOnlyHistory = Setting(
         key = "history.localOnly",
         default = false,
@@ -382,7 +379,7 @@ object Settings {
         section = SettingSection.LIBRARY,
     )
 
-    /** No longer a setting anyone sees or that anything reads: what is watched is SENT to the account only with [accountReportActivity] on (the app's own history is kept regardless). Kept so old stored values and tests still resolve. Reading the account's history is [historyAccountSync]. */
+    /** When the account's watch history is read into the app. */
     val historyAccountSync = Setting(
         key = "history.accountSync", default = AccountHistorySync.MANUAL, scope = SettingScope.GLOBAL,
         label = "Read my YouTube account's watch history into Vela",
@@ -683,7 +680,7 @@ object Settings {
         codec = SettingCodecs.boolean, section = SettingSection.DOWNLOADS,
     )
 
-    /** Display only for now: the storage screen shows usage against it; nothing is deleted when it is exceeded. */
+    /** Automatic downloads stay under it by removing the oldest watched ones first; downloads started by hand are never removed. The Downloads page shows how much of it is used. */
     val downloadsStorageCapGb = Setting(
         key = "downloads.storageCapGb", default = 0f, scope = SettingScope.GLOBAL,
         label = "Storage cap in GB for automatic downloads (0 = none; automatic downloads clean up oldest-watched first to stay under it, manual downloads are never removed)",

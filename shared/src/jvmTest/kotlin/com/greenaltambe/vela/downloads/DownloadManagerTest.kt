@@ -531,7 +531,7 @@ class DownloadManagerTest {
         val id = m.enqueue(DownloadRequest(SomeVideo))
         advanceUntilIdle()
         assertEquals(DownloadState.QUEUED, m.state(id))
-        assertEquals("Waiting for Wi-Fi", m.waiting.value)
+        assertEquals(DownloadWait.WIFI, m.waiting.value)
         assertTrue(fetcher.requests.isEmpty())
         network.set(NetworkType.UNMETERED)
         advanceUntilIdle()
@@ -572,7 +572,7 @@ class DownloadManagerTest {
         val id = m.enqueue(DownloadRequest(SomeVideo))
         advanceUntilIdle()
         assertEquals(DownloadState.QUEUED, m.state(id))
-        assertEquals("Waiting for a connection", m.waiting.value)
+        assertEquals(DownloadWait.CONNECTION, m.waiting.value)
     }
 
     // ---- offline data ----

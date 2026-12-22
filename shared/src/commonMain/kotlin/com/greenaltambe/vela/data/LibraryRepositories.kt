@@ -377,6 +377,8 @@ class PlaylistRepository(private val db: VelaDatabase, private val accountId: St
     fun items(id: Long): List<PlaylistVideo> = q.selectItems(id).executeAsList().map {
         PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount, it.isShort != 0L)
     }
+    /** The video whose picture is the cover, without reading the rest of the playlist; null for an empty one. */
+    fun firstVideoId(id: Long): String? = q.selectFirstVideoId(id).executeAsOneOrNull()
     /** Every row including tombstones (for the sync). */
     fun rows(id: Long): List<PlaylistVideo> = q.selectAllRows(id).executeAsList().map {
         PlaylistVideo(it.videoId, it.title, it.channelId, it.channelName, it.thumbnailUrl, it.durationSeconds, rowState(it.rowState), it.addedAt, it.viewCount, it.isShort != 0L)

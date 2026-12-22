@@ -77,4 +77,20 @@ class SettingItemTest {
         f.navigator.back(); waitForIdle()
         assertEquals(Route.Settings, f.navigator.current, "Back leaves Settings in one step, not through every page that was picked")
     }
+
+    @Test fun everyPageOfTheSettingsListOpensBesideItOnAWideWindow() = runDesktopComposeUiTest(1200, 800) {
+        val f = buildFixture()
+        f.navigator.selectTab(Route.Settings)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        for ((route, page) in listOf(Route.Blocklist to "blocklist.list", Route.WatchStats to "stats.list", Route.DownloadRules to "rules.list", Route.Health to "health.list")) {
+            f.navigator.selectTab(Route.Settings); f.navigator.push(route); waitForIdle()
+            onNodeWithTag("settings.list").assertExists(); onNodeWithTag(page).assertExists()
+            onNodeWithTag("nav.back").assertDoesNotExist()
+        }
+        // From the Downloads page the way back is not in the settings list, so the page keeps its arrow.
+        f.navigator.selectTab(Route.Library); f.navigator.push(Route.Downloads); f.navigator.push(Route.DownloadRules); waitForIdle()
+        onNodeWithTag("rules.list").assertExists()
+        onNodeWithTag("nav.back").performClick(); waitForIdle()
+        assertEquals(Route.Downloads, f.navigator.current)
+    }
 }

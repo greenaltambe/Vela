@@ -19,7 +19,7 @@ fun rememberSideLinks(services: AppServices, navigator: Navigator, route: Route)
     val account by services.accounts.active.collectAsState()
     val playlists = remember(playlistsChanged, settingsChanged, account.id) { sortPlaylists(services.playlists.all(), services.settings.resolve(Settings.libraryPlaylistOrder)) }
     // On the page already, a click only puts an open video away.
-    fun open(to: Route): () -> Unit = { if (navigator.baseRoute == to) navigator.push(to) else { navigator.selectTab(Route.Library); navigator.push(to) } }
+    fun open(to: Route): () -> Unit = { if (navigator.current == to) navigator.push(to) else { navigator.selectTab(Route.Library); navigator.push(to) } }
     return buildList {
         add(SideBarLink("history", "History", AppIcons.history, route == Route.History, open(Route.History)))
         if (services.downloads != null) add(SideBarLink("downloads", "Downloads", AppIcons.download, route == Route.Downloads, open(Route.Downloads)))

@@ -126,6 +126,9 @@ DELETE FROM Playlist WHERE id = ? AND systemKey IS NULL;
 selectItems:
 SELECT * FROM PlaylistItem WHERE playlistId = ? AND rowState != 'PENDING_REMOVE' ORDER BY position;
 
+selectFirstVideoId:
+SELECT videoId FROM PlaylistItem WHERE playlistId = ? AND rowState != 'PENDING_REMOVE' ORDER BY position LIMIT 1;
+
 selectAllRows:
 SELECT * FROM PlaylistItem WHERE playlistId = ? ORDER BY position;
 

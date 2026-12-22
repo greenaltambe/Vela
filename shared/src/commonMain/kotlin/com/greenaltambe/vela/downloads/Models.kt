@@ -74,3 +74,6 @@ class DownloadFailure(message: String, cause: Throwable? = null) : Exception(mes
 
 /** The streams of a video as offered right now, matched to a [StoredPlan]. */
 class ResolvedStream(val stored: StoredStream, val url: String, val headers: Map<String, String>)
+
+/** What queued downloads wait for before they can run. */
+enum class DownloadWait(val label: String) { CONNECTION("Waiting for a connection"), WIFI("Waiting for Wi-Fi") }

@@ -2,9 +2,9 @@
 
 package com.greenaltambe.vela.ui.screens
 
-import com.greenaltambe.vela.ui.designsystem.EmptyState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,13 +26,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
+import com.greenaltambe.vela.auth.AccountKind
 import com.greenaltambe.vela.core.settings.*
-import com.greenaltambe.vela.ui.components.VelaSearchField
+import com.greenaltambe.vela.ui.components.Avatar
 import com.greenaltambe.vela.ui.components.LocalEmbeddedInPane
+import com.greenaltambe.vela.ui.components.VelaSearchField
+import com.greenaltambe.vela.ui.designsystem.EmptyState
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
 import com.greenaltambe.vela.ui.designsystem.VelaIconButton
@@ -42,12 +46,15 @@ import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.look.UndoToasts
+import com.greenaltambe.vela.ui.look.VelaMotion
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.navDirection
 import com.greenaltambe.vela.ui.settings.SettingItem
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.theme.AppIcons
+import com.greenaltambe.vela.ui.theme.LocalMotion
 import com.greenaltambe.vela.ui.theme.Spacing
 
 /** The icon on a page's tile. */
@@ -77,22 +84,21 @@ internal fun SettingsPage.linkRoute(): Route = when (link) {
 internal fun SettingsPage.route(): Route =
     if (link == SettingsLink.NONE || link == SettingsLink.CUSTOMIZE || SettingsPages.settingsOf(this).isEmpty()) linkRoute() else Route.SettingsPage(id)
 
-/** The routes that live in the Settings area and share its two-pane layout on wide windows. */
-internal fun Route.isSettingsPane(): Boolean = this == Route.Settings || this is Route.SettingsPage || this == Route.Customize || this is Route.CustomizePage || this == Route.Accounts || this == Route.Backup || this == Route.Sync || this == Route.Health
+/** The pages that share the two-pane layout of Settings on wide windows: every page the settings list leads to. */
+internal fun Route.isSettingsPane(): Boolean = this == Route.Settings || settingsPageId() != null
 
 /** The page of the settings list that is open for [route] (highlighted in the two-pane list). */
-private fun selectedPageId(route: Route): String = when (route) {
-    is Route.SettingsPage -> route.pageId
-    Route.Customize, is Route.CustomizePage -> "customize"
-    Route.Accounts -> "accounts"
-    Route.Backup -> "backup"
-    Route.Sync -> "sync"
-    Route.Health -> "health"
-    else -> SettingsPages.all.first().id
+private fun selectedPageId(route: Route): String = route.settingsPageId() ?: SettingsPages.all.first().id
+
+/** The page of the settings list this route belongs to; null for a page that is not one of its own. */
+private fun Route.settingsPageId(): String? = when (this) {
+    is Route.SettingsPage -> pageId
+    is Route.CustomizePage -> Route.Customize.settingsPageId()
+    else -> SettingsPages.all.firstOrNull { it.linkRoute() == this }?.id
 }
 
 /**
- * One Settings route on its own: the home list, a page of settings, Customize, Accounts, Backup or Health. On a phone this is the whole screen; on a
+ * One Settings route on its own: the home list, a page of settings, or a screen the list links to. On a phone this is the whole screen; on a
  * wide window it is the right pane of [SettingsPaneHost].
  */
 @Composable
@@ -106,13 +112,17 @@ internal fun SettingsRouteContent(services: AppServices, navigator: Navigator, r
         Route.Backup -> BackupScreen(services, navigator, modifier)
         Route.Sync -> SyncScreen(services, navigator, modifier)
         Route.Health -> HealthScreen(services, navigator, modifier)
+        Route.Blocklist -> BlocklistScreen(services, navigator, modifier)
+        Route.DownloadRules -> DownloadRulesScreen(services, navigator, modifier)
+        Route.WatchStats -> WatchStatsScreen(services, navigator, modifier)
         else -> Unit
     }
 }
 
 /**
  * Settings, on any window. Under 840 dp each screen is a push over the last. At 840 dp and above: the list of pages on the left (its Settings title and
- * search with it), the open page on the right with no Back arrow; picking a page replaces the right pane (so Back leaves Settings in one step).
+ * search with it), the open page on the right; picking a page replaces the right pane (so Back leaves Settings in one step).
+ * The open page has a Back arrow only when it was opened from outside Settings, such as the download rules from Downloads.
  */
 @Composable
 internal fun SettingsPaneHost(services: AppServices, navigator: Navigator, route: Route, modifier: Modifier = Modifier) {
@@ -123,12 +133,13 @@ internal fun SettingsPaneHost(services: AppServices, navigator: Navigator, route
         Box(Modifier.width(400.dp).fillMaxHeight()) { SettingsHome(services, navigator, selectedId = selectedPageId(route), showBack = false) }
         VerticalDivider()
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            CompositionLocalProvider(LocalEmbeddedInPane provides true) {
+            val fromOutside = route != Route.Settings && navigator.previous?.isSettingsPane() == false
+            CompositionLocalProvider(LocalEmbeddedInPane provides !fromOutside) {
                 // The same page motion as everywhere: a page picked from the list replaces the pane (a cross-fade), a page opened from it slides in.
-                val m = com.greenaltambe.vela.ui.theme.LocalMotion.current
+                val m = LocalMotion.current
                 val action = navigator.lastAction
-                val maxShift = with(androidx.compose.ui.platform.LocalDensity.current) { com.greenaltambe.vela.ui.look.VelaMotion.PAGE_SHIFT_MAX.roundToPx() }
-                AnimatedContent(detail, transitionSpec = { com.greenaltambe.vela.ui.look.VelaMotion.pageTransition(m, com.greenaltambe.vela.ui.navDirection(action) { 0 }, maxShift) }, label = "settingsPane") { r -> SettingsRouteContent(services, navigator, r, Modifier) }
+                val maxShift = with(LocalDensity.current) { VelaMotion.PAGE_SHIFT_MAX.roundToPx() }
+                AnimatedContent(detail, transitionSpec = { VelaMotion.pageTransition(m, navDirection(action) { 0 }, maxShift) }, label = "settingsPane") { r -> SettingsRouteContent(services, navigator, r, Modifier) }
             }
         }
     }
@@ -168,11 +179,11 @@ internal fun SettingsHome(services: AppServices, navigator: Navigator, selectedI
             return@SettingsScaffold
         }
         settingsSection("account", "", listOf("account"), { it }) {
-            val local = account.kind == com.greenaltambe.vela.auth.AccountKind.LOCAL
+            val local = account.kind == AccountKind.LOCAL
             VelaListItem(
                 if (local) "Local (not signed in)" else account.displayName, Modifier.testTag("settings.account"),
                 if (local) "Sign in to sync subscriptions and playlists" else account.maskedEmail ?: account.label, onClick = { go(Route.Accounts) }, selected = selectedId == "accounts",
-                leading = { com.greenaltambe.vela.ui.components.Avatar(if (local) "Local" else account.displayName, size = 40.dp, url = account.avatarUrl) },
+                leading = { Avatar(if (local) "Local" else account.displayName, size = 40.dp, url = account.avatarUrl) },
                 trailing = { Icon(AppIcons.chevronRight, null) },
             )
         }
@@ -246,7 +257,7 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
             }
         },
     ) {
-        if (page.link != SettingsLink.NONE) item(key = "linked") { androidx.compose.foundation.layout.Column {
+        if (page.link != SettingsLink.NONE) item(key = "linked") { Column {
             VelaCardGroup(Modifier.padding(top = Spacing.sm)) {
                 VelaListItem(
                     page.linkLabel ?: "Manage ${page.title.replaceFirstChar { it.lowercase() }}", Modifier.testTag("settings.openLinked"), icon = page.tileIcon(),

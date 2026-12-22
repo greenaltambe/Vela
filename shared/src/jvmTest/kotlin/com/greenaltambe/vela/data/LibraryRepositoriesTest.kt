@@ -25,6 +25,16 @@ class LibraryRepositoriesTest {
         assertFalse(subs.isSubscribed("b"))
     }
 
+    @Test fun theCoverIsTheFirstVideoThatIsStillInThePlaylist() {
+        val lists = PlaylistRepository(db)
+        val id = lists.create("Mine", at(1))
+        assertNull(lists.firstVideoId(id))
+        lists.add(id, listOf(v("a"), v("b")), at(2))
+        assertEquals("a", lists.firstVideoId(id))
+        lists.setRowState(id, "a", RowState.PENDING_REMOVE)
+        assertEquals("b", lists.firstVideoId(id)); assertEquals(lists.items(id).first().videoId, lists.firstVideoId(id))
+    }
+
     @Test fun subscriptionsArePerAccount() {
         SubscriptionRepository(db, "one").subscribe("a", "A", null, at(1))
         assertTrue(SubscriptionRepository(db, "two").all().isEmpty())

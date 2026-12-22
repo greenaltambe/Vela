@@ -127,7 +127,7 @@ internal fun NavEntry.icon(selected: Boolean = false): ImageVector = when (tab) 
 /** One entry of a top bar's overflow menu. */
 class MenuAction(val label: String, val onClick: () -> Unit)
 
-/** True while a screen is drawn inside the right pane of the two-pane Settings: it has no Back arrow there (the list on the left is the way around). */
+/** True while a screen is drawn inside the right pane of the two-pane Settings: it has no Back arrow there (the list on the left is the way around), unless it was opened from outside Settings. */
 val LocalEmbeddedInPane = androidx.compose.runtime.compositionLocalOf { false }
 
 /**

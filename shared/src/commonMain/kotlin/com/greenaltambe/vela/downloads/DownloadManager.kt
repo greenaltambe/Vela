@@ -103,10 +103,10 @@ class DownloadManager(
     /** Every download, newest first, refreshed a few times a second while anything transfers. */
     val items: StateFlow<List<DownloadItem>> = _items
 
-    private val _waiting = MutableStateFlow<String?>(null)
+    private val _waiting = MutableStateFlow<DownloadWait?>(null)
 
-    /** Why queued downloads are not running ("Waiting for Wi-Fi"), or null. */
-    val waiting: StateFlow<String?> = _waiting
+    /** Why queued downloads are not running, or null. */
+    val waiting: StateFlow<DownloadWait?> = _waiting
 
     private val _active = MutableStateFlow(0)
 
@@ -215,9 +215,9 @@ class DownloadManager(
     private fun schedule() {
         val type = network.type.value
         val wifiOnly = settings.resolve(Settings.downloadsWifiOnly)
-        val blocked: String? = when {
-            type == NetworkType.OFFLINE -> "Waiting for a connection"
-            wifiOnly && type != NetworkType.UNMETERED -> "Waiting for Wi-Fi"
+        val blocked: DownloadWait? = when {
+            type == NetworkType.OFFLINE -> DownloadWait.CONNECTION
+            wifiOnly && type != NetworkType.UNMETERED -> DownloadWait.WIFI
             else -> null
         }
         _waiting.value = blocked?.takeIf { repo.notCompleted().any { it.state == DownloadState.QUEUED || it.state == DownloadState.DOWNLOADING } }

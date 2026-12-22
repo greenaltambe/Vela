@@ -2,59 +2,76 @@
 
 package com.greenaltambe.vela.ui.screens
 
-import com.greenaltambe.vela.ui.designsystem.EmptyState
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.draw.clip
-import com.greenaltambe.vela.ui.components.CardMenuRequest
-import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
-import com.greenaltambe.vela.ui.components.opensMenu
-import com.greenaltambe.vela.ui.designsystem.SelectionAction
-import com.greenaltambe.vela.ui.designsystem.VelaNotice
-import com.greenaltambe.vela.ui.theme.VelaTheme
-import com.greenaltambe.vela.ui.designsystem.VelaAction
-import com.greenaltambe.vela.ui.designsystem.VelaActionPage
-import com.greenaltambe.vela.ui.components.listHeading
-import com.greenaltambe.vela.ui.theme.AppIcons
-import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.data.DownloadState
 import com.greenaltambe.vela.downloads.DownloadItem
 import com.greenaltambe.vela.downloads.DownloadRequest
+import com.greenaltambe.vela.downloads.DownloadWait
 import com.greenaltambe.vela.extractor.VideoSummary
+import com.greenaltambe.vela.ui.components.CardExtras
+import com.greenaltambe.vela.ui.components.CardMenuRequest
+import com.greenaltambe.vela.ui.components.DeferredRemoval
+import com.greenaltambe.vela.ui.components.LibraryScaffold
+import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
+import com.greenaltambe.vela.ui.components.MediaRow
+import com.greenaltambe.vela.ui.components.PageAction
+import com.greenaltambe.vela.ui.components.listHeading
+import com.greenaltambe.vela.ui.components.opensMenu
+import com.greenaltambe.vela.ui.designsystem.EmptyState
+import com.greenaltambe.vela.ui.designsystem.SelectionAction
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaActionPage
+import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
+import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
+import com.greenaltambe.vela.ui.designsystem.VelaNotice
+import com.greenaltambe.vela.ui.designsystem.VelaVideoSubject
+import com.greenaltambe.vela.ui.layout.LocalWindowSize
+import com.greenaltambe.vela.ui.layout.WindowSizeClass
+import com.greenaltambe.vela.ui.look.LocalUndoToasts
+import com.greenaltambe.vela.ui.nav.LocalTranslucentBars
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.platform.rememberFolderPicker
+import com.greenaltambe.vela.ui.theme.AppIcons
+import com.greenaltambe.vela.ui.theme.Spacing
+import com.greenaltambe.vela.ui.theme.VelaTheme
 
 /** 1536 -> "1.5 KB", 3_400_000 -> "3.2 MB". */
 fun formatBytes(bytes: Long): String {
@@ -85,7 +102,7 @@ fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, /** A down
         videos.forEach { downloads.manager.enqueue(DownloadRequest(it, audioOnly = audioOnly, maxHeight = height, preferAvc = preferAvc, subtitles = subtitles, incognito = services.isPrivate)) }
     }
     val qualities = VelaActionPage("Quality", listOf(DownloadHeights.map { h -> VelaAction(name(h), selected = h == height, stays = true, tag = "download.quality.${h ?: "best"}") { height = h } }))
-    com.greenaltambe.vela.ui.designsystem.VelaItemMenu(
+    VelaItemMenu(
         onDismiss, emptyList(),
         listOf(
             listOfNotNull(
@@ -96,7 +113,7 @@ fun DownloadDialog(services: AppServices, videos: List<VideoSummary>, /** A down
             ),
         ),
         Modifier.testTag("download.sheet"), title = title, main = start,
-    ) { if (videos.size == 1) com.greenaltambe.vela.ui.designsystem.VelaVideoSubject(videos.first()) else Text(title, style = MaterialTheme.typography.titleMedium) }
+    ) { if (videos.size == 1) VelaVideoSubject(videos.first()) else Text(title, style = MaterialTheme.typography.titleMedium) }
 }
 
 /**
@@ -114,10 +131,10 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
     val items by manager.items.collectAsState()
     val waiting by manager.waiting.collectAsState()
     val settingsRevision by services.settings.revision.collectAsState()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
-    val removal = remember { com.greenaltambe.vela.ui.components.DeferredRemoval<Long>(scope, toasts) }
-    val selected = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
+    val scope = rememberCoroutineScope()
+    val toasts = LocalUndoToasts.current
+    val removal = remember { DeferredRemoval<Long>(scope, toasts) }
+    val selected = remember { mutableStateListOf<Long>() }
     val chooseFolder = rememberFolderPicker { path -> if (path != null) services.settings.set(Settings.downloadsFolder, path) }
 
     val storage = remember(settingsRevision) { downloads.storage() }
@@ -140,23 +157,23 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
         removal.remove(ids, if (ids.size == 1) "Download deleted" else "${ids.size} downloads deleted") { ids.forEach { manager.remove(it) } }
     }
 
-    val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
+    val underBar = LocalTranslucentBars.current
     val groups = listOf("Needs you" to needs, "Downloading" to running, "Waiting" to queued, "Saved" to done)
     val savedVideos = remember(done) { done.map { VideoSummary(it.videoId, it.title, it.channelId, "") } }
     val watched = rememberCardExtras(services, savedVideos)
-    val table = com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT
-    com.greenaltambe.vela.ui.components.LibraryScaffold(
+    val table = LocalWindowSize.current != WindowSizeClass.COMPACT
+    LibraryScaffold(
         "Downloads", modifier, subtitle = subtitle, onBack = { navigator.back() }, listTag = "downloads.list",
         headingOf = { key -> groups.firstOrNull { (_, rows) -> rows.any { "d-${it.id}" == key } }?.first },
         menu = buildList {
-            add(com.greenaltambe.vela.ui.components.PageAction("Download settings", "downloads.openSettings") { navigator.push(Route.SettingsPage("downloads")) })
-            add(com.greenaltambe.vela.ui.components.PageAction("Automatic downloads", "downloads.rules") { navigator.push(Route.DownloadRules) })
-            add(com.greenaltambe.vela.ui.components.PageAction("Change folder", "downloads.chooseFolder") { chooseFolder() })
-            if (services.settings.resolve(Settings.downloadsFolder).isNotEmpty()) add(com.greenaltambe.vela.ui.components.PageAction("Use the default folder", "downloads.defaultFolder") { services.settings.set(Settings.downloadsFolder, "") })
+            add(PageAction("Download settings", "downloads.openSettings") { navigator.push(Route.SettingsPage("downloads")) })
+            add(PageAction("Automatic downloads", "downloads.rules") { navigator.push(Route.DownloadRules) })
+            add(PageAction("Change folder", "downloads.chooseFolder") { chooseFolder() })
+            if (services.settings.resolve(Settings.downloadsFolder).isNotEmpty()) add(PageAction("Use the default folder", "downloads.defaultFolder") { services.settings.set(Settings.downloadsFolder, "") })
         },
         selectionCount = selected.size, onClearSelection = { selected.clear() },
         selectionActions = {
-            androidx.compose.material3.IconButton(onClick = { selected.clear(); selected.addAll(visible.map { it.id }) }, modifier = Modifier.testTag("downloads.selectAll")) { androidx.compose.material3.Icon(AppIcons.check, "Select all") }
+            IconButton(onClick = { selected.clear(); selected.addAll(visible.map { it.id }) }, modifier = Modifier.testTag("downloads.selectAll")) { Icon(AppIcons.check, "Select all") }
         },
         selectionBar = listOf(SelectionAction("Delete", AppIcons.delete, "downloads.deleteSelected", destructive = true) { delete(selected.toList()) }),
     ) {
@@ -167,7 +184,7 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 Text(if (cap > 0) "${formatBytes(used)} of your ${cap.toInt()} GB limit" else "${formatBytes(used)} used", style = MaterialTheme.typography.titleSmall)
-                androidx.compose.material3.LinearWavyProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { fraction.toFloat().coerceIn(0.02f, 1f) },
                     modifier = Modifier.fillMaxWidth().testTag("downloads.storage"),
                     color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -179,8 +196,8 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
         waiting?.let { why ->
             item(key = "waiting") {
                 VelaNotice(
-                    why, Modifier.padding(bottom = Spacing.sm).testTag("downloads.waiting"),
-                    if (why.contains("Wi-Fi")) VelaAction("Use mobile data", tag = "downloads.allowMobile") { services.settings.set(Settings.downloadsWifiOnly, false) }
+                    why.label, Modifier.padding(bottom = Spacing.sm).testTag("downloads.waiting"),
+                    if (why == DownloadWait.WIFI) VelaAction("Use mobile data", tag = "downloads.allowMobile") { services.settings.set(Settings.downloadsWifiOnly, false) }
                     else VelaAction("Settings", tag = "downloads.settings") { navigator.push(Route.SettingsPage("downloads", highlight = Settings.downloadsWifiOnly.key)) },
                 )
             }
@@ -213,7 +230,7 @@ private fun DownloadColumns() {
 }
 
 @Composable
-private fun DownloadRow(services: AppServices, navigator: Navigator, item: DownloadItem, table: Boolean, selected: Boolean, selecting: Boolean, toggle: () -> Unit, onDelete: () -> Unit, watched: (VideoSummary) -> com.greenaltambe.vela.ui.components.CardExtras) {
+private fun DownloadRow(services: AppServices, navigator: Navigator, item: DownloadItem, table: Boolean, selected: Boolean, selecting: Boolean, toggle: () -> Unit, onDelete: () -> Unit, watched: (VideoSummary) -> CardExtras) {
     val manager = services.downloads!!.manager
     val stored = remember(item.id, item.state) { if (item.state == DownloadState.COMPLETED) services.downloads.repo.offlineData(item.id)?.thumbnailPath else null }
     // The saved copy when there is one (works offline), otherwise YouTube's picture for the id.
@@ -224,7 +241,7 @@ private fun DownloadRow(services: AppServices, navigator: Navigator, item: Downl
     // A right click, or a tap on a video that is not there yet, opens the menu that the three dots would.
     val request = remember { CardMenuRequest() }
     CompositionLocalProvider(LocalCardMenuRequest provides request) {
-        com.greenaltambe.vela.ui.components.MediaRow(
+        MediaRow(
             item.title, picture,
             onClick = { if (selecting) toggle() else if (playable) navigator.push(Route.Video(video)) else request.count++ },
             onLongClick = toggle,
@@ -235,7 +252,7 @@ private fun DownloadRow(services: AppServices, navigator: Navigator, item: Downl
             supporting = listOf(statusLine(item)), supportingColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.opensMenu(request).testTag("downloads.row"),
             overlay = {
-                if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.MERGING) androidx.compose.material3.LoadingIndicator(Modifier.align(Alignment.Center).size(36.dp))
+                if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.MERGING) LoadingIndicator(Modifier.align(Alignment.Center).size(36.dp))
             },
             trailing = {
               Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,7 +262,7 @@ private fun DownloadRow(services: AppServices, navigator: Navigator, item: Downl
                     Text((item.bytesTotal ?: item.bytesDone.takeIf { it > 0 })?.let { formatBytes(it) } ?: "–", Modifier.width(SIZE_COLUMN), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 // One slot of one size for every row, so the rows line up: the one action that fits the state while the video is not there, the three dots once it is.
-                val action: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>? = when (item.state) {
+                val action: Triple<ImageVector, String, () -> Unit>? = when (item.state) {
                     DownloadState.QUEUED, DownloadState.DOWNLOADING -> Triple(AppIcons.pause, "Pause") { manager.pause(item.id) }
                     DownloadState.PAUSED -> Triple(AppIcons.play, "Resume") { manager.resume(item.id) }
                     DownloadState.FAILED -> Triple(AppIcons.refresh, "Retry") { manager.retry(item.id) }
@@ -256,8 +273,8 @@ private fun DownloadRow(services: AppServices, navigator: Navigator, item: Downl
                         services, video,
                         last = listOf(VelaAction(if (playable) "Delete download" else "Cancel and remove", AppIcons.delete, supporting = if (playable) "Frees ${formatBytes(item.bytesTotal ?: item.bytesDone)}" else null, destructive = true, tag = "downloads.remove") { onDelete() }),
                         button = { label, show ->
-                            if (action != null) androidx.compose.material3.FilledTonalIconButton(onClick = action.third, shapes = androidx.compose.material3.IconButtonDefaults.shapes(), modifier = Modifier.testTag("downloads.${action.second.lowercase()}")) { androidx.compose.material3.Icon(action.first, action.second) }
-                            else com.greenaltambe.vela.ui.designsystem.VelaMoreButton(label, show, Modifier.testTag("downloads.rowMenu"))
+                            if (action != null) FilledTonalIconButton(onClick = action.third, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("downloads.${action.second.lowercase()}")) { Icon(action.first, action.second) }
+                            else VelaMoreButton(label, show, Modifier.testTag("downloads.rowMenu"))
                         },
                     )
                 }

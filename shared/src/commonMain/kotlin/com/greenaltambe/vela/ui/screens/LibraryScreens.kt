@@ -38,10 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -53,6 +56,8 @@ import com.greenaltambe.vela.data.PlaylistSummary
 import com.greenaltambe.vela.data.PlaylistSync
 import com.greenaltambe.vela.data.WatchRecord
 import com.greenaltambe.vela.data.sortPlaylists
+import com.greenaltambe.vela.extractor.VideoSummary
+import com.greenaltambe.vela.library.playlistLink
 import com.greenaltambe.vela.ui.components.CardMenuRequest
 import com.greenaltambe.vela.ui.components.formatAge
 import com.greenaltambe.vela.ui.components.opensMenu
@@ -64,23 +69,27 @@ import com.greenaltambe.vela.ui.designsystem.VelaInfoSheet
 import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
 import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
 import com.greenaltambe.vela.ui.designsystem.VelaNotice
+import com.greenaltambe.vela.ui.designsystem.VelaRowEnd
 import com.greenaltambe.vela.ui.designsystem.VelaTextField
 import com.greenaltambe.vela.ui.designsystem.largeText
 import com.greenaltambe.vela.ui.layout.LocalCardSizing
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.look.ComponentIds
+import com.greenaltambe.vela.ui.look.LocalUndoToasts
+import com.greenaltambe.vela.ui.nav.LocalTopBarInset
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.nav.barPadding
 import com.greenaltambe.vela.ui.platform.LocalShare
 import com.greenaltambe.vela.ui.theme.Accent
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.ExtraColors
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.VelaTheme
-import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.launch
 
 /** A tappable row with a title and an optional second line; at least 48 dp tall. */
 @Composable
@@ -111,7 +120,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     var renaming by remember { mutableStateOf<PlaylistSummary?>(null) }
     var deleting by remember { mutableStateOf<PlaylistSummary?>(null) }
     var menuFor by remember { mutableStateOf<PlaylistSummary?>(null) }
-    var downloadFor by remember { mutableStateOf<List<com.greenaltambe.vela.extractor.VideoSummary>?>(null) }
+    var downloadFor by remember { mutableStateOf<List<VideoSummary>?>(null) }
     var syncBusy by remember { mutableStateOf(false) }
     var syncFailure by remember { mutableStateOf<String?>(null) }
     // How many videos the last "Sync now" on this page brought in; null before one.
@@ -133,7 +142,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
         LazyVerticalGrid(
             if (compact) GridCells.Fixed(1) else GridCells.Adaptive(minSize = LocalCardSizing.current.libraryMin), Modifier.fillMaxSize().testTag("library.list"),
-            contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding),
+            contentPadding = barPadding(Spacing.contentPadding),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -178,15 +187,15 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             }
             gridItems(playlists, key = { it.id }) { p ->
                 // The cover is the first video's picture; an empty playlist gets a tonal cover and its icon.
-                val cover = remember(p.id, revision) { services.playlists.items(p.id).firstOrNull()?.videoId }
+                val cover = remember(p.id, revision) { services.playlists.firstVideoId(p.id) }
                 if (compact) PlaylistRow(p, cover, onOpen = { navigator.push(Route.Playlist(p.id)) }, onMenu = { menuFor = p })
                 else PlaylistCard(p, cover, onOpen = { navigator.push(Route.Playlist(p.id)) }, onMenu = { menuFor = p })
             }
         }
     }
 
-    libraryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = com.greenaltambe.vela.ui.nav.LocalTopBarInset.current).padding(horizontal = Spacing.gutter).testTag("library.error")) }
-    val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
+    libraryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = LocalTopBarInset.current).padding(horizontal = Spacing.gutter).testTag("library.error")) }
+    val toasts = LocalUndoToasts.current
     fun report(r: PlaylistResult, done: String? = null) {
         if (!r.ok) libraryError = r.message else { libraryError = null; (r.message ?: done)?.let { toasts.show(it) } }
         localRevision++
@@ -214,7 +223,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     }
 
     val share = LocalShare.current
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val clipboard = LocalClipboardManager.current
     menuFor?.let { p ->
         val videos = remember(p.id, revision) { services.playlists.items(p.id).map { it.toSummary() } }
         // Your own playlist on YouTube, or the original of a saved one, has a link; Watch later and Liked videos are nobody else's to open.
@@ -227,8 +236,8 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             shareable?.let { remote ->
                 VelaAction("Share", AppIcons.share, tag = "playlist.share") {
                     close()
-                    val link = com.greenaltambe.vela.library.playlistLink(remote)
-                    if (share != null) share(p.name, link) else { clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); toasts.show("Link copied") }
+                    val link = playlistLink(remote)
+                    if (share != null) share(p.name, link) else { clipboard.setText(AnnotatedString(link)); toasts.show("Link copied") }
                 }
             },
         )
@@ -269,15 +278,15 @@ private class LibraryTileData(val title: String, val note: String, val icon: Ima
 private fun LibraryTile(t: LibraryTileData, stacked: Boolean, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.extraLarge
     val icon = @Composable { Box(Modifier.size(44.dp).clip(CircleShape).background(Accent.brush), contentAlignment = Alignment.Center) { Icon(t.icon, null, tint = MaterialTheme.colorScheme.onPrimary) } }
-    val words = @Composable { align: androidx.compose.ui.text.style.TextAlign ->
+    val words = @Composable { align: TextAlign ->
         Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
         Text(t.note, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
     }
     val base = modifier.clip(shape).background(VelaTheme.surfaces.card).clickable(role = Role.Button, onClick = t.onClick).testTag(t.tag)
     if (stacked) Column(base.padding(vertical = Spacing.md, horizontal = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        icon(); words(androidx.compose.ui.text.style.TextAlign.Center)
+        icon(); words(TextAlign.Center)
     } else Row(base.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        icon(); Column(Modifier.weight(1f)) { words(androidx.compose.ui.text.style.TextAlign.Start) }
+        icon(); Column(Modifier.weight(1f)) { words(TextAlign.Start) }
     }
 }
 
@@ -337,7 +346,7 @@ private fun PlaylistRow(p: PlaylistSummary, coverVideoId: String?, onOpen: () ->
                 PlaylistDetail(p)
             }
         }
-        com.greenaltambe.vela.ui.designsystem.VelaRowEnd { VelaMoreButton("Playlist options", onMenu) }
+        VelaRowEnd { VelaMoreButton("Playlist options", onMenu) }
     }
 }
 

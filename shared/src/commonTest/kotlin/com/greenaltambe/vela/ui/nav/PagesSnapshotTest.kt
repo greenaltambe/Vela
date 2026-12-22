@@ -48,4 +48,14 @@ class PagesSnapshotTest {
         val long = PagesSnapshot.decode(PagesSnapshot.encode(listOf(Route.Library) + (1L..50L).map { Route.Playlist(it) }))
         assertEquals(20, long.size); assertEquals(Route.Library, long.first()); assertEquals(Route.Playlist(50), long.last())
     }
+
+    @Test fun aVideoIsNeverAPageOfTheStack() {
+        val other = video.copy(id = "other")
+        val n = Navigator().apply { push(Route.History); push(Route.Video(video)); push(Route.Video(other)) }
+        assertEquals(Route.History, n.current)
+        assertEquals(video, n.playPrevious())
+        assertEquals(Route.History, n.current); assertEquals(video, n.nowPlaying)
+        n.replace(Route.Video(other)); n.expandNowPlaying()
+        assertEquals(Route.History, n.current); assertEquals(Route.Home, n.previous)
+    }
 }
