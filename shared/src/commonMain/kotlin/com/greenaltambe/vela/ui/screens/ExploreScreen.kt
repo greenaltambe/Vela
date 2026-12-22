@@ -106,7 +106,7 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     val shown = rememberFiltered(services, videos.items, DeArrowSurface.FEED)
     com.greenaltambe.vela.ui.components.RefreshBox(isRefreshing = pulling && loading, onRefresh = { pulling = true; load(more = false) }, modifier = modifier) {
         VideoCollection(
-            services, navigator, shown, state, Modifier, testTag = "explore.list", sharedCards = true, shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Explore", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scroll = entry.scroll,
+            services, navigator, shown, state, Modifier, testTag = "explore.list", sharedCards = true, trailing = { v -> VideoMenu(services, v, sharedCard = true) }, shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom("Explore", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST), scroll = entry.scroll,
             header = {
                 val ownTitle = com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -118,7 +118,7 @@ fun ExploreScreen(services: AppServices, navigator: Navigator, modifier: Modifie
                 }
             },
             onEndReached = { if (videos.continuation != null && !loading && state == ListState.Ready) load(more = true) },
-            footer = if (videos.continuation != null) ({ TextButton(onClick = { load(more = true) }, enabled = !loading) { Text("Load more", maxLines = 1) } }) else null,
+            footer = if (videos.continuation != null) ({ if (loading) com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton(row = com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) else com.greenaltambe.vela.ui.designsystem.VelaButton("Load more", { load(more = true) }, kind = com.greenaltambe.vela.ui.designsystem.ButtonKind.SECONDARY) }) else null,
         )
     }
 }

@@ -125,4 +125,13 @@ class SearchFiltersUiTest {
         screenshot("search/desktop-filters")
         onNodeWithTag("search.filter.reset").assertIsDisplayed()
     }
+
+    @Test fun theResultsAreTheSharedCardsOfHomeOnAPhoneAndOnADesktop() = runDesktopComposeUiTest(400, 900) {
+        val f = buildFixture(withDownloads = false)
+        f.navigator.push(Route.Search("lofi"))
+        setContent { CompositionLocalProvider(LocalVelaPlatform provides VelaPlatform.ANDROID) { AppUnderTest(f) } }; waitForIdle()
+        waitUntil(timeoutMillis = 3_000) { runCatching { onNodeWithTag("search.list").assertIsDisplayed() }.isSuccess }
+        waitForIdle()
+        screenshot("search/results-phone")
+    }
 }

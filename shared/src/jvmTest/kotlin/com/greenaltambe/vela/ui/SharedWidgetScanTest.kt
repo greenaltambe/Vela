@@ -39,7 +39,6 @@ class SharedWidgetScanTest {
         "screens/CustomizeScreens.kt" to 1,
         "screens/DownloadRulesScreen.kt" to 6,
         "screens/DownloadsScreen.kt" to 1,
-        "screens/ExploreScreen.kt" to 1,
         "screens/HealthScreen.kt" to 2,
         "screens/HistoryScreen.kt" to 2,
         "screens/Lists.kt" to 6,
@@ -47,10 +46,8 @@ class SharedWidgetScanTest {
         "screens/NotificationsScreen.kt" to 1,
         "screens/PlaylistUi.kt" to 12,
         "screens/ProfileMenu.kt" to 5,
-        "screens/SearchScreen.kt" to 6,
         "screens/SyncScreen.kt" to 17,
         "screens/YouTubeFeedsUi.kt" to 12,
-        "search/SearchParts.kt" to 4,
     )
 
     @Test fun noScreenGrowsItsOldWidgets() {
@@ -65,5 +62,21 @@ class SharedWidgetScanTest {
         }.filterValues { it > 0 }
         val worse = found.filter { (file, n) -> n > (baseline[file] ?: 0) }.map { (file, n) -> "$file: $n old widgets, ${baseline[file] ?: 0} allowed" }
         assertTrue(worse.isEmpty(), "use the design system's components (ui/designsystem) instead of Material's or the older ones:\n" + worse.joinToString("\n"))
+    }
+
+    /** Files that still draw a video list with the old cards; a new list, or one moved over, is never added here. */
+    private val oldVideoLists = setOf("screens/ChannelPlaylistScreen.kt")
+
+    /** A list of videos that does not say `sharedCards = true` is drawn with the old cards, as Explore and Search once were. */
+    @Test fun everyVideoListUsesTheSharedCards() {
+        val root = File("src/commonMain/kotlin/com/greenaltambe/vela/ui")
+        val bad = root.walkTopDown().filter { it.extension == "kt" }.mapNotNull { f ->
+            val rel = f.relativeTo(root).invariantSeparatorsPath
+            val text = f.readLines().filter { !it.trim().startsWith("*") && !it.trim().startsWith("//") }
+            val calls = text.count { Regex("""(?<![A-Za-z])VideoCollection\(""").containsMatchIn(it) && !Regex("""\bfun\s""").containsMatchIn(it) }
+            val shared = text.count { "sharedCards = true" in it }
+            if (calls > shared && rel !in oldVideoLists) "$rel: $calls video lists, $shared with sharedCards = true" else null
+        }.toList()
+        assertTrue(bad.isEmpty(), "draw video lists with the shared cards (sharedCards = true):\n" + bad.joinToString("\n"))
     }
 }

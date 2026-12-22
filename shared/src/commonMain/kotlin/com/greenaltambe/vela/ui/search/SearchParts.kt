@@ -166,15 +166,7 @@ fun ShortsGrid(videos: List<VideoSummary>, onOpen: (VideoSummary) -> Unit, onEnd
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         items(videos, key = { it.id }, contentType = { "short" }) { v ->
-            Column(Modifier.clip(MaterialTheme.shapes.large).clickable { onOpen(v) }.testTag("search.short"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                    AsyncImage(v.thumbnailUrl ?: "https://i.ytimg.com/vi/${v.id}/hq720.jpg", null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                }
-                Column(Modifier.padding(horizontal = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(v.title.colorEmoji(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    formatViews(v.viewCount)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
-                }
-            }
+            com.greenaltambe.vela.ui.designsystem.VelaShortCard(v, { onOpen(v) }, Modifier.testTag("search.short"))
         }
         if (footer != null) item(span = { GridItemSpan(maxLineSpan) }) { footer() }
     }

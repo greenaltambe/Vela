@@ -23,12 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import com.greenaltambe.vela.ui.components.SkeletonCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +48,6 @@ import com.greenaltambe.vela.extractor.ChannelRef
 import com.greenaltambe.vela.extractor.PlaylistRef
 import com.greenaltambe.vela.extractor.videoPagedList
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
-import com.greenaltambe.vela.ui.components.SectionHeader
 import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
@@ -213,11 +210,10 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
     val desktop = com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
     // The page comes in with the app's one page motion (AppShell); the field has no entrance of its own.
     val fieldShare = 1f
-    if (confirmClearSearches) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirmClearSearches = false }, title = { Text("Clear recent searches?") },
-        text = { Text("This clears them here and, through Sync, on your other devices too.") },
-        confirmButton = { androidx.compose.material3.TextButton({ services.syncService.markIntentionalDelete(); services.searchHistory.clear(); historyRevision++; confirmClearSearches = false }, Modifier.testTag("search.clearHistory.confirm")) { Text("Clear") } },
-        dismissButton = { androidx.compose.material3.TextButton({ confirmClearSearches = false }) { Text("Cancel") } },
+    if (confirmClearSearches) com.greenaltambe.vela.ui.designsystem.VelaDialog(
+        "Clear recent searches?", { confirmClearSearches = false },
+        com.greenaltambe.vela.ui.designsystem.VelaAction("Clear", tag = "search.clearHistory.confirm") { services.syncService.markIntentionalDelete(); services.searchHistory.clear(); historyRevision++; confirmClearSearches = false },
+        text = "This clears them here and, through Sync, on your other devices too.",
     )
     // What is showing under the field: the suggestions while typing, the recent searches while nothing is searched, or the results.
     val typing = suggestions.isNotEmpty() && text.trim() != query
@@ -227,13 +223,13 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
         if (desktop && query.isNotBlank()) {
             // A results page: the top bar's pill shows what was searched (and opens the typing view); here only back and the filters.
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 48.dp).padding(horizontal = Spacing.xs)) {
-                IconButton(onClick = { navigator.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("nav.back")) { Icon(AppIcons.back, "Back") }
+                com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.back, "Back", { navigator.back() }, Modifier.align(Alignment.CenterStart).testTag("nav.back"))
                 if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(filters.activeCount) { sheet = true } }
             }
         } else if (desktop) {
             // One centred column for the field and the lists under it, so their edges line up; the back and filter buttons sit at the window's sides.
             Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 64.dp).padding(horizontal = Spacing.xs)) {
-                IconButton(onClick = { navigator.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("nav.back")) { Icon(AppIcons.back, "Back") }
+                com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.back, "Back", { navigator.back() }, Modifier.align(Alignment.CenterStart).testTag("nav.back"))
                 com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.align(Alignment.Center).widthIn(max = SearchColumnMax).fillMaxWidth(fieldShare), focusRequester = focus)
                 if (tuneVisible) Box(Modifier.align(Alignment.CenterEnd)) { FilterTuneButton(filters.activeCount) { sheet = true } }
             }
@@ -241,7 +237,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).heightIn(min = 56.dp).padding(horizontal = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { navigator.back() }, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
+            com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.back, "Back", { navigator.back() }, Modifier.testTag("nav.back"))
             Box(Modifier.weight(1f).padding(end = if (tuneVisible) Spacing.xs else Spacing.gutter - Spacing.xs), contentAlignment = Alignment.CenterEnd) {
                 com.greenaltambe.vela.ui.components.VelaSearchField(text, { text = it }, { submit(text) }, Modifier.fillMaxWidth(fieldShare), focusRequester = focus)
             }
@@ -290,10 +286,10 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                         val injections = remember(slots, otherChannels, shortsPool, mainVideos.size) {
                             val list = ArrayList<Injection>()
                             slots.forEach { sl -> list += Injection(sl.afterVideos, "shorts-${sl.from}", "shorts") {
-                                com.greenaltambe.vela.ui.components.ShortsCarousel("Shorts", shortsPool.subList(sl.from, sl.to), tag = "search.shorts", onSeeAll = { type = SearchType.SHORTS }, onOpen = { v -> navigator.openFrom(shortsPool, v, com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS)) })
+                                com.greenaltambe.vela.ui.designsystem.VelaShortsShelf("Shorts", shortsPool.subList(sl.from, sl.to), { v -> navigator.openFrom(shortsPool, v, com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS)) }, onSeeAll = { type = SearchType.SHORTS }, tag = "search.shorts")
                             } }
                             if (otherChannels.size >= 2 && mainVideos.size > 6) list += Injection(6, "channels", "channels") {
-                                com.greenaltambe.vela.ui.components.ChannelCarousel("Channels", otherChannels.map { com.greenaltambe.vela.data.SubscribedChannel(it.id, it.name, it.avatarUrl, kotlin.time.Instant.fromEpochMilliseconds(0)) }, tag = "search.channelShelf", seeAllLabel = "See all", onSeeAll = { type = SearchType.CHANNELS }, onOpen = { c -> navigator.push(Route.Channel(c.channelId, c.name)) })
+                                ChannelShelf(otherChannels, onSeeAll = { type = SearchType.CHANNELS }, onOpen = { c -> navigator.push(Route.Channel(c.id, c.name)) })
                             }
                             list
                         }
@@ -301,7 +297,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                         val changeSubscription = rememberSubscriptionChange(services)
                         VideoCollection(
                             services, navigator, mainVideos, if (mainVideos.isEmpty() && type != SearchType.ALL && state == ListState.Ready && !searching) ListState.Empty("Nothing here for \"$query\".") else state,
-                            grid = true, testTag = "search.list", shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS), scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
+                            grid = true, testTag = "search.list", sharedCards = true, trailing = { v -> VideoMenu(services, v, sharedCard = true) }, shortsFrom = com.greenaltambe.vela.ui.nav.ShortsFrom(query, com.greenaltambe.vela.ui.nav.ShortsFrom.RESULTS), scroll = store?.scrollFor(query, services.clock.now()), injections = injections,
                             // The channel card arrives after the first videos; the list jumps back up so it is not left above the view.
                             scrollToTopKey = top?.id,
                             header = if (top != null) ({
@@ -309,12 +305,12 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                                     TopChannelCard(top, topSubscribed, onSubscribe = {
                                         changeSubscription(top.id, top.name, top.avatarUrl, !topSubscribed) { topSubscribed = it }
                                     }, onOpen = { navigator.push(Route.Channel(top.id, top.name)) }, bell = { ChannelBell(services, top.id) })
-                                    if (latest != null) com.greenaltambe.vela.ui.components.VideoCarousel("From ${top.name}", latest, tag = "search.latest", showChannelAvatar = false, extras = rememberCardExtras(services, latest), onOpen = { v -> navigator.push(Route.Video(v)) })
+                                    if (latest != null) com.greenaltambe.vela.ui.designsystem.VelaVideoShelf("From ${top.name}", latest, { v -> navigator.push(Route.Video(v)) }, tag = "search.latest", extras = rememberCardExtras(services, latest), menu = { v -> VideoMenu(services, v, sharedCard = true) })
                                 }
                             }) else null,
                             // More arrives by itself a few cards before the end; while it does, a placeholder card closes the list.
                             onEndReached = { if (results.continuation != null && !loading && state == ListState.Ready) load(more = true) },
-                            footer = if (results.continuation != null) ({ SkeletonCard(vertical = true, fullBleed = true, modifier = Modifier.testTag("search.more")) }) else null,
+                            footer = if (results.continuation != null) ({ com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton(Modifier.testTag("search.more"), row = com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) }) else null,
                         )
                     }
                 }
@@ -328,9 +324,9 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
 private fun <T> SearchKindList(feed: TabFeed<T>, tag: String, onMore: () -> Unit, row: @Composable (T) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag(tag), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         when (val st = feed.state) {
-            ListState.Loading -> item { SectionHeader("Searching…") }
+            ListState.Loading -> item { com.greenaltambe.vela.ui.designsystem.VelaSectionHeader("Searching…") }
             is ListState.Empty -> item { EmptyState(st.message) }
-            is ListState.Error -> item { com.greenaltambe.vela.ui.components.ErrorRow(st.message, st.onRetry) }
+            is ListState.Error -> item { com.greenaltambe.vela.ui.designsystem.ErrorState(st.message, st.onRetry) }
             ListState.Ready -> {}
         }
         items(feed.items) { row(it) }
@@ -349,7 +345,7 @@ private fun SearchStart(navigator: Navigator, history: List<String>, onFill: (St
     LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.list"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (history.isEmpty()) item { EmptyState("Search for videos, channels and topics.") }
         else {
-            item(key = "recent-h") { SectionHeader("Recent") { TextButton(onClick = onClear, modifier = Modifier.offset(x = Spacing.sm + Spacing.xs / 2).testTag("search.clearHistory")) { Text("Clear", maxLines = 1) } } }
+            item(key = "recent-h") { Row(verticalAlignment = Alignment.CenterVertically) { com.greenaltambe.vela.ui.designsystem.VelaSectionHeader("Recent", Modifier.weight(1f)); com.greenaltambe.vela.ui.designsystem.VelaButton("Clear", onClear, Modifier.testTag("search.clearHistory"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT) } }
             itemsIndexed(history, key = { _, q -> "r-$q" }) { i, q ->
                 SearchTextRow(q, AppIcons.history, i, history.size, onClick = { navigator.replace(Route.Search(q)) }, modifier = Modifier.testTag("search.recent")) {
                     com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.close, "Remove \"$q\" from history", { onRemove(q) }, Modifier.testTag("search.recent.remove"))
@@ -379,3 +375,16 @@ private fun ChannelResultRow(services: AppServices, navigator: Navigator, c: com
         com.greenaltambe.vela.ui.screens.ChannelSubscribeButton(subscribed, { change(c.id, c.name, c.avatarUrl, !subscribed) { subscribed = it } }, Modifier.testTag("search.channel.subscribe"))
     }
 }
+
+/** The channels besides the one the search is about: a row of pictures and names that goes on past the margin, under the shared shelf heading. */
+@Composable
+private fun ChannelShelf(channels: List<com.greenaltambe.vela.extractor.ChannelRef>, onSeeAll: () -> Unit, onOpen: (com.greenaltambe.vela.extractor.ChannelRef) -> Unit) =
+    com.greenaltambe.vela.ui.designsystem.VelaShelf("Channels", channels, { it.id }, onSeeAll = onSeeAll, tag = "search.channelShelf", cardWidth = 88.dp) { c, width ->
+        Column(
+            Modifier.width(width).clip(com.greenaltambe.vela.ui.theme.VelaTheme.styles.video.pressShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onOpen(c) }.padding(vertical = Spacing.xs).testTag("search.channelShelf.item"),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            com.greenaltambe.vela.ui.components.Avatar(c.name, size = 64.dp, url = c.avatarUrl)
+            Text(c.name.colorEmoji(), Modifier.padding(horizontal = Spacing.xs), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
