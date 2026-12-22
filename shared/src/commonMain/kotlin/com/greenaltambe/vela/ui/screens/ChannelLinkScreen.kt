@@ -1,12 +1,11 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ErrorState
+import com.greenaltambe.vela.ui.designsystem.VelaAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,11 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.extractor.ExtractorResult
 import com.greenaltambe.vela.ui.components.LoadingSpinner
-import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.Spacing
@@ -41,10 +38,7 @@ fun ChannelLinkScreen(services: AppServices, navigator: Navigator, route: Route.
     Column(modifier.fillMaxSize().padding(Spacing.lg).testTag("channel.link"), verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         if (!failed) LoadingSpinner()
         else {
-            Text("This channel could not be opened here.", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            Text(route.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            SecondaryButton("Retry", { attempt++ }, modifier = Modifier.testTag("channel.link.retry"))
-            TextButton({ runCatching { uri.openUri(route.url) } }, Modifier.testTag("channel.link.browser")) { Text("Open in browser") }
+            ErrorState(route.url, { attempt++ }, title = "This channel could not be opened here", other = VelaAction("Open in browser", tag = "channel.link.browser") { runCatching { uri.openUri(route.url) } })
         }
     }
 }

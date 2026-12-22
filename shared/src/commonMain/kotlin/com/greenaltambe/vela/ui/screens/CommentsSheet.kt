@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ErrorRow
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.indication
 import androidx.compose.ui.layout.layout
@@ -16,10 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.designsystem.ButtonKind
 import com.greenaltambe.vela.ui.designsystem.PanelPage
-import com.greenaltambe.vela.ui.designsystem.PanelPart
 import com.greenaltambe.vela.ui.designsystem.VelaButton
 import com.greenaltambe.vela.ui.designsystem.VelaChip
-import com.greenaltambe.vela.ui.designsystem.VelaPanel
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +64,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.greenaltambe.vela.ui.components.Avatar
-import com.greenaltambe.vela.ui.components.ErrorRow
 import com.greenaltambe.vela.ui.components.CommentSkeleton
 import com.greenaltambe.vela.ui.components.formatCount
 

@@ -41,6 +41,17 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
         if (other != null) VelaButton(other.label, other.onClick, if (other.tag != null) Modifier.testTag(other.tag) else Modifier, ButtonKind.TEXT, other.icon, other.enabled)
     }
 
+/** A failed load or a problem in place, between other content: what went wrong, and a way to try again where there is one. */
+@Composable
+fun ErrorRow(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) = androidx.compose.foundation.layout.Row(
+    modifier.fillMaxWidth().clip(VelaTheme.styles.card.shape).background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = VelaTheme.spacing.md, vertical = VelaTheme.spacing.sm).testTag("error").semantics { liveRegion = LiveRegionMode.Polite },
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.sm),
+) {
+    Icon(AppIcons.info, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+    Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+    if (onRetry != null) VelaButton("Retry", onRetry, Modifier.testTag("error.retry"), ButtonKind.SECONDARY)
+}
+
 /** While something loads and its shape is not known yet. A list of videos shows placeholders instead. */
 @Composable
 fun LoadingState(modifier: Modifier = Modifier, message: String? = null) = Column(

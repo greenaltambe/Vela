@@ -2,12 +2,15 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaNotice
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,9 +28,6 @@ import com.greenaltambe.vela.backup.BackupException
 import com.greenaltambe.vela.backup.BackupItem
 import com.greenaltambe.vela.backup.BackupKind
 import com.greenaltambe.vela.backup.BackupService
-import com.greenaltambe.vela.ui.components.LinkButton
-import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
 import com.greenaltambe.vela.ui.settings.settingsSection
@@ -80,7 +80,7 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
                     })
                 }
             }
-            if (externalLabel != null) item(key = "stop-folder") { LinkButton("Stop copying to that folder", { auto.setExternalFolder(null); externalLabel = null; reload++ }, Modifier.testTag("backup.folder.stop")) }
+            if (externalLabel != null) item(key = "stop-folder") { VelaButton("Stop copying to that folder", { auto.setExternalFolder(null); externalLabel = null; reload++ }, Modifier.testTag("backup.folder.stop"), kind = ButtonKind.TEXT) }
             if (items.isNotEmpty()) settingsSection("backups", "Your backups (tap to restore or delete)", items, { it.storage + it.name }) { it ->
                 InfoActionRow((it.kind?.title ?: "Backup") + (it.account?.let { a -> " · account …$a" } ?: ""), "${whenText(it.modifiedMs)} · ${it.sizeBytes / 1024 + 1} KB · ${it.storage}", AppIcons.history, true, "backup.item.${it.name}", { openItem = it })
             }
@@ -95,7 +95,7 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
             else VelaSwitchRow("Include search history", includeSearch, { includeSearch = it }, Modifier.testTag("backup.searchHistory"), "What you searched for.")
         }
         item(key = "create-button") {
-            PrimaryButton("Create backup", {
+            VelaButton("Create backup", {
                 scope.launch { message = runCatching { files.save("vela-backup.json", service.create(includeHistory, includeSearch))?.let { "Saved to $it" } ?: "Cancelled." }.getOrElse { "Could not save: ${it.message}" } }
             }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("backup.create"))
         }
@@ -113,39 +113,32 @@ fun BackupScreen(services: AppServices, navigator: Navigator, modifier: Modifier
         }
         if (pending != null) item(key = "confirm") {
             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs)) {
-                PrimaryButton("Restore (merge)", { message = runCatching { (serviceFor(pending!!) ?: service).restore(pending!!).describe().also { services.settings.reload() } }.getOrElse { "Restore failed: ${it.message}" }.let { "Done. $it" }; pending = null; preview = null }, modifier = Modifier.weight(1f).testTag("backup.confirm"))
-                SecondaryButton("Cancel", { pending = null; preview = null }, modifier = Modifier.weight(1f))
+                VelaButton("Restore (merge)", { message = runCatching { (serviceFor(pending!!) ?: service).restore(pending!!).describe().also { services.settings.reload() } }.getOrElse { "Restore failed: ${it.message}" }.let { "Done. $it" }; pending = null; preview = null }, modifier = Modifier.weight(1f).testTag("backup.confirm"))
+                VelaButton("Cancel", { pending = null; preview = null }, modifier = Modifier.weight(1f), kind = ButtonKind.SECONDARY)
             }
         }
-        message?.let { m -> item(key = "message") { Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) { Text(m, Modifier.padding(Spacing.md).testTag("backup.message")) } } }
+        message?.let { m -> item(key = "message") { VelaNotice(m, Modifier.padding(top = Spacing.sm).testTag("backup.message")) } }
     }
     deleting?.let { b ->
-        com.greenaltambe.vela.ui.designsystem.VelaDialog(
+        VelaDialog(
             "Delete this backup?", { deleting = null },
-            com.greenaltambe.vela.ui.designsystem.VelaAction("Delete", destructive = true, tag = "backup.item.deleteConfirm") { deleting = null; scope.launch { auto.delete(b); reload++ } },
+            VelaAction("Delete", destructive = true, tag = "backup.item.deleteConfirm") { deleting = null; scope.launch { auto.delete(b); reload++ } },
             text = "The backup from ${whenText(b.modifiedMs)} (${b.storage}) is deleted for good. What you have in Vela now stays as it is.",
         )
     }
     openItem?.let { it0 ->
-        AlertDialog(
-            onDismissRequest = { openItem = null }, title = { Text((it0.kind?.title ?: "Backup")) },
-            text = { Text("Made ${whenText(it0.modifiedMs)}. Restoring only adds what is missing and shows you what would change first; nothing you have now is deleted.") },
-            confirmButton = {
-                TextButton({
+        VelaDialog(
+            (it0.kind?.title ?: "Backup"), { openItem = null },
+            VelaAction("Restore…", tag = "backup.item.restore") {
                     openItem = null
                     scope.launch {
                         val text = runCatching { auto.read(it0) }.getOrNull()
                         if (text == null) { message = "Could not read that backup."; return@launch }
                         try { val svc = serviceFor(text); if (svc == null) message = "That backup belongs to an account that is not on this device. Sign in to it first." else { preview = svc.preview(text).describe(); pending = text } } catch (e: BackupException) { message = e.message }
                     }
-                }, Modifier.testTag("backup.item.restore")) { Text("Restore…") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton({ openItem = null; deleting = it0 }, Modifier.testTag("backup.item.delete")) { Text("Delete") }
-                    TextButton({ openItem = null }) { Text("Cancel") }
-                }
-            },
+                },
+            others = listOf(VelaAction("Delete", destructive = true, tag = "backup.item.delete") { openItem = null; deleting = it0 }),
+            text = "Made ${whenText(it0.modifiedMs)}. Restoring only adds what is missing and shows you what would change first; nothing you have now is deleted.",
         )
     }
 }

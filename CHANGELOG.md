@@ -36,6 +36,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
+- Sync, Backup, Accounts, Account activity and the questions they ask use the app's own buttons, cards, dialogs and menus. Empty pages and errors look the same everywhere, and a long error is no longer cut off.
 - A channel's playlist and the Recently watched shelf use the same video rows and cards as every other page. In a wide window a row's picture keeps its size.
 - A channel's sort is one chip that names the order and opens a small menu, with Members only as its own on/off chip beside it. The two work together. Showing only public videos is in the same menu (Hide members only).
 - Settings that do nothing in the app you are using are no longer shown: mobile data quality, the swipe gestures, volume boost, Wi-Fi only downloads, background checks and system notifications on desktop, and the yt-dlp location on Android. Their values are kept, and sync and backups treat them as before.

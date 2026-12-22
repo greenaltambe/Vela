@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ErrorRow
 import com.greenaltambe.vela.extractor.VideoChannel
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.safeDrawing
@@ -10,7 +11,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.IntRect
-import com.greenaltambe.vela.ui.components.ErrorRow
 import com.greenaltambe.vela.ui.designsystem.ActionPill
 import com.greenaltambe.vela.ui.designsystem.PanelForm
 import com.greenaltambe.vela.ui.designsystem.PanelPage

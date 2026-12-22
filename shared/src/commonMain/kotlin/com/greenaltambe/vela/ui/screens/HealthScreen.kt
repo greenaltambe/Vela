@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.EmptyState
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.settings.groupedItemColors
 import com.greenaltambe.vela.ui.settings.groupedItemShapes
@@ -30,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import com.greenaltambe.vela.AppServices
-import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.PrimaryButton
 import com.greenaltambe.vela.ui.nav.Navigator
 import kotlinx.coroutines.delay

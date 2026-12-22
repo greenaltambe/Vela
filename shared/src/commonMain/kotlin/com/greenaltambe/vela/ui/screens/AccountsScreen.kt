@@ -2,47 +2,37 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.ErrorRow
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaCard
+import com.greenaltambe.vela.ui.designsystem.VelaChoiceSheet
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaIconButton
+import com.greenaltambe.vela.ui.designsystem.VelaMenu
+import com.greenaltambe.vela.ui.designsystem.VelaNotice
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.designsystem.VelaListItem
 import com.greenaltambe.vela.ui.theme.VelaTheme
-import com.greenaltambe.vela.ui.settings.groupedItemColors
-import com.greenaltambe.vela.ui.settings.groupedItemShapes
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.material3.Surface
-import androidx.compose.material3.SegmentedListItem
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.auth.Account
 import com.greenaltambe.vela.auth.AccountKind
@@ -90,9 +80,7 @@ fun AccountsScreen(services: AppServices, navigator: Navigator, modifier: Modifi
             AccountRow(a, selected = a.id == active.id, onSwitch = { accounts.switchTo(a.id) }, onSignOut = { accounts.signOut(a.id) }, onRemove = { removing = a })
         }
         if (active.kind == AccountKind.GOOGLE && active.authState != AuthState.OK) item(key = "signedout") {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
-                Text("Signed out: ${active.displayName}'s session no longer works. Add the account again to sign in.", Modifier.padding(Spacing.md).testTag("accounts.banner"))
-            }
+            ErrorRow("Signed out: ${active.displayName}'s session no longer works. Add the account again to sign in.", null, Modifier.testTag("accounts.banner"))
         }
         if (active.isSignedIn && services.sync != null) settingsSection("sync", "Sync", listOf("sync"), { it }) { _ ->
             InfoActionRow(
@@ -120,7 +108,7 @@ fun AccountsScreen(services: AppServices, navigator: Navigator, modifier: Modifi
                 else -> InfoActionRow(if (busy) "Checking…" else "Import cookies.txt", "Pick the exported cookies file.", AppIcons.folder, enabled = !busy, tag = "accounts.import", onClick = { onboarding = pick })
             }
         }
-        message?.let { m -> item(key = "message") { Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) { Text(m, Modifier.padding(Spacing.md).testTag("accounts.message")) } } }
+        message?.let { m -> item(key = "message") { VelaNotice(m, Modifier.padding(top = Spacing.sm).testTag("accounts.message")) } }
         settingsSection("privacy", "Privacy", listOf("text", "signout"), { it }) { row ->
             if (row == "text") InfoRow("Cookies are kept in ${services.accounts.credentialStoreDescription}, never in Vela's database, logs or backups. Signing out everywhere deletes them from this device; it does not sign you out of Google elsewhere.")
             else InfoActionRow("Sign out everywhere", "Deletes every account's stored credentials from this device.", AppIcons.lock, enabled = true, tag = "accounts.signOutAll", danger = true, onClick = { wipingAll = true })
@@ -133,21 +121,17 @@ fun AccountsScreen(services: AppServices, navigator: Navigator, modifier: Modifi
 
     onboarding?.let { go -> AccountOnboardingDialog(services, onDismiss = { onboarding = null }, onAccepted = { onboarding = null; go() }) }
     removing?.let { a ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text("Remove ${a.displayName}?", maxLines = 2) },
-            text = { Text("Deletes this account's credentials and its subscriptions, history, playlists and search history on this device. Your Google account is not affected.") },
-            confirmButton = { TextButton(onClick = { accounts.remove(a.id); removing = null }, modifier = Modifier.testTag("accounts.removeConfirm")) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+        VelaDialog(
+            "Remove ${a.displayName}?", { removing = null },
+            VelaAction("Remove", destructive = true, tag = "accounts.removeConfirm") { accounts.remove(a.id); removing = null },
+            text = "Deletes this account's credentials and its subscriptions, history, playlists and search history on this device. Your Google account is not affected.",
         )
     }
     if (wipingAll) {
-        AlertDialog(
-            onDismissRequest = { wipingAll = false },
-            title = { Text("Sign out everywhere?") },
-            text = { Text("Deletes the stored credentials of every account from this device. The accounts and their local data stay; you will have to add them again to sign in.") },
-            confirmButton = { TextButton(onClick = { accounts.signOutEverywhere(); wipingAll = false }, modifier = Modifier.testTag("accounts.signOutAllConfirm")) { Text("Sign out everywhere") } },
-            dismissButton = { TextButton(onClick = { wipingAll = false }) { Text("Cancel") } },
+        VelaDialog(
+            "Sign out everywhere?", { wipingAll = false },
+            VelaAction("Sign out everywhere", destructive = true, tag = "accounts.signOutAllConfirm") { accounts.signOutEverywhere(); wipingAll = false },
+            text = "Deletes the stored credentials of every account from this device. The accounts and their local data stay; you will have to add them again to sign in.",
         )
     }
 }
@@ -159,27 +143,20 @@ private fun AccountRow(a: Account, selected: Boolean, onSwitch: () -> Unit, onSi
         a.authState != AuthState.OK -> "Needs sign-in"
         else -> a.maskedEmail ?: "Google account"
     }
-    SegmentedListItem(
-        onClick = onSwitch, selected = selected, shapes = groupedItemShapes(), colors = groupedItemColors(),
-        leadingContent = { Avatar(a.displayName, url = a.avatarUrl) },
-        supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selected) androidx.compose.material3.AssistChip(onClick = {}, label = { Text("Active") }, leadingIcon = { Icon(AppIcons.check, null, Modifier.size(18.dp)) })
-                if (a.kind == AccountKind.GOOGLE) {
-                    var open by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { open = true }, modifier = Modifier.testTag("accounts.menu.${a.id}")) { Icon(AppIcons.more, "Account options") }
-                        DropdownMenu(open, { open = false }) {
-                            if (a.authState == AuthState.OK) DropdownMenuItem(text = { Text("Sign out") }, onClick = { open = false; onSignOut() })
-                            DropdownMenuItem(text = { Text("Remove") }, onClick = { open = false; onRemove() })
-                        }
-                    }
-                }
+    VelaListItem(
+        a.displayName, Modifier.testTag("accounts.row.${a.id}"), detail, onClick = onSwitch, selected = selected, value = if (selected) "Active" else null,
+        leading = { Avatar(a.displayName, url = a.avatarUrl) },
+        trailing = if (a.kind != AccountKind.GOOGLE) null else ({
+            var open by remember { mutableStateOf(false) }
+            Box {
+                VelaIconButton(AppIcons.more, "Account options", { open = true }, Modifier.testTag("accounts.menu.${a.id}"))
+                VelaMenu(open, { open = false }, buildList {
+                    if (a.authState == AuthState.OK) add(VelaAction("Sign out", onClick = onSignOut))
+                    add(VelaAction("Remove", destructive = true, onClick = onRemove))
+                })
             }
-        },
-        modifier = Modifier.fillMaxWidth().testTag("accounts.row.${a.id}"),
-    ) { Text(a.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
+        }),
+    )
 }
 
 /** A plain explanation as a row of a group. */
@@ -200,19 +177,19 @@ private fun ProfileSection(services: AppServices) {
     var message by remember { mutableStateOf<String?>(null) }
     var options by remember { mutableStateOf<List<com.greenaltambe.vela.auth.AccountProfile>?>(null) }
     var current by remember { mutableStateOf(profiles.current()) }
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).padding(Spacing.md).testTag("accounts.profile"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    VelaCard(Modifier.testTag("accounts.profile")) {
         Text("Profile (experimental)", style = MaterialTheme.typography.titleMedium)
         Text(current?.let { "${it.profile.name}${if (it.verified) " (confirmed by YouTube)" else ""}" } ?: "Main channel (default)", modifier = Modifier.testTag("accounts.profile.current"))
-        OutlinedButton(onClick = { message = "Reading your profiles…"; scope.launch { options = profiles.list(); message = if (options == null) "Could not read the profiles." else null } }, modifier = Modifier.testTag("accounts.profile.change")) { Text("Change profile", maxLines = 1) }
+        VelaButton("Change profile", { message = "Reading your profiles…"; scope.launch { options = profiles.list(); message = if (options == null) "Could not read the profiles." else null } }, Modifier.testTag("accounts.profile.change"), ButtonKind.SECONDARY)
         message?.let { Text(it, modifier = Modifier.testTag("accounts.profile.message"), style = MaterialTheme.typography.bodySmall) }
         Text("Only reads use another profile until YouTube confirms it; nothing is written to an unconfirmed profile.", style = MaterialTheme.typography.bodySmall)
     }
     options?.let { list ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { options = null }, title = { Text("Use which profile?") },
-            text = { Column { list.forEach { p -> TextButton(onClick = {
-                options = null; message = "Checking with YouTube…"
+        VelaChoiceSheet("Use which profile?", list.map { p ->
+            VelaAction(p.name + if (p.pageId == null) " (default)" else "", tag = "accounts.profile.option.${p.name}") {
+                message = "Checking with YouTube…"
                 scope.launch { val r = profiles.select(p); current = profiles.current(); message = if (r is com.greenaltambe.vela.auth.ActionResult.Failed) r.message else "Using ${p.name}." }
-            }, modifier = Modifier.testTag("accounts.profile.option.${p.name}")) { Text(p.name + if (p.pageId == null) " (default)" else "", maxLines = 1) } } } },
-            confirmButton = {}, dismissButton = { TextButton(onClick = { options = null }) { Text("Cancel") } })
+            }
+        }, { options = null })
     }
 }

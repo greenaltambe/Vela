@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,7 +25,6 @@ import com.greenaltambe.vela.ui.designsystem.videoColumns
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
-import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.Spacing

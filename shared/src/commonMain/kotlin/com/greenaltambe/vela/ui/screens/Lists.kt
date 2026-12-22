@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.CardExtras
-import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.home.fullRows
 import com.greenaltambe.vela.ui.designsystem.VelaVideoCard
 import com.greenaltambe.vela.ui.designsystem.VelaVideoRow

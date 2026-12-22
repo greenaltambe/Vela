@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.EmptyState
 import androidx.compose.runtime.CompositionLocalProvider
 import com.greenaltambe.vela.ui.components.CardMenuRequest
 import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
@@ -7,19 +8,12 @@ import com.greenaltambe.vela.ui.components.opensMenu
 import com.greenaltambe.vela.ui.designsystem.SelectionAction
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaNotice
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,13 +23,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.DeferredRemoval
-import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.HeaderAction
 import com.greenaltambe.vela.ui.components.MediaRow

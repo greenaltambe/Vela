@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.ui.components
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredWidthIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -22,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -133,7 +133,7 @@ fun DesktopSearchPill(
                 Column(Modifier.padding(vertical = Spacing.xs)) {
                     if (blank) Row(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         Text("Recent searches", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
-                        TextButton(onClick = { onClearRecent(); revision++ }, modifier = Modifier.testTag("nav.searchClearAll")) { Text("Clear all", maxLines = 1) }
+                        VelaButton("Clear all", { onClearRecent(); revision++ }, Modifier.testTag("nav.searchClearAll"), ButtonKind.TEXT)
                     }
                     rows.forEachIndexed { i, q ->
                         Row(

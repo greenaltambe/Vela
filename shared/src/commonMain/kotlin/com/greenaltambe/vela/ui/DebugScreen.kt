@@ -1,22 +1,21 @@
 package com.greenaltambe.vela.ui
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.VelaButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -89,21 +88,21 @@ fun DiagnosticsScreen(extractor: Extractor, log: DiagnosticsLog, moduleLog: Modu
     ) {
         if (rebuildCaches != null) item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                androidx.compose.material3.OutlinedButton(onClick = { rebuilt = runCatching { rebuildCaches() }.getOrElse { "Rebuild failed: ${it.message}" } }, modifier = Modifier.testTag("diagnostics.rebuildCaches")) { Text("Rebuild caches") }
+                VelaButton("Rebuild caches", { rebuilt = runCatching { rebuildCaches() }.getOrElse { "Rebuild failed: ${it.message}" } }, Modifier.testTag("diagnostics.rebuildCaches"), ButtonKind.SECONDARY)
                 rebuilt?.let { Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("diagnostics.rebuildResult")) }
             }
         }
         if (exportLog != null) item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                androidx.compose.material3.OutlinedButton(onClick = { exported = runCatching { "Saved to ${exportLog()}" }.getOrElse { "Export failed: ${it.message}" } }, modifier = Modifier.testTag("diagnostics.exportLog")) { Text("Export log") }
+                VelaButton("Export log", { exported = runCatching { "Saved to ${exportLog()}" }.getOrElse { "Export failed: ${it.message}" } }, Modifier.testTag("diagnostics.exportLog"), ButtonKind.SECONDARY)
                 exported?.let { Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("diagnostics.exportResult")) }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(query, { query = it }, label = { Text("Search (lists streams on click)") }, singleLine = true)
-                Button(onClick = { search() }, enabled = query.isNotBlank()) { Text("Search") }
-                if (results.continuation != null) Button(onClick = { search(more = true) }) { Text("Load more") }
+                VelaButton("Search", { search() }, enabled = query.isNotBlank())
+                if (results.continuation != null) VelaButton("Load more", { search(more = true) })
             }
         }
         if (faults != null) item {
@@ -112,7 +111,7 @@ fun DiagnosticsScreen(extractor: Extractor, log: DiagnosticsLog, moduleLog: Modu
                 Text("Simulate a failure (debug only): ${active.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("faults.active"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     com.greenaltambe.vela.extractor.chain.SimulatedFault.entries.forEach { f ->
-                        OutlinedButton(onClick = { faults.set(f) }, modifier = Modifier.testTag("faults.${f.name}")) { Text(f.label, maxLines = 1) }
+                        VelaButton(f.label, { faults.set(f) }, Modifier.testTag("faults.${f.name}"), ButtonKind.SECONDARY)
                     }
                 }
             }

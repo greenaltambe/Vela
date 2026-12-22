@@ -1,9 +1,7 @@
 package com.greenaltambe.vela.ui.components
 
-import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.ui.look.shimmer
 
@@ -39,24 +33,6 @@ fun CommentSkeleton(modifier: Modifier = Modifier, avatar: androidx.compose.ui.u
             Box(Modifier.fillMaxWidth(lastLineWidth).height(14.dp).clip(MaterialTheme.shapes.small).shimmer())
             Box(Modifier.padding(top = Spacing.xs).width(72.dp).height(12.dp).clip(MaterialTheme.shapes.small).shimmer())
         }
-    }
-}
-
-/** The shared empty state (`ui/designsystem`), under the name the screens know until they are moved over. */
-@Composable
-fun EmptyState(message: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) =
-    com.greenaltambe.vela.ui.designsystem.EmptyState(message, modifier, actionLabel, onAction)
-
-/** A failed load, in place: what went wrong in one or two lines and a Retry. */
-@Composable
-fun ErrorRow(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("error"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Icon(AppIcons.info, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onErrorContainer)
-        if (onRetry != null) androidx.compose.material3.FilledTonalButton(onClick = onRetry, modifier = Modifier.testTag("error.retry")) { Text("Retry", maxLines = 1) }
     }
 }
 

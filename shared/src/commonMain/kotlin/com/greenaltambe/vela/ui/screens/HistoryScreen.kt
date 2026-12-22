@@ -2,6 +2,9 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.EmptyState
+import com.greenaltambe.vela.ui.designsystem.VelaButton
 import com.greenaltambe.vela.ui.components.listHeading
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -14,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,7 +36,6 @@ import com.greenaltambe.vela.data.WatchRecord
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.library.groupHistoryByDay
 import com.greenaltambe.vela.ui.components.DeferredRemoval
-import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.MediaRow
 import com.greenaltambe.vela.ui.components.MediaRowSkeleton
@@ -156,7 +157,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             }
         }
         if (loaded != null && loaded.size >= limit) item(key = "load-older") {
-            TextButton(onClick = { limit += 500 }, modifier = Modifier.testTag("history.older")) { Text("Load older history (showing the latest $limit)", maxLines = 1) }
+            VelaButton("Load older history (showing the latest $limit)", { limit += 500 }, Modifier.testTag("history.older"), ButtonKind.TEXT)
         }
         accountItems.takeIf { it.isNotEmpty() && query.isBlank() }?.let { list ->
             listHeading("account-header", underBar) { DayLabel(ACCOUNT_HEADING, Modifier.testTag("history.accountHeader")) }
@@ -167,7 +168,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
                     progress = e.percent?.let { it / 100f }, supporting = listOf(e.percent?.let { "$it% watched" } ?: "On your account"),
                 )
             }
-            if (list.size > accountShown) item(key = "account-more") { TextButton(onClick = { accountShown += 40 }) { Text("Show more (${list.size - accountShown} left)", maxLines = 1) } }
+            if (list.size > accountShown) item(key = "account-more") { VelaButton("Show more (${list.size - accountShown} left)", { accountShown += 40 }, kind = ButtonKind.TEXT) }
         }
     }
 

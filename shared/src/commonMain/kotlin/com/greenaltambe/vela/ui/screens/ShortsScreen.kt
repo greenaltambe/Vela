@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.EmptyState
 import com.greenaltambe.vela.ui.theme.IconSlot
 import com.greenaltambe.vela.extractor.chain.AttemptOutcome
 import com.greenaltambe.vela.extractor.chain.TierAttempt
@@ -66,7 +67,6 @@ import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.extractor.videoPagedList
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.player.SessionState
-import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.components.formatCount
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route

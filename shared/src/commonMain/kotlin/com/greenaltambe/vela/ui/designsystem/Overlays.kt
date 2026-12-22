@@ -79,20 +79,23 @@ internal fun VelaAction.tagged(): Modifier = if (tag == null) Modifier else Modi
 @Composable
 fun VelaDialog(
     title: String, onDismiss: () -> Unit, confirm: VelaAction?, modifier: Modifier = Modifier, text: String? = null, dismissLabel: String? = "Cancel",
-    dismissTag: String? = null, /** A second thing to do, quieter than [confirm]. */ other: VelaAction? = null, content: (@Composable ColumnScope.() -> Unit)? = null,
-) = BasicAlertDialog(onDismiss) { DialogCard(title, onDismiss, confirm, modifier, text, dismissLabel, dismissTag, other, content) }
+    dismissTag: String? = null, /** More to do, quieter than [confirm]. */ others: List<VelaAction> = emptyList(), icon: ImageVector? = null, content: (@Composable ColumnScope.() -> Unit)? = null,
+) = BasicAlertDialog(onDismiss) { DialogCard(title, onDismiss, confirm, modifier, text, dismissLabel, dismissTag, others, icon, content) }
 
 /** What a [VelaDialog] shows, without the window around it: previews and the gallery draw it in place. */
 @Composable
 internal fun DialogCard(
     title: String, onDismiss: () -> Unit, confirm: VelaAction?, modifier: Modifier = Modifier, text: String? = null, dismissLabel: String? = "Cancel",
-    dismissTag: String? = null, /** A second thing to do, quieter than [confirm]. */ other: VelaAction? = null, content: (@Composable ColumnScope.() -> Unit)? = null,
+    dismissTag: String? = null, /** More to do, quieter than [confirm]. */ others: List<VelaAction> = emptyList(), icon: ImageVector? = null, content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val s = VelaTheme.styles.dialog
     val space = VelaTheme.spacing
     Surface(modifier.widthIn(max = s.maxWidth).fillMaxWidth(), shape = s.shape, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.padding(space.lg), verticalArrangement = Arrangement.spacedBy(space.md)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(space.smd), verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) Icon(icon, null, Modifier.size(VelaTheme.styles.row.icon), tint = MaterialTheme.colorScheme.primary)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            }
             // The text scrolls and the buttons stay, so a long text or a large font never pushes them off the screen.
             if (text != null || content != null) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(space.md)) {
                 if (text != null) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,7 +103,7 @@ internal fun DialogCard(
             }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 if (dismissLabel != null) VelaButton(dismissLabel, onDismiss, if (dismissTag == null) Modifier else Modifier.testTag(dismissTag), ButtonKind.TEXT)
-                if (other != null) VelaButton(other.label, other.onClick, other.tagged(), ButtonKind.TEXT, other.icon, other.enabled, other.destructive)
+                others.forEach { a -> VelaButton(a.label, a.onClick, a.tagged(), ButtonKind.TEXT, a.icon, a.enabled, a.destructive) }
                 if (confirm != null) VelaButton(confirm.label, confirm.onClick, confirm.tagged(), icon = confirm.icon, enabled = confirm.enabled, destructive = confirm.destructive)
             }
         }

@@ -1,5 +1,13 @@
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.EmptyState
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
+import com.greenaltambe.vela.ui.designsystem.VelaCheckRow
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaListItem
 import com.greenaltambe.vela.ui.settings.settingsSection
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.layout.Arrangement
@@ -7,13 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,12 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.auth.AuthState
 import com.greenaltambe.vela.auth.BreakerState
 import com.greenaltambe.vela.core.settings.Settings
-import com.greenaltambe.vela.ui.components.EmptyState
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import kotlinx.coroutines.delay
@@ -55,16 +57,14 @@ fun AccountBanner(services: AppServices, navigator: Navigator) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().testTag("account.banner")) {
         Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
-            if (account.authState != AuthState.OK) TextButton(onClick = { navigator.push(Route.Accounts) }) { Text("Accounts") }
-            else TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("account.tryNow")) { Text("Try now") }
+            if (account.authState != AuthState.OK) VelaButton("Accounts", { navigator.push(Route.Accounts) }, kind = ButtonKind.TEXT)
+            else VelaButton("Try now", { confirming = true }, Modifier.testTag("account.tryNow"), ButtonKind.TEXT)
         }
     }
-    if (confirming) AlertDialog(
-        onDismissRequest = { confirming = false },
-        title = { Text("Try the account now?") },
-        text = { Text("The pause exists to protect the account. Trying early sends one request; if Google pushes back again the pause gets longer.") },
-        confirmButton = { TextButton(onClick = { services.governors.forAccount(account.id).tryNow(); confirming = false }, modifier = Modifier.testTag("account.tryNowConfirm")) { Text("Try now") } },
-        dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep paused") } },
+    if (confirming) VelaDialog(
+        "Try the account now?", { confirming = false },
+        VelaAction("Try now", tag = "account.tryNowConfirm") { services.governors.forAccount(account.id).tryNow(); confirming = false }, dismissLabel = "Keep paused",
+        text = "The pause exists to protect the account. Trying early sends one request; if Google pushes back again the pause gets longer.",
     )
 }
 
@@ -90,24 +90,19 @@ fun SessionCheckEffect(services: AppServices) {
 fun AccountOnboardingDialog(services: AppServices, onDismiss: () -> Unit, onAccepted: () -> Unit) {
     var understandsTerms by remember { mutableStateOf(false) }
     var throwaway by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Before you add an account") },
-        text = {
-            Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text("Vela is not made by YouTube. Using a third-party app with your Google account goes against YouTube's terms, and Google can limit or close an account it dislikes. Use a throwaway account, not your main one.", style = MaterialTheme.typography.bodyMedium)
-                Text("Vela uses the account only when a video cannot be opened without signing in (age limits, bot checks), keeps requests few and spaced out, and sends them only to YouTube and Google sign-in hosts. It never sends the account to search, trending, comments, downloads, SponsorBlock, or other sites. Every request is listed under Diagnostics > Account activity.", style = MaterialTheme.typography.bodyMedium)
-                Text("Remove everything: Accounts > Remove, or Sign out everywhere. Both delete the stored cookies from this device.", style = MaterialTheme.typography.bodyMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(understandsTerms, { understandsTerms = it }, modifier = Modifier.testTag("onboarding.terms")); Text("I understand the risk to this account") }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(throwaway, { throwaway = it }, modifier = Modifier.testTag("onboarding.throwaway")); Text("This is a throwaway account, or I accept the risk for it") }
-                Text("Off by default: Vela does not tell YouTube what you watch. You can turn that on in Settings > Privacy; it then adds what you watch to your YouTube history, like the official app.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("onboarding.noReporting"))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAccepted() }, enabled = understandsTerms && throwaway, modifier = Modifier.testTag("onboarding.continue")) { Text("Continue") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    VelaDialog(
+        "Before you add an account", onDismiss,
+        VelaAction("Continue", enabled = understandsTerms && throwaway, tag = "onboarding.continue") { onAccepted() },
+    ) {
+        Text("Vela is not made by YouTube. Using a third-party app with your Google account goes against YouTube's terms, and Google can limit or close an account it dislikes. Use a throwaway account, not your main one.", style = MaterialTheme.typography.bodyMedium)
+        Text("Vela uses the account only when a video cannot be opened without signing in (age limits, bot checks), keeps requests few and spaced out, and sends them only to YouTube and Google sign-in hosts. It never sends the account to search, trending, comments, downloads, SponsorBlock, or other sites. Every request is listed under Diagnostics > Account activity.", style = MaterialTheme.typography.bodyMedium)
+        Text("Remove everything: Accounts > Remove, or Sign out everywhere. Both delete the stored cookies from this device.", style = MaterialTheme.typography.bodyMedium)
+        VelaCardGroup {
+            VelaCheckRow("I understand the risk to this account", understandsTerms, { understandsTerms = it }, Modifier.testTag("onboarding.terms"))
+            VelaCheckRow("This is a throwaway account, or I accept the risk for it", throwaway, { throwaway = it }, Modifier.testTag("onboarding.throwaway"))
+        }
+        Text("Off by default: Vela does not tell YouTube what you watch. You can turn that on in Settings > Privacy; it then adds what you watch to your YouTube history, like the official app.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("onboarding.noReporting"))
+    }
 }
 
 /** Account activity: everything the account did, newest first, with the governor's decision. */
@@ -118,25 +113,22 @@ fun AccountActivityScreen(services: AppServices, navigator: Navigator, modifier:
     var revision by remember { mutableStateOf(0) }
     val rows = remember(revision, account.id) { services.audit.recent(account.id, 300) }
     var clearing by remember { mutableStateOf(false) }
-    if (clearing) com.greenaltambe.vela.ui.designsystem.VelaDialog(
+    if (clearing) VelaDialog(
         "Clear the account activity?", { clearing = false },
-        com.greenaltambe.vela.ui.designsystem.VelaAction("Clear", destructive = true, tag = "activity.purgeConfirm") { services.audit.purge(account.id); revision++; clearing = false },
+        VelaAction("Clear", destructive = true, tag = "activity.purgeConfirm") { services.audit.purge(account.id); revision++; clearing = false },
         text = "The list of requests made with this account is deleted from this device for good. The account itself and its limits stay as they are.",
     )
     com.greenaltambe.vela.ui.settings.SettingsScaffold("Account activity", modifier, onBack = { navigator.back() }, listTag = "activity.list") {
         item(key = "summary") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${rows.size} request(s) with ${account.label}", Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { revision++ }) { Text("Refresh") }
-                TextButton(onClick = { clearing = true }, enabled = rows.isNotEmpty(), modifier = Modifier.testTag("activity.purge")) { Text("Clear") }
+                VelaButton("Refresh", { revision++ }, kind = ButtonKind.TEXT)
+                VelaButton("Clear", { clearing = true }, Modifier.testTag("activity.purge"), ButtonKind.TEXT, enabled = rows.isNotEmpty())
             }
         }
         if (rows.isEmpty()) item(key = "none") { EmptyState("The account has not been used yet.") }
         settingsSection("activity", "", rows, { "${it.at}-${it.kind}-${it.host}" }) { r ->
-            androidx.compose.material3.SegmentedListItem(
-                onClick = {}, enabled = false, shapes = com.greenaltambe.vela.ui.settings.groupedItemShapes(), colors = com.greenaltambe.vela.ui.settings.groupedItemColors(),
-                supportingContent = { Text("${r.at.toString().substring(0, 19).replace('T', ' ')} · ${r.result} · ${r.decision}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            ) { Text("${r.kind} · ${r.host}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            VelaListItem("${r.kind} · ${r.host}", supporting = "${r.at.toString().substring(0, 19).replace('T', ' ')} · ${r.result} · ${r.decision}")
         }
     }
 }
@@ -155,8 +147,8 @@ fun HealthBanner(services: AppServices, navigator: Navigator) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().testTag("health.banner")) {
         Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(a.message(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
-            TextButton(onClick = { navigator.push(Route.Health) }) { Text("Details") }
-            TextButton(onClick = { dismissedAt = a.streak }, modifier = Modifier.testTag("health.banner.dismiss")) { Text("Dismiss") }
+            VelaButton("Details", { navigator.push(Route.Health) }, kind = ButtonKind.TEXT)
+            VelaButton("Dismiss", { dismissedAt = a.streak }, Modifier.testTag("health.banner.dismiss"), ButtonKind.TEXT)
         }
     }
 }
@@ -167,11 +159,11 @@ fun CaptchaBanner(services: AppServices) {
     val coordinator = services.captcha ?: return
     val url by coordinator.pending.collectAsState()
     val challenge = url ?: return
-    Column(Modifier.fillMaxWidth().padding(8.dp).testTag("captcha.banner"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(Spacing.sm).testTag("captcha.banner"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text("YouTube wants to check that you are not a robot before it answers.", style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (services.solveCaptcha != null) androidx.compose.material3.Button(onClick = { services.solveCaptcha(challenge) }, modifier = Modifier.testTag("captcha.solve")) { Text("Solve it", maxLines = 1) }
-            androidx.compose.material3.OutlinedButton(onClick = { coordinator.dismiss() }, modifier = Modifier.testTag("captcha.dismiss")) { Text("Not now", maxLines = 1) }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (services.solveCaptcha != null) VelaButton("Solve it", { services.solveCaptcha(challenge) }, Modifier.testTag("captcha.solve"))
+            VelaButton("Not now", { coordinator.dismiss() }, Modifier.testTag("captcha.dismiss"), ButtonKind.SECONDARY)
         }
     }
 }

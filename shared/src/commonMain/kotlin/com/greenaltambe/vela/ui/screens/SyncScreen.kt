@@ -2,6 +2,15 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.ui.designsystem.ButtonKind
+import com.greenaltambe.vela.ui.designsystem.ErrorRow
+import com.greenaltambe.vela.ui.designsystem.VelaAction
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaCard
+import com.greenaltambe.vela.ui.designsystem.VelaChip
+import com.greenaltambe.vela.ui.designsystem.VelaChoiceSheet
+import com.greenaltambe.vela.ui.designsystem.VelaDialog
+import com.greenaltambe.vela.ui.designsystem.VelaGroupTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -22,8 +31,6 @@ import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
 import com.greenaltambe.vela.ui.designsystem.VelaCardGroup
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.sync.*
-import com.greenaltambe.vela.ui.components.PrimaryButton
-import com.greenaltambe.vela.ui.components.SecondaryButton
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
 import com.greenaltambe.vela.ui.settings.settingsSection
@@ -88,16 +95,16 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
                 if (folders == null) Text("This device cannot pick a folder yet.", color = MaterialTheme.colorScheme.error)
                 else {
                     folder?.let { Text(folders.label(it), style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("sync.folderLabel")) }
-                    SecondaryButton(if (folder == null) "Choose folder" else "Choose a different folder", {
+                    VelaButton(if (folder == null) "Choose folder" else "Choose a different folder", {
                         scope.launch { folders.choose()?.let { folder = it; error = null } }
-                    }, Modifier.fillMaxWidth().testTag("sync.chooseFolder"))
+                    }, Modifier.fillMaxWidth().testTag("sync.chooseFolder"), kind = ButtonKind.SECONDARY)
                 }
             } else if (mode == SyncMode.WEBDAV) {
                 fun edited() { davState = null }
                 Text("Which service?", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     WebDavService.entries.forEach { svc ->
-                        FilterChip(davService == svc, { davService = svc; edited() }, { Text(svc.label) }, Modifier.testTag("sync.dav.service.${svc.name}"))
+                        VelaChip(svc.label, davService == svc, { davService = svc; edited() }, Modifier.testTag("sync.dav.service.${svc.name}"))
                     }
                 }
                 if (davService != WebDavService.KOOFR) VelaTextField(davServer, { davServer = it; edited() }, if (davService == WebDavService.NEXTCLOUD) "Your Nextcloud address" else "WebDAV address", fieldTag = "sync.dav.url",
@@ -116,10 +123,10 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
                     placeholder = WebDavAddress.DEFAULT_FOLDER, supporting = "Vela keeps its files here. It is created for you; leave it as it is if unsure.")
                 val davUrl = WebDavAddress.build(davService, davServer, davUser, davFolder)
                 davUrl?.let { Text("Vela will use: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("sync.dav.preview")) }
-                SecondaryButton(if (davBusy) "Testing…" else "Test connection", {
+                VelaButton(if (davBusy) "Testing…" else "Test connection", {
                     davBusy = true
                     scope.launch { davState = sync.testWebDav(davUrl!!, davUser, davPass) ?: ""; davBusy = false }
-                }, Modifier.fillMaxWidth().testTag("sync.dav.test"), enabled = !davBusy && davUrl != null && davUser.isNotBlank() && davPass.isNotBlank())
+                }, Modifier.fillMaxWidth().testTag("sync.dav.test"), enabled = !davBusy && davUrl != null && davUser.isNotBlank() && davPass.isNotBlank(), kind = ButtonKind.SECONDARY)
                 when (davState) {
                     null -> Unit
                     "" -> Text("Connected. You can continue.", color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("sync.dav.ok"))
@@ -132,13 +139,13 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when (haveCode) {
                 null -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
-                    PrimaryButton("This is my first device", { haveCode = false; code = generateSyncCode() }, Modifier.weight(1f).testTag("sync.newCode"))
-                    SecondaryButton("I already have a code", { haveCode = true; code = "" }, Modifier.weight(1f).testTag("sync.haveCode"))
+                    VelaButton("This is my first device", { haveCode = false; code = generateSyncCode() }, Modifier.weight(1f).testTag("sync.newCode"))
+                    VelaButton("I already have a code", { haveCode = true; code = "" }, Modifier.weight(1f).testTag("sync.haveCode"), kind = ButtonKind.SECONDARY)
                 }
                 false -> {
                     CodeDisplay(code)
                     Text("Write it down or save it in a password manager. You will type it on your other devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LinkRow("Make a different code") { code = generateSyncCode() }
+                    VelaButton("Make a different code", { code = generateSyncCode() }, kind = ButtonKind.TEXT)
                 }
                 true -> {
                     VelaTextField(
@@ -147,7 +154,7 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
                         error = if (code.isNotBlank() && !codeOk && normalizeSyncCode(code).length > 16) "This is longer than a sync code. Check it against your other device." else null,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     )
-                    LinkRow("I don't have one yet: create a code") { haveCode = false; code = generateSyncCode() }
+                    VelaButton("I don't have one yet: create a code", { haveCode = false; code = generateSyncCode() }, kind = ButtonKind.TEXT)
                 }
             }
         }
@@ -160,8 +167,8 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
                 }
             }
         }
-        error?.let { ErrorCard(it) }
-        PrimaryButton(if (busy) "Syncing…" else "Start syncing", {
+        error?.let { ErrorRow(it, null, Modifier.testTag("sync.error")) }
+        VelaButton(if (busy) "Syncing…" else "Start syncing", {
             busy = true; error = null
             scope.launch {
                 kinds.let { chosen -> SyncKind.entries.forEach { sync.setKind(it, it in chosen) } }
@@ -184,13 +191,13 @@ private fun SetupSteps(services: AppServices, sync: SyncService, config: SyncCon
 private fun androidx.compose.foundation.lazy.LazyListScope.syncedContent(services: AppServices, sync: SyncService, config: SyncConfig, status: SyncStatus) {
     item(key = "status") { StatusCard(sync, config, status) }
     val others = (status as? SyncStatus.Idle)?.devices.orEmpty()
-    item(key = "devices-h") { SectionTitle("Devices") }
+    item(key = "devices-h") { VelaGroupTitle("Devices") }
     item(key = "devices") { DevicesCard(sync, config, others) }
-    item(key = "what-h") { SectionTitle("What is synced") }
+    item(key = "what-h") { VelaGroupTitle("What is synced") }
     settingsSection("what", "", SyncKind.entries, { it.name }) { k ->
         VelaSwitchRow(k.title, k in config.kinds, { sync.setKind(k, it) }, Modifier.testTag("sync.kind.${k.name}"), k.detail)
     }
-    item(key = "opt-h") { SectionTitle("Options") }
+    item(key = "opt-h") { VelaGroupTitle("Options") }
     item(key = "options") { OptionsCard(services, sync, config) }
 }
 
@@ -226,7 +233,7 @@ private fun StatusCard(sync: SyncService, config: SyncConfig, status: SyncStatus
         if (failed?.wrongCode == true) Text("Open Settings > Sync between devices on your other device to see its code, then turn sync off here and set it up again with that code.",
             style = MaterialTheme.typography.bodySmall, color = onContainer)
         if (config.mode == SyncMode.LAN && nearby.isEmpty() && status is SyncStatus.Idle) Text("Open Vela on your other device, on the same Wi-Fi. They connect by themselves within a few seconds.", style = MaterialTheme.typography.bodySmall, color = onContainer)
-        PrimaryButton(if (status == SyncStatus.Syncing) "Syncing…" else "Sync now", { scope.launch { sync.syncNow(manual = true) } }, Modifier.fillMaxWidth().testTag("sync.now"), enabled = status != SyncStatus.Syncing)
+        VelaButton(if (status == SyncStatus.Syncing) "Syncing…" else "Sync now", { scope.launch { sync.syncNow(manual = true) } }, Modifier.fillMaxWidth().testTag("sync.now"), enabled = status != SyncStatus.Syncing)
     }
 }
 
@@ -267,32 +274,20 @@ private fun OptionsCard(services: AppServices, sync: SyncService, config: SyncCo
         InfoActionRow("Sync code", "Show the code to set up another device", AppIcons.lock, true, "sync.code", { showCode = true })
         InfoActionRow("Turn off sync on this device", "Your data stays here and in the folder; this device just stops syncing.", AppIcons.close, true, "sync.off", { confirmOff = true }, danger = true)
     }
-    if (pickFrequency) AlertDialog(
-        onDismissRequest = { pickFrequency = false }, title = { Text("How often to sync") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            SyncFrequency.entries.forEach { f ->
-                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).selectable(config.frequency == f, role = androidx.compose.ui.semantics.Role.RadioButton) { sync.setFrequency(f); pickFrequency = false }
-                    .padding(vertical = Spacing.xs).testTag("sync.frequency.${f.name}"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-                    RadioButton(config.frequency == f, null, Modifier.padding(top = 2.dp))
-                    Column { Text(f.label, style = MaterialTheme.typography.titleSmall); Text(f.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-            }
-        } },
-        confirmButton = { TextButton({ pickFrequency = false }) { Text("Close") } },
-    )
-    if (showCode) AlertDialog(
-        onDismissRequest = { showCode = false }, title = { Text("Your sync code") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            CodeDisplay(sync.code().orEmpty().chunked(4).joinToString("-"))
-            Text("Type this on your other device when you set up sync there. Keep it private: anyone with the code and the folder can read your synced data.", style = MaterialTheme.typography.bodyMedium)
-        } },
-        confirmButton = { TextButton({ showCode = false }) { Text("Done") } },
-    )
-    if (confirmOff) AlertDialog(
-        onDismissRequest = { confirmOff = false }, title = { Text("Turn off sync?") },
-        text = { Text("This device stops syncing and forgets the code. Nothing is deleted here or in the shared folder, and you can set it up again any time with the same code.") },
-        confirmButton = { TextButton({ sync.turnOff(); confirmOff = false }, Modifier.testTag("sync.off.confirm")) { Text("Turn off") } },
-        dismissButton = { TextButton({ confirmOff = false }) { Text("Cancel") } },
+    if (pickFrequency) VelaChoiceSheet("How often to sync", SyncFrequency.entries.map { f ->
+        VelaAction(f.label, supporting = f.detail, selected = config.frequency == f, tag = "sync.frequency.${f.name}") { sync.setFrequency(f) }
+    }, { pickFrequency = false })
+    if (showCode) VelaDialog(
+        "Your sync code", { showCode = false },
+        confirm = null, dismissLabel = "Done",
+    ) {
+        CodeDisplay(sync.code().orEmpty().chunked(4).joinToString("-"))
+        Text("Type this on your other device when you set up sync there. Keep it private: anyone with the code and the folder can read your synced data.", style = MaterialTheme.typography.bodyMedium)
+    }
+    if (confirmOff) VelaDialog(
+        "Turn off sync?", { confirmOff = false },
+        VelaAction("Turn off", destructive = true, tag = "sync.off.confirm") { sync.turnOff(); confirmOff = false },
+        text = "This device stops syncing and forgets the code. Nothing is deleted here or in the shared folder, and you can set it up again any time with the same code.",
     )
 }
 
@@ -311,7 +306,7 @@ private fun HeroCard(title: String, text: String, icon: androidx.compose.ui.grap
 @Composable
 private fun StepCard(number: Int, title: String, done: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(scheme.surfaceContainer).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    VelaCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(if (done) scheme.primary else scheme.secondaryContainer), contentAlignment = Alignment.Center) {
                 if (done) Icon(AppIcons.check, null, tint = scheme.onPrimary, modifier = Modifier.size(18.dp)) else Text("$number", style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer)
@@ -349,25 +344,14 @@ private fun CodeDisplay(code: String) {
 }
 
 @Composable
-private fun LinkRow(label: String, onClick: () -> Unit) { TextButton(onClick, contentPadding = PaddingValues(horizontal = 0.dp)) { Text(label) } }
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = Spacing.md, top = Spacing.md, bottom = Spacing.xs))
-}
-
-@Composable
-private fun ErrorCard(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.errorContainer).padding(Spacing.md).testTag("sync.error"))
-}
-
-@Composable
 private fun TextDialog(title: String, hint: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
-        text = { VelaTextField(text, { text = it.take(40) }, "Name", supporting = hint) },
-        confirmButton = { TextButton({ onSave(text) }, enabled = text.isNotBlank()) { Text("Save") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+    VelaDialog(
+        title, onDismiss,
+        VelaAction("Save", enabled = text.isNotBlank()) { onSave(text) },
+    ) {
+        VelaTextField(text, { text = it.take(40) }, "Name", supporting = hint)
+    }
 }
 
 private fun ago(epochMs: Long): String {

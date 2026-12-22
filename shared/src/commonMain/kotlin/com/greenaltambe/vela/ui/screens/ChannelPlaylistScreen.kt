@@ -229,7 +229,7 @@ private fun WholeListReader(services: AppServices, playlist: RemotePlaylist, onD
     VelaDialog(
         if (short) "Not all of it could be read" else "Reading the playlist", onDismiss,
         confirm = if (short) VelaAction("Use these ${playlist.videos.size}", enabled = playlist.videos.isNotEmpty(), tag = "playlist.readUse") { short = false; use = true } else null,
-        other = if (short) VelaAction(if (expired) "Close" else "Try again", tag = "playlist.readRetry") { if (expired) onDismiss() else attempt++ } else null,
+        others = if (short) listOf(VelaAction(if (expired) "Close" else "Try again", tag = "playlist.readRetry") { if (expired) onDismiss() else attempt++ }) else emptyList(),
         dismissTag = "playlist.readCancel",
     ) {
         Text(if (short) "$soFar videos were read. ${playlist.moreProblem?.message.orEmpty()}" else "$soFar videos", modifier = Modifier.testTag("playlist.reading"))
