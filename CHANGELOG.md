@@ -36,6 +36,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
+- A channel's sort is one chip that names the order and opens a small menu, with Members only as its own on/off chip beside it. The two work together. Showing only public videos is in the same menu (Hide members only).
 - Settings that do nothing in the app you are using are no longer shown: mobile data quality, the swipe gestures, volume boost, Wi-Fi only downloads, background checks and system notifications on desktop, and the yt-dlp location on Android. Their values are kept, so sync and backups still carry them.
 - "Tell YouTube what I watch" is on the Privacy page (before: Account safety).
 - The menu of Customize says "Reset all of Customize", which is what it does, and it resets the minimised video's style too.

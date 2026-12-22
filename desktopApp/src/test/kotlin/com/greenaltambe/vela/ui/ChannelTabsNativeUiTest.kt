@@ -81,8 +81,11 @@ class ChannelTabsNativeUiTest {
 
         // Sort chips are visible when filters are offered
         onNodeWithTag("channel.sort").assertIsDisplayed()
-        onNodeWithTag("channel.sort.latest").assertIsDisplayed()
+        // One chip names the order, its menu has the others; no Members only without such videos.
+        onNodeWithTag("channel.sortDropdown").assertTextEquals("Latest").performClick(); waitForIdle()
         onNodeWithTag("channel.sort.oldest").assertIsDisplayed()
+        onNodeWithTag("channel.sort.members_only").assertDoesNotExist(); onNodeWithTag("channel.sort.hideMembers").assertDoesNotExist()
+        onNodeWithTag("channel.sort.latest").performClick(); waitForIdle()
 
         // Switch tab to Courses
         onNodeWithTag("channel.tab.courses").performClick()

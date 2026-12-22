@@ -86,6 +86,7 @@ internal val MaterialShapes: IconPack by lazy {
             WIDE to IconPair(material("M 4 6 h 16 a 2 2 0 0 1 2 2 v 8 a 2 2 0 0 1 -2 2 H 4 a 2 2 0 0 1 -2 -2 V 8 a 2 2 0 0 1 2 -2 Z M 4 8 v 8 h 16 V 8 Z M 9 9.5 L 10 10.5 L 8.5 12 L 10 13.5 L 9 14.5 L 6.5 12 Z M 15 9.5 L 17.5 12 L 15 14.5 L 14 13.5 L 15.5 12 L 14 10.5 Z")),
             PANEL to IconPair(material("M 5 5 h 14 a 2 2 0 0 1 2 2 v 10 a 2 2 0 0 1 -2 2 H 5 a 2 2 0 0 1 -2 -2 V 7 a 2 2 0 0 1 2 -2 Z M 5 7 v 10 h 8.5 V 7 Z M 15.5 7 v 10 H 19 V 7 Z")),
             EXPAND to IconPair(material("M 21 11 V 3 h -8 l 3.29 3.29 l -10 10 L 3 13 v 8 h 8 l -3.29 -3.29 l 10 -10 Z")),
+            STAR to IconPair(material("M 12 17.27 L 18.18 21 l -1.64 -7.03 L 22 9.24 l -7.19 -0.61 L 12 2 L 9.19 8.63 L 2 9.24 l 5.46 4.73 L 5.82 21 Z")),
         ),
     )
 }

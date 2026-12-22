@@ -116,22 +116,26 @@ fun VelaTextField(
 
 /**
  * A compact filter or choice. It is drawn small, and with touch the space around it can be pressed too. [opensMenu] adds the arrow of a chip that opens
- * a [VelaMenu] with its choices, such as the sort order.
+ * a [VelaMenu] with its choices, such as the sort order. [quiet] shows "on" as a tick and an outline instead of the filled look, for a filter in a row
+ * right under filled chips such as tabs.
  */
 @Composable
-fun VelaChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, opensMenu: Boolean = false, enabled: Boolean = true, /** Says what it does where it has only an [icon] and no word. */ iconLabel: String? = null) {
+fun VelaChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, opensMenu: Boolean = false, enabled: Boolean = true, /** Says what it does where it has only an [icon] and no word. */ iconLabel: String? = null, quiet: Boolean = false) {
     val s = VelaTheme.styles.chip
     val c = MaterialTheme.colorScheme
+    val outlined = quiet && selected
+    val shownIcon = if (outlined) AppIcons.check else icon
+    val on = if (quiet) c.onSurface else c.onPrimary
     PlatformTarget {
         FilterChip(
             selected, onClick,
             { if (label.isEmpty() && icon != null) Icon(icon, iconLabel, Modifier.size(s.icon)) else Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier.heightIn(min = s.height), enabled = enabled, shape = s.shape, border = null, contentPadding = PaddingValues(horizontal = s.padding),
-            leadingIcon = icon?.takeIf { label.isNotEmpty() }?.let { i -> { Icon(i, null, Modifier.size(s.icon)) } },
+            modifier.heightIn(min = s.height), enabled = enabled, shape = s.shape, border = if (outlined) androidx.compose.foundation.BorderStroke(1.dp, c.outline) else null, contentPadding = PaddingValues(horizontal = s.padding),
+            leadingIcon = shownIcon?.takeIf { label.isNotEmpty() }?.let { i -> { Icon(i, null, Modifier.size(s.icon)) } },
             trailingIcon = if (opensMenu) ({ Icon(AppIcons.chevronDown, null, Modifier.size(s.icon)) }) else null,
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = VelaTheme.surfaces.field, labelColor = c.onSurface, iconColor = c.onSurfaceVariant, disabledContainerColor = VelaTheme.surfaces.field.copy(alpha = DISABLED_ALPHA),
-                selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary, selectedLeadingIconColor = c.onPrimary, selectedTrailingIconColor = c.onPrimary,
+                selectedContainerColor = if (quiet) c.surface else c.primary, selectedLabelColor = on, selectedLeadingIconColor = on, selectedTrailingIconColor = on,
             ),
         )
     }

@@ -156,7 +156,7 @@ private fun IconButtonSamples() = Wrap {
 private fun ChipSamples() = Wrap {
     var all by remember { mutableStateOf(true) }
     VelaChip("All", all, { all = true }); VelaChip("Unwatched", !all, { all = false }); VelaChip("Newest first", false, {}, opensMenu = true)
-    VelaChip("Downloaded", false, {}, icon = AppIcons.downloaded); VelaChip("Live", false, {}, enabled = false)
+    VelaChip("Downloaded", false, {}, icon = AppIcons.downloaded); VelaChip("Live", false, {}, enabled = false); VelaChip("Members only", true, {}, icon = AppIcons.star, quiet = true)
 }
 
 @Composable

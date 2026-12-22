@@ -22,7 +22,7 @@ enum class IconSlot(val selectable: Boolean = false) {
     HISTORY, PLAYLIST, SHUFFLE, NOTIFICATIONS(selectable = true), ACCOUNT, PALETTE, LOCK, SHIELD, FOLDER, TUNE, ARROW_UP, ARROW_DOWN,
     DISLIKE(selectable = true), LINK, CLOUD, INCOGNITO, SHORTS(selectable = true), EXPLORE(selectable = true), SKIP_NEXT, SKIP_PREVIOUS,
     WATCH_LATER(selectable = true), COMMENT(selectable = true), AUDIO_TRACK, MENU, NOTIFICATIONS_ACTIVE, NOTIFICATIONS_OFF, CAST, TOPIC_GAMING,
-    TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE, EXPAND, DRAG_HANDLE, WIDE, PANEL,
+    TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE, EXPAND, DRAG_HANDLE, WIDE, PANEL, STAR,
 }
 
 /**
@@ -154,6 +154,8 @@ object AppIcons {
     val incognito: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.INCOGNITO)
     val shorts: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SHORTS)
     val explore: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.EXPLORE)
+    /** What only a channel's paying members get. */
+    val star: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.STAR)
     /** Grows something small to its full size: the minimised video back to its page. */
     val dragHandle: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DRAG_HANDLE)
     val wide: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.WIDE)

@@ -2,11 +2,13 @@
 
 package com.greenaltambe.vela.ui
 
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.*
 import com.greenaltambe.vela.extractor.*
 import com.greenaltambe.vela.ui.nav.Route
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * A channel with members-only videos (report 242): the sort (Latest / Popular / Oldest) and the filter (Members only / Public) are chosen
@@ -22,7 +24,7 @@ class ChannelMembersSortUiTest {
         ),
     )
 
-    @Test fun sortAndMembersFilterAreChosenIndependently() = runDesktopComposeUiTest(1280, 900) {
+    @Test fun sortAndMembersFilterAreChosenIndependently() = runDesktopComposeUiTest(360, 800) {
         val asked = mutableListOf<String?>()
         val x = object : Extractor by FakeExtractor() {
             override val capabilities = ExtractorCapabilities(channelTabs = true, channelTabFilters = true)
@@ -38,15 +40,22 @@ class ChannelMembersSortUiTest {
         val f = buildFixture(withDownloads = false, extractorOverride = x)
         f.navigator.push(Route.Channel("UC_M", "Members Channel"))
         setContent { AppUnderTest(f) }; waitForIdle(); mainClock.advanceTimeBy(1000); waitForIdle()
-        fun selected() = listOf("latest", "popular", "oldest", "members_only", "public").filter {
-            onNodeWithTag("channel.sort.$it", useUnmergedTree = true).fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } == true
-        }
-        fun tap(tag: String) { onNodeWithTag("channel.sort.$tag").performClick(); waitForIdle(); mainClock.advanceTimeBy(1000); waitForIdle() }
-        assertEquals(listOf("latest"), selected())
-        tap("members_only"); assertEquals(listOf("latest", "members_only"), selected())
-        tap("popular"); assertEquals(listOf("popular", "members_only"), selected())
+        fun on(tag: String) = onNodeWithTag("channel.sort.$tag").fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } == true
+        fun tap(tag: String) { onNodeWithTag(tag).performClick(); waitForIdle(); mainClock.advanceTimeBy(1000); waitForIdle() }
+        fun sort(tag: String) { tap("channel.sortDropdown"); tap("channel.sort.$tag") }
+        fun picture(name: String) = org.jetbrains.skia.Image.makeFromBitmap(onAllNodes(isRoot()).onLast().captureToImage().asSkiaBitmap()).encodeToData()!!.bytes.let { java.io.File(screensDir("channel"), "$name.png").writeBytes(it) }
+        val order = { onNodeWithTag("channel.sortDropdown") }
+        order().assertTextEquals("Latest"); assertEquals(false, on("members_only")); onNodeWithTag("channel.sort.public").assertDoesNotExist()
+        assertTrue(onNodeWithTag("channel.sort.members_only").getUnclippedBoundsInRoot().right.value <= 360f, "both chips fit on a small phone")
+        picture("sort-members-off")
+        tap("channel.sort.members_only"); order().assertTextEquals("Latest"); assertTrue(on("members_only")); picture("sort-members-on")
+        tap("channel.sortDropdown"); picture("sort-menu"); tap("channel.sort.popular")
+        order().assertTextEquals("Popular"); assertTrue(on("members_only"))
         assertEquals("sort:Popular:Members only", asked.last(), "the sort asked within the filter")
-        tap("members_only"); assertEquals(listOf("popular"), selected(), "tapping the chosen filter again turns it off; asked $asked")
-        tap("latest"); assertEquals(listOf("latest"), selected())
+        tap("channel.sort.members_only"); order().assertTextEquals("Popular"); assertEquals(false, on("members_only"), "tapping it again turns it off; asked $asked")
+        // The opposite filter is in the menu, and takes the chip's place while it is on.
+        sort("hideMembers"); assertTrue(on("public")); onNodeWithTag("channel.sort.members_only").assertDoesNotExist(); order().assertTextEquals("Popular")
+        tap("channel.sort.public"); assertEquals(false, on("members_only"))
+        sort("latest"); order().assertTextEquals("Latest")
     }
 }

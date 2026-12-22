@@ -1069,42 +1069,49 @@ private fun PostCard(
     }
 }
 
-/** Sort & filter bar supporting dropdowns and chips. */
+private val ChannelFilterOption.sortTag get() = "channel.sort.${label.lowercase().replace(' ', '_')}"
+
+/**
+ * A tab's sort and its filters: one chip that names the order and opens a menu with the others, then the filters as chips that are on or off. YouTube
+ * keeps the two apart, so any order works together with "Members only". Its opposite, "Public", is in the menu ("Hide members only"); while it is
+ * on it takes the place of the Members only chip, so what narrows the list is always in sight and one tap takes it off.
+ */
 @Composable
 private fun SortAndFilterBar(
     groups: List<ChannelFilterGroup>,
     selectedOption: ChannelFilterOption?,
     onSelect: (ChannelFilterOption) -> Unit,
 ) {
+    // When YouTube marks a choice anywhere its marks are the truth for every group (a filter group with none marked has none chosen);
+    // only answers without any mark fall back to the last option clicked, by its label (a reload hands back new objects).
+    val flagged = groups.any { g -> g.options.any { it.selected } }
+    fun isOn(o: ChannelFilterOption) = if (flagged) o.selected else o.label == selectedOption?.label
+    fun ChannelFilterGroup.named(label: String) = options.firstOrNull { it.label.equals(label, ignoreCase = true) }
+    val members = groups.firstOrNull { !it.isDropdown && it.named("Members only") != null }
+    // Where nothing is a dropdown, the first group is the sort (a channel without members-only videos).
+    val sorts = groups.filter { it.isDropdown }.ifEmpty { listOfNotNull(groups.firstOrNull { it !== members }) }
+    val public = members?.named("Public")
     com.greenaltambe.vela.ui.components.ChipRow(Modifier.testTag("channel.sort"), bleed = false) {
-        // When YouTube marks a choice anywhere its marks are the truth for every group (a filter group with none marked has none chosen);
-        // only answers without any mark fall back to the last option clicked.
-        val flagged = groups.any { g -> g.options.any { it.selected } }
-        groups.forEachIndexed { gi, group ->
-            // A thin line between groups (the sort, then filters such as "Members only" / "Public"): they are chosen independently.
-            if (gi > 0) item(key = "divider-$gi") {
-                androidx.compose.material3.VerticalDivider(Modifier.height(24.dp).padding(horizontal = Spacing.xs))
-            }
-            // A short list of choices is shown as pills like the Videos tab's Latest / Popular / Oldest; only a long one stays a dropdown.
-            if (group.isDropdown && group.options.size > 5) {
-                item {
-                    var expanded by remember { mutableStateOf(false) }
-                    val activeLabel = selectedOption?.label ?: group.options.firstOrNull { it.selected }?.label ?: group.title ?: "Sort by"
-                    val actions = group.options.map { opt -> com.greenaltambe.vela.ui.designsystem.VelaAction(opt.label, selected = opt.label == activeLabel, tag = "channel.sort.${opt.label.lowercase().replace(' ', '_')}") { onSelect(opt) } }
-                    Box {
-                        com.greenaltambe.vela.ui.designsystem.VelaChip(activeLabel, true, { expanded = true }, Modifier.testTag("channel.sortDropdown"), opensMenu = true)
-                        if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) com.greenaltambe.vela.ui.designsystem.VelaMenu(expanded, { expanded = false }, actions)
-                        else if (expanded) com.greenaltambe.vela.ui.designsystem.VelaChoiceSheet(group.title ?: "Sort by", actions, { expanded = false })
-                    }
-                }
-            } else {
-                // Each group shows its own choice; the fallback matches by label (a reload hands back new objects).
-                val sel = selectedOption?.takeIf { s -> group.options.any { it.label == s.label } }
-                items(group.options) { opt ->
-                    val isSelected = if (flagged) opt.selected else opt.label == sel?.label
-                    com.greenaltambe.vela.ui.designsystem.VelaChip(opt.label, isSelected, { onSelect(opt) }, Modifier.testTag("channel.sort.${opt.label.lowercase().replace(' ', '_')}"))
+        sorts.forEachIndexed { i, group ->
+            item(key = "sort-$i") {
+                var open by remember { mutableStateOf(false) }
+                val hide = public?.takeIf { i == 0 }?.let { p -> com.greenaltambe.vela.ui.designsystem.VelaAction("Hide members only", selected = isOn(p), tag = "channel.sort.hideMembers") { onSelect(p) } }
+                Box {
+                    com.greenaltambe.vela.ui.designsystem.VelaChip(group.options.firstOrNull(::isOn)?.label ?: group.title ?: "Sort by", false, { open = true }, Modifier.testTag("channel.sortDropdown"), opensMenu = true)
+                    com.greenaltambe.vela.ui.designsystem.VelaMenu(open, { open = false }, group.options.map { o -> com.greenaltambe.vela.ui.designsystem.VelaAction(o.label, selected = isOn(o), tag = o.sortTag) { onSelect(o) } } + listOfNotNull(hide))
                 }
             }
+        }
+        val filters = groups.filter { g -> sorts.none { it === g } }.flatMap { it.options }.filter { o ->
+            when {
+                public == null || sorts.isEmpty() -> true
+                o === public -> isOn(public)
+                o === members.named("Members only") -> !isOn(public)
+                else -> true
+            }
+        }
+        items(filters) { o ->
+            com.greenaltambe.vela.ui.designsystem.VelaChip(if (o === public) "Public only" else o.label, isOn(o), { onSelect(o) }, Modifier.testTag(o.sortTag), icon = if (o === members?.named("Members only")) AppIcons.star else null, quiet = true)
         }
     }
 }
