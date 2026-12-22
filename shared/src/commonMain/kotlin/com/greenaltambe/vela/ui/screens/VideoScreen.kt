@@ -185,6 +185,8 @@ fun VideoScreen(
     var part by remember(video.id) { mutableStateOf<VideoPart?>(null) }
     var sidePart by remember(video.id) { mutableStateOf(VideoPart.NEXT) }
     var transcript by remember(video.id) { mutableStateOf(false) }
+    // In the wide view the panel can be closed when the transcript is chosen: it opens for the transcript alone and closes with it.
+    var transcriptAlone by remember(video.id) { mutableStateOf(false) }
     var aboutOpen by remember(video.id) { mutableStateOf(false) }
     var contributing by remember(video.id) { mutableStateOf(false) }
     var relatedState by remember(video.id) { mutableStateOf<ListState>(if (offline != null || cached?.related?.isNotEmpty() == true) ListState.Ready else ListState.Loading) }
@@ -389,7 +391,8 @@ fun VideoScreen(
 
     // ---- the panel: a part that is hidden, or that this video does not have, is neither in its switch nor on the page's card ----
     val queued = navigator.queue
-    val talk = listOfNotNull(VideoPart.COMMENTS.takeIf { !hideComments && !(liveNow && services.liveChat != null) }, VideoPart.CHAT.takeIf { services.liveChat != null && (liveNow || replayChat != null) })
+    // While a video is live its chat comes first; the comments are beside it.
+    val talk = listOfNotNull(VideoPart.COMMENTS.takeIf { !hideComments }, VideoPart.CHAT.takeIf { services.liveChat != null && (liveNow || replayChat != null) }).let { if (liveNow) it.reversed() else it }
     val next = VideoPart.NEXT.takeIf { queued.isNotEmpty() || (!hideRelated && (relatedShown.isNotEmpty() || relatedState != ListState.Ready)) }
     val chaptersPart = VideoPart.CHAPTERS.takeIf { chapters.isNotEmpty() }
     val canWiden = layout == VideoPageLayout.WIDE && !fullscreenShown && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
@@ -404,10 +407,12 @@ fun VideoScreen(
     }
     val shownPart = if (column) sidePart.takeIf { it in parts } ?: parts.first() else part?.takeIf { it in parts }
     val show: (VideoPart) -> Unit = { p ->
-        transcript = false
+        transcript = false; transcriptAlone = false
         if (p == VideoPart.ABOUT && (column || wide)) aboutOpen = true else if (column) sidePart = p else part = p
     }
-    val closePanel = { part = null; transcript = false }
+    val closePanel = { part = null; transcript = false; transcriptAlone = false }
+    val openTranscript = { if (shownPart == null) { part = parts.first(); transcriptAlone = true }; transcript = true }
+    val closeTranscript = { if (transcriptAlone) closePanel() else transcript = false }
     // What the player's own button opens.
     val openFirst = (talk + chaptersPart).filterNotNull().firstOrNull() ?: parts.first()
     val watching = if (liveNow) formatCount(info?.viewCount ?: video.viewCount)?.let { "$it watching" } else null
@@ -416,7 +421,7 @@ fun VideoScreen(
     // What was open over the page goes on in the column when the window gets one (leaving full screen, a wider window).
     LaunchedEffect(column) { if (column) { part?.takeIf { it != VideoPart.ABOUT }?.let { sidePart = it }; part = null } }
     PlatformBackHandler(enabled = !column && shownPart != null) { closePanel() }
-    PlatformBackHandler(enabled = transcript && shownPart != null) { transcript = false }
+    PlatformBackHandler(enabled = transcript && shownPart != null) { closeTranscript() }
 
     val chat = rememberLiveChat(services.liveChat, video.id, shown = shownPart == VideoPart.CHAT && fullyExpanded, replay = !liveNow, position = position, preopened = replayChat)
     val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
@@ -435,7 +440,7 @@ fun VideoScreen(
     val about = VideoAbout(video.id, shownTitle, info?.description.orEmpty(), channels, info?.viewCount ?: video.viewCount, info?.likeCount, info?.uploadDate ?: video.uploadedAt, info?.tags.orEmpty())
     val aboutActions = AboutActions(
         onSeek = { ms -> host?.session?.seekTo(ms) }, onLink = navigator::openYoutubeLink, onChannel = openOne, onTag = { navigator.push(Route.Search(it)) },
-        onTranscript = if (captionTracks.isEmpty()) null else ({ transcript = true }),
+        onTranscript = if (captionTracks.isEmpty()) null else openTranscript,
     )
 
     val settingsRevision by services.settings.revision.collectAsState()
@@ -499,7 +504,7 @@ fun VideoScreen(
         VelaPanel(
             parts.map { PanelPart(it.id, if (it == VideoPart.NEXT && form == PanelForm.CARD) "Next" else it.label) }, open.id, { id -> parts.firstOrNull { it.id == id }?.let(show) }, m.testTag("video.panel"), form,
             onClose = if (column) null else closePanel, tag = "video.panel",
-            page = if (transcript) PanelPage(TRANSCRIPT) { transcript = false } else if (open == VideoPart.COMMENTS) repliesPage(replies) else null,
+            page = if (transcript) PanelPage(TRANSCRIPT) { closeTranscript() } else if (open == VideoPart.COMMENTS) repliesPage(replies) else null,
         ) { id, page, padding ->
             when {
                 page == TRANSCRIPT -> TranscriptPart(captionTracks, position, aboutActions.onSeek, padding)

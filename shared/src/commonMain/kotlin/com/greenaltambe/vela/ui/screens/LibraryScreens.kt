@@ -116,6 +116,8 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     var downloadFor by remember { mutableStateOf<List<com.greenaltambe.vela.extractor.VideoSummary>?>(null) }
     var syncBusy by remember { mutableStateOf(false) }
     var syncFailure by remember { mutableStateOf<String?>(null) }
+    // How many videos the last "Sync now" on this page brought in; null before one.
+    var broughtIn by remember { mutableStateOf<Int?>(null) }
     var libraryError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val compact = LocalWindowSize.current == WindowSizeClass.COMPACT
@@ -125,8 +127,8 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
 
     val signedIn = services.reads != null && services.accounts.active.value.isSignedIn
     fun syncNow() {
-        syncBusy = true; syncFailure = null
-        scope.launch { val r = services.playlistService.syncNow(); syncBusy = false; syncFailure = r.failure; localRevision++ }
+        syncBusy = true; syncFailure = null; broughtIn = null
+        scope.launch { val r = services.playlistService.syncNow(); syncBusy = false; syncFailure = r.failure; broughtIn = r.added.takeIf { r.failure == null }; localRevision++ }
     }
 
     // The whole width, from the left (a capped, centred column left empty bands either side of it on a wide desktop window).
@@ -168,7 +170,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
                 val message = when {
                     syncBusy -> "Syncing with YouTube"
                     syncFailure != null -> syncFailure!!
-                    else -> (formatAge(last, Clock.System.now())?.let { "Synced with YouTube $it" } ?: "Not synced with YouTube yet") + if (waiting > 0) ", $waiting change${if (waiting == 1) "" else "s"} waiting" else ""
+                    else -> (formatAge(last, Clock.System.now())?.let { "Synced with YouTube $it" } ?: "Not synced with YouTube yet") + broughtIn?.let { n -> if (n == 0) ", no new videos" else ", $n new video${if (n == 1) "" else "s"}" }.orEmpty() + if (waiting > 0) ", $waiting change${if (waiting == 1) "" else "s"} waiting" else ""
                 }
                 val action = if (syncBusy) null else VelaAction(if (syncFailure != null) "Try again" else "Sync now", tag = "library.syncAccount") { syncNow() }
                 VelaNotice(message, Modifier.testTag("library.syncNote"), action, busy = syncBusy)

@@ -125,7 +125,7 @@ class ShortsLookUiTest {
     @Test fun theMenuHasTheFormOfEveryVideosMenu() = runDesktopComposeUiTest(400, 860) {
         val f = open()
         onNodeWithTag("shorts.menu").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle(); screenshot("shorts/menu")
-        listOf("shorts.watchLater", "shorts.save", "shorts.open", "shorts.speed", "shorts.goToChannel", "shorts.less").forEach { onNodeWithTag(it).assertExists() }
+        listOf("shorts.watchLater", "shorts.save", "shorts.open", "shorts.speed", "shorts.copyLink", "shorts.goToChannel", "shorts.less").forEach { onNodeWithTag(it).assertExists() }
         onNodeWithTag("shorts.less").performScrollTo().performClick(); mainClock.advanceTimeBy(600); waitForIdle()
         onNodeWithTag("shorts.block").performClick(); waitForIdle()
         assertTrue(f.services.blocklist.isBlocked("UCs1"))

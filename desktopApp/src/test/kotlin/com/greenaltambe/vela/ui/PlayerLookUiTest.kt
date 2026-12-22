@@ -220,6 +220,15 @@ class PlayerLookUiTest {
         runOnUiThread { f.navigator.playerSheetState!!.collapse() }; settle(); picture("wide-small")
     }
 
+    @Test fun inTheWideViewTheTranscriptOpensThePanelAndClosesIt() = player(1280, 800) {
+        tap("player.wide"); assertTrue(!has("video.panel"))
+        tap("video.descriptionCard"); onNodeWithTag("video.transcriptCard", useUnmergedTree = true).performScrollTo(); tap("video.transcriptCard"); picture("wide-transcript")
+        assertTrue(has("video.panel.back"), "the transcript is in the panel")
+        tap("video.panel.back"); assertTrue(!has("video.panel"), "it was opened for the transcript alone")
+        tap("player.panel"); assertTrue(has("video.panel") && !has("video.panel.back"), "the panel opens with its own parts afterwards")
+        tap("video.transcriptCard"); assertTrue(has("video.panel.back")); tap("video.panel.back"); assertTrue(has("video.panel"), "over an open part, Back returns to it")
+    }
+
     @Test fun desktopFullScreen() = player(1280, 720, full = true, touch = false) {
         picture("desktop-full")
         assertTrue(!has("player.back") && !has("player.wide") && has("player.panel") && has("player.fullscreen-title"))

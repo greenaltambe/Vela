@@ -66,7 +66,9 @@ internal fun ShortsMenus(
         if (tracks.isEmpty()) VelaAction("Captions", AppIcons.captions, value = "None", enabled = false, tag = "shorts.captionsMenu") else VelaAction("Captions", AppIcons.captions, value = active?.label ?: "Off", page = captions, tag = "shorts.captionsMenu"),
         VelaAction("Speed", AppIcons.speed, value = formatSpeed(speed), page = VelaActionPage("Speed", value = formatSpeed(speed)) { SpeedMenuContent(speed) { session.setSpeed(it) } }, tag = "shorts.speed"),
     )
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val go = listOfNotNull(
+        VelaAction("Copy link", AppIcons.link, tag = "shorts.copyLink") { clipboard.setText(androidx.compose.ui.text.AnnotatedString("https://youtube.com/shorts/${video.id}")); onNote("Link copied") },
         VelaAction("Go to channel", AppIcons.account, pictures = listOfNotNull(video.channelAvatarUrl), tag = "shorts.goToChannel") { navigator.push(Route.Channel(video.channelId, video.channelName, if (video.channelId.isBlank()) video.id else "")) },
         if (incognito != null && !services.isPrivate) VelaAction(incognito.openLabel, AppIcons.incognito, tag = "shorts.incognito") { session.stop(); incognito.openInIncognito(video.copy(isShort = true)) } else null,
     )

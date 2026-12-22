@@ -61,6 +61,7 @@ import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.ChipRow
 import com.greenaltambe.vela.ui.components.formatViews
 import com.greenaltambe.vela.ui.settings.segmentedShape
+import androidx.compose.ui.graphics.graphicsLayer
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 
@@ -154,6 +155,11 @@ fun SearchTextRow(
         com.greenaltambe.vela.ui.designsystem.VelaRowEnd { trailing() }
     }
 }
+
+/** The arrow at the end of a search: it puts the words in the field to go on typing after them, without searching. */
+@Composable
+fun SearchFillButton(text: String, onFill: (String) -> Unit, modifier: Modifier = Modifier) =
+    com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.arrowUp, "Use \"$text\" in the search field", { onFill(text) }, modifier.graphicsLayer { rotationZ = -45f })
 
 /** Shorts as a two-column grid of tall rounded cards; asks for the next page 4 cards before the end. */
 @Composable

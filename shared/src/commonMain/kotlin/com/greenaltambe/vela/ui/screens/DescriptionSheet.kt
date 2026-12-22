@@ -80,6 +80,7 @@ fun AboutPart(about: VideoAbout, actions: AboutActions, padding: PaddingValues, 
         extra?.invoke()
         VideoNumbers(about)
         DescriptionText(about, actions)
+        CopyDescription(about.description)
         VelaLinkCard(listOfNotNull(
             actions.onTranscript?.let { VelaLink("Transcript", AppIcons.captions, supporting = "Read along, or tap a line to go there", tag = "video.transcriptCard", onClick = it) },
         ) + about.channels.map { c -> VelaLink(c.name, supporting = c.subscribersText ?: "Open the channel", avatar = VelaAvatar(c.avatarUrl), tag = "video.channelCard") { actions.onChannel(c) } })
@@ -133,6 +134,18 @@ internal fun DescriptionText(about: VideoAbout, actions: AboutActions, modifier:
             LinkedText(content, look, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("video.description"))
         }
     }
+}
+
+/** Copies the whole description as plain text, with the full addresses of its links, and says so for a moment. */
+@Composable
+internal fun CopyDescription(description: String, modifier: Modifier = Modifier) {
+    if (description.isBlank()) return
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember(description) { mutableStateOf(false) }
+    LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(1_400); copied = false } }
+    VelaChip(if (copied) "Copied" else "Copy description", false, {
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(com.greenaltambe.vela.extractor.plainDescription(description).trim())); copied = true
+    }, modifier.testTag("video.descriptionCopy"), if (copied) AppIcons.check else null)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

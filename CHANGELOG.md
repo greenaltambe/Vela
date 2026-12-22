@@ -36,6 +36,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A setting that does nothing at the moment is greyed out and says what it needs, such as Pure black with the light theme. Your choice is kept.
 
 ### Changed
+- A live video with a chat has its comments too, after the chat.
+- The Shorts menu has Copy link again, and the description of a video has Copy description again.
+- "Sync now" in Library says how many new videos came in.
+- Recent searches have the arrow again that puts one in the search field to edit it. The desktop's search pill has it too, also on suggestions.
 - A new look: white or warm near-black pages, near-black buttons, and red kept for progress, live and highlights. Text is set in Figtree and corners are rounder. Vela red and the other schemes are still in Settings > Customize.
 - Home is redrawn. On a phone the feed is a list of rows, so more videos fit on the screen, under a large Continue watching; on wider windows it is a tighter grid, and a row of videos is always full before Shorts or another group starts. Every section has a clear title, the filter sits next to "All", and cards show no channel picture: click the channel's name on desktop, or use the video's menu.
 - The three-dot video menu is redrawn. On a phone it is a floating sheet with Play next, Queue, Watch later and Download on top and the rest in two groups; on a desktop it is a menu beside the dots. Playlists, and hiding or blocking a channel, have their own step with a way back. The pull bar has the same room around it on every sheet.
@@ -76,6 +80,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A server address or source order that cannot work is refused when you save it, with the reason. Restoring a backup skips values this version cannot use and says how many, instead of resetting those settings.
 
 ### Fixed
+- Transcript in the description did nothing in the desktop's wide view while the panel beside the video was closed. It opens the panel now, and Back closes it.
 - The press highlight of a row's three dots was cut at the right edge in History, playlists, Downloads and the Library's playlist list. It is whole now, as on Home, and a test checks it.
 - In History, Watch later, playlists, Downloads and the Library's playlist list the three dots stood much further from the right edge than the pictures from the left. Both sides now match, and a test keeps it so.
 - A channel that YouTube lists without a name takes it from its videos at the next refresh.

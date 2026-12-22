@@ -60,12 +60,19 @@ class VideoPageUiTest {
         http = { if ("votes" in it.url) HttpResponse(200, """{"id":"sail1","likes":21000,"dislikes":312,"rating":4.9,"viewCount":482000}""") else HttpResponse(404, "") },
     )
 
+    /** Stands in for the computer's own clipboard, which a test must not touch. */
+    private var copied: String? = null
+    private val clipboard = object : androidx.compose.ui.platform.ClipboardManager {
+        override fun setText(annotatedString: androidx.compose.ui.text.AnnotatedString) { copied = annotatedString.text }
+        override fun getText() = copied?.let { androidx.compose.ui.text.AnnotatedString(it) }
+    }
+
     private class Window(override val isFullscreen: Boolean) : WindowControls { override fun toggleFullscreen() {} }
 
     private fun page(width: Int, height: Int, dark: Boolean = false, font: Float = 1f, full: Boolean = false, touch: Boolean = width < 1000, f: Fixture = fixture(dark), check: ComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(width, height) {
         f.navigator.push(Route.Video(video))
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalWindowControls provides Window(full), LocalVelaPlatform provides (if (touch) VelaPlatform.ANDROID else VelaPlatform.DESKTOP)) { AppUnderTest(f) }
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalClipboardManager provides clipboard, LocalDensity provides Density(1f, font), LocalWindowControls provides Window(full), LocalVelaPlatform provides (if (touch) VelaPlatform.ANDROID else VelaPlatform.DESKTOP)) { AppUnderTest(f) }
         }
         waitForIdle(); mainClock.advanceTimeBy(1_500); waitForIdle()
         if (!full) waitUntil(timeoutMillis = 10_000) { has("video.title") || has("video.titleBlock") }
@@ -170,6 +177,13 @@ class VideoPageUiTest {
         assertTrue(has("video.description") && has("comments.sheet"), "the description opens in place, beside the comments")
         onNodeWithTag("video.descriptionLess", useUnmergedTree = true).performScrollTo(); settle(); tap("video.descriptionLess"); assertTrue(!has("video.description"))
         runOnUiThread { f.navigator.playerSheetState!!.collapse() }; settle(); picture("desktop-small")
+    }
+
+    @Test fun theDescriptionIsCopiedWhole() = page(1280, 800) {
+        tap("video.descriptionCard"); onNodeWithTag("video.descriptionCopy", useUnmergedTree = true).performScrollTo(); mainClock.autoAdvance = false
+        onNodeWithTag("video.descriptionCopy", useUnmergedTree = true).performClick(); mainClock.advanceTimeBy(300)
+        onNodeWithText("Copied", useUnmergedTree = true).assertExists()
+        assertEquals(info.description, copied)
     }
 
     @Test fun desktopInTheDark() = page(1280, 800, dark = true) { picture("desktop-dark") }

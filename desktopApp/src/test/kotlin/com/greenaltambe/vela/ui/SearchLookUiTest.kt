@@ -40,6 +40,12 @@ class SearchLookUiTest {
         assertTrue(onAllNodesWithTag("search.recent").fetchSemanticsNodes().size == 3)
     }
 
+    @Test fun theArrowOfARecentSearchPutsItInTheFieldWithoutSearching() = phone("search-fill", route = Route.Search()) { f ->
+        onAllNodesWithTag("search.recent.fill").onFirst().performClick(); settle()
+        assertTrue(onNodeWithTag("search.field").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.trim() in listOf("sailing knots", "tomato soup", "desert documentary"))
+        assertTrue(f.navigator.current == Route.Search(), "nothing is searched yet")
+    }
+
     @Test fun searchLargeText() = phone("search-start-200", font = 2f, route = Route.Search())
 
     @Test fun theCrossesEndAsFarFromTheEdgeAsTheIconsBegin() = phone("search-edges", route = Route.Search()) {

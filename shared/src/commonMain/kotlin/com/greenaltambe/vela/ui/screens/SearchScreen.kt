@@ -36,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -256,8 +255,7 @@ fun SearchScreen(services: AppServices, navigator: Navigator, routeQuery: String
                 LazyColumn(Modifier.then(if (desktop) Modifier.widthIn(max = SearchColumnMax) else Modifier).fillMaxSize().testTag("search.suggestions"), contentPadding = com.greenaltambe.vela.ui.nav.barPadding(if (desktop) PaddingValues(top = Spacing.sm, bottom = Spacing.lg) else Spacing.contentPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     itemsIndexed(suggestions, key = { _, it -> it }) { i, q ->
                         SearchTextRow(q, AppIcons.search, i, suggestions.size, onClick = { submit(q) }) {
-                            // The arrow copies the suggestion into the field to keep typing after it, without searching.
-                            com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.arrowUp, "Use \"$q\" in the search field", { text = "$q " }, Modifier.testTag("search.suggestion.fill").graphicsLayer { rotationZ = -45f })
+                            com.greenaltambe.vela.ui.search.SearchFillButton(q, { text = "$it " }, Modifier.testTag("search.suggestion.fill"))
                         }
                     }
                 }
@@ -348,7 +346,10 @@ private fun SearchStart(navigator: Navigator, history: List<String>, onFill: (St
             item(key = "recent-h") { Row(verticalAlignment = Alignment.CenterVertically) { com.greenaltambe.vela.ui.designsystem.VelaSectionHeader("Recent", Modifier.weight(1f)); com.greenaltambe.vela.ui.designsystem.VelaButton("Clear", onClear, Modifier.testTag("search.clearHistory"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT) } }
             itemsIndexed(history, key = { _, q -> "r-$q" }) { i, q ->
                 SearchTextRow(q, AppIcons.history, i, history.size, onClick = { navigator.replace(Route.Search(q)) }, modifier = Modifier.testTag("search.recent")) {
-                    com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.close, "Remove \"$q\" from history", { onRemove(q) }, Modifier.testTag("search.recent.remove"))
+                    Row {
+                        com.greenaltambe.vela.ui.search.SearchFillButton(q, onFill, Modifier.testTag("search.recent.fill"))
+                        com.greenaltambe.vela.ui.designsystem.VelaIconButton(AppIcons.close, "Remove \"$q\" from history", { onRemove(q) }, Modifier.testTag("search.recent.remove"))
+                    }
                 }
             }
         }

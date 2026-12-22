@@ -143,7 +143,10 @@ fun DesktopSearchPill(
                         ) {
                             Icon(if (blank) AppIcons.history else AppIcons.search, null, tint = cs.onSurfaceVariant)
                             Text(q, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                            if (blank) VelaIconButton(AppIcons.close, "Remove \"$q\" from history", { onRemoveRecent(q); revision++ }, Modifier.testTag("nav.searchRemove"))
+                            Row {
+                                com.greenaltambe.vela.ui.search.SearchFillButton(q, { value = TextFieldValue("$it ", TextRange(it.length + 1)) }, Modifier.testTag("nav.searchFill"))
+                                if (blank) VelaIconButton(AppIcons.close, "Remove \"$q\" from history", { onRemoveRecent(q); revision++ }, Modifier.testTag("nav.searchRemove"))
+                            }
                         }
                     }
                     Text("Enter to search, Esc to close", Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)

@@ -167,6 +167,7 @@ fun VideoDescriptionCard(about: VideoAbout, actions: AboutActions, meta: String,
         }
         Column(verticalArrangement = Arrangement.spacedBy(space.smd)) {
             DescriptionText(about, actions)
+            CopyDescription(about.description)
             VideoTags(about.tags, actions.onTag)
             actions.onTranscript?.let { VelaLinkCard(listOf(VelaLink("Transcript", AppIcons.captions, supporting = "Read along, or click a line to go there", tag = "video.transcriptCard", onClick = it)), outlined = true) }
             Text("Show less", Modifier.clip(MaterialTheme.shapes.extraSmall).then(toggle).padding(vertical = space.xs).testTag("video.descriptionLess"), style = MaterialTheme.typography.titleSmall)

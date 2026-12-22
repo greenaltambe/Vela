@@ -37,6 +37,16 @@ class LiveChatUiTest {
         onNodeWithText("\$5.00", useUnmergedTree = true).assertIsDisplayed()   // the paid message's amount pill
     }
 
+    @Test fun aLiveVideoWithChatHasItsCommentsToo() = runDesktopComposeUiTest(800, 1000) {
+        val f = buildFixture(withDownloads = false, liveChat = Source(Chat()))
+        f.navigator.push(Route.Video(live))
+        setContent { AppUnderTest(f) }; waitForIdle()
+        val chat = onNodeWithTag("video.chat.toggle", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(chat.top < onNodeWithTag("video.commentsButton", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top, "the chat comes first")
+        onNodeWithTag("video.commentsButton", useUnmergedTree = true).performClick()
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("comments.sheet", useUnmergedTree = true).assertIsDisplayed() }.isSuccess }
+    }
+
     @Test fun aVideoWithoutChatSaysSoAndANormalVideoHasNoPanel() = runDesktopComposeUiTest(800, 1000) {
         val f = buildFixture(withDownloads = false, liveChat = Source(null))
         f.navigator.push(Route.Video(live))

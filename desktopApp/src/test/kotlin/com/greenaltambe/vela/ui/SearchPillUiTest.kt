@@ -52,6 +52,15 @@ class SearchPillUiTest {
         assertEquals("sailing", pillText())
     }
 
+    @Test fun theArrowPutsARecentSearchInThePillToGoOnTyping() = open { f ->
+        onNodeWithTag("nav.searchField").performClick(); settle()
+        onAllNodesWithTag("nav.searchFill").onFirst().performClick(); settle()
+        assertTrue(pillText().trim() in listOf("sailing knots", "tomato soup", "desert documentary"), pillText())
+        assertTrue(f.navigator.current !is Route.Search)
+        onNodeWithTag("nav.searchField").performTextInput("easy"); settle()
+        assertTrue(pillText().endsWith(" easy"), "the cursor is at the end: ${pillText()}")
+    }
+
     @Test fun aRecentSearchSearchesWhenChosen() = open { f ->
         onNodeWithTag("nav.searchField").performClick(); settle()
         onAllNodesWithTag("nav.searchRow").onFirst().performClick(); settle()
