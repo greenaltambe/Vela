@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
 import com.greenaltambe.vela.playback.PlaybackRuntime
@@ -43,7 +44,8 @@ class WebLoginActivity : ComponentActivity() {
                 }
             }
         }
-        setContentView(web)
+        // Edge-to-edge is the default on Android 15+: keep the page out from under the status bar, as in CaptchaActivity.
+        setContentView(FrameLayout(this).apply { fitsSystemWindows = true; addView(web) })
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else { setResult(Activity.RESULT_CANCELED); finish() } }
         })

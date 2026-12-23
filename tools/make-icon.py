@@ -5,7 +5,7 @@
   packaging/icon/vela-icon-1024.png, vela-icon.ico, packaging/icon/vela-icon-512.png         rendered from them
   androidApp/src/main/res: adaptive background / foreground / monochrome vectors, the notification mark, the legacy mipmap PNGs
   desktopApp/src/main/resources/icons/vela-{256,128,64,48}.png
-The red is the Material primary of the app's light scheme (ui/theme/RedColorSchemes.kt). ui/look/VelaMark.kt draws the same sail.
+The red is the icon's own, a little brighter than the sail red of the default scheme (ui/theme/OpenWaterColorSchemes.kt). ui/look/VelaMark.kt draws the same sail.
 Run: python3 tools/make-icon.py   (needs ImageMagick's `magick` with SVG support)
 """
 import subprocess

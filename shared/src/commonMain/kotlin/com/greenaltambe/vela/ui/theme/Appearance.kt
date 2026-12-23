@@ -25,6 +25,8 @@ data class Appearance(
     val lightColors: ColorScheme = OpenWaterColorSchemes.Light,
     val darkColors: ColorScheme = OpenWaterColorSchemes.Dark,
     val palette: com.greenaltambe.vela.core.settings.ColorPalette = com.greenaltambe.vela.core.settings.ColorPalette.OPEN_WATER,
+    /** Whether a scheme that has them shows its blended accents ([Palettes.blended]). */
+    val twoColorAccents: Boolean = true,
     /** The type scale: sizes and weights. The letters are [font]'s. */
     val typography: Typography = DefaultTypography,
     val font: AppFont = AppFont.FIGTREE,
@@ -45,6 +47,8 @@ data class Appearance(
 
     fun colors(dark: Boolean): ColorScheme = if (dark) (if (amoled) darkColors.asAmoled() else darkColors) else lightColors
 
+    fun accents(dark: Boolean): AccentLook? = Palettes.accents(palette, dark, twoColorAccents)
+
     companion object {
         val Default = Appearance()
     }
@@ -60,6 +64,7 @@ object DefaultAppearanceSource : AppearanceSource {
         themeMode = settings.resolve(LookSettings.theme),
         amoled = settings.resolve(LookSettings.amoled),
         palette = settings.resolve(LookSettings.colorScheme),
+        twoColorAccents = settings.resolve(LookSettings.twoColorAccents),
         lightColors = Palettes.light(settings.resolve(LookSettings.colorScheme)),
         darkColors = Palettes.dark(settings.resolve(LookSettings.colorScheme)),
         typography = DefaultTypography.scaled(settings.resolve(LookSettings.textSize).factor),

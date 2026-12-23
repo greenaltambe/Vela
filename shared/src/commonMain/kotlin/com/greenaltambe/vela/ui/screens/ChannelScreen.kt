@@ -56,6 +56,7 @@ import com.greenaltambe.vela.extractor.*
 import com.greenaltambe.vela.ui.components.*
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.theme.pageGround
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -308,7 +309,7 @@ fun ChannelScreen(
     val tabRow: @Composable (Boolean, Modifier) -> Unit = { clear, place ->
         com.greenaltambe.vela.ui.components.ChipRow(
             place.fillMaxWidth().onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }.testTag("channel.tabs")
-                .background(if (clear) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background).padding(vertical = Spacing.xs),
+                .then(if (clear) Modifier else Modifier.pageGround()).padding(vertical = Spacing.xs),
             bleed = false, state = chipState,
         ) {
             items(tabs.size) { index ->
@@ -453,7 +454,7 @@ fun ChannelScreen(
 /** The small bar over the page: back, the name (only once the header with the big name has scrolled away), and the page menu. */
 @Composable
 private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, menu: List<PageAction>, translucent: Boolean = false, subscribed: Boolean = false, onSubscribe: (() -> Unit)? = null) {
-    val fill = if (translucent) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background
+    val clear = androidx.compose.ui.graphics.Color.Transparent
     TopAppBar(
         title = { AnimatedVisibility(showTitle, enter = fadeIn(), exit = fadeOut()) { Text(name.colorEmoji(), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
@@ -464,8 +465,8 @@ private fun ChannelTopBar(name: String, showTitle: Boolean, onBack: () -> Unit, 
             }
             if (menu.isNotEmpty()) com.greenaltambe.vela.ui.components.PageMenuButton(menu, name, "channel.menu")
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = fill, scrolledContainerColor = fill),
-        modifier = Modifier.testTag("topbar"),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = clear, scrolledContainerColor = clear),
+        modifier = (if (translucent) Modifier else Modifier.pageGround()).testTag("topbar"),
     )
 }
 

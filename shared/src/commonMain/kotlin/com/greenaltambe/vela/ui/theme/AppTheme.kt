@@ -54,7 +54,8 @@ fun AppTheme(appearance: Appearance, systemDark: Boolean, content: @Composable (
     val typography = remember(appearance.typography, fonts) { appearance.typography.withFonts(fonts) }
     // Compose Desktop does not enforce Material's 48 dp minimum for touch (Android does): it is the rule on both.
     CompositionLocalProvider(
-        LocalExtraColors provides appearance.extras, LocalMediaAccent provides Palettes.mediaAccent(palette), LocalProgressStyle provides appearance.progress, LocalSeekColor provides Palettes.seek(palette), LocalProgressColor provides Palettes.progress(palette), LocalMotion provides motion, LocalIconSet provides appearance.icons,
+        LocalAccentLook provides remember(appearance, dark) { appearance.accents(dark) }, LocalDarkAccents provides remember(appearance) { appearance.accents(true) },
+        LocalExtraColors provides appearance.extras, LocalMediaAccent provides Palettes.mediaAccent(palette), LocalProgressStyle provides appearance.progress, LocalSeekColor provides Palettes.seek(palette), LocalMotion provides motion, LocalIconSet provides appearance.icons,
         LocalMinimumInteractiveComponentSize provides Spacing.minTouch, LocalSpacing provides appearance.spacing,
         LocalVelaStyles provides remember(platform, appearance.shapes, appearance.density, appearance.largeVideos) { VelaStyles.of(platform, appearance.shapes, appearance.density, appearance.largeVideos) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
     ) {
@@ -68,13 +69,15 @@ fun AppTheme(appearance: Appearance, systemDark: Boolean, content: @Composable (
 /** The dark colours of the palette in use, worked out when something first asks for them. */
 private val LocalDarkColors = androidx.compose.runtime.staticCompositionLocalOf<Lazy<androidx.compose.material3.ColorScheme>?> { null }
 
+private val LocalDarkAccents = androidx.compose.runtime.staticCompositionLocalOf<AccentLook?> { null }
+
 /** The app's dark colours whatever the theme is: for what stands beside a picture that fills the screen, where a white panel would be tiring. */
 @Composable
 fun DarkTheme(content: @Composable () -> Unit) {
     val colors = LocalDarkColors.current?.value ?: MaterialTheme.colorScheme
     MaterialTheme(colorScheme = colors, shapes = MaterialTheme.shapes, typography = MaterialTheme.typography) {
         CompositionLocalProvider(
-            LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) }, androidx.compose.material3.LocalContentColor provides colors.onSurface, content = content,
+            LocalAccentLook provides LocalDarkAccents.current, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) }, androidx.compose.material3.LocalContentColor provides colors.onSurface, content = content,
         )
     }
 }

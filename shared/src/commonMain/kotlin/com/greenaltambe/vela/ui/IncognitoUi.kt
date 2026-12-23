@@ -45,7 +45,7 @@ val LocalIncognitoHost = staticCompositionLocalOf<IncognitoActions?> { null }
 /** The actions in force for what is below (the host's, or the shell's own); null outside the app shell. */
 val LocalIncognitoActions = staticCompositionLocalOf<IncognitoActions?> { null }
 
-/** True under the incognito bar, which has taken the status bar's room: code that reads the top inset as a number must read none. */
+/** True under the incognito bar, or on a page under one of the shell's warnings, which has taken the status bar's room: code that reads the top inset as a number must read none. */
 val LocalStatusBarTaken = staticCompositionLocalOf { false }
 
 /** Keeps one page stack in step with the app-wide switch: what was loaded as the account goes when it turns on, what was visited when it turns off. */

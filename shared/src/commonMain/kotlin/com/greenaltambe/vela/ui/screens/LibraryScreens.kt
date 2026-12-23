@@ -277,7 +277,7 @@ private class LibraryTileData(val title: String, val note: String, val icon: Ima
 @Composable
 private fun LibraryTile(t: LibraryTileData, stacked: Boolean, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.extraLarge
-    val icon = @Composable { Box(Modifier.size(44.dp).clip(CircleShape).background(Accent.brush), contentAlignment = Alignment.Center) { Icon(t.icon, null, tint = MaterialTheme.colorScheme.onPrimary) } }
+    val icon = @Composable { Box(Modifier.size(44.dp).clip(CircleShape).background(Accent.brush), contentAlignment = Alignment.Center) { Icon(t.icon, null, tint = Accent.onBrush) } }
     val words = @Composable { align: TextAlign ->
         Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
         Text(t.note, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)

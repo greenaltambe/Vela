@@ -5,6 +5,22 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.2]
+
+### Added
+- Fourteen color schemes: Aurora, Neon, Emerald, Royal, Berry, Midnight, Fjord and Clay, and the soft pastels Lavender, Rose milk, Peach, Mint, Powder blue and Butter.
+- Many schemes blend two or three accent colors on the chosen tab, main buttons, the logo and the progress bar, with a soft glow at the top of the page. "Two-color accents" in Settings > Customize turns this off.
+
+### Changed
+- Vela red, Ocean, Twilight, Sunset and Gold are redrawn: clearer accents and richer pages. Gold's buttons are gold in the light theme too.
+
+### Removed
+- The color schemes Classic and Forest. Whoever used Classic gets Open water, and Forest becomes Emerald.
+
+### Fixed
+- Warnings no longer appear behind the status bar. The signed-out or paused account, "Playback may be broken" and "YouTube wants to check that you are not a robot" now start below the clock on every page, and the empty gap under them is gone. The Google sign-in page keeps clear of the status bar too.
+- Settings stay where you were. Going back from a page of settings returns to the same place in the list, with your search still in the field, also on the pages inside other pages.
+
 ## [0.9.1]
 
 ### Added
@@ -589,7 +605,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/greenaltambe/Vela/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/greenaltambe/Vela/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/greenaltambe/Vela/compare/v0.8.7...v0.9.0
 [0.8.7]: https://github.com/greenaltambe/Vela/compare/v0.8.6...v0.8.7

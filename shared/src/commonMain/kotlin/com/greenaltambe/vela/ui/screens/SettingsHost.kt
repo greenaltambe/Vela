@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,8 +46,11 @@ import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.look.UndoToasts
 import com.greenaltambe.vela.ui.look.VelaMotion
+import com.greenaltambe.vela.ui.nav.LocalPlaceKeeper
 import com.greenaltambe.vela.ui.nav.Navigator
+import com.greenaltambe.vela.ui.nav.PlaceKeeper
 import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.nav.rememberPageListState
 import com.greenaltambe.vela.ui.navDirection
 import com.greenaltambe.vela.ui.settings.SettingItem
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
@@ -102,7 +104,7 @@ private fun Route.settingsPageId(): String? = when (this) {
  * wide window it is the right pane of [SettingsPaneHost].
  */
 @Composable
-internal fun SettingsRouteContent(services: AppServices, navigator: Navigator, route: Route, modifier: Modifier = Modifier) {
+internal fun SettingsRouteContent(services: AppServices, navigator: Navigator, route: Route, modifier: Modifier = Modifier) = KeepsPlace(navigator, route) {
     when (route) {
         Route.Settings -> SettingsHost(services, navigator, modifier)
         is Route.SettingsPage -> SettingsPageScreen(services, navigator, route.pageId, route.highlight, modifier)
@@ -119,6 +121,11 @@ internal fun SettingsRouteContent(services: AppServices, navigator: Navigator, r
     }
 }
 
+/** [content] is the page [route]: Back returns to where its list was left. */
+@Composable
+private fun KeepsPlace(navigator: Navigator, route: Route, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalPlaceKeeper provides remember(navigator, route) { PlaceKeeper(navigator, route) }, content = content)
+
 /**
  * Settings, on any window. Under 840 dp each screen is a push over the last. At 840 dp and above: the list of pages on the left (its Settings title and
  * search with it), the open page on the right; picking a page replaces the right pane (so Back leaves Settings in one step).
@@ -130,7 +137,7 @@ internal fun SettingsPaneHost(services: AppServices, navigator: Navigator, route
     if (!wide) { SettingsRouteContent(services, navigator, route, modifier); return }
     val detail = if (route == Route.Settings) SettingsPages.all.first().route() else route
     Row(modifier.fillMaxWidth().fillMaxHeight()) {
-        Box(Modifier.width(400.dp).fillMaxHeight()) { SettingsHome(services, navigator, selectedId = selectedPageId(route), showBack = false) }
+        Box(Modifier.width(400.dp).fillMaxHeight()) { KeepsPlace(navigator, Route.Settings) { SettingsHome(services, navigator, selectedId = selectedPageId(route), showBack = false) } }
         VerticalDivider()
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val fromOutside = route != Route.Settings && navigator.previous?.isSettingsPane() == false
@@ -156,14 +163,16 @@ fun SettingsHost(services: AppServices, navigator: Navigator, modifier: Modifier
  */
 @Composable
 internal fun SettingsHome(services: AppServices, navigator: Navigator, selectedId: String?, showBack: Boolean, modifier: Modifier = Modifier) {
-    var query by remember { mutableStateOf("") }
+    val keeper = LocalPlaceKeeper.current
+    var query by remember { mutableStateOf(keeper?.place?.search.orEmpty()) }
+    val list = rememberPageListState(search = { query })
     val revision by services.settings.revision.collectAsState()
     val account by services.accounts.active.collectAsState()
     val results = remember(query) { if (query.isBlank()) emptyList() else Settings.search(query, services.shownSettings) }
     val wide = LocalWindowSize.current == WindowSizeClass.EXPANDED
     // On a wide window the right pane is replaced by the next page; on a phone the next page is pushed.
     val go: (Route) -> Unit = { r -> if (wide && navigator.current != Route.Settings && navigator.current.isSettingsPane()) navigator.replace(r) else navigator.push(r) }
-    SettingsScaffold("Settings", modifier, onBack = if (showBack) ({ navigator.back() }) else null, listTag = "settings.list") {
+    SettingsScaffold("Settings", modifier, onBack = if (showBack) ({ navigator.back() }) else null, listTag = "settings.list", state = list) {
         item(key = "search") {
             VelaSearchField(query, { query = it }, {}, Modifier.fillMaxWidth().padding(bottom = Spacing.sm), placeholder = "Search settings", tag = "settings.search")
         }
@@ -235,10 +244,12 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
     val all = remember(sections) { sections.flatMap { it.settings } }
     var segmentsOpen by remember(pageId) { mutableStateOf(highlight?.startsWith("sponsorblock.action.") == true) }
     val rowsBySection = sections.map { it to rowsOf(it.settings, segmentsOpen) }
-    val state = rememberLazyListState()
-    // A search jump scrolls to the setting it found.
+    val keeper = LocalPlaceKeeper.current
+    val returned = remember(keeper) { keeper?.place != null }
+    val state = rememberPageListState()
+    // A search jump scrolls to the setting it found; coming back to the page later leaves it where it was.
     LaunchedEffect(highlight, pageId) {
-        if (highlight == null) return@LaunchedEffect
+        if (highlight == null || returned) return@LaunchedEffect
         var index = if (page.link != SettingsLink.NONE) 1 else 0
         for ((sec, rows) in rowsBySection) {
             if (sec.title.isNotBlank()) index++

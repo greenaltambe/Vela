@@ -39,12 +39,12 @@ import kotlinx.coroutines.delay
 
 /**
  * Shown on every screen: the active account signed out, or its breaker open ("paused"). The plain explanation says what
- * happened and that nothing is being sent; "Try now" asks first.
+ * happened and that nothing is being sent; "Try now" asks first. Null while there is nothing to say.
  */
 @Composable
-fun AccountBanner(services: AppServices, navigator: Navigator) {
+fun rememberAccountBanner(services: AppServices, navigator: Navigator): (@Composable () -> Unit)? {
     val account by services.accounts.active.collectAsState()
-    if (account.kind != com.greenaltambe.vela.auth.AccountKind.GOOGLE) return
+    if (account.kind != com.greenaltambe.vela.auth.AccountKind.GOOGLE) return null
     val breaker by services.governors.forAccount(account.id).status.collectAsState()
     var confirming by remember { mutableStateOf(false) }
     val message: String? = when {
@@ -53,19 +53,21 @@ fun AccountBanner(services: AppServices, navigator: Navigator) {
             " because ${breaker.lastSignal?.label ?: "Google pushed back"}. Vela sends nothing with it meanwhile; videos still play through the other sources."
         else -> null
     }
-    if (message == null) return
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().testTag("account.banner")) {
-        Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
-            if (account.authState != AuthState.OK) VelaButton("Accounts", { navigator.push(Route.Accounts) }, kind = ButtonKind.TEXT)
-            else VelaButton("Try now", { confirming = true }, Modifier.testTag("account.tryNow"), ButtonKind.TEXT)
+    if (message == null) return null
+    return {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().testTag("account.banner")) {
+            Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                if (account.authState != AuthState.OK) VelaButton("Accounts", { navigator.push(Route.Accounts) }, kind = ButtonKind.TEXT)
+                else VelaButton("Try now", { confirming = true }, Modifier.testTag("account.tryNow"), ButtonKind.TEXT)
+            }
         }
+        if (confirming) VelaDialog(
+            "Try the account now?", { confirming = false },
+            VelaAction("Try now", tag = "account.tryNowConfirm") { services.governors.forAccount(account.id).tryNow(); confirming = false }, dismissLabel = "Keep paused",
+            text = "The pause exists to protect the account. Trying early sends one request; if Google pushes back again the pause gets longer.",
+        )
     }
-    if (confirming) VelaDialog(
-        "Try the account now?", { confirming = false },
-        VelaAction("Try now", tag = "account.tryNowConfirm") { services.governors.forAccount(account.id).tryNow(); confirming = false }, dismissLabel = "Keep paused",
-        text = "The pause exists to protect the account. Trying early sends one request; if Google pushes back again the pause gets longer.",
-    )
 }
 
 /** At start and then daily, ask Google (through the governor) whether the active account's session still works. A network error changes nothing. */
@@ -136,35 +138,39 @@ fun AccountActivityScreen(services: AppServices, navigator: Navigator, modifier:
 
 /**
  * "Playback may be broken": shown when every source failed the health checks twice in a row. Not spammy: one line, dismissed
- * for as long as the failure streak stays at the length it had when dismissed (it returns if it gets worse after a recovery).
+ * for as long as the failure streak stays at the length it had when dismissed (it returns if it gets worse after a recovery). Null while there is nothing to say.
  */
 @Composable
-fun HealthBanner(services: AppServices, navigator: Navigator) {
-    val health = services.health ?: return
+fun rememberHealthBanner(services: AppServices, navigator: Navigator): (@Composable () -> Unit)? {
+    val health = services.health ?: return null
     val alert by health.alert.collectAsState()
     var dismissedAt by remember { mutableStateOf(0) }
-    val a = alert ?: return
-    if (a.streak <= dismissedAt) return
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().testTag("health.banner")) {
-        Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(a.message(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
-            VelaButton("Details", { navigator.push(Route.Health) }, kind = ButtonKind.TEXT)
-            VelaButton("Dismiss", { dismissedAt = a.streak }, Modifier.testTag("health.banner.dismiss"), ButtonKind.TEXT)
+    val a = alert ?: return null
+    if (a.streak <= dismissedAt) return null
+    return {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().testTag("health.banner")) {
+            Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(a.message(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                VelaButton("Details", { navigator.push(Route.Health) }, kind = ButtonKind.TEXT)
+                VelaButton("Dismiss", { dismissedAt = a.streak }, Modifier.testTag("health.banner.dismiss"), ButtonKind.TEXT)
+            }
         }
     }
 }
 
-/** "YouTube wants to check you are human": shown while a request waits on a captcha; Solve opens the platform's solver, Not now gives up. */
+/** "YouTube wants to check you are human": shown while a request waits on a captcha; Solve opens the platform's solver, Not now gives up. Null while none waits. */
 @Composable
-fun CaptchaBanner(services: AppServices) {
-    val coordinator = services.captcha ?: return
+fun rememberCaptchaBanner(services: AppServices): (@Composable () -> Unit)? {
+    val coordinator = services.captcha ?: return null
     val url by coordinator.pending.collectAsState()
-    val challenge = url ?: return
-    Column(Modifier.fillMaxWidth().padding(Spacing.sm).testTag("captcha.banner"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text("YouTube wants to check that you are not a robot before it answers.", style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (services.solveCaptcha != null) VelaButton("Solve it", { services.solveCaptcha(challenge) }, Modifier.testTag("captcha.solve"))
-            VelaButton("Not now", { coordinator.dismiss() }, Modifier.testTag("captcha.dismiss"), ButtonKind.SECONDARY)
+    val challenge = url ?: return null
+    return {
+        Column(Modifier.fillMaxWidth().padding(Spacing.sm).testTag("captcha.banner"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text("YouTube wants to check that you are not a robot before it answers.", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (services.solveCaptcha != null) VelaButton("Solve it", { services.solveCaptcha(challenge) }, Modifier.testTag("captcha.solve"))
+                VelaButton("Not now", { coordinator.dismiss() }, Modifier.testTag("captcha.dismiss"), ButtonKind.SECONDARY)
+            }
         }
     }
 }

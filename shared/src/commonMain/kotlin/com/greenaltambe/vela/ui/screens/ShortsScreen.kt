@@ -527,7 +527,8 @@ private fun ShortsPages(
         BoxWithConstraints(modifier.fillMaxSize().background(ground)) {
             val direction = LocalLayoutDirection.current
             val safe = WindowInsets.safeDrawing.asPaddingValues()
-            val top = if (layout == ShortsLayout.UPRIGHT) safe.calculateTopPadding() else 0.dp
+            val safeTop = if (com.greenaltambe.vela.ui.LocalStatusBarTaken.current) 0.dp else safe.calculateTopPadding()
+            val top = if (layout == ShortsLayout.UPRIGHT) safeTop else 0.dp
             val foot = safe.calculateBottomPadding()
             val rows = VelaTheme.styles.bottomBar
             // As far from the edge of the screen as the floating bar it stands in for.
@@ -645,7 +646,7 @@ private fun ShortsPages(
                 if (layout == ShortsLayout.UPRIGHT) { if (gone > 0.01f) ShortsWayBack(way, next, { navigator.back() }, Modifier.align(Alignment.BottomStart).alpha(gone).fillMaxWidth().padding(start = s.margin, end = s.margin, bottom = wayFoot)) }
                 else ShortsWayBack(
                     way, next.takeIf { layout == ShortsLayout.WIDE }, { navigator.back() },
-                    Modifier.align(Alignment.TopStart).padding(start = maxOf(ARROW_EDGE, safe.calculateStartPadding(direction)), top = s.margin + (if (layout == ShortsLayout.SIDEWAYS) safe.calculateTopPadding() else 0.dp))
+                    Modifier.align(Alignment.TopStart).padding(start = maxOf(ARROW_EDGE, safe.calculateStartPadding(direction)), top = s.margin + (if (layout == ShortsLayout.SIDEWAYS) safeTop else 0.dp))
                         .width(((width - picture.width) / 2 - ARROW_EDGE - SIDE_GAP - (if (layout == ShortsLayout.SIDEWAYS) safe.calculateStartPadding(direction) else 0.dp)).coerceAtLeast(s.round)),
                     size = s.round, floating = false, color = if (layout == ShortsLayout.WIDE) MaterialTheme.colorScheme.onSurface else ExtraColors.onMedia,
                 )
@@ -655,7 +656,7 @@ private fun ShortsPages(
                 val m = VelaTheme.styles.panel.margin
                 val box = when (layout) {
                     ShortsLayout.UPRIGHT -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((room - s.small - foot).coerceAtLeast(s.small)).padding(m).graphicsLayer { translationY = (1f - open) * size.height }
-                    ShortsLayout.SIDEWAYS -> Modifier.align(Alignment.CenterEnd).width(beside).fillMaxHeight().padding(top = m + safe.calculateTopPadding(), bottom = m + foot, end = s.margin).graphicsLayer { translationX = (1f - open) * size.width }
+                    ShortsLayout.SIDEWAYS -> Modifier.align(Alignment.CenterEnd).width(beside).fillMaxHeight().padding(top = m + safeTop, bottom = m + foot, end = s.margin).graphicsLayer { translationX = (1f - open) * size.width }
                     ShortsLayout.WIDE -> Modifier.align(Alignment.CenterEnd).width(beside).fillMaxHeight().graphicsLayer { translationX = (1f - open) * size.width }
                 }
                 val line = VelaTheme.surfaces.cardOutline
@@ -667,7 +668,7 @@ private fun ShortsPages(
             }
             note?.let {
                 Text(
-                    it, Modifier.align(Alignment.TopCenter).padding(top = safe.calculateTopPadding() + Spacing.md).clip(VelaTheme.styles.button.shape).background(ExtraColors.mediaScrim.copy(alpha = 0.7f)).padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("shorts.note"),
+                    it, Modifier.align(Alignment.TopCenter).padding(top = safeTop + Spacing.md).clip(VelaTheme.styles.button.shape).background(ExtraColors.mediaScrim.copy(alpha = 0.7f)).padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("shorts.note"),
                     color = ExtraColors.onMedia, style = MaterialTheme.typography.bodySmall,
                 )
             }

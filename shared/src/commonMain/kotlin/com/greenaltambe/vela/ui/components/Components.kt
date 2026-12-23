@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.greenaltambe.vela.ui.look.ComponentIds
+import com.greenaltambe.vela.ui.theme.pageGround
 
 /** Everything a card can say beyond the video itself. */
 data class CardExtras(
@@ -175,14 +176,14 @@ fun VelaTopBar(
     region: String? = null,
 ) {
     val back = if (LocalEmbeddedInPane.current) null else onBack
-    val colors = if (!translucent) androidx.compose.material3.TopAppBarDefaults.topAppBarColors()
-        else androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent)
+    // The page's ground is painted by the modifier: Material's bar takes one colour, and the page may glow.
+    val clear = androidx.compose.ui.graphics.Color.Transparent
     TopAppBar(
         // Material starts the title 16 dp in; here it stands in line with the page under it.
         title = { Box(if (back != null) Modifier else Modifier.offset(x = Spacing.gutter - Spacing.md)) { TitleWithRegion(title, region) } },
         expandedHeight = VelaTheme.styles.topBar.height,
-        modifier = modifier.testTag("topbar"),
-        colors = colors,
+        modifier = modifier.then(if (translucent) Modifier else Modifier.pageGround()).testTag("topbar"),
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = clear, scrolledContainerColor = clear),
         navigationIcon = { if (back != null) IconButton(onClick = back, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
         actions = {
             actions()

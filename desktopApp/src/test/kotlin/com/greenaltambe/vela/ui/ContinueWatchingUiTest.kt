@@ -7,24 +7,24 @@ import androidx.compose.ui.test.*
 import com.greenaltambe.vela.core.settings.ColorPalette
 import com.greenaltambe.vela.core.settings.LookSettings
 import com.greenaltambe.vela.ui.nav.Route
-import com.greenaltambe.vela.ui.theme.ClassicColorSchemes
+import com.greenaltambe.vela.ui.theme.OpenWaterColorSchemes
 import org.junit.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContinueWatchingUiTest {
-    /** Classic's main colour is white or black; watched progress on a History row is red all the same, as on the cards. */
+    /** Open water's main colour is white or black; watched progress on a History row is red all the same, as on the cards. */
     @Test fun historyRowsShowWatchedProgressInTheSeekColour() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(dark = true, withDownloads = false)
-        f.services.settings.set(LookSettings.colorScheme, ColorPalette.CLASSIC)
+        f.services.settings.set(LookSettings.colorScheme, ColorPalette.OPEN_WATER)
         setContent { AppUnderTest(f) }; waitForIdle()
         f.navigator.push(Route.History); waitForIdle()
         fun redPixels(): Int {
             val map = onAllNodesWithTag("card.thumbnail", useUnmergedTree = true)[0].captureToImage().toPixelMap()
-            return (0 until map.width).count { x -> map[x, map.height - 2] == ClassicColorSchemes.SeekRed }
+            return (0 until map.width).count { x -> map[x, map.height - 2] == OpenWaterColorSchemes.ProgressRed }
         }
         waitUntil(timeoutMillis = 5_000) { redPixels() > 0 }
-        screenshot("classic-history-progress")
+        screenshot("history-progress")
     }
 
     @Test fun aBlockedChannelLeavesTheShelf() = runDesktopComposeUiTest(400, 800) {

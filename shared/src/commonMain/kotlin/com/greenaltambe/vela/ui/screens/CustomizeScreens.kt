@@ -100,7 +100,7 @@ object CustomizePages {
     fun settingsOn(page: String, registry: List<Setting<*>> = Settings.all): List<Setting<*>> = SettingsPages.settingsOf(SettingsPages.byId("customize")!!, registry).filter { pageFor(it) == page }
 
     /** Every look setting has a visible row on the hub or on one of the pages: used by a test. */
-    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideChannelTabsOnScroll", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.videoLists", "look.motion.reduced")
+    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.twoColorAccents", "look.amoled", "look.nav.hideChannelTabsOnScroll", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.videoLists", "look.motion.reduced")
 }
 
 /** The top bar's menu of a Customize screen: [label] resets [settings], with one Undo. On the hub that is every page under it too, and the label says so. */
@@ -124,7 +124,7 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
         "Customize Vela", modifier, onBack = { navigator.back() }, listTag = "customize.list",
         actions = { CustomizeMenu(s, SettingsPages.settingsOf(SettingsPages.byId("customize")!!, services.shownSettings), toasts, "customize.reset", "Reset all of Customize") },
     ) {
-        settingsSection("look", "Look", listOf(LookSettings.theme, LookSettings.amoled), { it.key }) { st -> SettingItem(s, st, revision) }
+        settingsSection("look", "Look", listOf(LookSettings.theme, LookSettings.amoled, LookSettings.twoColorAccents), { it.key }) { st -> SettingItem(s, st, revision) }
         item(key = "colorScheme") { ColorSchemePicker(s, revision, toasts) }
         settingsSection("size", "Size", listOf(LookSettings.textSize, LookSettings.layoutDensity, LookSettings.videoLists, LookSettings.cardSize, LookSettings.uiScale), { it.key }) { st -> SettingItem(s, st, revision) }
         val pages = CustomizePages.titles.keys.toList()
@@ -420,11 +420,15 @@ private fun ColorSchemePicker(s: SettingsResolver, revision: Int, toasts: UndoTo
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val amoled = remember(revision) { s.resolve(LookSettings.amoled) }
     val dynamic = com.greenaltambe.vela.ui.theme.LocalDynamicColors.current
+    val blend = remember(revision) { s.resolve(LookSettings.twoColorAccents) }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         com.greenaltambe.vela.ui.designsystem.VelaGroupTitle("Color scheme")
         // HScrollRow: on desktop a plain LazyRow cannot be scrolled (the wheel only goes up and down); this one drags, follows the wheel and has arrows.
-        com.greenaltambe.vela.ui.components.HScrollRow(contentPadding = PaddingValues(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            items(Palettes.offered(dynamic != null), key = { it.name }) { p ->
+        // It opens on the chosen one: there are more schemes than fit.
+        val offered = Palettes.offered(dynamic != null)
+        val place = androidx.compose.foundation.lazy.rememberLazyListState(offered.indexOf(current).coerceAtLeast(0))
+        com.greenaltambe.vela.ui.components.HScrollRow(state = place, contentPadding = PaddingValues(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            items(offered, key = { it.name }) { p ->
                 val system = dynamic.takeIf { p == ColorPalette.MATERIAL_YOU }
                 val c = if (!dark) system?.light ?: Palettes.light(p) else (system?.dark ?: Palettes.dark(p)).let { if (amoled) it.asAmoled() else it }
                 val chosen = p == current
@@ -437,7 +441,8 @@ private fun ColorSchemePicker(s: SettingsResolver, revision: Int, toasts: UndoTo
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(c.primary))
+                        val look = Palettes.accents(p, dark, blend)
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(look?.fillBrush ?: androidx.compose.ui.graphics.SolidColor(c.primary)))
                         Box(Modifier.size(22.dp).clip(CircleShape).background(c.secondaryContainer))
                         Box(Modifier.size(22.dp).clip(CircleShape).background(c.tertiary))
                     }

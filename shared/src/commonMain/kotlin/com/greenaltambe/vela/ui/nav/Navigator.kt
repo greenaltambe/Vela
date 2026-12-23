@@ -20,6 +20,7 @@ import com.greenaltambe.vela.ui.screens.SearchStore
 import com.greenaltambe.vela.ui.screens.ShortsFeedStore
 import com.greenaltambe.vela.ui.screens.SubscriptionsStore
 import com.greenaltambe.vela.ui.screens.VideoPageCache
+import com.greenaltambe.vela.ui.screens.isSettingsPane
 import kotlin.random.Random
 
 /** Every place the app can show. Top-level destinations are the four in the bottom bar / side rail. */
@@ -118,6 +119,15 @@ class Navigator {
     val playlistStore = PlaylistStore()
     val searchStore = SearchStore()
 
+    /** Where the settings pages of this stack were left (see [PlaceKeeper]). */
+    private val places = HashMap<Route, PagePlace>()
+    internal fun placeOf(route: Route): PagePlace? = places[route]
+    internal fun keepPlace(route: Route, place: PagePlace) {
+        places[route] = place
+        // The list of settings stands beside every settings page of a wide window, also where it is not in the stack itself.
+        places.keys.retainAll { it in stack || (it == Route.Settings && stack.any { page -> page.isSettingsPane() }) }
+    }
+
     /** The shell's keyboard shortcuts. The desktop window hands it the keys nothing in the page took (focus can be nowhere: the player's controls fade away with the control that had it). */
     var keyHandler: ((KeyEvent) -> Boolean)? = null
 
@@ -146,7 +156,7 @@ class Navigator {
         clearNowPlaying()
         sheetWasExpanded = false; repeatOne = false
         lastAction = NavAction.TAB
-        stack.clear(); stack.add(opening.allowed())
+        stack.clear(); stack.add(opening.allowed()); places.clear()
         forgetPages()
         touchedIncognito = false
     }
@@ -325,7 +335,7 @@ class Navigator {
         }
         if (stack.size == 1 && current == route) { if (!minimised) tabReselected++; return }
         lastAction = NavAction.TAB
-        stack.clear()
+        stack.clear(); places.clear()
         stack.add(route)
     }
 

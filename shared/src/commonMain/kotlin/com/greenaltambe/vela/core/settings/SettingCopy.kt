@@ -92,6 +92,7 @@ object SettingCopy {
         "dearrow.videoPage" to Copy("On the video page", "Use DeArrow titles and thumbnails here."),
         "dearrow.playerTitle" to Copy("In the player and notification", "Use the DeArrow title here."),
         "look.colorScheme" to Copy("Color scheme", "Choose the accent colour and the tint of the surfaces."),
+        "look.twoColorAccents" to Copy("Two-color accents", "Blend two or three colors on buttons, the logo and the progress bar."),
         "look.theme" to Copy("Theme", "Follow the system, or choose light or dark."),
         "look.textSize" to Copy("Text size", "Added to the font size of your system."),
         "look.motion.reduced" to Copy("Reduce motion", "Pages and lists change without sliding."),

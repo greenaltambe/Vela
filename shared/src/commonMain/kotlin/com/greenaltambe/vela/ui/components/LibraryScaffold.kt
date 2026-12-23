@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.greenaltambe.vela.ui.theme.pageGround
 import com.greenaltambe.vela.ui.screens.inWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,7 +102,7 @@ fun LibraryScaffold(
         val selecting = selectionCount > 0
         val clear = androidx.compose.ui.graphics.Color.Transparent
         TopAppBar(
-            colors = if (translucent) TopAppBarDefaults.topAppBarColors(containerColor = clear, scrolledContainerColor = clear) else TopAppBarDefaults.topAppBarColors(),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = clear, scrolledContainerColor = clear),
             title = {
                 androidx.compose.animation.AnimatedContent(selecting, transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "barTitle") { sel ->
                     Text(if (sel) "$selectionCount selected" else title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(if (sel) "library.selectionTitle" else "library.title"))
@@ -112,7 +113,7 @@ fun LibraryScaffold(
                 val sub = if (selecting) "Tap videos to select more" else subtitle
                 if (sub != null && LocalDensity.current.fontScale <= 1.3f) Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
-            modifier = Modifier.testTag(if (selecting) "library.selectionBar" else "topbar"),
+            modifier = (if (translucent) Modifier else Modifier.pageGround()).testTag(if (selecting) "library.selectionBar" else "topbar"),
             navigationIcon = {
                 androidx.compose.animation.AnimatedContent(selecting, transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "barNav") { sel ->
                     if (sel) IconButton(onClick = onClearSelection, modifier = Modifier.testTag("library.selection.close")) { Icon(AppIcons.close, "Clear selection") }

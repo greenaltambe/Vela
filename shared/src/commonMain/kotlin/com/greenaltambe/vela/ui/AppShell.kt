@@ -146,15 +146,15 @@ import com.greenaltambe.vela.ui.player.rememberPlayerSheetState
 import com.greenaltambe.vela.ui.player.seekToTenth
 import com.greenaltambe.vela.ui.player.shortcutFor
 import com.greenaltambe.vela.ui.screens.AccountActivityScreen
-import com.greenaltambe.vela.ui.screens.AccountBanner
+import com.greenaltambe.vela.ui.screens.rememberAccountBanner
 import com.greenaltambe.vela.ui.screens.AllChannelsScreen
-import com.greenaltambe.vela.ui.screens.CaptchaBanner
+import com.greenaltambe.vela.ui.screens.rememberCaptchaBanner
 import com.greenaltambe.vela.ui.screens.ChannelLinkScreen
 import com.greenaltambe.vela.ui.screens.ChannelPlaylistScreen
 import com.greenaltambe.vela.ui.screens.ChannelScreen
 import com.greenaltambe.vela.ui.screens.DownloadsScreen
 import com.greenaltambe.vela.ui.screens.ExploreScreen
-import com.greenaltambe.vela.ui.screens.HealthBanner
+import com.greenaltambe.vela.ui.screens.rememberHealthBanner
 import com.greenaltambe.vela.ui.screens.HealthStartEffect
 import com.greenaltambe.vela.ui.screens.HistoryScreen
 import com.greenaltambe.vela.ui.screens.HomeFeedStore
@@ -188,6 +188,7 @@ import com.greenaltambe.vela.ui.theme.LocalMotion
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.SpacingTokens
 import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.pageGround
 import com.greenaltambe.vela.wellbeing.PlayState
 import kotlin.time.Duration
 import kotlinx.coroutines.Job
@@ -497,7 +498,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .pageGround()
             // When the focused control goes away (the player's buttons fade out after a click) nothing holds focus and the keys would stop: the page takes it back.
             .onFocusChanged { rootFocused = it.hasFocus; pageFocused = it.isFocused }
             .focusRequester(focus)
@@ -633,6 +634,11 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     var topChrome by remember { mutableStateOf(0.dp) }
                     var bottomChrome by remember { mutableStateOf(0.dp) }
                     val hiddenByScroll = nav.hideBarOnScroll && scrollChrome.hidden
+                    // The warnings hang under the top bar. On a page with a header of its own they are the first thing on the screen: they then keep clear of the
+                    // status bar themselves, and the page under them must not leave room for it again.
+                    val found = listOfNotNull(rememberAccountBanner(services, navigator), rememberHealthBanner(services, navigator), rememberCaptchaBanner(services))
+                    val banners = if (chrome) found else emptyList()
+                    val bannersAtEdge = banners.isNotEmpty() && !topBarShown && !desktopBar
                     // Everything above the page: the top bar, the profile menu, the banners.
                     val topArea: @Composable (Boolean) -> Unit = { frosted ->
                         if (topBarShown) {
@@ -645,9 +651,16 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             )
                         }
                         if (profileOpen) ProfileMenu(services, navigator, profileAt) { profileOpen = false }
-                        if (chrome) AccountBanner(services, navigator)
-                        if (chrome) HealthBanner(services, navigator)
-                        if (chrome) CaptchaBanner(services)
+                        if (bannersAtEdge) {
+                            val area: @Composable () -> Unit = {
+                                Column(
+                                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).testTag("shell.banners"),
+                                ) { banners.forEach { it() } }
+                            }
+                            // Over Shorts the status bar's icons are light.
+                            if (darkShorts) DarkTheme(area) else area()
+                        } else banners.forEach { it() }
                     }
                     if (!overlayTop) topArea(false)
                     SessionCheckEffect(services)
@@ -666,9 +679,10 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             LocalTopExtras provides topExtras,
                             LocalTranslucentBars provides nav.translucentBar,
                             LocalBarCover provides barCover,
+                            LocalStatusBarTaken provides (LocalStatusBarTaken.current || bannersAtEdge),
                         ) {
                             androidx.compose.runtime.key(activeAccount.id, navigator.pageRefresh) {
-                                AnimatedDestination(services, navigator, route, nav::place, searchIsExplore, Modifier.fillMaxSize().padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))
+                                AnimatedDestination(services, navigator, route, nav::place, searchIsExplore, Modifier.fillMaxSize().then(if (bannersAtEdge) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier).padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))
                             }
                         }
                         // The undo snackbar sits in the page's own area, above the mini player and the bar.

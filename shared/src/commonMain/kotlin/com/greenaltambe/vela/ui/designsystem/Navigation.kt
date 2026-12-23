@@ -58,6 +58,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import com.greenaltambe.vela.ui.theme.Accent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -179,6 +181,8 @@ private fun BoxWithConstraintsScope.Bar(
     }
     // The page fades out under the bar, so that no half-covered line of text runs along its edges. Through glass it is meant to be seen.
     val fade = if (translucent) Modifier else Modifier.background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), FADE_END to ground.copy(alpha = FADE)))
+    // The accents, or a soft tint in a scheme that keeps the bar quiet.
+    val marking: Brush = Accent.look?.fillBrush ?: SolidColor(surfaces.chosen)
     // Clear of the line of gesture navigation, as of the system's buttons.
     val below = if (WindowInsets.navigationBars.getBottom(density) > 0) s.gap else s.margin
     Row(
@@ -193,7 +197,7 @@ private fun BoxWithConstraintsScope.Bar(
             // It moves with the page, in the same time. Coming back from the detached button there is nothing to slide from, so it fades in where it belongs.
             LaunchedEffect(at) { if (at >= 0) { if (motion.reduced || shown == 0f) place.snapTo(at.toFloat()) else place.animateTo(at.toFloat(), VelaMotion.tween(motion)) } }
             if (at >= 0 || shown > 0f) Box(
-                Modifier.offset { IntOffset(markerAt(place.value).roundToPx(), s.inset.roundToPx()) }.size(chosenSize).graphicsLayer { alpha = shown }.background(surfaces.chosen, s.shape).testTag("nav.marker"),
+                Modifier.offset { IntOffset(markerAt(place.value).roundToPx(), s.inset.roundToPx()) }.size(chosenSize).graphicsLayer { alpha = shown }.background(marking, s.shape).testTag("nav.marker"),
             )
             Row(Modifier.fillMaxSize()) {
                 entries.forEachIndexed { i, e ->
@@ -207,7 +211,7 @@ private fun BoxWithConstraintsScope.Bar(
             val size = DpSize(chosenSize.height, chosenSize.height)
             Box(Modifier.width(height).fillMaxHeight().then(look()).testTag("nav.detached"), contentAlignment = Alignment.Center) {
                 val shown by tintShown(chosen)
-                Box(Modifier.size(size).graphicsLayer { alpha = shown }.background(surfaces.chosen, s.shape))
+                Box(Modifier.size(size).graphicsLayer { alpha = shown }.background(marking, s.shape))
                 FloatingItem(detached, chosen, false, if (named) s.icon else icon, size, animateIcons, { onSelect(detached.tab) }, if (chosen) chosenAction(detached.tab) else null, Modifier.fillMaxSize().testTag("nav.tab.${detached.tab.name}"))
             }
         }
@@ -233,7 +237,7 @@ private fun FloatingItem(
 ) {
     val presses = remember { MutableInteractionSource() }
     val motion = LocalMotion.current
-    val tint by animateColorAsState(if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, VelaMotion.tween(motion, VelaMotion.Level.QUICK), label = "tab colour")
+    val tint by animateColorAsState(if (chosen) Accent.look?.onFill ?: MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, VelaMotion.tween(motion, VelaMotion.Level.QUICK), label = "tab colour")
     val pressed by presses.collectIsPressedAsState()
     val hovered by presses.collectIsHoveredAsState()
     val focused by presses.collectIsFocusedAsState()
@@ -259,14 +263,14 @@ private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Bo
     val s = VelaTheme.styles.bottomBar
     val c = MaterialTheme.colorScheme
     val presses = remember { MutableInteractionSource() }
-    val fill = if (chosen) c.primary else Color.Transparent
+    val fill: Brush = if (chosen) Accent.brush else SolidColor(Color.Transparent)
     val icon = if (large) s.largeIcon else s.icon
-    val tint = if (chosen) c.onPrimary else c.onSurfaceVariant
+    val tint = if (chosen) Accent.onBrush else c.onSurfaceVariant
     val marker = Modifier.clip(CircleShape).background(fill).indication(presses, ripple())
     Box(modifier.pressable(chosen, presses, onClick, action), contentAlignment = Alignment.Center) {
         if (beside) Row(marker.height(s.target).then(if (chosen) Modifier.fillMaxWidth() else Modifier.width(s.target)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             EntryIcon(entry, chosen, animate, if (named) null else entry.spoken, tint, Modifier.size(icon))
-            if (named) { Spacer(Modifier.width(ICON_GAP)); BarName(entry.label, true, c.onPrimary) }
+            if (named) { Spacer(Modifier.width(ICON_GAP)); BarName(entry.label, true, Accent.onBrush) }
         } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_GAP)) {
             Box(marker.then(if (large) Modifier.size(s.target) else Modifier.size(s.marker)), contentAlignment = Alignment.Center) {
                 EntryIcon(entry, chosen, animate, if (named) null else entry.spoken, tint, Modifier.size(icon))

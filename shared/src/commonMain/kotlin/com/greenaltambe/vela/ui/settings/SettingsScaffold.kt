@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
@@ -30,6 +29,7 @@ import com.greenaltambe.vela.ui.designsystem.VelaGroupItem
 import com.greenaltambe.vela.ui.designsystem.VelaGroupTitle
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.ui.components.VelaTopBar
+import com.greenaltambe.vela.ui.nav.rememberPageListState
 
 /**
  * The frame of every settings screen: the top bar every page has, then one centred column
@@ -42,7 +42,8 @@ fun SettingsScaffold(
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
     listTag: String = "settings.list",
-    state: LazyListState = rememberLazyListState(),
+    /** Kept while the page is in the stack: Back shows it where it was left. */
+    state: LazyListState = rememberPageListState(),
     /** Space between the items. The rows of a [settingsSection] have to touch, so it is none unless a screen lays out rows of its own. */
     gap: Dp = 0.dp,
     content: LazyListScope.() -> Unit,

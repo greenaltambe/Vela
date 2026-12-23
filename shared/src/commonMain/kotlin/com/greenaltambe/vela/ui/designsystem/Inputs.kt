@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.theme.Accent
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.VelaTheme
 
@@ -125,20 +126,23 @@ fun VelaChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
     val c = MaterialTheme.colorScheme
     val outlined = quiet && selected
     val shownIcon = if (outlined) AppIcons.check else icon
-    val on = if (quiet) c.onSurface else c.onPrimary
-    PlatformTarget {
+    // Kept for the chip that is not chosen too, so that choosing it does not make the control anew.
+    val blends = !quiet && Accent.look != null
+    val on = if (quiet) c.onSurface else Accent.onBrush
+    val chip = @Composable { m: Modifier ->
         FilterChip(
             selected, onClick,
             { if (label.isEmpty() && icon != null) Icon(icon, iconLabel, Modifier.size(s.icon)) else Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier.heightIn(min = s.height), enabled = enabled, shape = s.shape, border = if (outlined) androidx.compose.foundation.BorderStroke(1.dp, c.outline) else null, contentPadding = PaddingValues(horizontal = s.padding),
+            m.heightIn(min = s.height), enabled = enabled, shape = s.shape, border = if (outlined) androidx.compose.foundation.BorderStroke(1.dp, c.outline) else null, contentPadding = PaddingValues(horizontal = s.padding),
             leadingIcon = shownIcon?.takeIf { label.isNotEmpty() }?.let { i -> { Icon(i, null, Modifier.size(s.icon)) } },
             trailingIcon = if (opensMenu) ({ Icon(AppIcons.chevronDown, null, Modifier.size(s.icon)) }) else null,
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = VelaTheme.surfaces.field, labelColor = c.onSurface, iconColor = c.onSurfaceVariant, disabledContainerColor = VelaTheme.surfaces.field.copy(alpha = DISABLED_ALPHA),
-                selectedContainerColor = if (quiet) c.surface else c.primary, selectedLabelColor = on, selectedLeadingIconColor = on, selectedTrailingIconColor = on,
+                selectedContainerColor = if (quiet) c.surface else if (blends) androidx.compose.ui.graphics.Color.Transparent else c.primary, selectedLabelColor = on, selectedLeadingIconColor = on, selectedTrailingIconColor = on,
             ),
         )
     }
+    if (blends) AccentGround(s.shape, modifier) { ground -> chip(if (selected) ground else Modifier) } else PlatformTarget { chip(modifier) }
 }
 
 /**

@@ -11,15 +11,15 @@ class MediaAccentTest {
     @Test fun anOnControlOverVideoReadsOnTheDarkPictureInEveryPaletteAndTheme() {
         for (p in ColorPalette.entries) for (dark in listOf(false, true)) {
             val scheme = if (dark) Palettes.dark(p) else Palettes.light(p)
-            val fixed = if (p == ColorPalette.CLASSIC) ClassicColorSchemes.MediaRed else null
+            val fixed = Palettes.mediaAccent(p)
             val accent = mediaAccentFor(scheme, fixed)
             assertTrue(contrastOnBlack(accent) >= 4.5f, "$p dark=$dark: $accent is too dark over video (contrast ${contrastOnBlack(accent)})")
             assertNotEquals(Color.White, accent, "$p dark=$dark: the on state must differ from the white off state")
         }
     }
 
-    @Test fun classicIsReddish() {
-        val c = mediaAccentFor(Palettes.light(ColorPalette.CLASSIC), ClassicColorSchemes.MediaRed)
-        assertTrue(c.red > 0.9f && c.green < 0.5f && c.blue < 0.5f)
+    @Test fun openWaterIsReddish() {
+        val c = mediaAccentFor(Palettes.light(ColorPalette.OPEN_WATER), OpenWaterColorSchemes.MediaRed)
+        assertTrue(c.red > 0.9f && c.green < 0.6f && c.blue < 0.6f)
     }
 }

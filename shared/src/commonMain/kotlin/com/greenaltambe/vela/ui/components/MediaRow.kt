@@ -132,7 +132,7 @@ private fun MediaPicture(
             modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.xs).background(ExtraColors.mediaBackground.copy(alpha = 0.75f), CircleShape).padding(horizontal = 6.dp, vertical = 1.dp),
         )
         if (progress != null && watched) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (large) video.progress else 3.dp).background(ExtraColors.mediaBackground.copy(alpha = 0.5f))) {
-            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(progressColor ?: com.greenaltambe.vela.ui.theme.Accent.seek))
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(progressColor?.let { androidx.compose.ui.graphics.SolidColor(it) } ?: com.greenaltambe.vela.ui.theme.Accent.seekBrush))
         }
         overlay?.invoke(this)
         if (selected) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {

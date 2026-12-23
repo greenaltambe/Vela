@@ -111,10 +111,10 @@ private val BUTTON = 48.dp
  * It is the lowest thing there, so an outline goes under it, and it is gone as soon as the player is dragged open. */
 @Composable
 fun PlayedLine(progress: () -> Float, track: Color, modifier: Modifier = Modifier, visible: () -> Boolean = { true }) {
-    val played = Accent.seek
+    val played = Accent.seekColors
     Spacer(
         modifier.fillMaxWidth().height(VelaTheme.styles.miniBar.progress).testTag("mini.progress")
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }
-            .drawBehind { if (!visible()) return@drawBehind; drawRect(track); drawRect(played, Offset.Zero, Size(size.width * progress(), size.height)) },
+            .drawBehind { if (!visible()) return@drawBehind; drawRect(track); (size.width * progress()).let { w -> drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(played, 0f, w.coerceAtLeast(1f)), Offset.Zero, Size(w, size.height)) } },
     )
 }

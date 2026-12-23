@@ -12,7 +12,7 @@ class LookSettingsTest {
     }
 
     @Test fun onlyTheThemeTheProgressBarAndHomeAreLeftToCustomize() {
-        assertEquals(setOf("look.textSize", "look.spacing", "look.videoLists", "look.motion.reduced", "look.cardSize", "look.uiScale", "look.theme", "look.colorScheme", "look.amoled", "look.iconTheme", "look.phosphorWeight", "look.typeface", "look.progressStyle", "look.home.shelves", "look.home.density", "look.home.chips", "look.home.hideChipsOnScroll", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.phoneLayout", "look.nav.desktopLayout", "look.nav.exploreInSearch", "look.nav.showLabels", "look.nav.translucent", "look.nav.animateIcons", "look.nav.railCollapsed", "look.nav.bottomBar", "look.nav.lastApart", "look.nav.sideLibrary"), LookSettings.all.map { it.key }.toSet())
+        assertEquals(setOf("look.textSize", "look.spacing", "look.videoLists", "look.motion.reduced", "look.cardSize", "look.uiScale", "look.theme", "look.colorScheme", "look.twoColorAccents", "look.amoled", "look.iconTheme", "look.phosphorWeight", "look.typeface", "look.progressStyle", "look.home.shelves", "look.home.density", "look.home.chips", "look.home.hideChipsOnScroll", "look.nav.hideBarOnScroll", "look.nav.hideChannelTabsOnScroll", "look.nav.phoneLayout", "look.nav.desktopLayout", "look.nav.exploreInSearch", "look.nav.showLabels", "look.nav.translucent", "look.nav.animateIcons", "look.nav.railCollapsed", "look.nav.bottomBar", "look.nav.lastApart", "look.nav.sideLibrary"), LookSettings.all.map { it.key }.toSet())
     }
 
     @Test fun theRemovedSettingsAreKnownAsLegacySoOldBackupsRestoreQuietly() {

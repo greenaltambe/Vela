@@ -53,6 +53,7 @@ import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
+import com.greenaltambe.vela.ui.theme.pageGround
 import kotlinx.coroutines.launch
 
 /**
@@ -192,7 +193,7 @@ private const val ACCOUNT_HEADING = "From your YouTube account"
 /** A day label that stays at the top while its rows scroll: a small tonal pill. [floating] over the rows, it is the pill alone, without the strip behind it. */
 @Composable
 internal fun DayLabel(text: String, modifier: Modifier = Modifier, floating: Boolean = false) {
-    Box(modifier.fillMaxWidth().then(if (floating) Modifier else Modifier.background(MaterialTheme.colorScheme.background)).padding(vertical = Spacing.xs)) {
+    Box(modifier.fillMaxWidth().then(if (floating) Modifier else Modifier.pageGround()).padding(vertical = Spacing.xs)) {
         Text(
             text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1,
             modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = Spacing.md, vertical = Spacing.xs),

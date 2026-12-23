@@ -66,6 +66,7 @@ import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.pageGround
 
 /** "Today", "Yesterday" or the date, for grouping the feed. */
 internal fun dayLabel(at: kotlin.time.Instant, now: kotlin.time.Instant, offsetMinutes: Int): String {
@@ -197,7 +198,7 @@ private fun SwipeAway(e: NotificationEntry, onRemove: () -> Unit, content: @Comp
                 Icon(AppIcons.delete, "Remove", Modifier.padding(end = Spacing.lg), tint = MaterialTheme.colorScheme.onErrorContainer)
             }
         },
-    ) { Box(Modifier.background(MaterialTheme.colorScheme.background)) { content() } }
+    ) { Box(Modifier.pageGround()) { content() } }
 }
 
 private fun open(services: AppServices, navigator: Navigator, e: NotificationEntry) {

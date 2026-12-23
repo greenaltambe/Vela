@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.ui.designsystem
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -13,20 +15,37 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.theme.Accent
 import com.greenaltambe.vela.ui.theme.VelaTheme
 
 /** Material pads every control to 48 dp. Inside a shared component that floor is the platform's own: 48 dp with touch, less with a mouse. */
 @Composable
 internal fun PlatformTarget(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides VelaTheme.styles.target, content = content)
+
+/**
+ * [Accent]'s blended colours behind a Material control that can only take one colour, drawn exactly as large as the control itself: the room for a finger is
+ * around this box, not inside it. [modifier] is the control's own.
+ */
+@Composable
+internal fun AccentGround(shape: Shape, modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) = PlatformTarget {
+    val ground = Modifier.background(Accent.brush, shape)
+    Box(modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center, propagateMinConstraints = true) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) { content(ground) }
+    }
+}
 
 /** How much a button asks for attention. One [PRIMARY] on a screen or a dialog at most. */
 enum class ButtonKind { PRIMARY, SECONDARY, TEXT }
@@ -45,15 +64,17 @@ fun VelaButton(
         ButtonKind.TEXT -> ButtonDefaults.textButtonColors(contentColor = if (destructive) c.error else c.primary)
     }
     val side = if (kind == ButtonKind.TEXT) s.padding / 2 else s.padding
-    PlatformTarget {
+    val blended = kind == ButtonKind.PRIMARY && !destructive && enabled && Accent.look != null
+    val button = @Composable { m: Modifier ->
         Button(
-            onClick, modifier.heightIn(min = s.minHeight), enabled = enabled, shape = s.shape, colors = colors, elevation = null,
+            onClick, m.heightIn(min = s.minHeight), enabled = enabled, shape = s.shape, colors = if (blended) ButtonDefaults.buttonColors(Color.Transparent, Accent.onBrush) else colors, elevation = null,
             contentPadding = PaddingValues(horizontal = side, vertical = VelaTheme.spacing.xs),
         ) {
             if (icon != null) { Icon(icon, null, Modifier.size(s.icon)); Spacer(Modifier.width(VelaTheme.spacing.sm)) }
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+    if (blended) AccentGround(s.shape, modifier, button) else PlatformTarget { button(modifier) }
 }
 
 /**
