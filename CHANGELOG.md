@@ -5,6 +5,28 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.1]
+
+### Added
+- Settings > Customize > Navigation: choose where each button is. Home, Shorts, Subscriptions, Library, Search, Notifications and Downloads can be in the bottom bar (up to five), in the top bar (up to two beside your picture) or off, in any order. On a desktop the side bar takes the place of the bottom bar, has no limit, and Explore is a button there. Vela opens on the first page, and Ctrl+1 to 9 follow the order: the side bar first, then the top bar. The preview shows both bars, the blur and the moving icons.
+- Settings > Customize > Navigation > Shorts: remove only the Shorts button, or turn Shorts off throughout the app.
+- Settings > Customize > Size: Video lists can be Small (as before) or Large. Large puts a full-width picture above each title wherever videos are listed: Home, Subscriptions, Search, Explore, channels, playlists, History, Downloads and Up next. In a wide window History, Downloads and playlists become grids. The queue stays small, so it is easy to reorder. The choice stays on the device when you sync.
+- Settings > Customize > Progress bar: eight new styles. Block, Dots and Sound wave stand still; Comet, Neon, Equalizer, Liquid and Heartbeat move while a video plays. All of them show chapters and SponsorBlock colours.
+- Settings > Customize > Font: choose the letters of the whole app. YouTube style has narrow, heavy titles over Roboto, like YouTube's new look (YouTube's own font may not be shipped, so the titles are in Archivo). The others are Roboto, Inter, Nunito, Atkinson Hyperlegible, Literata and your system's font. Figtree stays the default.
+
+### Changed
+- The last button of the floating bar can stand apart, whichever it is, in place of the choice between Search and Downloads. With the full-width bar all buttons stand in the bar. The choices you made in 0.9.0 are carried over.
+- On a phone Explore is always a part of Search, and the switch "Explore in Search" says so: Search opens on topics and live streams, or, when off, ready to type. If you used the full-width bar, its Explore button is gone: put Search in the bar to have it there.
+- When you sync, phones and tablets share one layout of the buttons and computers another. Whether the side bar is folded stays on the device.
+- The account popup is redrawn: a floating sheet on a phone, a menu under your picture on a desktop. Your other accounts are listed straight away, so one tap switches. Incognito is a switch, and while it is on the accounts are left out. Sign out is last, in red.
+- About is redrawn: the logo, the version and updates on top, a link to the source code, and the open-source parts in a list of their own.
+- Settings > Customize > Progress bar is tidier: the chosen style plays on a dark strip at the top, and the styles are short rows in two groups, Simple and Animated, with their pictures lined up.
+- The Wave (classic) progress bar is gone. If you used it, you now have Wavy (Material).
+
+### Fixed
+- Turning subtitles on no longer freezes the picture for a moment, in videos and in Shorts. Opening a transcript has the same fix.
+- "Tell YouTube what I watch" and "Mark as watched" reach your YouTube history again. YouTube had started to refuse the request Vela made first, so nothing was sent.
+
 ## [0.9.0]
 
 ### Added
@@ -567,7 +589,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/greenaltambe/Vela/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/greenaltambe/Vela/compare/v0.8.7...v0.9.0
 [0.8.7]: https://github.com/greenaltambe/Vela/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/greenaltambe/Vela/compare/v0.8.5...v0.8.6
