@@ -4,6 +4,8 @@ import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
 import javax.swing.JPanel
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,6 +16,9 @@ import kotlin.test.assertTrue
 class SidewaysWheelTest {
     private val wheel = SidewaysWheel()
     private val source = JPanel()
+
+    /** Only Linux installs it, and Java on Windows refuses to make an event for buttons 6 and 7. */
+    @Before fun onLinux() = assumeTrue(System.getProperty("os.name").orEmpty().startsWith("Linux"))
 
     private fun button(button: Int, at: Long, id: Int = MouseEvent.MOUSE_PRESSED) =
         MouseEvent(source, id, at, InputEvent.getMaskForButton(button), 60, 40, 60, 40, 1, false, button)
