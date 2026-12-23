@@ -28,8 +28,19 @@ the artifacts declare in their POM; the licence texts are in each project's repo
 
 ## Fonts
 
-Figtree (`shared/src/commonMain/composeResources/font/`), licensed under the SIL Open Font License 1.1. Copyright 2022 The Figtree Project Authors
-(<https://github.com/erikdkennedy/figtree>). Vela carries four weights, reduced to Latin letters; the licence text is in `shared/src/commonMain/composeResources/files/OFL-Figtree.txt`.
+The fonts in `shared/src/commonMain/composeResources/font/` are licensed under the SIL Open Font License 1.1. The licence texts are in `shared/src/commonMain/composeResources/files/`.
+Vela carries modified versions: single weights, reduced to Latin letters (`tools/fonts.py`).
+
+| Font | Copyright | Licence text |
+|---|---|---|
+| Figtree | 2022 The Figtree Project Authors (<https://github.com/erikdkennedy/figtree>) | `OFL-Figtree.txt` |
+| Archivo (at 75 % width, for the titles of "YouTube style") | 2020 The Archivo Project Authors (<https://github.com/Omnibus-Type/Archivo>) | `OFL-Archivo.txt` |
+| Roboto | 2011 The Roboto Project Authors (<https://github.com/googlefonts/roboto-classic>) | `OFL-Roboto.txt` |
+| Inter | 2020 The Inter Project Authors (<https://github.com/rsms/inter>) | `OFL-Inter.txt` |
+| Nunito | 2014 The Nunito Project Authors (<https://github.com/googlefonts/nunito>) | `OFL-Nunito.txt` |
+| Atkinson Hyperlegible Next | 2020-2024 The Atkinson Hyperlegible Next Project Authors (<https://github.com/googlefonts/atkinson-hyperlegible-next>) | `OFL-AtkinsonHyperlegibleNext.txt` |
+| Literata | 2017 The Literata Project Authors (<https://github.com/googlefonts/literata>) | `OFL-Literata.txt` |
+
 Other scripts use the platform's own fonts.
 
 ## Icons and artwork

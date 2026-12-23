@@ -50,13 +50,13 @@ fun AppTheme(appearance: Appearance, systemDark: Boolean, content: @Composable (
     val platform = LocalVelaPlatform.current
     val systemReduced = LocalSystemReducedMotion.current
     val motion = remember(appearance.motion, systemReduced) { if (systemReduced) appearance.motion.copy(reduced = true) else appearance.motion }
-    val family = velaFontFamily()
-    val typography = remember(appearance.typography, family) { appearance.typography.withFamily(family) }
+    val fonts = velaFonts(appearance.font)
+    val typography = remember(appearance.typography, fonts) { appearance.typography.withFonts(fonts) }
     // Compose Desktop does not enforce Material's 48 dp minimum for touch (Android does): it is the rule on both.
     CompositionLocalProvider(
         LocalExtraColors provides appearance.extras, LocalMediaAccent provides Palettes.mediaAccent(palette), LocalProgressStyle provides appearance.progress, LocalSeekColor provides Palettes.seek(palette), LocalProgressColor provides Palettes.progress(palette), LocalMotion provides motion, LocalIconSet provides appearance.icons,
         LocalMinimumInteractiveComponentSize provides Spacing.minTouch, LocalSpacing provides appearance.spacing,
-        LocalVelaStyles provides remember(platform, appearance.shapes, appearance.density) { VelaStyles.of(platform, appearance.shapes, appearance.density) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
+        LocalVelaStyles provides remember(platform, appearance.shapes, appearance.density, appearance.largeVideos) { VelaStyles.of(platform, appearance.shapes, appearance.density, appearance.largeVideos) }, LocalVelaSurfaces provides remember(colors) { VelaSurfaces.of(colors) },
     ) {
         CompositionLocalProvider(LocalDarkColors provides remember(appearance, dynamic) { lazy(LazyThreadSafetyMode.NONE) { appearance.withDynamic(dynamic).colors(true) } }) { MaterialExpressiveTheme(colorScheme = colors, motionScheme = if (motion.reduced) MotionScheme.standard() else MotionScheme.expressive(), shapes = appearance.shapes, typography = typography) {
             // Text with no colour of its own takes the content colour, which is black unless a Surface says otherwise.

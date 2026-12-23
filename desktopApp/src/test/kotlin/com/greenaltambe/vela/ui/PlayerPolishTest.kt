@@ -213,13 +213,6 @@ class PlayerPolishTest {
         assertTrue(kotlin.math.abs(a.first - b.first) > 0.4f, "the marker did not move with the wave: ${a.first} vs ${b.first}")
     }
 
-    @Test fun theWaveStyleDrawsMarkersOnBothSidesOfTheHandle() {
-        val played = redCentroidY(draw(ProgressStyle.WAVE, 0f, listOf(ScrubMarker(0.2f, 0.4f, red))), 0, 400).second
-        val unplayed = redCentroidY(draw(ProgressStyle.WAVE, 0f, listOf(ScrubMarker(0.85f, 0.95f, red))), 0, 400).second
-        assertTrue(played > 30, "WAVE: no played marker pixels ($played)")
-        assertTrue(unplayed > 10, "WAVE: no unplayed marker pixels ($unplayed)")
-    }
-
     @Test fun aFlatStyleStillDrawsItsMarkerOnTheCentreLine() {
         val (y, n) = redCentroidY(draw(ProgressStyle.BOLD, 0f, listOf(ScrubMarker(0.85f, 0.95f, red))), 0, 400)
         assertTrue(n > 100, "BOLD marker missing")

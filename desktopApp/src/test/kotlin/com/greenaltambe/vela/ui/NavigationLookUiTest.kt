@@ -24,11 +24,11 @@ import kotlin.test.assertTrue
 
 /** The bars, the side bar and the minimised video: their two forms, their margins, and what happens to them with large text. */
 class NavigationLookUiTest {
-    private val five = listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "EXPLORE", "LIBRARY")
-    private val four = five - "EXPLORE"
+    private val five = listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "LIBRARY", "SEARCH")
+    private val four = five - "SEARCH"
 
     private fun Fixture.mini() = apply { navigator.push(Route.Video(FakeData.videos[0])); navigator.back() }
-    private fun Fixture.floatingBar(button: DetachedButton = DetachedButton.SEARCH) = apply { settings.set(LookSettings.bottomBar, BottomBarStyle.FLOATING); settings.set(LookSettings.detachedButton, button) }
+    private fun Fixture.floatingBar(apart: Boolean = true) = apply { settings.set(LookSettings.bottomBar, BottomBarStyle.FLOATING); settings.set(LookSettings.lastApart, apart) }
     private fun ComposeUiTest.at(tag: String): Rect = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     private fun ComposeUiTest.count(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
     private fun near(expected: Float, actual: Float, what: String) = assertTrue(abs(expected - actual) < 1.5f, "$what: expected $expected, was $actual")
@@ -60,11 +60,11 @@ class NavigationLookUiTest {
     }
 
     @Test fun theTintOfOneTabNeverReachesTheNextOne() {
-        for (width in listOf(320, 360, 412)) for (button in listOf(DetachedButton.SEARCH, DetachedButton.NONE)) runDesktopComposeUiTest(width, 780) {
-            val f = buildFixture(withDownloads = false).floatingBar(button)
+        for (width in listOf(320, 360, 412)) for (apart in listOf(true, false)) runDesktopComposeUiTest(width, 780) {
+            val f = buildFixture(withDownloads = false).floatingBar(apart)
             setContent { AppUnderTest(f) }; waitForIdle()
-            val places = (if (button == DetachedButton.SEARCH) four else five).map { onNodeWithTag("nav.tab.$it").performClick(); waitForIdle(); mainClock.advanceTimeBy(1500); waitForIdle(); at("nav.marker") }
-            places.zipWithNext { a, b -> near(4f, b.left - a.right, "between two places at $width, $button") }
+            val places = (if (apart) four else five).map { onNodeWithTag("nav.tab.$it").performClick(); waitForIdle(); mainClock.advanceTimeBy(1500); waitForIdle(); at("nav.marker") }
+            places.zipWithNext { a, b -> near(4f, b.left - a.right, "between two places at $width, apart=$apart") }
             f.dir.deleteRecursively()
         }
     }
@@ -115,7 +115,7 @@ class NavigationLookUiTest {
         assertTrue(f.navigator.back()); waitForIdle(); assertEquals(Route.Explore, f.navigator.current)
         onNodeWithTag("nav.tab.HOME").performClick(); waitForIdle(); assertEquals(Route.Home, f.navigator.current)
         // Without Explore the button opens the typing view at once.
-        f.settings.set(LookSettings.showExplore, false); waitForIdle(); onNodeWithTag("nav.tab.SEARCH").performClick(); waitForIdle(); assertTrue(f.navigator.current is Route.Search)
+        f.settings.set(LookSettings.exploreInSearch, false); waitForIdle(); onNodeWithTag("nav.tab.SEARCH").performClick(); waitForIdle(); assertTrue(f.navigator.current is Route.Search)
     }
 
     @Test fun theNamesKeepClearOfTheEdgesInBothForms() {
@@ -123,7 +123,7 @@ class NavigationLookUiTest {
             val f = buildFixture(withDownloads = false).fullBar()
             setContent { AppUnderTest(f) }; waitForIdle()
             fun names() = onAllNodesWithTag("nav.label", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.left }
-            near(8f, at("nav.tab.HOME").left, "the tabs start inside the bar"); near(width - 8f, at("nav.tab.LIBRARY").right, "and end inside it")
+            near(8f, at("nav.tab.HOME").left, "the tabs start inside the bar"); near(width - 8f, at("nav.tab.SEARCH").right, "and end inside it")
             assertTrue(names().let { it.first().left >= 16f && it.last().right <= width - 16f }, "full bar at $width: ${names()}")
             f.floatingBar(); waitForIdle()
             val pill = at("nav.pill"); val row = names()
@@ -134,30 +134,62 @@ class NavigationLookUiTest {
         }
     }
 
-    @Test fun searchIsEitherInTheTopBarOrBesideTheFloatingBar() = runDesktopComposeUiTest(360, 780) {
+    @Test fun theLastButtonStandsApartOnlyBesideTheFloatingBar() = runDesktopComposeUiTest(360, 780) {
         val f = buildFixture(withDownloads = true).fullBar()
         setContent { AppUnderTest(f) }; waitForIdle()
-        onNodeWithTag("nav.search").assertExists(); assertEquals(0, count("nav.detached"))
-        f.floatingBar(); waitForIdle()
-        onNodeWithTag("nav.search").assertDoesNotExist()
-        f.floatingBar(DetachedButton.DOWNLOADS); waitForIdle()
+        onNodeWithTag("nav.tab.SEARCH").assertExists(); onNodeWithTag("nav.search").assertDoesNotExist(); assertEquals(0, count("nav.detached"), "in the full bar it is a button like the others")
+        f.floatingBar(); waitForIdle(); assertEquals(1, count("nav.detached"))
+        // Whatever is last: here the downloads, with Search in the top bar.
+        f.settings.set(LookSettings.phoneLayout, NavLayout(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.DOWNLOADS), listOf(NavTab.SEARCH, NavTab.NOTIFICATIONS))); waitForIdle()
         onNodeWithTag("nav.search").assertExists()
         onNodeWithTag("nav.tab.DOWNLOADS").performClick(); waitForIdle()
-        assertEquals(Route.Downloads, f.navigator.current); onNodeWithTag("nav.tab.DOWNLOADS").assertIsSelected()
+        assertEquals(Route.Downloads, f.navigator.current); onNodeWithTag("nav.tab.DOWNLOADS").assertIsSelected(); onNodeWithTag("nav.back").assertDoesNotExist()
         screenshot("nav-floating-downloads")
-        f.floatingBar(DetachedButton.NONE); waitForIdle()
-        assertEquals(0, count("nav.detached")); near(360f - 16f, at("nav.pill").right, "the pill takes the whole row")
-        f.floatingBar(); waitForIdle()
-        assertEquals(1, count("nav.detached"))
+        f.floatingBar(apart = false); waitForIdle()
+        assertEquals(0, count("nav.detached")); screenshot("nav-floating-joined")
     }
 
-    @Test fun choosingExploreAgainOpensTheSearch() = runDesktopComposeUiTest(360, 780) {
-        val f = buildFixture(withDownloads = false).fullBar()
+    @Test fun theButtonsOfTheTopBarOpenAboveThePageWhichBackReturnsTo() = runDesktopComposeUiTest(360, 780) {
+        val f = buildFixture(withDownloads = true)
+        f.settings.set(LookSettings.phoneLayout, NavLayout(listOf(NavTab.HOME, NavTab.LIBRARY), listOf(NavTab.SEARCH, NavTab.DOWNLOADS)))
         setContent { AppUnderTest(f) }; waitForIdle()
-        onNodeWithTag("nav.tab.EXPLORE").performClick(); waitForIdle()
+        onNodeWithTag("nav.tab.LIBRARY").performClick(); waitForIdle()
+        onNodeWithTag("nav.top.DOWNLOADS").performClick(); waitForIdle(); assertEquals(Route.Downloads, f.navigator.current)
+        onNodeWithTag("nav.back").performClick(); waitForIdle(); assertEquals(Route.Library, f.navigator.current)
+        onNodeWithTag("nav.search").performClick(); waitForIdle(); assertEquals(Route.Explore, f.navigator.current)
+        onNodeWithTag("nav.search").performClick(); waitForIdle(); assertTrue(f.navigator.current is Route.Search)
+        f.navigator.back(); f.navigator.back(); waitForIdle(); assertEquals(Route.Library, f.navigator.current)
+    }
+
+    @Test fun unreadNotificationsShowADotInEveryBar() {
+        for (width in listOf(360, 1000)) runDesktopComposeUiTest(width, 800) {
+            val f = buildFixture(withDownloads = false)
+            f.services.notifications.add(com.greenaltambe.vela.data.NotificationKind.UPLOAD, "upload-1", "Harbour at dawn", kotlin.time.Clock.System.now())
+            setContent { AppUnderTest(f) }; waitForIdle(); waitUntil(timeoutMillis = 3_000) { count("nav.notifications.unread") > 0 }
+            onNodeWithTag("nav.notifications").assertExists()
+            f.settings.set(LookSettings.phoneLayout, NavLayout(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.NOTIFICATIONS), emptyList())); waitForIdle()
+            assertEquals(1, count("nav.notifications.unread"), "at $width"); onNodeWithTag("nav.notifications").assertDoesNotExist()
+            assertTrue(onAllNodesWithContentDescription("Notifications, unread", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() || width == 1000, "a screen reader hears it")
+            screenshot("nav-unread-$width")
+            onNodeWithTag(if (width == 360) "nav.tab.NOTIFICATIONS" else "rail.tab.NOTIFICATIONS").performClick(); waitForIdle(); assertEquals(Route.Notifications, f.navigator.current)
+            f.dir.deleteRecursively()
+        }
+    }
+
+    @Test fun aNarrowDesktopWindowHasThePhonesBarMadeOfItsSideBar() = runDesktopComposeUiTest(480, 800) {
+        val f = buildFixture(withDownloads = false)
+        setContent { Desktop { AppUnderTest(f) } }; waitForIdle()
+        for (t in five) onNodeWithTag("nav.tab.$t").assertExists()
+        assertEquals(1, count("nav.detached")); screenshot("nav-desktop-narrow")
+        onNodeWithTag("nav.tab.SEARCH").performClick(); waitForIdle(); assertEquals(Route.Explore, f.navigator.current)
+    }
+
+    @Test fun choosingExploreAgainOpensTheSearch() = runDesktopComposeUiTest(1280, 800) {
+        val f = buildFixture(withDownloads = false)
+        setContent { Desktop { AppUnderTest(f) } }; waitForIdle()
+        onNodeWithTag("rail.tab.EXPLORE").performClick(); waitForIdle()
         assertEquals(Route.Explore, f.navigator.current)
-        assertEquals("Search", onNodeWithTag("nav.tab.EXPLORE").fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label, "a screen reader says what it does")
-        onNodeWithTag("nav.tab.EXPLORE").performClick(); waitForIdle()
+        onNodeWithTag("rail.tab.EXPLORE").performClick(); waitForIdle()
         assertTrue(f.navigator.current is Route.Search); f.navigator.back(); waitForIdle()
         assertEquals(Route.Explore, f.navigator.current)
     }

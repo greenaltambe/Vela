@@ -133,6 +133,16 @@ fun VelaVideoRow(
     }
 }
 
+/**
+ * One video of a list that is one column wide: a [VelaVideoRow], or a [VelaVideoCard] when Customize asks for large pictures. Every such list uses it, except
+ * where a large picture would be in the way: the queue, whose rows are dragged, and a video attached to a post.
+ */
+@Composable
+fun VelaVideoListItem(
+    video: VideoSummary, onClick: () -> Unit, modifier: Modifier = Modifier, extras: CardExtras = CardExtras(),
+    onChannelClick: (() -> Unit)? = null, menu: (@Composable () -> Unit)? = null,
+) = if (VelaTheme.styles.video.large) VelaVideoCard(video, onClick, modifier, extras, onChannelClick, menu = menu) else VelaVideoRow(video, onClick, modifier, extras, onChannelClick, menu = menu)
+
 /** As wide as the card size says, less on a narrow screen and with large text, so the title keeps its room. */
 @Composable
 private fun Modifier.rowPicture(): Modifier {
@@ -182,6 +192,10 @@ internal fun Modifier.dotsInLine(): Modifier {
         layout((p.width - over.roundToPx()).coerceAtLeast(0), p.height) { p.place(0, 0) }
     }
 }
+
+/** For a round button that stands where a card's three dots would: its edge, not only its icon, ends in line with the picture. */
+@Composable
+internal fun Modifier.roundInLine(): Modifier = padding(end = menuOverhang)
 
 private val TITLE_MIDDLE = 12.dp
 
@@ -297,10 +311,10 @@ fun VelaVideoSubject(video: VideoSummary) = Row(Modifier.fillMaxWidth(), horizon
 }
 
 /** How dark the patch behind white text on a picture is: enough to read it on a white picture. */
-private const val SCRIM = 0.8f
+internal const val SCRIM = 0.8f
 
 @Composable
-private fun PictureBadge(text: String, color: Color, textColor: Color, modifier: Modifier) {
+internal fun PictureBadge(text: String, color: Color, textColor: Color, modifier: Modifier) {
     // Grows with the text size only so far: at twice the size it would cover the picture it belongs to.
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, BADGE_SCALE))) {
@@ -394,12 +408,12 @@ fun VelaVideoShelf(
 fun VelaShortsShelf(title: String, videos: List<VideoSummary>, onOpen: (VideoSummary) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, onSeeAll: (() -> Unit)? = null, tag: String = "shelf") =
     VelaShelf(title, videos, { it.id }, modifier, subtitle, onSeeAll, tag, shelfShort()) { v, width -> VelaShortCard(v, { onOpen(v) }, Modifier.width(width).testTag("$tag.item")) }
 
-/** Stands in for a [VelaVideoCard] (or, with [row], a [VelaVideoRow]) while a list loads: the same shape and size, so nothing jumps when the video arrives. */
+/** Stands in for a [VelaVideoCard] (or, with [row], a [VelaVideoListItem]) while a list loads: the same shape and size, so nothing jumps when the video arrives. */
 @Composable
 fun VelaVideoSkeleton(modifier: Modifier = Modifier, row: Boolean = false) {
     val s = VelaTheme.styles.video
     val described = modifier.fillMaxWidth().testTag("skeleton").semantics { contentDescription = "Loading" }.padding(vertical = s.pressPadding)
-    if (row) Row(described, horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd)) {
+    if (row && !s.large) Row(described, horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.smd)) {
         Box(Modifier.rowPicture().aspectRatio(16f / 9f).clip(s.shape).shimmer())
         SkeletonText(Modifier.weight(1f).padding(end = VelaTheme.spacing.lg))
     } else Column(described, verticalArrangement = Arrangement.spacedBy(s.textGap)) {

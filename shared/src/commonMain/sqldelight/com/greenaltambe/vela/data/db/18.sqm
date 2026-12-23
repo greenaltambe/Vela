@@ -1,0 +1,29 @@
+-- 18 -> 19: the switches for Home and Explore and the choice of the detached button became the layout of the bars (NavLayout.kt). A viewer who changed one of them keeps
+-- what they had; a row is only written for what differs from the defaults. On a phone Explore is now a part of Search, also with the full-width bar.
+INSERT OR IGNORE INTO Setting(`key`, layerScope, layerId, value)
+SELECT 'look.nav.phoneLayout', 'GLOBAL', '',
+    CASE WHEN home = 'false' THEN '' ELSE 'HOME,' END || 'SHORTS,SUBSCRIPTIONS,LIBRARY'
+    || CASE WHEN beside = 'SEARCH' THEN ',SEARCH|NOTIFICATIONS' WHEN beside = 'DOWNLOADS' THEN ',DOWNLOADS|SEARCH,NOTIFICATIONS' ELSE '|SEARCH,NOTIFICATIONS' END
+FROM (SELECT
+    COALESCE((SELECT value FROM Setting WHERE `key` = 'look.nav.showHome' AND layerScope = 'GLOBAL'), 'true') AS home,
+    CASE WHEN EXISTS (SELECT 1 FROM Setting WHERE `key` = 'look.nav.bottomBar' AND layerScope = 'GLOBAL' AND value = 'FULL') THEN 'NONE'
+        ELSE COALESCE((SELECT value FROM Setting WHERE `key` = 'look.nav.detachedButton' AND layerScope = 'GLOBAL'), 'SEARCH') END AS beside) AS old
+WHERE home = 'false' OR beside <> 'SEARCH';
+
+INSERT OR IGNORE INTO Setting(`key`, layerScope, layerId, value)
+SELECT 'look.nav.lastApart', 'GLOBAL', '', 'false'
+WHERE EXISTS (SELECT 1 FROM Setting WHERE layerScope = 'GLOBAL' AND ((`key` = 'look.nav.bottomBar' AND value = 'FULL') OR (`key` = 'look.nav.detachedButton' AND value = 'NONE')));
+
+INSERT OR IGNORE INTO Setting(`key`, layerScope, layerId, value)
+SELECT 'look.nav.desktopLayout', 'GLOBAL', '',
+    CASE WHEN home = 'false' THEN '' ELSE 'HOME,' END || 'SHORTS,SUBSCRIPTIONS,' || CASE WHEN explore = 'false' THEN '' ELSE 'EXPLORE,' END || 'LIBRARY|NOTIFICATIONS'
+FROM (SELECT
+    COALESCE((SELECT value FROM Setting WHERE `key` = 'look.nav.showHome' AND layerScope = 'GLOBAL'), 'true') AS home,
+    COALESCE((SELECT value FROM Setting WHERE `key` = 'look.nav.showExplore' AND layerScope = 'GLOBAL'), 'true') AS explore) AS old
+WHERE home = 'false' OR explore = 'false';
+
+INSERT OR IGNORE INTO Setting(`key`, layerScope, layerId, value)
+SELECT 'look.nav.exploreInSearch', 'GLOBAL', '', 'false'
+WHERE EXISTS (SELECT 1 FROM Setting WHERE `key` = 'look.nav.showExplore' AND layerScope = 'GLOBAL' AND value = 'false');
+
+DELETE FROM Setting WHERE `key` IN ('look.nav.showHome', 'look.nav.showExplore', 'look.nav.detachedButton');

@@ -1,5 +1,8 @@
 package com.greenaltambe.vela.library
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 /** A stretch of caption text with one look. [color] is ARGB, null for "the viewer's colour". */
 data class CaptionRun(val text: String, val color: Int? = null, val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false)
 
@@ -48,6 +51,12 @@ object Vtt {
         }
         return cues.sortedBy { it.startMs }
     }
+
+    /**
+     * The cues of the caption file at [url], empty when it could not be read. Screens call this from the main thread, and Android draws the video through it
+     * (a texture view), so reading the cache, storing the file and parsing it all run on [Dispatchers.Default]: on the main thread they froze the picture.
+     */
+    suspend fun load(url: String, fetch: suspend (String) -> String?): List<Cue> = withContext(Dispatchers.Default) { fetch(url)?.let(::parse).orEmpty() }
 
     /** The cue showing at [positionMs], or null (the latest one that has started and not ended). */
     fun at(cues: List<Cue>, positionMs: Long): Cue? {

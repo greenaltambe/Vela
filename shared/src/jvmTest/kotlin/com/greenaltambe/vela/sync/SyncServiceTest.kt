@@ -1,5 +1,7 @@
 package com.greenaltambe.vela.sync
 
+import com.greenaltambe.vela.core.settings.NavLayout
+import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.auth.CredentialStore
 import com.greenaltambe.vela.auth.InMemorySecretStore
 import com.greenaltambe.vela.core.settings.SettingLayer
@@ -32,13 +34,16 @@ class SyncServiceTest {
         }
     }
 
-    @Test fun hidingHomeAndTheIconChoiceReachTheOtherDeviceAndAreReadAgainAtOnce() = runTest {
+    @Test fun theLayoutsAndTheIconChoiceReachTheOtherDeviceAndAreReadAgainAtOnce() = runTest {
         val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
         val onA = com.greenaltambe.vela.core.settings.SettingsResolver(a.store); val onB = com.greenaltambe.vela.core.settings.SettingsResolver(b.store)
         val look = com.greenaltambe.vela.core.settings.LookSettings
-        onA.set(look.showHome, false); onA.set(look.iconTheme, com.greenaltambe.vela.core.settings.IconTheme.PHOSPHOR); onA.set(look.phosphorWeight, com.greenaltambe.vela.core.settings.PhosphorWeight.THIN)
-        a.service.syncNow(); b.service.syncNow()
-        assertEquals(false, onB.resolve(look.showHome))
+        val phone = NavLayout(listOf(NavTab.LIBRARY, NavTab.HOME), listOf(NavTab.SEARCH)); val computer = NavLayout(listOf(NavTab.HOME, NavTab.LIBRARY), emptyList())
+        onA.set(look.phoneLayout, phone); onB.set(look.desktopLayout, computer); onA.set(look.railCollapsed, true); onA.set(look.iconTheme, com.greenaltambe.vela.core.settings.IconTheme.PHOSPHOR); onA.set(look.phosphorWeight, com.greenaltambe.vela.core.settings.PhosphorWeight.THIN)
+        a.service.syncNow(); b.service.syncNow(); a.service.syncNow()
+        // Both travel, so a second phone gets the phone's; neither changes the other.
+        for (d in listOf(onA, onB)) { assertEquals(phone, d.resolve(look.phoneLayout)); assertEquals(computer, d.resolve(look.desktopLayout)) }
+        assertEquals(false, onB.resolve(look.railCollapsed), "the folded side bar stays on its device")
         assertEquals(com.greenaltambe.vela.core.settings.IconTheme.PHOSPHOR, onB.resolve(look.iconTheme)); assertEquals(com.greenaltambe.vela.core.settings.PhosphorWeight.THIN, onB.resolve(look.phosphorWeight))
         assertTrue(b.settingsChanged > 0, "the app is told to read its settings again")
         val told = b.settingsChanged

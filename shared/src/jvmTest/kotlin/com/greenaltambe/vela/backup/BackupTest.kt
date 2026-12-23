@@ -137,7 +137,7 @@ class BackupTest {
 
     @Test fun textSizeAndDensityStayOnTheDevice() {
         val db = createDatabase(JvmDatabaseDriverFactory())
-        SqlDelightSettingsStore(db).apply { put("look.textSize", SettingLayer.Global, "LARGE"); put("look.spacing", SettingLayer.Global, "COMPACT"); put("look.theme", SettingLayer.Global, "DARK") }
+        SqlDelightSettingsStore(db).apply { put("look.textSize", SettingLayer.Global, "LARGE"); put("look.spacing", SettingLayer.Global, "COMPACT"); put("look.videoLists", SettingLayer.Global, "LARGE"); put("look.theme", SettingLayer.Global, "DARK") }
         assertEquals(listOf("look.theme"), com.greenaltambe.vela.sync.SettingsDomain(db).read().keys.map { it.substringAfterLast('/') })
     }
 }

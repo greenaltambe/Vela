@@ -22,7 +22,7 @@ import com.greenaltambe.vela.ui.designsystem.SampleMenu
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaSectionHeader
 import com.greenaltambe.vela.ui.designsystem.VelaVideoCard
-import com.greenaltambe.vela.ui.designsystem.VelaVideoRow
+import com.greenaltambe.vela.ui.designsystem.VelaVideoListItem
 import com.greenaltambe.vela.ui.designsystem.VelaVideoShelf
 import com.greenaltambe.vela.ui.designsystem.sampleVideos
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
@@ -67,7 +67,7 @@ fun HomeSample(state: ListState, signedIn: Boolean = true, desktop: Boolean = fa
             VideoList(
                 if (signedIn && state == ListState.Ready) (0..2).flatMap { n -> sampleVideos.map { it.copy(id = it.id + n) } } else emptyList(), state, if (problem) listOf(started) else listOf(started, next),
                 useGrid = desktop, rememberLazyGridState(), rememberLazyListState(), Modifier, "home.sample", null, null, 3, VelaAction("Browse Explore") {}, null, null,
-            ) { v, m -> if (desktop) VelaVideoCard(v, {}, m) { SampleMenu() } else VelaVideoRow(v, {}, m) { SampleMenu() } }
+            ) { v, m -> if (desktop) VelaVideoCard(v, {}, m) { SampleMenu() } else VelaVideoListItem(v, {}, m) { SampleMenu() } }
         }
     }
 }

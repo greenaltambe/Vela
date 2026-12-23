@@ -289,7 +289,7 @@ fun PlayerView(
         val fetch = com.greenaltambe.vela.ui.platform.LocalTextFetcher.current
         val cues by androidx.compose.runtime.produceState(emptyList<com.greenaltambe.vela.library.Cue>(), activeCaption, fetch) {
             val track = activeCaption
-            value = if (track == null || fetch == null) emptyList() else fetch(track.url)?.let { com.greenaltambe.vela.library.Vtt.parse(it) }.orEmpty()
+            value = if (track == null || fetch == null) emptyList() else com.greenaltambe.vela.library.Vtt.load(track.url, fetch)
         }
         val shownCues = if (active && cues.isNotEmpty()) remember(cues, position / 100) { com.greenaltambe.vela.library.Vtt.active(cues, position) } else emptyList()
         if (shownCues.isNotEmpty()) CaptionOverlay(shownCues, captionStyle, fullscreen, bottomInset = if (overlayShown && (overRow || showControls)) aboveControls + (if (overRow) 0.dp else OVERLAY_ROOM) else if (showControls) aboveControls + Spacing.sm else Spacing.md, modifier = Modifier.matchParentSize())

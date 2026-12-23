@@ -479,7 +479,8 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
                 // The account feed pages by its own continuation and ends where YouTube's list ends; Trending is never appended to it.
                 onEndReached = { if (feed.videos.continuation != null && !loading && state == ListState.Ready) load(more = true) },
                 footer = if (canMore && !nothingYet) ({
-                    if (loading) VelaVideoSkeleton(row = true)
+                    // In a grid a large placeholder is as wide as a card, not as the page.
+                    if (loading) VelaVideoSkeleton(if (VelaTheme.styles.video.large && LocalWindowSize.current != WindowSizeClass.COMPACT) Modifier.widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.videoMin) else Modifier, row = true)
                     else Box(Modifier.fillMaxWidth().padding(vertical = VelaTheme.spacing.sm), contentAlignment = Alignment.Center) { VelaButton("Load more", { load(more = true) }, kind = ButtonKind.SECONDARY) }
                 }) else null,
             )

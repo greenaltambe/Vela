@@ -8,8 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -114,8 +112,7 @@ class InnertubeAccountActivity(
     private suspend fun fetchTracking(v: Viewing): Tracking? {
         val session = sessionFor(v) ?: return null.also { stop(v, "credentials are missing") }
         val found = attempt(v) {
-            val response = InnertubeClient(session, web, base).call("player", buildJsonObject { put("videoId", v.videoId); put("contentCheckOk", true); put("racyCheckOk", true) }, kind = CallKind.REPORT)
-            parseTracking(response)
+            parseTracking(InnertubeClient(session, web, base).playerForReporting(v.videoId, clock.now()))
         }
         if (found == null && !v.stopped && v.failures == 0) stop(v, "YouTube returned no tracking address for this video")
         v.tracking = found
@@ -124,7 +121,7 @@ class InnertubeAccountActivity(
 
     private suspend fun send(v: Viewing, url: String) {
         val session = sessionFor(v) ?: return
-        attempt(v) { session.send(CallKind.REPORT, "GET", url) }
+        attempt(v) { InnertubeClient(session, web, base).ping(url) }
     }
 
     /** Runs one request off the caller's thread; a failure is only counted, three in a row end this viewing's reporting. */

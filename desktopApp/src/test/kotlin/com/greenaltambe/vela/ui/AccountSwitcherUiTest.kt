@@ -27,7 +27,6 @@ class AccountSwitcherUiTest {
         setContent { AppUnderTest(f) }
         waitForIdle()
         onNodeWithTag("profile.button").performClick(); waitForIdle()
-        onNodeWithTag("profile.switch").performClick(); waitForIdle()
         onNodeWithTag("profile.switchTo").performClick(); waitForIdle()
         assertEquals("local", accounts.active.value.id)
         assertTrue(!f.services.subscriptions.isSubscribed("UCg"), "the local account cannot see the Google account's subscription")

@@ -22,7 +22,7 @@ class PhoneLandscapeUiTest {
     @Test fun theSidewaysRailListsEveryTabWithoutAFoldButton() = runDesktopComposeUiTest(800, 360) {
         val f = buildFixture(withDownloads = false)
         setContent { AppUnderTest(f) }; waitForIdle()
-        val tabs = onAllNodes(hasTestTag("rail.tab.HOME") or hasTestTag("rail.tab.SHORTS") or hasTestTag("rail.tab.EXPLORE") or hasTestTag("rail.tab.LIBRARY") or hasTestTag("rail.tab.SUBSCRIPTIONS")).fetchSemanticsNodes()
+        val tabs = onAllNodes(hasTestTag("rail.tab.HOME") or hasTestTag("rail.tab.SHORTS") or hasTestTag("rail.tab.SEARCH") or hasTestTag("rail.tab.LIBRARY") or hasTestTag("rail.tab.SUBSCRIPTIONS")).fetchSemanticsNodes()
         assertTrue(tabs.size >= 4, "tabs in the rail: ${tabs.size}")
         onNodeWithTag("rail.toggle").assertDoesNotExist()
         f.dir.deleteRecursively()

@@ -790,7 +790,7 @@ private fun LazyListScope.channelTabItems(
                         val channel: (() -> Unit)? = if (v.channelId.isNotBlank() && v.channelId != ownerId) ({ navigator.push(Route.Channel(v.channelId, v.channelName, "")) }) else null
                         Box(Modifier.weight(1f)) {
                             if (columns > 1) com.greenaltambe.vela.ui.designsystem.VelaVideoCard(v, open, Modifier, extras(v), channel, menu = menu)
-                            else com.greenaltambe.vela.ui.designsystem.VelaVideoRow(v, open, Modifier, extras(v), channel, menu = menu)
+                            else com.greenaltambe.vela.ui.designsystem.VelaVideoListItem(v, open, Modifier, extras(v), channel, menu = menu)
                         }
                     }
                     repeat(columns - r.videos.size) { Spacer(Modifier.weight(1f)) }

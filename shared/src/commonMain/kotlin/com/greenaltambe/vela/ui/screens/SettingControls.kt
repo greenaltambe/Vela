@@ -17,3 +17,10 @@ fun SettingsResolver.setWithUndo(setting: Setting<*>, raw: String, toasts: UndoT
     toasts.show("${setting.title} → ${wordFor(raw)}") { if (before == null) resetToDefault(setting) else setRaw(setting, before) }
     return true
 }
+
+/** Runs [change] on [settings] as one change and raises a toast with [message]; one Undo brings all of them back. */
+internal fun SettingsResolver.changeWithUndo(settings: List<Setting<*>>, toasts: UndoToasts, message: String, change: () -> Unit) {
+    val before = settings.associateWith { if (isOverridden(it)) rawValue(it) else null }
+    batch(change)
+    toasts.show(message) { batch { before.forEach { (s, raw) -> if (raw == null) resetToDefault(s) else setRaw(s, raw) } } }
+}

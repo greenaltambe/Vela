@@ -22,6 +22,9 @@ class IncognitoUiTest {
         onNodeWithTag("profile.button").performClick(); waitForIdle()
         onNodeWithTag("profile.incognito").performClick(); waitForIdle()
         assertTrue(f.services.incognito.on)
+        // A switch leaves its menu open, so that it shows what it did. A tap beside it closes it.
+        onAllNodes(isRoot()).onLast().performTouchInput { click(androidx.compose.ui.geometry.Offset(200f, 100f)) }; waitForIdle()
+        assertFalse(exists("profile.menu"))
         onNodeWithTag("incognito.bar").assertExists()
         assertTrue(exists("profile.incognitoIcon"))
         assertFalse(exists("home.signin"), "there is nothing to sign in to in incognito")

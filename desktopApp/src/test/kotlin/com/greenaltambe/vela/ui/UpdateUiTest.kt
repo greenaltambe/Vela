@@ -63,10 +63,13 @@ class UpdateUiTest {
 
     @Test fun theAboutDialogChecksOnRequest() = runDesktopComposeUiTest(360, 640) {
         val u = updater()
-        setContent { Surface { UpdateSection(u) } }
-        onNodeWithText("Vela 1.0.0").assertIsDisplayed()
+        setContent { Surface { UpdateCard(u) } }
         onNodeWithTag("update.check").performClick()
         waitUntil { onAllNodesWithTag("update.download").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("update.page").assertIsDisplayed()
+        onNodeWithTag("update.check").assertIsEnabled()
+        screenshot("popups/update-card")
+        onNodeWithTag("update.download").performClick(); waitForIdle()
+        onNodeWithTag("update.open").assertIsDisplayed(); onNodeWithTag("update.note").assertExists()
     }
 }

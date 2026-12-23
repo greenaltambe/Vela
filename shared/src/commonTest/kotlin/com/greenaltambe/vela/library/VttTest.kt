@@ -117,4 +117,13 @@ youtube
         assertNotNull(Vtt.parse("WEBVTT\n\n00:01.000 --> 00:03.000 size:50%\nhi").single().placement)
         assertNotNull(Vtt.parse("WEBVTT\n\n00:01.000 --> 00:03.000 line:10%\nhi").single().placement)
     }
+
+    @Test fun loadingACaptionFileStaysOffTheCallersThread() = kotlinx.coroutines.runBlocking {
+        val caller = Thread.currentThread()
+        var fetchedOn: Thread? = null
+        val cues = Vtt.load("https://example.invalid/captions") { fetchedOn = Thread.currentThread(); "WEBVTT\n\n00:01.000 --> 00:02.000\nhello" }
+        assertEquals("hello", cues.single().text)
+        assertTrue(fetchedOn != null && fetchedOn !== caller, "the main thread draws the video on Android: caption work on it freezes the picture")
+        assertTrue(Vtt.load("https://example.invalid/missing") { null }.isEmpty())
+    }
 }

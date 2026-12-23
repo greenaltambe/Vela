@@ -16,9 +16,9 @@ class MarkWatchedTest {
     private val accounts = AccountManager(db, CredentialStore(InMemorySecretStore()))
     private val urls = java.util.Collections.synchronizedList(mutableListOf<String>())
     private var playerAnswer = """{"videoDetails":{"lengthSeconds":"212"},"playbackTracking":{"videostatsPlaybackUrl":{"baseUrl":"https://s.youtube.com/api/stats/playback?docid=v1&ei=E&ptk=P&cpn=old"},"videostatsWatchtimeUrl":{"baseUrl":"https://s.youtube.com/api/stats/watchtime?docid=v1&ei=E&ptk=P"}}}"""
-    private val transport = FakeTransport { _, url, _, _ ->
+    private val transport = FakeTransport { _, url, _, body ->
         urls += url
-        if ("/player" in url) RawResponse(200, playerAnswer, emptyMap(), "") else RawResponse(204, "", emptyMap(), "")
+        if ("/player" in url) RawResponse(200, if (hasPlayerDay(body)) playerAnswer else RELOAD_ANSWER, emptyMap(), "") else RawResponse(204, "", emptyMap(), "")
     }
     private val registry = GovernorRegistry(clock, { GovernorLimits(minSpacingMs = 0) }, sleeper = {})
     private val actions = InnertubeAccountActions(accounts, registry, transport, WebClient("WEB", "2.0", "en", "US", "UA"), clock)
@@ -29,6 +29,7 @@ class MarkWatchedTest {
         signIn()
         assertEquals(ActionResult.Ok, actions.markWatched("v1", 0))
         assertEquals(3, urls.size, "player, playback, watchtime: $urls")
+        assertTrue(transport.calls.all { it.third["User-Agent"] == "UA" }, "every request is the same browser")
         assertTrue("/youtubei/v1/player" in urls[0])
         val (playback, watchtime) = urls[1] to urls[2]
         assertTrue("/stats/playback" in playback && "/stats/watchtime" in watchtime)

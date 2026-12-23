@@ -6,6 +6,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.core.settings.LookSettings
+import com.greenaltambe.vela.core.settings.NavLayout
+import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.core.settings.ShortsMode
 import com.greenaltambe.vela.ui.nav.Route
@@ -18,14 +21,18 @@ class ShortcutsUiTest {
         waitForIdle()
     }
 
+    @androidx.compose.runtime.Composable private fun Desktop(f: Fixture) =
+        CompositionLocalProvider(com.greenaltambe.vela.ui.platform.LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) { AppUnderTest(f) }
+
     @Test fun ctrlNumberKeysOpenTheNthNavigationItemAndCtrlHOpensHistory() = runDesktopComposeUiTest(1280, 800) {
         val f = buildFixture(withDownloads = false)
-        setContent { AppUnderTest(f) }; waitForIdle()
-        // default order: Home, Shorts, Subscriptions, Explore, Library
+        setContent { Desktop(f) }; waitForIdle()
+        // default order: Home, Shorts, Subscriptions, Explore, Library, and in the top bar Notifications
         press(Key.Two, ctrl = true); assertEquals(Route.Shorts, f.navigator.current)
         press(Key.Three, ctrl = true); assertEquals(Route.Subscriptions, f.navigator.current)
         press(Key.Four, ctrl = true); assertEquals(Route.Explore, f.navigator.current)
         press(Key.Five, ctrl = true); assertEquals(Route.Library, f.navigator.current)
+        press(Key.Six, ctrl = true); assertEquals(Route.Notifications, f.navigator.current); assertEquals(true, f.navigator.canGoBack, "a button of the top bar opens above the page")
         press(Key.One, ctrl = true); assertEquals(Route.Home, f.navigator.current)
         press(Key.Nine, ctrl = true); assertEquals(Route.Home, f.navigator.current, "no ninth item: nothing happens")
         press(Key.H, ctrl = true); assertEquals(Route.History, f.navigator.current)
@@ -34,21 +41,25 @@ class ShortcutsUiTest {
     @Test fun hidingShortsRenumbersTheKeys() = runDesktopComposeUiTest(1280, 800) {
         val f = buildFixture(withDownloads = false)
         f.services.settings.set(Settings.shortsMode, ShortsMode.HIDE)
-        setContent { AppUnderTest(f) }; waitForIdle()
+        setContent { Desktop(f) }; waitForIdle()
         // Home, Subscriptions, Explore, Library
         press(Key.Two, ctrl = true); assertEquals(Route.Subscriptions, f.navigator.current)
         press(Key.Three, ctrl = true); assertEquals(Route.Explore, f.navigator.current)
         press(Key.Four, ctrl = true); assertEquals(Route.Library, f.navigator.current)
     }
 
-    @Test fun hidingExploreRenumbersTheKeysAndTheNumberAfterTheLastDoesNothing() = runDesktopComposeUiTest(1280, 800) {
-        val f = buildFixture(withDownloads = false)
-        f.services.settings.set(com.greenaltambe.vela.core.settings.LookSettings.showExplore, false)
-        setContent { AppUnderTest(f) }; waitForIdle()
-        // Home, Shorts, Subscriptions, Library
-        press(Key.Four, ctrl = true); assertEquals(Route.Library, f.navigator.current)
-        press(Key.Five, ctrl = true); assertEquals(Route.Library, f.navigator.current, "there is no fifth item any more: nothing happens")
-        press(Key.Three, ctrl = true); assertEquals(Route.Subscriptions, f.navigator.current)
+    @Test fun theKeysFollowTheOrderTheViewerChoseAlsoInANarrowWindow() {
+        for (width in listOf(1280, 480)) runDesktopComposeUiTest(width, 800) {
+            val f = buildFixture(withDownloads = true)
+            f.settings.set(LookSettings.desktopLayout, NavLayout(listOf(NavTab.LIBRARY, NavTab.EXPLORE, NavTab.HOME), listOf(NavTab.DOWNLOADS)))
+            setContent { Desktop(f) }; waitForIdle()
+            assertEquals(Route.Library, f.navigator.current, "the first page is the one the app opens on, at $width")
+            press(Key.Two, ctrl = true); assertEquals(Route.Explore, f.navigator.current)
+            press(Key.Three, ctrl = true); assertEquals(Route.Home, f.navigator.current)
+            press(Key.Four, ctrl = true); assertEquals(Route.Downloads, f.navigator.current)
+            press(Key.One, ctrl = true); press(Key.Five, ctrl = true); assertEquals(Route.Library, f.navigator.current, "there is no fifth button: nothing happens")
+            f.dir.deleteRecursively()
+        }
     }
 
     @Test fun ctrlMMinimisesTheVideoAndBringsItBack() = runDesktopComposeUiTest(1280, 800) {

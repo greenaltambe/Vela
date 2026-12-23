@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.ui.designsystem.VelaSectionHeader
 import com.greenaltambe.vela.ui.designsystem.VelaVideoCard
-import com.greenaltambe.vela.ui.designsystem.VelaVideoRow
+import com.greenaltambe.vela.ui.designsystem.VelaVideoListItem
 import com.greenaltambe.vela.ui.designsystem.VelaVideoShelf
 import com.greenaltambe.vela.ui.designsystem.videoColumns
 import com.greenaltambe.vela.ui.theme.VelaTheme
@@ -78,7 +78,7 @@ fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = M
                 val open = { navigator.push(Route.Video(v)) }
                 val channel = { navigator.push(Route.Channel(v.channelId, v.channelName)) }
                 val menu: @Composable () -> Unit = { VideoMenu(services, v) }
-                if (phone) VelaVideoRow(v, open, Modifier.testTag("calm.subscription"), extras(v), channel, menu = menu)
+                if (phone) VelaVideoListItem(v, open, Modifier.testTag("calm.subscription"), extras(v), channel, menu = menu)
                 else VelaVideoCard(v, open, Modifier.testTag("calm.subscription"), extras(v), channel, menu = menu)
             }
         }

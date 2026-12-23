@@ -226,7 +226,7 @@ private fun TextFieldSamples() = Stack {
 
 @Composable
 private fun TopBarSamples() = Stack {
-    VelaTopBar("Subscriptions", actions = { VelaIconButton(AppIcons.search, "Search", {}) })
+    VelaTopBar("Subscriptions", buttons = navEntries(listOf(NavTab.SEARCH, NavTab.NOTIFICATIONS), unread = true))
     VelaTopBar("Playback", onBack = {}, actions = { VelaIconButton(AppIcons.more, "More", {}) })
 }
 
@@ -235,6 +235,7 @@ private val sampleTabs = navEntries(listOf(NavTab.HOME, NavTab.SHORTS, NavTab.SU
 @Composable
 private fun BottomBarSamples() = Stack {
     VelaBottomBar(sampleTabs, NavTab.HOME, {})
+    VelaBottomBar(navEntries(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.DOWNLOADS, NavTab.NOTIFICATIONS, NavTab.SEARCH), unread = true), NavTab.DOWNLOADS, {}, floating = true)
     VelaBottomBar(sampleTabs.filter { it.tab != NavTab.EXPLORE }, NavTab.HOME, {}, showLabels = false, floating = true, detached = navEntries(listOf(NavTab.SEARCH)).single())
 }
 

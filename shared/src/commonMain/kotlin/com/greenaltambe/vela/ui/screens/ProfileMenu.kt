@@ -2,11 +2,17 @@ package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaDialog
-import com.greenaltambe.vela.ui.designsystem.VelaListItem
+import com.greenaltambe.vela.ui.designsystem.VelaAvatar
+import com.greenaltambe.vela.ui.designsystem.VelaButton
+import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import com.greenaltambe.vela.ui.theme.ExtraColors
+import com.greenaltambe.vela.update.versionLabel
 import com.greenaltambe.vela.ui.theme.AppIcons
 import androidx.compose.foundation.shape.CircleShape
 import com.greenaltambe.vela.ui.theme.Spacing
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,9 +25,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +44,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.indication
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.customActions
@@ -49,8 +58,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.roundToIntRect
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.auth.Account
 import com.greenaltambe.vela.auth.AccountKind
@@ -60,7 +70,7 @@ import com.greenaltambe.vela.ui.nav.Route
 
 /**
  * The avatar button in the top bar: the active account's picture, or "Local" when nobody is signed in.
- * A tap opens the Profile menu. With more than one account (and outside incognito):
+ * A tap opens the Profile menu, which gets the picture's place in the window. With more than one account (and outside incognito):
  * - holding it opens the account list right under it ([QuickSwitcher]); still holding, slide onto an account and let go to switch to it, or let go
  *   and tap one (secondary click does the same on desktop);
  * - swiping it up switches to the next account, down to the previous one (in the order of the accounts list, wrapping round). The new name is
@@ -68,7 +78,9 @@ import com.greenaltambe.vela.ui.nav.Route
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ProfileButton(services: AppServices, onClick: () -> Unit) {
+fun ProfileButton(services: AppServices, onOpen: (IntRect?) -> Unit) {
+    val place = remember { arrayOfNulls<IntRect>(1) }
+    val onClick = { onOpen(place[0]) }
     val account by services.accounts.active.collectAsState()
     val all by services.accounts.all.collectAsState()
     val picture = com.greenaltambe.vela.ui.theme.VelaTheme.styles.topBar.avatar
@@ -123,7 +135,7 @@ fun ProfileButton(services: AppServices, onClick: () -> Unit) {
         }
     androidx.compose.foundation.layout.Box {
         androidx.compose.foundation.layout.Box(Modifier.size(Spacing.minTouch).clip(round).then(gestures).testTag("profile.button"), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.layout.Box(Modifier.size(picture).clip(round).background(if (incognito) com.greenaltambe.vela.ui.theme.ExtraColors.incognito else MaterialTheme.colorScheme.surfaceContainerHigh).border(1.dp, MaterialTheme.colorScheme.outlineVariant, round), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.layout.Box(Modifier.size(picture).onGloballyPositioned { place[0] = it.boundsInWindow().roundToIntRect() }.clip(round).background(if (incognito) com.greenaltambe.vela.ui.theme.ExtraColors.incognito else MaterialTheme.colorScheme.surfaceContainerHigh).border(1.dp, MaterialTheme.colorScheme.outlineVariant, round), contentAlignment = Alignment.Center) {
             // Incognito takes the account's picture away: nobody is watching.
             if (incognito) androidx.compose.material3.Icon(AppIcons.incognito, "Incognito", Modifier.size(20.dp).testTag("profile.incognitoIcon"), tint = com.greenaltambe.vela.ui.theme.ExtraColors.onIncognito)
             else androidx.compose.animation.AnimatedContent(
@@ -256,81 +268,78 @@ private fun QuickSwitcher(
 }
 
 /**
- * The Profile menu: the account card (name, masked handle, avatar, switch, add, sign out), then Settings and About. The rest used to be repeated
- * here (Customize, Downloads, History, Backup, Health); they live in Settings and the Library. Anonymous / local mode shows a
- * "Local" card with "Sign in". Each line closes the menu and opens its page on top of the current one (Back returns).
+ * The Profile menu, from the button of the top bar at [anchor]: who is using the app, the other accounts, incognito, Settings and About, and Sign out last. With touch it
+ * is a floating sheet, with a mouse a menu under the button. The rest used to be repeated here (Customize, Downloads, History, Backup, Health); it lives in Settings and
+ * the Library. While incognito is on, the accounts are left out: none of them is used. Each line opens its page on top of the current one (Back returns).
  */
 @Composable
-fun ProfileMenu(services: AppServices, navigator: Navigator, onDismiss: () -> Unit) {
+fun ProfileMenu(services: AppServices, navigator: Navigator, anchor: IntRect?, onDismiss: () -> Unit) {
     val account by services.accounts.active.collectAsState()
     val all by services.accounts.all.collectAsState()
+    // The menu closes before what it leads to opens, so this outlives it.
+    var open by remember { mutableStateOf(true) }
     var showAbout by remember { mutableStateOf(false) }
-    var confirmSignOut by remember { mutableStateOf(false) }
-    var switching by remember { mutableStateOf(false) }
-    fun go(route: Route) { onDismiss(); navigator.push(route) }
+    var confirmSignOut by remember { mutableStateOf<Account?>(null) }
     val local = account.kind == AccountKind.LOCAL
     val incognito = services.isPrivate
     val everywhere = services.incognito.on
+    val name = accountName(account)
+    val others = if (incognito) emptyList() else all.filter { it.id != account.id }
+    val newer = services.updates?.state?.collectAsState()?.value?.release
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.widthIn(max = 420.dp).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainer).verticalScroll(rememberScrollState()).padding(Spacing.md).testTag("profile.menu"),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            Row(Modifier.fillMaxWidth().padding(bottom = Spacing.sm).testTag("profile.card"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                Avatar(if (local) "Local" else account.displayName, size = 48.dp, url = account.avatarUrl.takeIf { !local })
-                Column(Modifier.weight(1f)) {
-                    Text(if (local) "Local" else account.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("profile.name"))
-                    Text(if (local) "Nothing is shared: everything stays on this device." else account.maskedEmail ?: account.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            // Account actions only. Everything else (Customize, Downloads, History, Backup, Health) has its own place: the Settings page and the Library tab.
-            if (local && !incognito) MenuLine("Sign in", "profile.signIn", AppIcons.account) { go(Route.Accounts) }
-            // Switching is offered whenever there is another account to switch to, including from the local profile.
-            if (all.size > 1) MenuLine("Switch account", "profile.switch", if (switching) AppIcons.chevronUp else AppIcons.chevronDown, supporting = "Or hold your picture in the top bar, or swipe it up or down.".takeIf { !incognito }) { switching = !switching }
-            if (switching) all.filter { it.id != account.id }.forEach { a ->
-                MenuLine(if (a.kind == AccountKind.LOCAL) "Local" else a.displayName, "profile.switchTo", null, leading = { Avatar(if (a.kind == AccountKind.LOCAL) "Local" else a.displayName, size = 32.dp, url = a.avatarUrl) }) { services.accounts.switchTo(a.id); onDismiss() }
-            }
-            if (!local) {
-                if (!incognito) MenuLine("Add account", "profile.add", AppIcons.add) { go(Route.Accounts) }
-                MenuLine("Sign out", "profile.signOut", AppIcons.close) { confirmSignOut = true }
-            }
-            androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = Spacing.xs), color = MaterialTheme.colorScheme.outlineVariant)
-            // The full switch. In an incognito tab it is still offered: it turns the other tabs incognito too.
-            MenuLine(
-                if (everywhere) "Turn off incognito" else if (incognito) "Turn on incognito everywhere" else "Turn on incognito", "profile.incognito", AppIcons.incognito,
-                supporting = if (everywhere) "Nothing is being recorded." else (if (incognito) "This tab is incognito. " else "") + "No history, no searches, no account. Your IP address stays visible.",
-            ) { onDismiss(); services.incognito.set(!everywhere) }
-            MenuLine("Settings", "profile.settings", AppIcons.settings) { go(Route.Settings) }
-            val newer = services.updates?.state?.collectAsState()?.value?.release
-            MenuLine("About", "profile.about", AppIcons.info, supporting = newer?.let { "Version ${it.version} is available." }) { showAbout = true }
+    val accounts = if (incognito || (local && others.isEmpty())) emptyList() else others.map { a ->
+        val here = a.kind == AccountKind.LOCAL
+        VelaAction(accountName(a), supporting = if (here) "On this device" else a.maskedEmail ?: a.label, avatar = VelaAvatar(a.avatarUrl.takeIf { !here }), tag = "profile.switchTo") { services.accounts.switchTo(a.id) }
+    } + VelaAction(
+        "Add account", AppIcons.add, tag = "profile.add",
+        note = "You can also switch from the top bar: hold your picture, or swipe it up or down.".takeIf { others.isNotEmpty() },
+    ) { navigator.push(Route.Accounts) }
+    // The full switch. In an incognito tab it is still offered: it turns the other tabs incognito too.
+    val incognitoRow = VelaAction(
+        if (incognito && !everywhere) "Incognito everywhere" else "Incognito", AppIcons.incognito, checked = everywhere, tag = "profile.incognito",
+        supporting = if (everywhere) "Nothing is being recorded." else (if (incognito) "This tab is incognito. " else "") + "No history, no searches, no account. Your IP address stays visible.",
+    ) { services.incognito.set(!everywhere) }
+    val pages = listOf(
+        VelaAction("Settings", AppIcons.settings, tag = "profile.settings") { navigator.push(Route.Settings) },
+        VelaAction("About Vela", AppIcons.info, newer?.let { "Version ${versionLabel(it.version)} is available." }, dot = newer != null, tag = "profile.about") { showAbout = true },
+    )
+    val leave = if (local) emptyList() else listOf(VelaAction(if (incognito) "Sign out $name" else "Sign out", AppIcons.signOut, destructive = true, tag = "profile.signOut") { confirmSignOut = account })
+
+    if (open) VelaItemMenu({ open = false }, emptyList(), listOf(accounts, listOf(incognitoRow), pages, leave), Modifier.testTag("profile.menu"), anchor, "Account", headed = true) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.smd)) {
+            ProfileHead(
+                account, incognito,
+                when {
+                    incognito && local -> "Nothing you do here is kept."
+                    incognito -> if (everywhere) "$name is not used until you turn this off." else "$name is not used in this tab."
+                    local -> "Everything stays on this device."
+                    else -> account.maskedEmail ?: account.label
+                },
+            )
+            if (local && !incognito && others.isEmpty()) VelaButton("Sign in", { open = false; navigator.push(Route.Accounts) }, Modifier.fillMaxWidth().testTag("profile.signIn"), icon = AppIcons.account)
         }
     }
-    if (confirmSignOut) VelaDialog(
-        "Sign out of ${account.displayName}?", { confirmSignOut = false },
-        VelaAction("Sign out", tag = "profile.signOut.confirm") { services.accounts.signOut(account.id); confirmSignOut = false; onDismiss() },
-        text = "The sign-in is removed from this device. Subscriptions and history already copied here stay.",
-    )
-    if (showAbout) AboutDialog(services) { showAbout = false }
+    confirmSignOut?.let { leaving ->
+        VelaDialog(
+            "Sign out of ${leaving.displayName}?", { confirmSignOut = null },
+            VelaAction("Sign out", tag = "profile.signOut.confirm") { services.accounts.signOut(leaving.id); confirmSignOut = null },
+            text = "The sign-in is removed from this device. Subscriptions and history already copied here stay.",
+        )
+    }
+    if (showAbout) AboutPopup(services) { showAbout = false }
+    if (!open && !showAbout && confirmSignOut == null) LaunchedEffect(Unit) { onDismiss() }
 }
 
-/** One line of the profile menu: a Material list item (icon, text) that closes the menu when it acts. */
+/** Who is using the app: picture, name and one quiet line. In incognito nobody is, so the picture is the incognito mark, as on the button. */
 @Composable
-private fun MenuLine(label: String, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, leading: (@Composable () -> Unit)? = null, supporting: String? = null, onClick: () -> Unit) {
-    VelaListItem(label, Modifier.testTag(tag), supporting, icon, onClick, leading = leading)
-}
-
-@Composable
-fun AboutDialog(services: AppServices, onDismiss: () -> Unit) {
-    VelaDialog(
-        "About Vela", onDismiss,
-        confirm = null, dismissLabel = "Close",
-        modifier = Modifier.testTag("about.text"),
-    ) {
-        services.updates?.let { com.greenaltambe.vela.ui.UpdateSection(it) }
-        Text("A YouTube client that keeps working: several sources for every video, your data on your device.", style = MaterialTheme.typography.bodyMedium)
-        Text("NewPipeExtractor ${com.greenaltambe.vela.health.NewPipeVersion.VERSION}; yt-dlp (checked ${com.greenaltambe.vela.health.GeneratedVersions.YTDLP_VERIFIED}).", style = MaterialTheme.typography.bodySmall)
-        Text("Vela is free software under the GNU General Public License v3.0 or later. It is an independent project, not affiliated with or endorsed by YouTube or Google.", style = MaterialTheme.typography.bodySmall)
-        Text("Open-source parts include NewPipeExtractor and youtubedl-android (GPL-3.0), yt-dlp (Unlicense), Python and QuickJS, libmpv (GPL/LGPL), AndroidX, Compose, OkHttp, SQLDelight and Coil (Apache-2.0), Material icons and symbols (Apache-2.0), Fluent icons (MIT, Copyright (c) 2020 Microsoft Corporation), Phosphor icons (MIT, Copyright (c) 2023 Phosphor Icons), Simple Icons (CC0). The full list with licences is THIRD_PARTY_NOTICES.md in the source repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun ProfileHead(account: Account, incognito: Boolean, about: String) {
+    val picture = if (LocalVelaPlatform.current.pointer) 40.dp else 48.dp
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs).testTag("profile.card"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.smd)) {
+        if (incognito) Box(Modifier.size(picture).clip(CircleShape).background(ExtraColors.incognito), contentAlignment = Alignment.Center) { Icon(AppIcons.incognito, null, Modifier.size(picture / 2), tint = ExtraColors.onIncognito) }
+        else Avatar(accountName(account), size = picture, url = account.avatarUrl.takeIf { account.kind != AccountKind.LOCAL })
+        Column(Modifier.weight(1f)) {
+            Text(if (incognito) "Incognito" else accountName(account), Modifier.testTag("profile.name"), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(about, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

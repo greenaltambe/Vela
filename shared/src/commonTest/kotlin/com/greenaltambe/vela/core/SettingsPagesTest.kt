@@ -39,9 +39,9 @@ class SettingsPagesTest {
     }
 
     @Test fun aSettingOnlyTheOtherAppReadsIsLeftOutOfThePagesAndTheSearch() {
-        val phone = listOf("playback.maxQualityCellular", "playback.swipeBrightness", "playback.swipeVolume", "playback.volumeBoost", "downloads.wifiOnly", "notify.background", "notify.system")
+        val phone = listOf("playback.maxQualityCellular", "playback.swipeBrightness", "playback.swipeVolume", "playback.volumeBoost", "downloads.wifiOnly", "notify.background", "notify.system", "look.nav.phoneLayout", "look.nav.exploreInSearch")
         val android = Settings.shownOn(SettingPlatform.ANDROID).map { it.key }; val desktop = Settings.shownOn(SettingPlatform.DESKTOP).map { it.key }
-        assertEquals(phone.toSet(), android.toSet() - desktop.toSet()); assertEquals(setOf("ytdlp.path"), desktop.toSet() - android.toSet())
+        assertEquals(phone.toSet(), android.toSet() - desktop.toSet()); assertEquals(setOf("ytdlp.path", "look.nav.desktopLayout"), desktop.toSet() - android.toSet())
         val here = Settings.shownOn(SettingPlatform.DESKTOP)
         assertEquals(listOf("notify.downloads"), SettingsPages.sectionsOf(SettingsPages.byId("notifications")!!, here).flatMap { it.settings }.map { it.key })
         assertTrue(Settings.search("mobile data", here).isEmpty())
@@ -63,8 +63,8 @@ class SettingsPagesTest {
         s.set(Settings.deArrowEnabled, true); assertEquals("SponsorBlock on · RYD on · DeArrow on", SettingsSummaries.of(extras, s))
         val customize = SettingsPages.byId("customize")!!
         assertEquals("System · Material icons · Straight progress bar", SettingsSummaries.of(customize, s))
-        s.set(LookSettings.theme, ThemeMode.DARK); s.set(LookSettings.progressStyle, ProgressStyle.WAVE)
-        assertEquals("Dark · Material icons · Wave (classic) progress bar", SettingsSummaries.of(customize, s))
+        s.set(LookSettings.theme, ThemeMode.DARK); s.set(LookSettings.progressStyle, ProgressStyle.SOUND_WAVE)
+        assertEquals("Dark · Material icons · Sound wave progress bar", SettingsSummaries.of(customize, s))
         assertTrue(SettingsSummaries.of(SettingsPages.byId("playback")!!, s).contains("x"))
         for (p in SettingsPages.all) assertTrue(SettingsSummaries.of(p, s).isNotBlank(), "${p.id} has a summary")
     }
@@ -74,7 +74,7 @@ class SettingsPagesTest {
         assertEquals(Settings.all.map { it.key }.filter { it.startsWith("wellbeing.") }.sorted(), SettingsPages.settingsOf(page).map { it.key }.sorted())
         assertEquals(18, SettingsPages.settingsOf(page).size, "the first set and Focus mode, Bedtime, Calm Home and the strictness levels")
         val shown = SettingsPages.sectionsOf(page).flatMap { it.settings }.map { it.key }
-        for (k in listOf("playback.autoplayNext", "playback.breakReminder", "feed.shortsMode", "feed.shortsDailyLimit", "look.nav.showHome", "look.nav.showExplore", "modules.dearrow.enabled")) {
+        for (k in listOf("playback.autoplayNext", "playback.breakReminder", "feed.shortsMode", "feed.shortsDailyLimit", "look.nav.phoneLayout", "look.nav.desktopLayout", "modules.dearrow.enabled")) {
             assertTrue(k in shown, "$k is shown on the wellbeing page")
             assertNotEquals("wellbeing", SettingsPages.pageOf(Settings.all.first { it.key == k })?.id, "$k still belongs to its own page")
         }

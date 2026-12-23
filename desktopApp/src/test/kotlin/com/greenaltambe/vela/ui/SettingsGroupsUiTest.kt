@@ -41,7 +41,7 @@ class SettingsGroupsUiTest {
         assertEquals("https://sponsor.example.org", f.settings.resolve(Settings.sponsorBlockServer))
     }
 
-    @Test fun textSizeAndDensityChangeTheRowsAtOnceAndTouchKeepsFortyEight() = runDesktopComposeUiTest(400, 1400) {
+    @Test fun textSizeAndDensityChangeTheRowsAtOnceAndTouchKeepsFortyEight() = runDesktopComposeUiTest(400, 1600) {
         val f = buildFixture(withDownloads = false)
         f.navigator.selectTab(Route.Settings); f.navigator.push(Route.Customize)
         setContent { CompositionLocalProvider(LocalVelaPlatform provides VelaPlatform.ANDROID) { AppUnderTest(f) } }; waitForIdle()

@@ -113,6 +113,7 @@ import com.greenaltambe.vela.ui.nav.MiniPlayerSlotSpacer
 import com.greenaltambe.vela.ui.nav.MiniSlot
 import com.greenaltambe.vela.ui.nav.NavAction
 import com.greenaltambe.vela.ui.nav.NavConfig
+import com.greenaltambe.vela.ui.nav.follow
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.NowPlayingSnapshot
 import com.greenaltambe.vela.ui.nav.Route
@@ -205,8 +206,8 @@ fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator(
     var splashDone by remember { mutableStateOf(!startupAnimation) }
     // Before anything below reads the page stack, so a hidden Home is never built (and never asks for its feed), also when a sync switches it off.
     val settingsNow by services.settings.revision.collectAsState()
-    val homeHidden = remember(settingsNow) { !services.settings.resolve(LookSettings.showHome) }
-    remember(navigator, homeHidden) { navigator.homeHidden = homeHidden }
+    val computer = LocalVelaPlatform.current.pointer
+    remember(navigator, settingsNow, computer) { navigator.follow(NavConfig.of(services.settings, computer, compact = false)) }
     // Every settings change raises an undo toast from here, over whatever page is open.
     val toasts = remember { UndoToasts() }
     UndoHost(toasts, Modifier.fillMaxSize(), showHost = false) { Box(Modifier.fillMaxSize()) {
@@ -459,15 +460,17 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             navigator.selectTab(Route.Library); navigator.push(Route.History)
             return@onKey true
         }
-        // Ctrl+1-9: the nth item of the navigation bar as the viewer set it up (Shorts missing when hidden, and so on). Going to a page minimises a playing video.
+        // Ctrl+1-9: the nth button as the viewer set the bars up: down the side bar, then along the top bar (the wide window's order in a narrow one too).
+        // Going to a page minimises a playing video.
         // (Plain 1-9 stay the video's jump-to-a-tenth keys.)
         if (ctrl) {
             val n = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five,
                 Key.Six, Key.Seven, Key.Eight, Key.Nine).indexOf(e.key)
-            val tab = if (n >= 0) NavConfig.of(services.settings).tabs.getOrNull(n) else null
+            val nav = NavConfig.of(services.settings, pointerPlatform, compact = false)
+            val tab = if (n >= 0) nav.numbered.getOrNull(n) else null
             if (tab != null) {
                 if (window?.isFullscreen == true) window.toggleFullscreen()
-                navigator.openTab(tab)
+                navigator.openTab(tab, nav, covered = sheetState.isExpanded)
                 return@onKey true
             }
         }
@@ -507,11 +510,12 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             .onKeyEvent { (pageFocused && slashSearch(it)) || onKey(it) },
     ) {
         val revision by services.settings.revision.collectAsState()
-        val nav = remember(revision) { NavConfig.of(services.settings) }
         val regionCode = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion).trim().ifEmpty { "US" } }
         var profileOpen by remember { mutableStateOf(false) }
+        var profileAt by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
         val sizeClass = windowSizeClassFor(maxWidth.value, spacing)
         val rail = sizeClass != WindowSizeClass.COMPACT
+        val nav = remember(revision, pointerPlatform, rail) { NavConfig.of(services.settings, pointerPlatform, compact = !rail) }
         val fullscreenVideo = (window?.isFullscreen == true || inPip) && sheetState.isExpanded
         // The Shorts player replaces whatever the mini player was showing; leaving it docked there looked wrong and expanded a video that was no longer loaded.
         val shortsUi = route == Route.Shorts || route is Route.ShortsPlayer
@@ -544,16 +548,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             // Desktop: one top bar over everything (mark, search, bell, profile) and the side bar under it, like a website; the pages' own bars sit below.
             val desktopBar = rail && LocalVelaPlatform.current.pointer
             val shellBarRoute = route.usesShellBar()
-            // Explore is where looking for something starts, so choosing it again goes on to the search. On a phone it is the page of the Search button.
-            val searchIsExplore = nav.exploreInSearch && !rail
-            val openTab: (NavTab) -> Unit = { tab ->
-                val explore = tab == NavTab.EXPLORE || (searchIsExplore && tab == NavTab.SEARCH)
-                when {
-                    explore && navigator.current == Route.Explore && !sheetState.isExpanded -> navigator.push(Route.Search())
-                    explore -> navigator.selectTab(Route.Explore)
-                    else -> navigator.openTab(tab)
-                }
-            }
+            val searchIsExplore = nav.exploreInSearch
+            val openTab: (NavTab) -> Unit = { navigator.openTab(it, nav, covered = sheetState.isExpanded) }
             // Beside the open video the side bar folds by itself, which leaves the setting alone; its button opens it there until the video is closed or minimised.
             val sideways = LocalPhoneSideways.current
             var openBesideVideo by remember { mutableStateOf(false) }
@@ -574,8 +570,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     onToggleSideBar = { toggleSideBar() }, onHome = { navigator.selectTab(Route.Home) },
                     onBack = if (shellBarRoute && navigator.canGoBack) ({ navigator.back() }) else null,
                     showSearch = !(route is Route.Search && (route.query.isBlank() || route.edit) && !pointerPlatform), searchText = (route as? Route.Search)?.query.orEmpty(), onSearch = { openSearch() },
-                    unread = notifUnread, onNotifications = { navigator.push(Route.Notifications) },
-                    profile = { ProfileButton(services) { profileOpen = true } },
+                    buttons = navEntries(nav.top, notifUnread), chosen = nav.selectedAtTop(route), onButton = openTab,
+                    profile = { ProfileButton(services) { profileAt = it; profileOpen = true } },
                     region = regionCode,
                     translucent = clear,
                     searchPill = { m ->
@@ -613,7 +609,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     val inSettings = route.isSettingsPane() && route.topLevel() == Route.Settings
                     val links = if (nav.sideLibrary && !folded) rememberSideLinks(services, navigator, route) else emptyList()
                     Box(if (reserved) Modifier.width(openWidth) else Modifier.onSizeChanged { if (!folded) openWidth = with(barDensity) { it.width.toDp() } }) { VelaSideBar(
-                        navEntries(nav.tabs), nav.selected(route).takeIf { links.none { l -> l.selected } }, folded, onSelect = openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons, library = links,
+                        navEntries(nav.bottom, notifUnread), nav.selected(route).takeIf { links.none { l -> l.selected } }, folded, onSelect = openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons, library = links,
                         footer = SideBarLink("settings", "Settings", AppIcons.settings, inSettings) { if (inSettings) navigator.push(route) else navigator.push(Route.Settings) },
                         // On a desktop the button is in the bar above.
                         onToggle = if (desktopBar || sideways) null else toggleSideBar,
@@ -642,14 +638,13 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                         if (topBarShown) {
                             VelaTopBar(
                                 if (searchIsExplore && route == Route.Explore) "Search" else routeTitle(route), onBack = if (navigator.canGoBack) ({ navigator.back() }) else null,
-                                onSearch = if (barShown && nav.detached == NavTab.SEARCH) null else ({ navigator.push(Route.Search()) }),
-                                onNotifications = ({ navigator.push(Route.Notifications) }), unread = notifUnread,
-                                profile = { ProfileButton(services) { profileOpen = true } },
+                                buttons = navEntries(nav.top, notifUnread), chosen = nav.selectedAtTop(route), onButton = openTab,
+                                profile = { ProfileButton(services) { profileAt = it; profileOpen = true } },
                                 translucent = frosted,
                                 region = regionCode.takeIf { route == Route.Home },
                             )
                         }
-                        if (profileOpen) ProfileMenu(services, navigator) { profileOpen = false }
+                        if (profileOpen) ProfileMenu(services, navigator, profileAt) { profileOpen = false }
                         if (chrome) AccountBanner(services, navigator)
                         if (chrome) HealthBanner(services, navigator)
                         if (chrome) CaptchaBanner(services)
@@ -673,7 +668,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             LocalBarCover provides barCover,
                         ) {
                             androidx.compose.runtime.key(activeAccount.id, navigator.pageRefresh) {
-                                AnimatedDestination(services, navigator, route, { nav.place(it, wide = rail) }, searchIsExplore, Modifier.fillMaxSize().padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))
+                                AnimatedDestination(services, navigator, route, nav::place, searchIsExplore, Modifier.fillMaxSize().padding(top = if (selfPadded) 0.dp else topInset, bottom = if (selfPadded) 0.dp else bottomInset))
                             }
                         }
                         // The undo snackbar sits in the page's own area, above the mini player and the bar.
@@ -686,8 +681,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                             exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + slideOutVertically { it / 2 } + fadeOut(),
                         ) {
                             val bar: @Composable () -> Unit = { com.greenaltambe.vela.ui.designsystem.VelaBottomBar(
-                                navEntries(nav.barTabs), nav.selectedInBottomBar(route), openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons,
-                                floating = nav.floatingBar, detached = nav.detached?.let { navEntries(listOf(it)).single() },
+                                navEntries(nav.barTabs, notifUnread), nav.selected(route), openTab, showLabels = nav.showLabels, animateIcons = nav.animateIcons,
+                                floating = nav.floatingBar, detached = nav.detached?.let { navEntries(listOf(it), notifUnread).single() },
                                 translucent = nav.translucentBar, backdrop = if (blurOk) backdrop else null,
                                 chosenAction = { if (route == Route.Explore) "Search" else null },
                                 ground = if (darkShorts) ExtraColors.mediaBackground else VelaTheme.surfaces.page,

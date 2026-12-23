@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +37,7 @@ import com.greenaltambe.vela.library.groupHistoryByDay
 import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.MediaRow
+import com.greenaltambe.vela.ui.components.mediaItems
 import com.greenaltambe.vela.ui.components.MediaRowSkeleton
 import com.greenaltambe.vela.ui.components.PageAction
 import com.greenaltambe.vela.ui.components.CardMenuRequest
@@ -119,7 +119,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
 
     LibraryScaffold(
         "History", modifier, subtitle = loaded?.let { "${it.map { r -> r.videoId }.distinct().size} videos" }, onBack = { navigator.back() }, listTag = "history.list", state = listState,
-        headingOf = { headings[it] },
+        headingOf = { headings[it] }, videos = true,
         barActions = { IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.testTag("history.search")) { Icon(AppIcons.search, "Search history") } },
         menu = buildList {
             if (services.reads != null && signedIn && services.accountHistory.mode() != AccountHistorySync.OFF)
@@ -138,19 +138,19 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             if (services.downloads != null) add(SelectionAction("Download", AppIcons.download, "history.downloadSelected") { downloadFor = records.filter { it.videoId in selected }.map(::summary).distinctBy { it.id } })
             add(SelectionAction("Remove", AppIcons.delete, "history.deleteSelected", destructive = true) { delete(selected.toList()) })
         },
-    ) {
+    ) { columns ->
         if (searching) item(key = "search") {
             com.greenaltambe.vela.ui.components.VelaSearchField(query, { query = it }, {}, Modifier.fillMaxWidth().padding(bottom = Spacing.sm), placeholder = "Search your history", focusRequester = searchFocus)
         }
-        if (syncStatus is HistorySyncStatus.Running) item(key = "account-loading") { MediaRowSkeleton() }
+        if (syncStatus is HistorySyncStatus.Running) mediaItems(listOf("account-loading"), columns, { it }, "skeleton") { MediaRowSkeleton() }
         if (syncStatus is HistorySyncStatus.Failed) item(key = "account-failed") { AccountNote("Could not read your YouTube history right now.", "history.accountFailed") }
         else if (askedHere && syncStatus is HistorySyncStatus.Done)
             item(key = "account-done") { AccountNote("${accountRows.size} on your account, ${accountRows.count { it.videoId in hereIds }} also watched here.", "history.accountDone") }
-        if (loaded == null) items(5, key = { "sk-$it" }, contentType = { "skeleton" }) { MediaRowSkeleton() }
+        if (loaded == null) mediaItems((0 until 5).toList(), columns, { "sk-$it" }, "skeleton") { MediaRowSkeleton() }
         else if (records.isEmpty()) item(key = "empty") { EmptyState(if (query.isBlank()) "Nothing watched yet." else "Nothing in your history matches \"$query\".") }
         days.forEach { day ->
             listHeading("day-${day.label}", underBar) { DayLabel(day.label) }
-            items(day.records, key = { "h-${it.id}" }, contentType = { "history" }) { r ->
+            mediaItems(day.records, columns, { "h-${it.id}" }, "history") { r ->
                 HistoryRow(services, r, progress[r.videoId], r.videoId in selected, selected.isNotEmpty(), { toggle(r.videoId) },
                     onOpen = { navigator.openFrom(records.map(::summary).distinctBy { it.id }, summary(r), com.greenaltambe.vela.ui.nav.ShortsFrom("History", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST)) },
                     onRemove = { delete(listOf(r.videoId)) })
@@ -162,7 +162,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         accountItems.takeIf { it.isNotEmpty() && query.isBlank() }?.let { list ->
             listHeading("account-header", underBar) { DayLabel(ACCOUNT_HEADING, Modifier.testTag("history.accountHeader")) }
             val shown = list.take(accountShown)
-            items(shown, key = { "a-${it.videoId}" }) { e ->
+            mediaItems(shown, columns, { "a-${it.videoId}" }, "history") { e ->
                 MediaRow(
                     e.title, "https://i.ytimg.com/vi/${e.videoId}/mqdefault.jpg", onClick = { navigator.push(Route.Video(VideoSummary(e.videoId, e.title, e.channelId.orEmpty(), ""))) }, onLongClick = {},
                     progress = e.percent?.let { it / 100f }, supporting = listOf(e.percent?.let { "$it% watched" } ?: "On your account"),

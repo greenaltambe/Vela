@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +50,7 @@ import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
 import com.greenaltambe.vela.ui.components.MediaRow
+import com.greenaltambe.vela.ui.components.mediaItems
 import com.greenaltambe.vela.ui.components.PageAction
 import com.greenaltambe.vela.ui.components.listHeading
 import com.greenaltambe.vela.ui.components.opensMenu
@@ -60,6 +60,7 @@ import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaActionPage
 import com.greenaltambe.vela.ui.designsystem.VelaItemMenu
 import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
+import com.greenaltambe.vela.ui.designsystem.roundInLine
 import com.greenaltambe.vela.ui.designsystem.VelaNotice
 import com.greenaltambe.vela.ui.designsystem.VelaVideoSubject
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
@@ -161,9 +162,12 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
     val groups = listOf("Needs you" to needs, "Downloading" to running, "Waiting" to queued, "Saved" to done)
     val savedVideos = remember(done) { done.map { VideoSummary(it.videoId, it.title, it.channelId, "") } }
     val watched = rememberCardExtras(services, savedVideos)
-    val table = LocalWindowSize.current != WindowSizeClass.COMPACT
+    // Cards have no columns to stand in: their line under the title says the quality and the size.
+    val table = LocalWindowSize.current != WindowSizeClass.COMPACT && !VelaTheme.styles.video.large
+    // As it was when the page opened, so the arrow does not come and go while another page slides over this one.
+    val canGoBack = remember { navigator.canGoBack }
     LibraryScaffold(
-        "Downloads", modifier, subtitle = subtitle, onBack = { navigator.back() }, listTag = "downloads.list",
+        "Downloads", modifier, subtitle = subtitle, onBack = if (canGoBack) ({ navigator.back() }) else null, listTag = "downloads.list", videos = true,
         headingOf = { key -> groups.firstOrNull { (_, rows) -> rows.any { "d-${it.id}" == key } }?.first },
         menu = buildList {
             add(PageAction("Download settings", "downloads.openSettings") { navigator.push(Route.SettingsPage("downloads")) })
@@ -176,7 +180,7 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
             IconButton(onClick = { selected.clear(); selected.addAll(visible.map { it.id }) }, modifier = Modifier.testTag("downloads.selectAll")) { Icon(AppIcons.check, "Select all") }
         },
         selectionBar = listOf(SelectionAction("Delete", AppIcons.delete, "downloads.deleteSelected", destructive = true) { delete(selected.toList()) }),
-    ) {
+    ) { columns ->
         item(key = "storage-bar") {
             val over = cap > 0 && used > cap * 1024L * 1024 * 1024
             Column(
@@ -207,7 +211,7 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
         groups.forEach { (label, rows) ->
             if (rows.isNotEmpty()) {
                 listHeading("group-$label", underBar) { DayLabel(label) }
-                items(rows, key = { "d-${it.id}" }, contentType = { "download" }) { item ->
+                mediaItems(rows, columns, { "d-${it.id}" }, "download") { item ->
                     DownloadRow(services, navigator, item, table, item.id in selected, selected.isNotEmpty(), { toggle(item.id) }, onDelete = { delete(listOf(item.id)) }, watched = watched)
                 }
             }
@@ -268,7 +272,8 @@ private fun DownloadRow(services: AppServices, navigator: Navigator, item: Downl
                     DownloadState.FAILED -> Triple(AppIcons.refresh, "Retry") { manager.retry(item.id) }
                     else -> null
                 }
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.CenterEnd) {
+                // On a card the button ends in line with the picture above it.
+                Box(if (action != null && VelaTheme.styles.video.large) Modifier.roundInLine() else Modifier.size(48.dp), contentAlignment = Alignment.CenterEnd) {
                     VideoMenu(
                         services, video,
                         last = listOf(VelaAction(if (playable) "Delete download" else "Cancel and remove", AppIcons.delete, supporting = if (playable) "Frees ${formatBytes(item.bytesTotal ?: item.bytesDone)}" else null, destructive = true, tag = "downloads.remove") { onDelete() }),

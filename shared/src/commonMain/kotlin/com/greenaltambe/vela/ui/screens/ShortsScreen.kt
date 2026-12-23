@@ -476,7 +476,7 @@ private fun ShortsPages(
     val fetchText = com.greenaltambe.vela.ui.platform.LocalTextFetcher.current
     val cues by androidx.compose.runtime.produceState(emptyList<com.greenaltambe.vela.library.Cue>(), activeCaption, fetchText) {
         val track = activeCaption
-        value = if (track == null || fetchText == null) emptyList() else fetchText(track.url)?.let { com.greenaltambe.vela.library.Vtt.parse(it) }.orEmpty()
+        value = if (track == null || fetchText == null) emptyList() else com.greenaltambe.vela.library.Vtt.load(track.url, fetchText)
     }
     val shownCues = if (cues.isEmpty()) emptyList() else remember(cues, player.positionMs / 100) { com.greenaltambe.vela.library.Vtt.active(cues, player.positionMs) }
     val shortHaptics = com.greenaltambe.vela.ui.player.rememberPlayerHaptics()

@@ -31,7 +31,7 @@ class PagesSnapshotTest {
         after.restorePages(PagesSnapshot.encode(listOf(Route.Settings, Route.Backup)))
         assertEquals(Route.Playlist(7), after.current, "a page stack in use is left alone")
         // Home was hidden meanwhile.
-        val hidden = Navigator().apply { homeHidden = true; restorePages(PagesSnapshot.encode(listOf(Route.Home, Route.History))) }
+        val hidden = Navigator().apply { homeStandIn = Route.Subscriptions; restorePages(PagesSnapshot.encode(listOf(Route.Home, Route.History))) }
         assertTrue(hidden.back()); assertEquals(Route.Subscriptions, hidden.current)
     }
 

@@ -30,7 +30,7 @@ object SettingsPages {
 
     /** What the wellbeing page shows besides its own switches (W1 in docs/GUIDE.md); each stays on its own page too. */
     private val wellbeingAlso = listOf(
-        "playback.autoplayNext", "playback.breakReminder", "feed.shortsMode", "feed.shortsDailyLimit", "look.nav.showHome", "look.nav.showExplore", "modules.dearrow.enabled",
+        "playback.autoplayNext", "playback.breakReminder", "feed.shortsMode", "feed.shortsDailyLimit", "look.nav.phoneLayout", "look.nav.desktopLayout", "modules.dearrow.enabled",
     )
 
     val all: List<SettingsPage> = listOf(

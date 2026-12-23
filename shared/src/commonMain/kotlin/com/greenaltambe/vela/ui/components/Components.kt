@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.semantics.selected
 import com.greenaltambe.vela.core.settings.NavTab
+import com.greenaltambe.vela.core.settings.title
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,15 +104,33 @@ fun ChannelRow(name: String, subtitle: String?, avatarUrl: String?, onClick: () 
     }
 }
 
-/** What a tab shows in the bar and the rail. Labels are short enough for a 320 dp bar. */
-data class NavEntry(val tab: NavTab, val label: String) {
-    /** The name where there is room for it: the open side bar. */
-    val fullLabel: String get() = if (tab == NavTab.SUBSCRIPTIONS) "Subscriptions" else label
+/** What a button of the navigation shows. [label] is short enough for a 320 dp bar; [dot] says something new is behind it. */
+data class NavEntry(val tab: NavTab, val label: String, val dot: Boolean = false) {
+    /** The name where there is room for it: the open side bar, the settings, a screen reader. */
+    val fullLabel: String get() = tab.title
 }
 
-fun navEntries(tabs: List<NavTab>) = tabs.map { NavEntry(it, when (it) {
-    NavTab.HOME -> "Home"; NavTab.SHORTS -> "Shorts"; NavTab.SUBSCRIPTIONS -> "Subs"; NavTab.LIBRARY -> "Library"; NavTab.SEARCH -> "Search"; NavTab.DOWNLOADS -> "Downloads"; NavTab.EXPLORE -> "Explore"
-}) }
+/** [unread] puts a dot on the notifications. */
+fun navEntries(tabs: List<NavTab>, unread: Boolean = false) = tabs.map {
+    NavEntry(it, when (it) { NavTab.SUBSCRIPTIONS -> "Subs"; NavTab.NOTIFICATIONS -> "Alerts"; NavTab.DOWNLOADS -> "Offline"; else -> it.title }, dot = unread && it == NavTab.NOTIFICATIONS)
+}
+
+/** [content] with the dot of something unread at its corner. */
+@Composable
+internal fun WithDot(dot: Boolean, content: @Composable () -> Unit) {
+    if (!dot) return content()
+    androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge(Modifier.testTag("nav.notifications.unread"), containerColor = com.greenaltambe.vela.ui.theme.LocalSeekColor.current ?: MaterialTheme.colorScheme.error) }) { content() }
+}
+
+/** What a screen reader says of a button without a visible name. */
+internal val NavEntry.spoken: String get() = if (dot) "$fullLabel, unread" else fullLabel
+
+/** The navigation's buttons in a top bar. */
+@Composable
+private fun TopButtons(buttons: List<NavEntry>, chosen: NavTab?, onSelect: (NavTab) -> Unit) = buttons.forEach { e ->
+    val tag = when (e.tab) { NavTab.SEARCH -> "nav.search"; NavTab.NOTIFICATIONS -> "nav.notifications"; else -> "nav.top.${e.tab.name}" }
+    IconButton(onClick = { onSelect(e.tab) }, modifier = Modifier.testTag(tag)) { WithDot(e.dot) { Icon(e.icon(e.tab == chosen), e.spoken) } }
+}
 
 @Composable
 internal fun NavEntry.icon(selected: Boolean = false): ImageVector = when (tab) {
@@ -122,6 +141,7 @@ internal fun NavEntry.icon(selected: Boolean = false): ImageVector = when (tab) 
     NavTab.SEARCH -> AppIcons.search
     NavTab.DOWNLOADS -> AppIcons.of(IconSlot.DOWNLOAD, selected)
     NavTab.EXPLORE -> AppIcons.of(IconSlot.EXPLORE, selected)
+    NavTab.NOTIFICATIONS -> AppIcons.of(IconSlot.NOTIFICATIONS, selected || dot)
 }
 
 /** One entry of a top bar's overflow menu. */
@@ -132,7 +152,7 @@ val LocalEmbeddedInPane = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
  * The bar at the top of every screen, the standard Material top app bar: back (when there is somewhere to go back to),
- * the title on one line, search, an overflow menu and the profile button. It takes the status-bar and display-cutout insets itself.
+ * the title on one line, the navigation's buttons, an overflow menu and the profile button. It takes the status-bar and display-cutout insets itself.
  * It has the same height on every page, and its title starts in line with the page under it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -141,10 +161,10 @@ fun VelaTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onSearch: (() -> Unit)? = null,
-    /** The bell: opens the notifications page; [unread] puts a dot on it. */
-    onNotifications: (() -> Unit)? = null,
-    unread: Boolean = false,
+    /** The navigation's buttons that are in the top bar; [chosen] is the one whose page is open. */
+    buttons: List<NavEntry> = emptyList(),
+    chosen: NavTab? = null,
+    onButton: (NavTab) -> Unit = {},
     menu: List<MenuAction> = emptyList(),
     actions: @Composable () -> Unit = {},
     /** The profile button (avatar), at the right end; shown only where there is no Back button. */
@@ -166,15 +186,7 @@ fun VelaTopBar(
         navigationIcon = { if (back != null) IconButton(onClick = back, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") } },
         actions = {
             actions()
-            if (onSearch != null) {
-                if (com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer) TopBarSearchField(onSearch, "", Modifier.width(360.dp).padding(end = Spacing.sm))
-                else IconButton(onClick = onSearch, modifier = Modifier.testTag("nav.search")) { Icon(AppIcons.search, "Search") }
-            }
-            if (onNotifications != null) IconButton(onClick = onNotifications, modifier = Modifier.testTag("nav.notifications")) {
-                androidx.compose.material3.BadgedBox(badge = { if (unread) androidx.compose.material3.Badge(Modifier.testTag("nav.notifications.unread"), containerColor = com.greenaltambe.vela.ui.theme.LocalSeekColor.current ?: MaterialTheme.colorScheme.error) }) {
-                    Icon(AppIcons.of(IconSlot.NOTIFICATIONS, unread), if (unread) "Notifications, unread" else "Notifications")
-                }
-            }
+            TopButtons(buttons, chosen, onButton)
             if (menu.isNotEmpty()) {
                 var open by remember { mutableStateOf(false) }
                 Box {
@@ -234,12 +246,12 @@ private fun Modifier.bottomLine(color: androidx.compose.ui.graphics.Color): Modi
 
 /**
  * The desktop's top bar, on every page like a website's: the menu button (folds the side bar), the app's mark and name (to the Home page), the
- * search pill in the middle (opens the search page, which is where the suggestions and recent searches are), the bell and the profile.
+ * search pill in the middle (opens the search page, which is where the suggestions and recent searches are), the navigation's buttons and the profile.
  */
 @Composable
 fun DesktopTopBar(
     onToggleSideBar: () -> Unit, onHome: () -> Unit, onBack: (() -> Unit)?, showSearch: Boolean, onSearch: () -> Unit,
-    unread: Boolean, onNotifications: () -> Unit, profile: @Composable () -> Unit, modifier: Modifier = Modifier, searchText: String = "", region: String? = null,
+    buttons: List<NavEntry>, chosen: NavTab?, onButton: (NavTab) -> Unit, profile: @Composable () -> Unit, modifier: Modifier = Modifier, searchText: String = "", region: String? = null,
     /** Laid over the page: it paints no background of its own, and what is beneath it frosts the page. */
     translucent: Boolean = false,
     /** The live search pill of the desktop (see [DesktopSearchPill]); without it the pill only opens the search page. */
@@ -261,11 +273,7 @@ fun DesktopTopBar(
         }
         if (showSearch) searchPill?.invoke(Modifier.align(Alignment.Center).fillMaxWidth(0.42f).widthIn(min = 200.dp, max = 560.dp)) ?: TopBarSearchField(onSearch, searchText, Modifier.align(Alignment.Center).fillMaxWidth(0.42f).widthIn(min = 200.dp, max = 560.dp))
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNotifications, modifier = Modifier.testTag("nav.notifications")) {
-                androidx.compose.material3.BadgedBox(badge = { if (unread) androidx.compose.material3.Badge(Modifier.testTag("nav.notifications.unread"), containerColor = com.greenaltambe.vela.ui.theme.LocalSeekColor.current ?: cs.error) }) {
-                    Icon(AppIcons.of(IconSlot.NOTIFICATIONS, unread), if (unread) "Notifications, unread" else "Notifications")
-                }
-            }
+            TopButtons(buttons, chosen, onButton)
             Box(Modifier.padding(end = profileMargin())) { profile() }
         }
     }

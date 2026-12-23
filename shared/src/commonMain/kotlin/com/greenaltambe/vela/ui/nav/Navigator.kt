@@ -136,7 +136,7 @@ class Navigator {
     var touchedIncognito = false
 
     /**
-     * Incognito is going off: the video, the queue and every page visited meanwhile go, and Home shows. Without this, Back onto an old search page would
+     * Incognito is going off: the video, the queue and every page visited meanwhile go, and the page the app opens on shows. Without this, Back onto an old search page would
      * run the search again in the open and record it. A stack incognito never touched is left alone.
      */
     fun leaveIncognito() {
@@ -146,7 +146,7 @@ class Navigator {
         clearNowPlaying()
         sheetWasExpanded = false; repeatOne = false
         lastAction = NavAction.TAB
-        stack.clear(); stack.add(home)
+        stack.clear(); stack.add(opening.allowed())
         forgetPages()
         touchedIncognito = false
     }
@@ -235,7 +235,7 @@ class Navigator {
 
     /** Swaps the current screen for [route] (a search view re-searching), so Back does not step through every query. */
     fun replace(route: Route) {
-        if (route == Route.Home && homeHidden) return replace(home)
+        if (route == Route.Home && homeStandIn != null) return replace(home)
         if (route is Route.Video) {
             remember(route.video)
             nowPlaying = route.video
@@ -250,7 +250,7 @@ class Navigator {
     var shortsInPlayer: Boolean = false
 
     fun push(route: Route) {
-        if (route == Route.Home && homeHidden) return push(home)
+        if (route == Route.Home && homeStandIn != null) return push(home)
         if (route is Route.Video && route.video.isShort && shortsInPlayer && !route.asVideoPage) return push(Route.ShortsPlayer(route.video, stayOnChannel = true))
         if (route is Route.Video) {
             remember(route.video)
@@ -280,29 +280,42 @@ class Navigator {
     var tabReselected by mutableIntStateOf(0)
         private set
 
+    /** The page a new page stack begins with, and incognito ends on. */
+    private var opening: Route = Route.Home
+    /** Nobody has chosen a page yet: the one at the bottom is only where every stack starts. */
+    private var untouched = true
+
+    /** Set by the shell from the settings: the app opens on [route]. Only a page stack nobody has used yet moves there; a later change moves nobody. */
+    fun openOn(route: Route) {
+        opening = route
+        if (untouched && stack.first() == Route.Home) { if (stack.getOrNull(1) == route) stack.removeAt(0) else stack[0] = route }
+        untouched = false
+    }
+
     /**
-     * Set by the shell from the settings. While Home is hidden nothing leads to it: it is replaced where it already is in this stack (the page the app
-     * opened on), and whatever asks for it later gets [home].
+     * Set by the shell from the settings: the page that stands for Home while Home has no button. Nothing leads to Home then: it is replaced where it already
+     * is in this stack, and whatever asks for it later gets [home].
      */
-    var homeHidden: Boolean = false
+    var homeStandIn: Route? = null
         set(value) {
             if (field == value) return
             field = value
-            if (!value || Route.Home !in stack) return
+            if (value == null || Route.Home !in stack) return
             val next = stack.map { it.allowed() }
             lastAction = NavAction.TAB
             stack.clear()
             for (r in next) if (stack.lastOrNull() != r) stack.add(r)
         }
 
-    /** The page the app opens on and returns to: Home, or Subscriptions while Home is hidden. */
-    val home: Route get() = if (homeHidden) Route.Subscriptions else Route.Home
+    /** The page the app returns to: Home, or the page that stands for it. */
+    val home: Route get() = homeStandIn ?: Route.Home
 
     private fun Route.allowed(): Route = if (this == Route.Home) home else this
 
     /** Switches tab: the stack becomes just that destination. Choosing the tab you are on is a request to go back to its top. */
     fun selectTab(requested: Route) {
         val route = requested.allowed()
+        untouched = false
         // The video page covers the page: choosing the page that is already open underneath only minimises the video (no scroll to top then).
         var minimised = false
         playerSheetState?.let { sheet ->
@@ -323,6 +336,7 @@ class Navigator {
     fun restorePages(saved: String) {
         val pages = PagesSnapshot.decode(saved).map { it.allowed() }
         if (pages.isEmpty() || stack.size > 1 || nowPlaying != null) return
+        untouched = false
         lastAction = NavAction.TAB
         stack.clear()
         for (r in pages) if (stack.lastOrNull() != r) stack.add(r)

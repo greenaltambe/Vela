@@ -372,9 +372,16 @@ fun ProgressStyle.metrics(): ProgressMetrics = when (this) {
     ProgressStyle.BOLD -> ProgressMetrics(6.dp, 0.dp, 4.dp)
     ProgressStyle.BOLD_DOT -> ProgressMetrics(6.dp, 9.dp, 10.dp)
     ProgressStyle.RIBBON -> ProgressMetrics(6.dp, 9.dp, 10.dp)
-    ProgressStyle.WAVE -> ProgressMetrics(4.dp, 0.dp, 6.dp)
     ProgressStyle.EXPRESSIVE -> ProgressMetrics(4.dp, 0.dp, 8.dp)
     ProgressStyle.LIGHTNING -> ProgressMetrics(3.dp, 0.dp, 10.dp)
+    ProgressStyle.BLOCK -> ProgressMetrics(12.dp, 0.dp, 6.dp)
+    ProgressStyle.DOTS -> ProgressMetrics(4.dp, 0.dp, 8.dp)
+    ProgressStyle.SOUND_WAVE -> ProgressMetrics(3.dp, 0.dp, 6.dp)
+    ProgressStyle.EQUALIZER -> ProgressMetrics(3.dp, 0.dp, 6.dp)
+    ProgressStyle.COMET -> ProgressMetrics(2.dp, 0.dp, 10.dp)
+    ProgressStyle.NEON -> ProgressMetrics(3.dp, 0.dp, 10.dp)
+    ProgressStyle.LIQUID -> ProgressMetrics(14.dp, 0.dp, 6.dp)
+    ProgressStyle.HEARTBEAT -> ProgressMetrics(2.dp, 0.dp, 8.dp)
 }
 
 /** The palette gradient sampled at [fraction] (0..1) of its way across. */
@@ -446,28 +453,9 @@ fun DrawScope.drawProgress(
     // Unplayed pieces are 15 % fainter, so what has already passed reads without hiding the category's colour.
     fun lighter(c: Color) = c.copy(alpha = c.alpha * 0.85f)
 
-    if (style == ProgressStyle.WAVE) {
-        val th = baseTrackTh
-        val amp = 3.dp.toPx()
-        val k = (2 * Math.PI / 22.dp.toPx()).toFloat()
-        drawLine(trackColor, Offset(xNow, cy), Offset(g.trackEnd, cy), strokeWidth = th * 0.75f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        // Markers on the unplayed, flat part (the played ones are the wave itself, below).
-        for (s in spans.unplayed) drawRoundRect(lighter(s.color), Offset(s.x0, cy - th * 0.75f / 2), Size(s.x1 - s.x0, th * 0.75f), CornerRadius(th * 0.75f / 2, th * 0.75f / 2))
-        if (xNow > g.trackStart) {
-            val path = androidx.compose.ui.graphics.Path()
-            var x = g.trackStart
-            while (x <= xNow) {
-                val ease = minOf(1f, (x - g.trackStart) / 12.dp.toPx(), (xNow - x) / 12.dp.toPx()).coerceIn(0f, 1f)
-                val y = cy + amp * ease * kotlin.math.sin(k * (x - g.trackStart) - wavePhase)
-                if (x == g.trackStart) path.moveTo(x, y) else path.lineTo(x, y)
-                x += 2f
-            }
-            path.lineTo(xNow, cy)
-            drawPath(path, brush, style = Stroke(width = th, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            tintPath(path, th)
-        }
-        val handleH = 16.dp.toPx() * grow * boldScale
-        drawLine(sample(wake, shown), Offset(xNow, cy - handleH / 2), Offset(xNow, cy + handleH / 2), strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    if (style.shaped) {
+        val hovered = hoveredFraction?.let { f -> (0 until segmentCount).firstOrNull { f >= boundaries[it] && f <= boundaries[it + 1] } }
+        drawShapedProgress(style, g, xNow, sample(wake, shown), trackColor, bufferedColor, buffered, markers, chapterRanges, hovered, wavePhase, grow, boldScale, lightningCore)
         return
     }
 
@@ -590,13 +578,14 @@ fun DrawScope.drawProgress(
     }
 }
 
-/** What [drawProgress] takes as `wavePhase` for [style]: the wave's phase, Lightning's clock in seconds, or nothing for the styles that never move. */
+/** What [drawProgress] takes as `wavePhase` for [style]: the wave's phase, a clock in seconds for Lightning and the shaped styles, or nothing for the styles that never move. */
 @Composable
 fun rememberProgressPhase(style: ProgressStyle, animate: Boolean): androidx.compose.runtime.State<Float> =
-    if (style == ProgressStyle.LIGHTNING) rememberLightningClock(animate)
-    else rememberWavePhase(animate && (style == ProgressStyle.WAVE || style == ProgressStyle.RIBBON || style == ProgressStyle.EXPRESSIVE))
+    if (style == ProgressStyle.LIGHTNING) rememberBarClock(animate, steps = 30)
+    else if (style.shaped) rememberBarClock(animate && style.moves)
+    else rememberWavePhase(animate && style.moves)
 
-/** The travelling phase of the Wave, Ribbon and Wavy styles (radians). */
+/** The travelling phase of the Ribbon and Wavy styles (radians). */
 @Composable
 fun rememberWavePhase(active: Boolean): androidx.compose.runtime.State<Float> {
     // A State read inside the draw block, so the 60 or 120 frames a second redraw the bar only and never recompose what holds it.

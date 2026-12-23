@@ -5,6 +5,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.greenaltambe.vela.core.settings.AppFont
 import com.greenaltambe.vela.core.settings.ProgressStyle
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.core.settings.LayoutDensity
@@ -24,11 +25,15 @@ data class Appearance(
     val lightColors: ColorScheme = OpenWaterColorSchemes.Light,
     val darkColors: ColorScheme = OpenWaterColorSchemes.Dark,
     val palette: com.greenaltambe.vela.core.settings.ColorPalette = com.greenaltambe.vela.core.settings.ColorPalette.OPEN_WATER,
+    /** The type scale: sizes and weights. The letters are [font]'s. */
     val typography: Typography = DefaultTypography,
+    val font: AppFont = AppFont.FIGTREE,
     val shapes: Shapes = VelaShapes,
     val spacing: SpacingTokens = SpacingTokens(),
     /** How tightly the shared components are laid out; [spacing] is the matching scale. */
     val density: LayoutDensity = LayoutDensity.COMFORTABLE,
+    /** Lists show each video with a large picture above its title. */
+    val largeVideos: Boolean = false,
     val extras: ExtraColorTokens = ExtraColorTokens.Default,
     val progress: ProgressStyle = ProgressStyle.LINE,
     val motion: MotionTokens = MotionTokens(),
@@ -58,8 +63,10 @@ object DefaultAppearanceSource : AppearanceSource {
         lightColors = Palettes.light(settings.resolve(LookSettings.colorScheme)),
         darkColors = Palettes.dark(settings.resolve(LookSettings.colorScheme)),
         typography = DefaultTypography.scaled(settings.resolve(LookSettings.textSize).factor),
+        font = settings.resolve(LookSettings.font),
         spacing = SpacingTokens.of(settings.resolve(LookSettings.layoutDensity)),
         density = settings.resolve(LookSettings.layoutDensity),
+        largeVideos = settings.resolve(LookSettings.videoLists) == com.greenaltambe.vela.core.settings.VideoListSize.LARGE,
         progress = settings.resolve(LookSettings.progressStyle),
         motion = MotionTokens(reduced = settings.resolve(LookSettings.reduceMotion)),
         icons = IconSets.of(settings.resolve(LookSettings.iconTheme), settings.resolve(LookSettings.phosphorWeight)),

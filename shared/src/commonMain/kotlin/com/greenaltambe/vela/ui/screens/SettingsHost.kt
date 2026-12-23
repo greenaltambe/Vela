@@ -277,7 +277,11 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
         rowsBySection.forEach { (sec, rows) ->
             settingsSection("sec-${sec.title.ifBlank { "main" }}", sec.title, rows, { it.key }) { row ->
                 when (row) {
-                    is PageRow.One -> SettingItem(services.settings, row.setting, revision, highlighted = row.setting.key == highlight)
+                    // The layout of the bars is a page of its own, not a value to type.
+                    is PageRow.One -> if (row.setting == LookSettings.phoneLayout || row.setting == LookSettings.desktopLayout) VelaListItem(
+                        row.setting.title, Modifier.testTag("setting.${row.setting.key}"), row.setting.description, onClick = { navigator.push(Route.CustomizePage("navigation")) },
+                        trailing = { Icon(AppIcons.chevronRight, null) },
+                    ) else SettingItem(services.settings, row.setting, revision, highlighted = row.setting.key == highlight)
                     is PageRow.Group -> VelaListItem(
                         "Segments by category", Modifier.testTag("settings.group.segments"), "Skip, mute or ask for each kind of segment", onClick = { segmentsOpen = !segmentsOpen },
                         trailing = { Icon(if (segmentsOpen) AppIcons.chevronUp else AppIcons.chevronDown, null) },
@@ -290,7 +294,5 @@ fun SettingsPageScreen(services: AppServices, navigator: Navigator, pageId: Stri
 
 /** Puts every setting of a page back to its default in one change, with one Undo. */
 internal fun resetPage(resolver: SettingsResolver, settings: List<Setting<*>>, toasts: UndoToasts) {
-    val before = settings.associateWith { if (resolver.isOverridden(it)) resolver.rawValue(it) else null }
-    resolver.batch { settings.forEach { resolver.resetToDefault(it) } }
-    toasts.show("Page reset to defaults") { resolver.batch { before.forEach { (s, raw) -> if (raw == null) resolver.resetToDefault(s) else resolver.setRaw(s, raw) } } }
+    resolver.changeWithUndo(settings, toasts, "Page reset to defaults") { settings.forEach { resolver.resetToDefault(it) } }
 }

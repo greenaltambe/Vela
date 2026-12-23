@@ -192,9 +192,7 @@ class InnertubeAccountActions(
      * with `final=1`, the same requests [InnertubeAccountActivity] sends while a video plays. The length comes from the player answer when [durationMs] is 0.
      */
     override suspend fun markWatched(videoId: String, durationMs: Long): ActionResult = when (val a = attempt {
-        val response = call("player", kotlinx.serialization.json.buildJsonObject {
-            put("videoId", kotlinx.serialization.json.JsonPrimitive(videoId)); put("contentCheckOk", kotlinx.serialization.json.JsonPrimitive(true)); put("racyCheckOk", kotlinx.serialization.json.JsonPrimitive(true))
-        }, kind = CallKind.REPORT)
+        val response = playerForReporting(videoId, clock.now())
         val tracking = InnertubeAccountActivity.parseTracking(response) ?: error("YouTube returned no tracking address for this video.")
         val watchtime = tracking.watchtimeUrl ?: error("YouTube returned no watch-time address for this video.")
         markWatchedPings(tracking.playbackUrl, watchtime, durationMs.takeIf { it > 0 } ?: response.at("videoDetails", "lengthSeconds").string?.toLongOrNull()?.times(1000) ?: 0L)

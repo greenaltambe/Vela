@@ -4,6 +4,7 @@ package com.greenaltambe.vela.ui.screens
 
 import com.greenaltambe.vela.ui.theme.IconSlot
 import com.greenaltambe.vela.ui.theme.IconSets
+import com.greenaltambe.vela.ui.theme.FontSample
 import com.greenaltambe.vela.ui.theme.AppIconSet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -49,6 +50,14 @@ import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.core.settings.*
 import com.greenaltambe.vela.ui.components.drawProgress
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.drawscope.inset
+import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.ExtraColors
+import com.greenaltambe.vela.ui.components.rememberProgressPhase
+import com.greenaltambe.vela.ui.components.metrics
 import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaIconButton
 import com.greenaltambe.vela.ui.designsystem.VelaListItem
@@ -57,9 +66,12 @@ import com.greenaltambe.vela.ui.designsystem.VelaSwitchRow
 import com.greenaltambe.vela.ui.look.LocalUndoToasts
 import com.greenaltambe.vela.ui.look.UndoToasts
 import com.greenaltambe.vela.ui.components.icon
+import com.greenaltambe.vela.ui.layout.LocalWindowSize
+import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.nav.NavConfig
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
+import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.settings.SettingItem
 import com.greenaltambe.vela.ui.settings.SettingsScaffold
 import com.greenaltambe.vela.ui.settings.settingsSection
@@ -67,22 +79,28 @@ import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Accent
 import com.greenaltambe.vela.ui.theme.Spacing
 
-/** Which Customize page shows which setting. The hub shows the theme; icons, navigation, Home and the progress bar have their own pages. */
+/** Which Customize page shows which setting. The hub shows the theme; the font, icons, navigation, Home and the progress bar have their own pages. */
 object CustomizePages {
-    val titles = mapOf("icons" to "Icons", "navigation" to "Navigation", "home" to "Home", "progress" to "Progress bar")
+    val titles = mapOf("font" to "Font", "icons" to "Icons", "navigation" to "Navigation", "home" to "Home", "progress" to "Progress bar")
+
+    /** Pages a row of another page opens, so the hub does not list them. */
+    private val inner = mapOf("shorts" to "Shorts")
+
+    fun title(page: String): String = titles[page] ?: inner[page] ?: "Customize"
 
     fun pageFor(s: Setting<*>): String = when {
         s.key == "look.progressStyle" -> "progress"
+        s.key == "look.typeface" -> "font"
         s.key == "look.iconTheme" || s.key == "look.phosphorWeight" -> "icons"
         s.key.startsWith("look.home.") -> "home"
         (s.key.startsWith("look.nav.") && s.key != "look.nav.hideChannelTabsOnScroll") || s.key == "device.miniPlayerStyle" -> "navigation"
         else -> "hub"
     }
 
-    fun settingsOn(page: String): List<Setting<*>> = SettingsPages.settingsOf(SettingsPages.byId("customize")!!).filter { pageFor(it) == page }
+    fun settingsOn(page: String, registry: List<Setting<*>> = Settings.all): List<Setting<*>> = SettingsPages.settingsOf(SettingsPages.byId("customize")!!, registry).filter { pageFor(it) == page }
 
     /** Every look setting has a visible row on the hub or on one of the pages: used by a test. */
-    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideChannelTabsOnScroll", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.motion.reduced")
+    fun covered(): Set<String> = titles.keys.flatMap { settingsOn(it) }.map { it.key }.toSet() + setOf("look.theme", "look.colorScheme", "look.amoled", "look.nav.hideChannelTabsOnScroll", "look.cardSize", "look.uiScale", "look.textSize", "look.spacing", "look.videoLists", "look.motion.reduced")
 }
 
 /** The top bar's menu of a Customize screen: [label] resets [settings], with one Undo. On the hub that is every page under it too, and the label says so. */
@@ -101,17 +119,18 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
     val revision by services.settings.revision.collectAsState()
     val toasts = LocalUndoToasts.current
     val s = services.settings
+    val computer = LocalVelaPlatform.current.pointer
     SettingsScaffold(
         "Customize Vela", modifier, onBack = { navigator.back() }, listTag = "customize.list",
-        actions = { CustomizeMenu(s, SettingsPages.settingsOf(SettingsPages.byId("customize")!!), toasts, "customize.reset", "Reset all of Customize") },
+        actions = { CustomizeMenu(s, SettingsPages.settingsOf(SettingsPages.byId("customize")!!, services.shownSettings), toasts, "customize.reset", "Reset all of Customize") },
     ) {
         settingsSection("look", "Look", listOf(LookSettings.theme, LookSettings.amoled), { it.key }) { st -> SettingItem(s, st, revision) }
         item(key = "colorScheme") { ColorSchemePicker(s, revision, toasts) }
-        settingsSection("size", "Size", listOf(LookSettings.textSize, LookSettings.layoutDensity, LookSettings.cardSize, LookSettings.uiScale), { it.key }) { st -> SettingItem(s, st, revision) }
+        settingsSection("size", "Size", listOf(LookSettings.textSize, LookSettings.layoutDensity, LookSettings.videoLists, LookSettings.cardSize, LookSettings.uiScale), { it.key }) { st -> SettingItem(s, st, revision) }
         val pages = CustomizePages.titles.keys.toList()
         settingsSection("pages", "Make it yours", pages, { it }) { id ->
             VelaListItem(
-                CustomizePages.titles.getValue(id), Modifier.testTag("customize.row.$id"), remember(revision) { customizeSummary(id, s) },
+                CustomizePages.titles.getValue(id), Modifier.testTag("customize.row.$id"), remember(revision, computer) { customizeSummary(id, s, computer) },
                 onClick = { navigator.push(Route.CustomizePage(id)) }, trailing = { Icon(AppIcons.chevronRight, null) },
             )
         }
@@ -119,11 +138,12 @@ fun CustomizeScreen(services: AppServices, navigator: Navigator, modifier: Modif
     }
 }
 
-private fun customizeSummary(id: String, s: SettingsResolver): String = when (id) {
+private fun customizeSummary(id: String, s: SettingsResolver, computer: Boolean): String = when (id) {
     "progress" -> LookSettings.progressStyle.choices.first { it.raw == s.rawValue(LookSettings.progressStyle) }.label
+    "font" -> LookSettings.font.choices.first { it.raw == s.rawValue(LookSettings.font) }.label
     "icons" -> LookSettings.iconTheme.choices.first { it.raw == s.rawValue(LookSettings.iconTheme) }.label +
         if (s.resolve(LookSettings.iconTheme) == IconTheme.PHOSPHOR) " \u00B7 " + LookSettings.phosphorWeight.choices.first { it.raw == s.rawValue(LookSettings.phosphorWeight) }.label else ""
-    "navigation" -> NavConfig.of(s).let { n -> "${if (n.floatingBar) "floating bar · " else ""}${n.barTabs.size} tabs · names ${if (n.showLabels) "shown" else "hidden"}${if (n.translucentBar) " · translucent" else ""}" }
+    "navigation" -> NavConfig.of(s, computer, compact = !computer).let { n -> "${if (n.floatingBar && !computer) "floating bar · " else ""}${n.numbered.size} buttons · names ${if (n.showLabels) "shown" else "hidden"}${if (n.translucentBar) " · translucent" else ""}" }
     else -> "${HomeShelves.parse(s.resolve(LookSettings.homeShelves)).size} shelves · ${LookSettings.homeDensity.choices.first { it.raw == s.rawValue(LookSettings.homeDensity) }.label.substringBefore(" (")}"
 }
 
@@ -132,56 +152,164 @@ fun CustomizePageScreen(services: AppServices, navigator: Navigator, page: Strin
     val revision by services.settings.revision.collectAsState()
     val toasts = LocalUndoToasts.current
     val s = services.settings
+    val computer = LocalVelaPlatform.current.pointer
+    val compact = LocalWindowSize.current == WindowSizeClass.COMPACT
+    // Read here and not in the list below, which only runs again for what it is given.
+    val shorts = remember(revision, computer) { s.shortsShown(NavRules.of(computer)) }
     SettingsScaffold(
-        CustomizePages.titles[page] ?: "Customize", modifier, onBack = { navigator.back() }, listTag = "customize.page.$page",
-        actions = { CustomizeMenu(s, CustomizePages.settingsOn(page), toasts, "customize.resetPage") },
+        CustomizePages.title(page), modifier, onBack = { navigator.back() }, listTag = "customize.page.$page",
+        actions = { CustomizePages.settingsOn(page, services.shownSettings).let { if (it.isNotEmpty()) CustomizeMenu(s, it, toasts, "customize.resetPage") } },
     ) {
         when (page) {
+            "font" -> fontItems(s, toasts)
             "icons" -> {
                 iconThemeItems(s, revision, toasts)
                 if (s.resolve(LookSettings.iconTheme) == IconTheme.PHOSPHOR) settingsSection("weight", "", listOf(LookSettings.phosphorWeight), { it.key }) { st -> SettingItem(s, st, revision) }
             }
             "progress" -> progressItems(s, toasts)
-            "home" -> homeItems(services, revision, toasts)
-            "navigation" -> navigationItems(services, navigator, revision, toasts)
+            "home" -> homeItems(services, revision, toasts, NavRules.of(computer))
+            "navigation" -> navigationItems(services, navigator, revision, toasts, computer, compact)
+            "shorts" -> shortsItems(s, shorts, navigator, toasts, computer, compact)
         }
     }
 }
 
+/** What this window calls the bar that holds the pages. */
+private fun barName(computer: Boolean, compact: Boolean) = if (compact && !computer) "bottom bar" else "side bar"
+
 /**
- * Navigation: a picture of it, then the bottom bar, the tabs in their order (Subs and Library are always there and say so; Shorts has its own setting
- * and opens it; Home and Explore have a switch here), the side bar and the minimised video. Everything changes the real bars at once, with an Undo.
+ * Navigation: a picture of it, then the buttons as they stand in the two bars and the ones that are off, each with arrows for its order and a menu for its
+ * place, then the look of the bars. Everything changes the real bars at once, with an Undo.
  */
-private fun LazyListScope.navigationItems(services: AppServices, navigator: Navigator, revision: Int, toasts: UndoToasts) {
+private fun LazyListScope.navigationItems(services: AppServices, navigator: Navigator, revision: Int, toasts: UndoToasts, computer: Boolean, compact: Boolean) {
     val s = services.settings
-    val nav = NavConfig.of(s)
-    val rows = NavTabs.default
-    item(key = "preview") { NavigationPreview(nav, services) }
-    settingsSection("bar", "Bottom bar", listOf(LookSettings.bottomBar, LookSettings.detachedButton, LookSettings.showNavLabels, LookSettings.hideBarOnScroll), { it.key }) { st -> SettingItem(s, st, revision) }
-    settingsSection("tabs", "Tabs", rows, { it.name }) { tab ->
+    val rules = NavRules.of(computer)
+    val nav = NavConfig.of(s, computer, compact)
+    val layout = s.resolve(rules.setting)
+    val hidden = s.hiddenButtons()
+    val shown = layout.without(hidden)
+    val bar = barName(computer, compact)
+    val beforeLast = !computer && s.lastButtonApart()
+    // The round button is only there in a bottom bar.
+    val apart = nav.detached.takeIf { !computer && compact }
+
+    fun save(new: NavLayout, message: String) { if (new != layout) s.changeWithUndo(listOf(rules.setting), toasts, message) { s.set(rules.setting, new) } }
+    fun put(tab: NavTab, to: NavPlace) {
+        val change = rules.place(layout, tab, to, hidden, beforeLast, bar)
+        val new = change.layout ?: return toasts.show(change.refusal.orEmpty())
+        save(new, "${tab.title} → ${when (to) { NavPlace.BOTTOM -> bar; NavPlace.TOP -> "top bar"; NavPlace.OFF -> "off" }}")
+    }
+    fun note(tab: NavTab, place: NavPlace): String? = when {
+        tab == nav.opening && place == NavPlace.BOTTOM -> "Opens first"
+        tab == apart -> "Set apart"
+        place != NavPlace.OFF -> null
+        tab in hidden -> "Off throughout the app"
+        tab == NavTab.HOME -> "Its feed is not loaded"
+        tab == NavTab.SHORTS -> "Only the button is off"
+        tab == NavTab.EXPLORE -> "Still behind the Browse Explore buttons"
+        tab == NavTab.DOWNLOADS -> "Still in the Library"
+        else -> null
+    }
+    fun group(place: NavPlace, title: String, tabs: List<NavTab>) = settingsSection(place.name, title, tabs, { it.name }) { tab ->
         val entry = com.greenaltambe.vela.ui.components.navEntries(listOf(tab)).single()
-        Box(Modifier.fillMaxWidth().testTag("customize.nav.row.${tab.name}")) {
-            @Composable fun TabSwitch(setting: Setting<Boolean>, hint: String, tag: String) {
-                val on = remember(revision) { s.resolve(setting) }
-                VelaSwitchRow(entry.label, on, { v -> s.setWithUndo(setting, v.toString(), toasts) { r -> if (r == "true") "shown" else "hidden" } }, Modifier.testTag(tag), hint, entry.icon(on))
-            }
-            when (tab) {
-                NavTab.HOME -> TabSwitch(LookSettings.showHome, "Off: Vela opens on Subscriptions and Home's feed is not loaded.", "customize.nav.home")
-                NavTab.EXPLORE -> TabSwitch(LookSettings.showExplore, "Topics and live streams. Off: it stays reachable from the Browse Explore buttons.", "customize.nav.explore")
-                NavTab.SHORTS -> {
-                    val shown = remember(revision) { s.shortsEnabled() }
-                    VelaListItem(
-                        entry.label, Modifier.testTag("customize.nav.shorts"), if (shown) "Shown. Change it in the Shorts settings." else "Hidden. Change it in the Shorts settings.",
-                        entry.icon(false), { navigator.push(Route.SettingsPage("shorts")) }, trailing = { Icon(AppIcons.chevronRight, null) },
+        var menu by remember { mutableStateOf(false) }
+        // Shorts can be off in two ways, which are explained on a page of their own.
+        val shorts = tab == NavTab.SHORTS
+        VelaListItem(
+            entry.fullLabel, Modifier.testTag("customize.nav.row.${tab.name}"), note(tab, place), entry.icon(false),
+            onClick = { if (shorts) navigator.push(Route.CustomizePage("shorts")) else menu = true },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (place != NavPlace.OFF) for (later in listOf(false, true)) VelaIconButton(
+                        if (later) AppIcons.arrowDown else AppIcons.arrowUp, "Move ${entry.fullLabel} ${if (later) "down" else "up"}", { save(rules.move(layout, tab, later, hidden), "${entry.fullLabel} moved") },
+                        Modifier.testTag("customize.nav.${if (later) "down" else "up"}.${tab.name}"), if (later) tab != tabs.last() else tab != tabs.first(),
                     )
+                    if (tab in hidden) Icon(AppIcons.chevronRight, null)
+                    else Box {
+                        VelaIconButton(AppIcons.more, "Where ${entry.fullLabel} is", { menu = true }, Modifier.testTag("customize.nav.menu.${tab.name}"))
+                        VelaMenu(menu, { menu = false }, listOf(
+                            VelaAction(bar.replaceFirstChar(Char::uppercase), selected = place == NavPlace.BOTTOM, tag = "customize.nav.place.BOTTOM") { put(tab, NavPlace.BOTTOM) },
+                            VelaAction("Top bar", selected = place == NavPlace.TOP, tag = "customize.nav.place.TOP") { put(tab, NavPlace.TOP) },
+                            VelaAction(if (shorts) "Off…" else "Off", selected = place == NavPlace.OFF, tag = "customize.nav.place.OFF") { if (shorts) navigator.push(Route.CustomizePage("shorts")) else put(tab, NavPlace.OFF) },
+                        ))
+                    }
                 }
-                else -> VelaListItem(entry.label, supporting = "Always shown", icon = entry.icon(false))
-            }
+            },
+        )
+    }
+    fun settings(id: String, title: String, vararg list: Setting<*>) = settingsSection(id, title, list.toList(), { it.key }) { st -> SettingItem(s, st, revision) }
+
+    item(key = "preview") { NavigationPreview(nav, services) }
+    group(NavPlace.BOTTOM, bar.replaceFirstChar(Char::uppercase) + if (computer) "" else " (${shown.bottom.size} of ${rules.bottomMax})", shown.bottom)
+    group(NavPlace.TOP, "Top bar (${shown.top.size} of ${NavRules.TOP_MAX})", shown.top)
+    if (shown.top.isEmpty()) item(key = "top-empty") { Text("Only your account picture is there.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)) }
+    group(NavPlace.OFF, "Off", rules.buttons - shown.shown.toSet())
+    item(key = "order-hint") {
+        Text(
+            if (computer) "Vela opens on the first page in the side bar. Ctrl+1 to 9 open the buttons from the top down, then those in the top bar. The search field is always in the top bar."
+            else "Vela opens on the first page in the $bar. Search and Notifications are passed over.",
+            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("customize.nav.hint"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (computer) {
+        settings("side", "Side bar style", LookSettings.railCollapsed, LookSettings.showNavLabels, LookSettings.sideLibrary)
+        settings("bar", "Bottom bar of a narrow window", LookSettings.bottomBar, LookSettings.lastApart, LookSettings.hideBarOnScroll)
+    } else {
+        settings("bar", "Bottom bar style", LookSettings.bottomBar, LookSettings.lastApart, LookSettings.showNavLabels, LookSettings.hideBarOnScroll)
+        settings("search", "Search", LookSettings.exploreInSearch)
+        settings("side", "Side bar of a wide screen", LookSettings.railCollapsed, LookSettings.sideLibrary)
+    }
+    settings("mini", "Minimised video", com.greenaltambe.vela.core.settings.Settings.miniPlayerStyle)
+    settings("look", "Look", LookSettings.translucentNavBar, LookSettings.animateNavIcons)
+}
+
+/** Shorts: shown, without their button, or off throughout the app. The last is the same setting as on the Shorts settings page. */
+private fun LazyListScope.shortsItems(s: SettingsResolver, current: ShortsShown, navigator: Navigator, toasts: UndoToasts, computer: Boolean, compact: Boolean) {
+    val rules = NavRules.of(computer)
+    fun title(choice: ShortsShown) = when (choice) { ShortsShown.ON -> "On"; ShortsShown.NO_BUTTON -> "Remove only the button"; ShortsShown.OFF -> "Off throughout the app" }
+    fun choose(choice: ShortsShown) {
+        if (choice == current) return
+        var refusal: String? = null
+        val word = when (choice) { ShortsShown.ON -> "Shorts on"; ShortsShown.NO_BUTTON -> "Shorts button removed"; ShortsShown.OFF -> "Shorts off throughout the app" }
+        s.changeWithUndo(listOf(rules.setting, com.greenaltambe.vela.core.settings.Settings.shortsMode), toasts, word) { refusal = s.setShortsShown(rules, choice, barName(computer, compact)) }
+        refusal?.let { toasts.show(it) }
+    }
+    settingsSection("shorts", "Show Shorts", ShortsShown.entries, { it.name }) { choice ->
+        VelaListItem(
+            title(choice), Modifier.testTag("customize.shorts.${choice.name}"), when (choice) {
+                ShortsShown.ON -> "With a button in the navigation."
+                ShortsShown.NO_BUTTON -> "Shorts stay in feeds, on channels and in search."
+                ShortsShown.OFF -> "No button, and no Shorts in feeds, on channels or in search."
+            }, selected = choice == current, role = Role.RadioButton, onClick = { choose(choice) }, leading = { RadioButton(selected = choice == current, onClick = null) },
+        )
+    }
+    settingsSection("more", "", listOf("settings"), { it }) {
+        VelaListItem("Shorts settings", Modifier.testTag("customize.shorts.settings"), "The daily limit", AppIcons.shorts, { navigator.push(Route.SettingsPage("shorts")) }, trailing = { Icon(AppIcons.chevronRight, null) })
+    }
+}
+
+/** The fonts as a radio list. Each row is written in its own font: the name and what it is as text, and a video's title. */
+private fun LazyListScope.fontItems(s: SettingsResolver, toasts: UndoToasts) {
+    fun label(raw: String) = LookSettings.font.choices.first { it.raw == raw }.label
+    settingsSection("font", "Font", AppFont.entries, { it.name }) { font ->
+        val current = s.resolve(LookSettings.font)
+        FontSample(font) {
+            VelaListItem(
+                label(font.name), Modifier.testTag("font.${font.name}"), when (font) {
+                    AppFont.FIGTREE -> "Vela's own: clean and friendly"
+                    AppFont.YOUTUBE -> "Narrow, heavy titles over Roboto, like YouTube's new look"
+                    AppFont.ROBOTO -> "Plain and familiar, YouTube's look before"
+                    AppFont.INTER -> "Crisp and even, made for screens"
+                    AppFont.NUNITO -> "Soft, with rounded ends"
+                    AppFont.ATKINSON -> "Made to be easy to read, with letters you cannot mix up"
+                    AppFont.LITERATA -> "A serif, like a book"
+                    AppFont.SYSTEM -> "The one your device uses"
+                }, selected = font == current, role = Role.RadioButton, onClick = { s.setWithUndo(LookSettings.font, font.name, toasts, ::label) },
+                leading = { RadioButton(selected = font == current, onClick = null) },
+                below = { Text("How a 90-year-old bridge was moved in one night", Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            )
         }
     }
-    settingsSection("side", "Side bar", listOf(LookSettings.railCollapsed, LookSettings.sideLibrary), { it.key }) { st -> SettingItem(s, st, revision) }
-    settingsSection("mini", "Minimised video", listOf(com.greenaltambe.vela.core.settings.Settings.miniPlayerStyle), { it.key }) { st -> SettingItem(s, st, revision) }
-    settingsSection("look", "Look", listOf(LookSettings.translucentNavBar, LookSettings.animateNavIcons), { it.key }) { st -> SettingItem(s, st, revision) }
 }
 
 /** The icon themes as a radio list, each shown by a row of its own icons. */
@@ -209,39 +337,51 @@ private fun IconThemePreview(set: AppIconSet) {
     }
 }
 
-/** The seek-bar styles as a radio list: the chosen one animates its preview (40 % played, drawn by the scrubber's own code), the others are still. */
+/** The chosen seek bar as it looks over a video, then every style as a radio list with a small picture of it. The chosen one moves there too, as the list is longer than the screen. */
 private fun LazyListScope.progressItems(s: SettingsResolver, toasts: UndoToasts) {
-    item(key = "progress-intro") { Text("How the player's seek bar looks. The change shows in every video.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)) }
-    val styles = ProgressStyle.entries
+    item(key = "progress-preview") { ProgressOverVideo(s.resolve(LookSettings.progressStyle)) }
     fun label(raw: String) = LookSettings.progressStyle.choices.first { it.raw == raw }.label
-    settingsSection("progress", "", styles, { it.name }) { st ->
+    val (moving, simple) = ProgressStyle.entries.partition { it.moves }
+    for ((title, styles) in listOf("Simple" to simple, "Animated" to moving)) settingsSection("progress-$title", title, styles, { it.name }) { st ->
         val current = s.resolve(LookSettings.progressStyle)
         VelaListItem(
             label(st.name), Modifier.testTag("progress.${st.name}"), selected = st == current, role = Role.RadioButton, onClick = { s.setWithUndo(LookSettings.progressStyle, st.name, toasts, ::label) },
             leading = { RadioButton(selected = st == current, onClick = null) },
-            below = { ProgressPreview(st, animate = st == current) },
+            trailing = {
+                // Lightning, Comet and Neon burn towards white, which a light page swallows: there it keeps to the accent.
+                val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                ProgressPicture(st, MaterialTheme.colorScheme.outline, if (light) Accent.seek else ExtraColors.lightningCore, animate = st == current, Modifier.width(112.dp).height(36.dp))
+            },
         )
     }
 }
 
+/** A strip of dark picture with the bar in [style] on it, moving as it does while a video plays. */
 @Composable
-private fun ProgressPreview(style: ProgressStyle, animate: Boolean) {
+private fun ProgressOverVideo(style: ProgressStyle) {
+    Box(
+        Modifier.fillMaxWidth().padding(top = Spacing.sm).clip(VelaTheme.styles.card.shape).background(ExtraColors.mediaBackground).height(96.dp).padding(horizontal = Spacing.lg)
+            .clearAndSetSemantics { testTag = "progress.preview"; contentDescription = "Preview of the progress bar" },
+        contentAlignment = Alignment.Center,
+    ) { ProgressPicture(style, ExtraColors.onMedia.copy(alpha = 0.35f), ExtraColors.lightningCore, animate = true, Modifier.fillMaxWidth().height(48.dp)) }
+}
+
+/** The bar 40 % played, drawn by the scrubber's own code. The line runs from edge to edge, so all styles begin and end at the same place. */
+@Composable
+private fun ProgressPicture(style: ProgressStyle, track: Color, lightningCore: Color, animate: Boolean, modifier: Modifier) {
     val wake = Accent.seekColors
     val surface = MaterialTheme.colorScheme.surfaceContainer
-    // Lightning's glow is lost on a light page, so its preview sits on a strip as dark as the video it is drawn over in the player.
-    val onDark = style == ProgressStyle.LIGHTNING
-    val track = if (onDark) com.greenaltambe.vela.ui.theme.ExtraColors.onMedia.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline
-    val backdrop = if (onDark) Modifier.padding(top = Spacing.xs).clip(MaterialTheme.shapes.small).background(com.greenaltambe.vela.ui.theme.ExtraColors.mediaBackground) else Modifier
-    val phase = com.greenaltambe.vela.ui.components.rememberProgressPhase(style, animate)
-    val lightningCore = com.greenaltambe.vela.ui.theme.ExtraColors.lightningCore
-    Canvas(Modifier.fillMaxWidth().then(backdrop).height(if (onDark) 48.dp else 40.dp)) { drawProgress(style, 0.4f, wake, surface, track, track, track, wavePhase = phase.value, lightningCore = lightningCore) }
+    val phase = rememberProgressPhase(style, animate)
+    Canvas(modifier) {
+        inset(horizontal = -style.metrics().endInset.toPx()) { drawProgress(style, 0.4f, wake, surface, track, track, track, wavePhase = phase.value, lightningCore = lightningCore) }
+    }
 }
 
 /** Home: the shelves (switch each and move it up or down), then density and chips, then the way back for hidden videos and channels. */
-private fun LazyListScope.homeItems(services: AppServices, revision: Int, toasts: UndoToasts) {
+private fun LazyListScope.homeItems(services: AppServices, revision: Int, toasts: UndoToasts, rules: NavRules) {
     val s = services.settings
-    if (!s.resolve(LookSettings.showHome)) item(key = "home-hidden") {
-        Text("Home is hidden (Customize > Navigation), so nothing here shows until it is switched on.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("customize.home.hidden"))
+    if (NavTab.HOME !in s.resolve(rules.setting).shown) item(key = "home-hidden") {
+        Text("Home is hidden (Customize > Navigation), so nothing here shows until its button is back.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("customize.home.hidden"))
     }
     val on = HomeShelves.parse(s.resolve(LookSettings.homeShelves))
     val ordered = HomeShelves.ordered(on)

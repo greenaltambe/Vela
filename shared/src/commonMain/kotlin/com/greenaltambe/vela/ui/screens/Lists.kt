@@ -31,7 +31,7 @@ import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.CardExtras
 import com.greenaltambe.vela.home.fullRows
 import com.greenaltambe.vela.ui.designsystem.VelaVideoCard
-import com.greenaltambe.vela.ui.designsystem.VelaVideoRow
+import com.greenaltambe.vela.ui.designsystem.VelaVideoListItem
 import com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton
 import com.greenaltambe.vela.ui.designsystem.videoColumns
 import com.greenaltambe.vela.ui.theme.VelaTheme
@@ -69,7 +69,7 @@ class ScrollMemory(var index: Int = 0, var offset: Int = 0)
 /**
  * A scrolling list of videos that adapts to the window: rows on a phone, and in a wider window a grid whose rows are full before a block starts (or, with
  * [grid] false, rows there too, as in a playlist, where the order counts). Loading, empty and error states replace the items; [header] and [footer] sit
- * above and below.
+ * above and below. With large pictures (Customize) a phone has cards too, and [grid] false makes no difference: the order of a grid is read line by line.
  */
 @Composable
 fun VideoCollection(
@@ -106,7 +106,7 @@ fun VideoCollection(
     val size = LocalWindowSize.current
     val listState = androidx.compose.foundation.lazy.rememberLazyListState(scroll?.index ?: 0, scroll?.offset ?: 0)
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(scroll?.index ?: 0, scroll?.offset ?: 0)
-    val useGrid = grid && size != WindowSizeClass.COMPACT
+    val useGrid = (grid || VelaTheme.styles.video.large) && size != WindowSizeClass.COMPACT
     var scrolledOnce by remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(useGrid) {
         onDispose {
@@ -145,14 +145,14 @@ fun VideoCollection(
     }
 
     // Rows in a wide window stay together in its middle; the picture is far from the menu otherwise.
-    val narrow = !grid && size != WindowSizeClass.COMPACT
+    val narrow = !useGrid && size != WindowSizeClass.COMPACT
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         VideoList(
             videos, state, injections, useGrid, gridState, listState, if (narrow) Modifier.widthIn(max = ROWS_MAX) else Modifier, testTag, header, footer, skeletonCount, errorAction, marks,
             onEnd = if (onEndReached == null) null else { v -> if (v.id == prefetchId) LaunchedEffect(videos.size) { onEndReached() } },
         ) { v, m ->
             val menu: (@Composable () -> Unit)? = trailing?.let { t -> { t(v) } }
-            if (useGrid) VelaVideoCard(v, { open(v) }, m, extras(v), { channel(v) }, menu = menu) else VelaVideoRow(v, { open(v) }, m, extras(v), { channel(v) }, menu = menu)
+            if (useGrid) VelaVideoCard(v, { open(v) }, m, extras(v), { channel(v) }, menu = menu) else VelaVideoListItem(v, { open(v) }, m, extras(v), { channel(v) }, menu = menu)
         }
     }
 }

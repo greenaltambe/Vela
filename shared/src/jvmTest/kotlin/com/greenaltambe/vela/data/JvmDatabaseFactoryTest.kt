@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import com.greenaltambe.vela.core.settings.LayoutDensity
 import com.greenaltambe.vela.core.settings.LookSettings
+import com.greenaltambe.vela.core.settings.SettingLayer
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.core.settings.ThemeMode
@@ -47,6 +48,40 @@ class JvmDatabaseFactoryTest {
     fun foreignKeysAreOn() {
         assertEquals(1, JvmDatabaseDriverFactory().create().scalar("PRAGMA foreign_keys"))
         assertEquals(1, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA foreign_keys"))
+    }
+
+    /** What version 18 had stored, and the layouts it becomes. Nothing is written for a viewer who changed nothing. */
+    @Test
+    fun versionEighteenChoicesBecomeTheLayoutOfTheBars() {
+        fun upgraded(vararg old: Pair<String, String>): SettingsResolver {
+            val file = File(dir, "${old.joinToString("-") { it.first + it.second }}.db").path
+            val v18 = JvmDatabaseDriverFactory(file).create()
+            v18.execute(null, "PRAGMA user_version = 18", 0)
+            for ((k, v) in old) v18.execute(null, "INSERT INTO Setting(`key`, layerScope, layerId, value) VALUES ('look.nav.$k','GLOBAL','','$v')", 0)
+            v18.close()
+            val store = SqlDelightSettingsStore(createDatabase(JvmDatabaseDriverFactory(file)))
+            for (k in listOf("showHome", "showExplore", "detachedButton")) assertEquals(null, store.get("look.nav.$k", SettingLayer.Global), k)
+            return SettingsResolver(store)
+        }
+        fun SettingsResolver.phone() = resolve(LookSettings.phoneLayout).let { it.bottom.joinToString(" ") + " / " + it.top.joinToString(" ") }
+        fun SettingsResolver.computer() = resolve(LookSettings.desktopLayout).let { it.bottom.joinToString(" ") + " / " + it.top.joinToString(" ") }
+
+        val untouched = upgraded("showHome" to "true", "translucent" to "true")
+        for (s in listOf(LookSettings.phoneLayout, LookSettings.desktopLayout, LookSettings.lastApart, LookSettings.exploreInSearch)) assertTrue(!untouched.hasValue(s, SettingLayer.Global), s.key)
+
+        val off = upgraded("showHome" to "false", "showExplore" to "false")
+        assertEquals("SHORTS SUBSCRIPTIONS LIBRARY SEARCH / NOTIFICATIONS", off.phone()); assertEquals("SHORTS SUBSCRIPTIONS LIBRARY / NOTIFICATIONS", off.computer())
+        assertEquals(false, off.resolve(LookSettings.exploreInSearch)); assertEquals(true, off.resolve(LookSettings.lastApart))
+
+        val full = upgraded("bottomBar" to "FULL")
+        assertEquals("HOME SHORTS SUBSCRIPTIONS LIBRARY / SEARCH NOTIFICATIONS", full.phone()); assertEquals("HOME SHORTS SUBSCRIPTIONS EXPLORE LIBRARY / NOTIFICATIONS", full.computer())
+        assertEquals(false, full.resolve(LookSettings.lastApart))
+
+        val downloads = upgraded("detachedButton" to "DOWNLOADS")
+        assertEquals("HOME SHORTS SUBSCRIPTIONS LIBRARY DOWNLOADS / SEARCH NOTIFICATIONS", downloads.phone()); assertEquals(true, downloads.resolve(LookSettings.lastApart))
+
+        val none = upgraded("detachedButton" to "NONE")
+        assertEquals("HOME SHORTS SUBSCRIPTIONS LIBRARY / SEARCH NOTIFICATIONS", none.phone()); assertEquals(false, none.resolve(LookSettings.lastApart))
     }
 
     /** Takes a current database back to what version 17 looked like: a channel does not know when its newest video came out. */

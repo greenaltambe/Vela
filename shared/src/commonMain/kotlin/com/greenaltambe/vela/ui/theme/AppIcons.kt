@@ -22,7 +22,7 @@ enum class IconSlot(val selectable: Boolean = false) {
     HISTORY, PLAYLIST, SHUFFLE, NOTIFICATIONS(selectable = true), ACCOUNT, PALETTE, LOCK, SHIELD, FOLDER, TUNE, ARROW_UP, ARROW_DOWN,
     DISLIKE(selectable = true), LINK, CLOUD, INCOGNITO, SHORTS(selectable = true), EXPLORE(selectable = true), SKIP_NEXT, SKIP_PREVIOUS,
     WATCH_LATER(selectable = true), COMMENT(selectable = true), AUDIO_TRACK, MENU, NOTIFICATIONS_ACTIVE, NOTIFICATIONS_OFF, CAST, TOPIC_GAMING,
-    TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE, EXPAND, DRAG_HANDLE, WIDE, PANEL, STAR,
+    TOPIC_PODCASTS, TOPIC_MUSIC, TOPIC_NEWS, TOPIC_SPORTS, TOPIC_MOVIES, TOPIC_LEARNING, TOPIC_COOKING, TOPIC_TECH, TOPIC_LIVE, EXPAND, DRAG_HANDLE, WIDE, PANEL, STAR, SIGN_OUT, DOCUMENT,
 }
 
 /**
@@ -149,6 +149,8 @@ object AppIcons {
     val arrowUp: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.ARROW_UP)
     val arrowDown: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.ARROW_DOWN)
     val dislike: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DISLIKE)
+    val signOut: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.SIGN_OUT)
+    val document: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.DOCUMENT)
     val link: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.LINK)
     val cloud: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.CLOUD)
     val incognito: ImageVector @Composable @ReadOnlyComposable get() = of(IconSlot.INCOGNITO)

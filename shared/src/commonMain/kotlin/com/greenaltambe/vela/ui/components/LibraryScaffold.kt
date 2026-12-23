@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -41,7 +42,13 @@ import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.ui.screens.inWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.designsystem.VideoColumns
+import com.greenaltambe.vela.ui.designsystem.videoColumns
+import com.greenaltambe.vela.ui.layout.LocalWindowSize
+import com.greenaltambe.vela.ui.layout.WindowSizeClass
+import com.greenaltambe.vela.ui.theme.VelaTheme
 import kotlinx.coroutines.launch
 import com.greenaltambe.vela.ui.platform.PlatformBackHandler
 import com.greenaltambe.vela.ui.theme.AppIcons
@@ -53,14 +60,16 @@ class PageAction(val label: String, val tag: String, val onClick: () -> Unit)
 /**
  * The frame of a library list (History, Downloads, a playlist): the top bar every page has with a back arrow, the title, an
  * optional subtitle (left out when very large text leaves the bar no room for it) and an overflow menu; when rows are selected the bar becomes a "N selected" bar with [selectionActions] and Back clears the
- * selection. The list is centred and capped in width, so it looks the same on a phone and on a wide desktop window.
+ * selection. The list is centred and capped in width, so it looks the same on a phone and on a wide desktop window. A list of [videos] with large pictures
+ * (Customize) takes the whole width there, and [content] gets the columns to lay them out in with [mediaItems]; everywhere else it gets null.
  */
 @Composable
 fun LibraryScaffold(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    onBack: () -> Unit,
+    /** Null for a page the navigation opened, which has nothing to go back to. */
+    onBack: (() -> Unit)?,
     menu: List<PageAction> = emptyList(),
     barActions: @Composable RowScope.() -> Unit = {},
     selectionCount: Int = 0,
@@ -76,7 +85,8 @@ fun LibraryScaffold(
     endSide: (@Composable () -> Unit)? = null,
     /** For a list with [listHeading]s: which heading the row with this key belongs under. Shown below a translucent bar once that heading has scrolled away. */
     headingOf: ((Any) -> String?)? = null,
-    content: LazyListScope.() -> Unit,
+    videos: Boolean = false,
+    content: LazyListScope.(columns: VideoColumns?) -> Unit,
 ) {
     PlatformBackHandler(enabled = selectionCount > 0, onBack = onClearSelection)
     // The selection bar takes the bottom bar's place while rows are chosen.
@@ -106,7 +116,7 @@ fun LibraryScaffold(
             navigationIcon = {
                 androidx.compose.animation.AnimatedContent(selecting, transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }, label = "barNav") { sel ->
                     if (sel) IconButton(onClick = onClearSelection, modifier = Modifier.testTag("library.selection.close")) { Icon(AppIcons.close, "Clear selection") }
-                    else IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
+                    else if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
                 }
             },
             actions = {
@@ -123,36 +133,44 @@ fun LibraryScaffold(
         )
     }
     OwnBarPage(modifier.fillMaxSize(), bar = { bar(it) }) { place ->
-        val list: @Composable (Modifier) -> Unit = { listModifier ->
+        val rows: @Composable (Modifier, VideoColumns?) -> Unit = { listModifier, columns ->
             LazyColumn(
                 listModifier.testTag(listTag), state = state,
                 contentPadding = com.greenaltambe.vela.ui.nav.barPadding(androidx.compose.foundation.layout.PaddingValues(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = 96.dp)),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs), content = content,
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs), content = { content(columns) },
             )
+        }
+        val grid = videos && VelaTheme.styles.video.large && LocalWindowSize.current != WindowSizeClass.COMPACT
+        val widest = if (grid) Dp.Unspecified else ROWS_MAX
+        val gutter = Spacing.gutter
+        val list: @Composable (Modifier) -> Unit = { listModifier ->
+            if (grid) BoxWithConstraints(listModifier) { rows(Modifier.fillMaxSize(), videoColumns(maxWidth - gutter * 2)) } else rows(listModifier, null)
         }
         Box(place, contentAlignment = Alignment.TopCenter) {
             if (endSide != null) Row(Modifier.widthIn(max = 1180.dp).fillMaxSize()) {
                 list(Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(ENDSIDE_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = Spacing.gutter, top = Spacing.sm + com.greenaltambe.vela.ui.nav.LocalTopBarInset.current)) { endSide() }
             }
-            else if (side == null) list(Modifier.widthIn(max = 1040.dp).fillMaxSize())
+            else if (side == null) list(Modifier.widthIn(max = widest).fillMaxSize())
             else Row(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.width(PLAYLIST_HEADER_WIDTH).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = Spacing.gutter, top = Spacing.sm + com.greenaltambe.vela.ui.nav.LocalTopBarInset.current, bottom = 96.dp + com.greenaltambe.vela.ui.nav.LocalBarInset.current).testTag("playlist.side"),
                 ) { side() }
                 list(Modifier.weight(1f).fillMaxHeight())
             }
-            if (headingOf != null && com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current) FloatingHeading(state, headingOf)
+            if (headingOf != null && com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current) FloatingHeading(state, headingOf, widest)
             if (barShown) com.greenaltambe.vela.ui.designsystem.VelaSelectionBar(selectionBar, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
+/** How wide a list of rows may be. */
+private val ROWS_MAX = 1040.dp
 private val ENDSIDE_WIDTH = 300.dp
 
 /** The heading of the rows now passing under the bar, floating just below it; hidden while a heading of the list itself is there. */
 @Composable
-private fun BoxScope.FloatingHeading(state: LazyListState, headingOf: (Any) -> String?) {
+private fun BoxScope.FloatingHeading(state: LazyListState, headingOf: (Any) -> String?, widest: Dp) {
     val top = com.greenaltambe.vela.ui.nav.LocalTopBarInset.current
     val density = LocalDensity.current
     val topPx = with(density) { top.roundToPx() }
@@ -167,7 +185,7 @@ private fun BoxScope.FloatingHeading(state: LazyListState, headingOf: (Any) -> S
             else rows.firstOrNull { (row, y) -> y + row.size > topPx + heightPx / 2 }?.let { (row, _) -> of(row.key) }
         }
     }
-    heading?.let { com.greenaltambe.vela.ui.screens.DayLabel(it, Modifier.align(Alignment.TopCenter).widthIn(max = 1040.dp).padding(top = top).padding(horizontal = Spacing.gutter).testTag("list.heading"), floating = true) }
+    heading?.let { com.greenaltambe.vela.ui.screens.DayLabel(it, Modifier.align(Alignment.TopCenter).widthIn(max = widest).padding(top = top).padding(horizontal = Spacing.gutter).testTag("list.heading"), floating = true) }
 }
 
 /**

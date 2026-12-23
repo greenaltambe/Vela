@@ -21,9 +21,10 @@ object SettingCodecs {
         override fun decode(raw: String) = raw.toFloatOrNull()
     }
 
-    fun <E : Enum<E>> enum(entries: List<E>) = object : SettingCodec<E> {
+    /** [gone] says what takes the place of a value that no longer exists but may still be stored, synced or in a backup. */
+    fun <E : Enum<E>> enum(entries: List<E>, gone: Map<String, E> = emptyMap()) = object : SettingCodec<E> {
         override fun encode(value: E) = value.name
-        override fun decode(raw: String) = entries.firstOrNull { it.name == raw }
+        override fun decode(raw: String) = entries.firstOrNull { it.name == raw } ?: gone[raw]
     }
 }
 

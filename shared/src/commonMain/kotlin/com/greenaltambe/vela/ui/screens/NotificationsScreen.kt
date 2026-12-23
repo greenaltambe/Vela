@@ -137,8 +137,10 @@ fun NotificationsScreen(services: AppServices, navigator: Navigator, modifier: M
     val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
     val wide = com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT
 
+    // As it was when the page opened, so the arrow does not come and go while another page slides over this one.
+    val canGoBack = remember { navigator.canGoBack }
     LibraryScaffold(
-        "Notifications", modifier, subtitle = if (unread > 0) "$unread unread" else "Nothing new", onBack = { navigator.back() }, listTag = "notifications.list",
+        "Notifications", modifier, subtitle = if (unread > 0) "$unread unread" else "Nothing new", onBack = if (canGoBack) ({ navigator.back() }) else null, listTag = "notifications.list",
         barActions = {
             VelaIconButton(AppIcons.check, "Mark all as read", { services.notifications.markAllRead(services.clock.now()) }, Modifier.testTag("notifications.markAll"), enabled = unread > 0)
             VelaIconButton(AppIcons.settings, "Notification settings", { navigator.push(Route.SettingsPage("notifications")) }, Modifier.testTag("notifications.settings"))

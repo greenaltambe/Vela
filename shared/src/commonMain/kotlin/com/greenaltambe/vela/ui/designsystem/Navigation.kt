@@ -77,7 +77,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.ui.components.NavEntry
+import com.greenaltambe.vela.ui.components.WithDot
 import com.greenaltambe.vela.ui.components.icon
+import com.greenaltambe.vela.ui.components.spoken
 import com.greenaltambe.vela.ui.look.ComponentIds
 import com.greenaltambe.vela.ui.look.VelaMotion
 import com.greenaltambe.vela.ui.nav.AnimatedNavIcon
@@ -212,6 +214,11 @@ private fun BoxWithConstraintsScope.Bar(
     }
 }
 
+/** A button's icon, outlined or filled, with its dot. Without a visible name it is [described] for screen readers. */
+@Composable
+private fun EntryIcon(entry: NavEntry, chosen: Boolean, animate: Boolean, described: String?, tint: Color, modifier: Modifier) =
+    WithDot(entry.dot) { AnimatedNavIcon(chosen, animate, described, tint, modifier) { on -> entry.icon(on) } }
+
 /** How much of the tint behind the chosen tab shows: it fades where it cannot slide. */
 @Composable
 private fun tintShown(chosen: Boolean): State<Float> = animateFloatAsState(if (chosen) 1f else 0f, VelaMotion.tween(LocalMotion.current, VelaMotion.Level.QUICK), label = "tint")
@@ -237,7 +244,7 @@ private fun FloatingItem(
             Modifier.offset(x = lean).requiredSize(marker).then(pointed).graphicsLayer { scaleX = scale; scaleY = scale },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
+            EntryIcon(entry, chosen, animate, if (named) null else entry.spoken, tint, Modifier.size(icon))
             if (named) { Spacer(Modifier.height(NAME_GAP)); BarName(entry.label, chosen, tint) }
         }
     }
@@ -258,11 +265,11 @@ private fun BarItem(entry: NavEntry, chosen: Boolean, named: Boolean, beside: Bo
     val marker = Modifier.clip(CircleShape).background(fill).indication(presses, ripple())
     Box(modifier.pressable(chosen, presses, onClick, action), contentAlignment = Alignment.Center) {
         if (beside) Row(marker.height(s.target).then(if (chosen) Modifier.fillMaxWidth() else Modifier.width(s.target)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
+            EntryIcon(entry, chosen, animate, if (named) null else entry.spoken, tint, Modifier.size(icon))
             if (named) { Spacer(Modifier.width(ICON_GAP)); BarName(entry.label, true, c.onPrimary) }
         } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NAME_GAP)) {
             Box(marker.then(if (large) Modifier.size(s.target) else Modifier.size(s.marker)), contentAlignment = Alignment.Center) {
-                AnimatedNavIcon(chosen, animate, if (named) null else entry.label, tint, Modifier.size(icon)) { on -> entry.icon(on) }
+                EntryIcon(entry, chosen, animate, if (named) null else entry.spoken, tint, Modifier.size(icon))
             }
             if (named) BarName(entry.label, chosen, if (chosen) c.onSurface else c.onSurfaceVariant)
         }
@@ -326,7 +333,7 @@ fun VelaSideBar(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(s.gap)) {
             entries.forEach { e ->
                 val chosen = e.tab == selected
-                row("rail.tab.${e.tab.name}", chosen, if (collapsed) e.label else e.fullLabel, { onSelect(e.tab) }) { tint, described -> AnimatedNavIcon(chosen, animateIcons, described, tint, Modifier.size(s.icon)) { on -> e.icon(on) } }
+                row("rail.tab.${e.tab.name}", chosen, if (collapsed) e.label else e.fullLabel, { onSelect(e.tab) }) { tint, described -> EntryIcon(e, chosen, animateIcons, if (described == null) null else e.spoken, tint, Modifier.size(s.icon)) }
             }
             if (!collapsed && library.isNotEmpty()) {
                 HorizontalDivider(Modifier.padding(horizontal = s.rowPadding, vertical = VelaTheme.spacing.sm), color = surfaces.cardOutline)

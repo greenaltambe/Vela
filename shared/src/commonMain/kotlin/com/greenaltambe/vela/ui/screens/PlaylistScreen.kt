@@ -11,7 +11,6 @@ import com.greenaltambe.vela.ui.designsystem.VelaNotice
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.HeaderAction
 import com.greenaltambe.vela.ui.components.MediaRow
+import com.greenaltambe.vela.ui.components.mediaItems
 import com.greenaltambe.vela.ui.components.PLAYLIST_SIDE_BY_SIDE
 import com.greenaltambe.vela.ui.components.PlaylistActions
 import com.greenaltambe.vela.ui.components.PlaylistHeader
@@ -149,7 +149,7 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
     BoxWithConstraints(modifier.fillMaxSize()) {
         val beside = maxWidth >= PLAYLIST_SIDE_BY_SIDE
         LibraryScaffold(
-            summary?.name ?: "Playlist", Modifier, subtitle = "${videos.size} video${if (videos.size == 1) "" else "s"}" + (summary?.takeIf { it.isSynced || it.isSaved }?.let { " · " + playlistSupporting(it).substringBefore(" · ") } ?: ""), onBack = { navigator.back() }, listTag = "playlist.list",
+            summary?.name ?: "Playlist", Modifier, subtitle = "${videos.size} video${if (videos.size == 1) "" else "s"}" + (summary?.takeIf { it.isSynced || it.isSaved }?.let { " · " + playlistSupporting(it).substringBefore(" · ") } ?: ""), onBack = { navigator.back() }, listTag = "playlist.list", videos = true,
             menu = buildList {
                 if (services.downloads != null && videos.isNotEmpty()) add(PageAction("Download all", "playlist.downloadAll") { downloadFor = videos })
                 if (summary?.isWatchLater == true && finished.isNotEmpty()) add(PageAction("Remove videos you finished", "playlist.removeFinished") { remove(finished) })
@@ -168,7 +168,7 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
                 if (services.downloads != null) add(SelectionAction("Download", AppIcons.download, "playlist.downloadSelected") { downloadFor = videos.filter { it.id in selected } })
                 if (!readOnly) add(SelectionAction("Remove", AppIcons.delete, "playlist.removeSelected", destructive = true) { remove(selected.toList()) })
             },
-        ) {
+        ) { columns ->
             if (!beside) item(key = "actions") { header(false) }
             if (summary != null && synced) {
                 val err = summary.syncState == com.greenaltambe.vela.data.PlaylistSync.ERROR
@@ -201,7 +201,7 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
         if (videos.isEmpty()) item(key = "empty") {
             EmptyState(if (saved == null) "This playlist is empty. Add videos from the ⋮ menu on any video." else if (reading) "Reading the playlist…" else "No videos here yet. Choose Refresh to read it from YouTube.")
         }
-            itemsIndexed(videos, key = { _, v -> "p-${v.id}" }, contentType = { _, _ -> "video" }) { index, v ->
+            mediaItems(videos, columns, { "p-${it.id}" }, "video") { v ->
                 val position = all.indexOfFirst { it.id == v.id }
                 val ordered = sort == com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST
                 // This page's own actions on a video: where it stands in a playlist of your own, and taking it out.

@@ -11,6 +11,13 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+/** What YouTube answers (HTTP 200) to a player request without the player's day in it: no tracking addresses. */
+internal const val RELOAD_ANSWER = """{"playabilityStatus":{"status":"UNPLAYABLE","reason":"The page needs to be reloaded."}}"""
+
+/** Whether a player request carries the day of the test clock (2023-11-14) as its signature timestamp. */
+internal fun hasPlayerDay(body: String?): Boolean =
+    lenientJson.parseToJsonElement(body.orEmpty()).at("playbackContext", "contentPlaybackContext", "signatureTimestamp").toString() == "19675"
+
 class ActivityReportingTest {
     private class TestClock(var at: Instant = Instant.fromEpochSeconds(1_700_000_000)) : Clock { override fun now() = at }
     private val clock = TestClock()
@@ -23,10 +30,10 @@ class ActivityReportingTest {
     private var failPings = false
     private var on = true
     private val registry = GovernorRegistry(clock, { GovernorLimits(minSpacingMs = 0) }, audit = { audits += it }, sleeper = {})
-    private val transport = FakeTransport { _, url, _, _ ->
+    private val transport = FakeTransport { _, url, _, body ->
         urls += url
         when {
-            "/player" in url -> RawResponse(200, if (tracking) """{"playbackTracking":{"videostatsPlaybackUrl":{"baseUrl":"https://s.youtube.com/api/stats/playback?docid=v1&ei=E&ptk=P"},"videostatsWatchtimeUrl":{"baseUrl":"https://s.youtube.com/api/stats/watchtime?docid=v1&ei=E&ptk=P"}}}""" else """{"playabilityStatus":{}}""", emptyMap(), "")
+            "/player" in url -> RawResponse(200, if (!hasPlayerDay(body)) RELOAD_ANSWER else if (tracking) """{"playbackTracking":{"videostatsPlaybackUrl":{"baseUrl":"https://s.youtube.com/api/stats/playback?docid=v1&ei=E&ptk=P"},"videostatsWatchtimeUrl":{"baseUrl":"https://s.youtube.com/api/stats/watchtime?docid=v1&ei=E&ptk=P"}}}""" else """{"playabilityStatus":{}}""", emptyMap(), "")
             failPings -> RawResponse(500, "", emptyMap(), "")
             else -> RawResponse(204, "", emptyMap(), "")
         }

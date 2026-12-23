@@ -23,7 +23,7 @@ class NavigationUiTest {
     @Test fun theBottomBarHasTheFixedTabsAndNoSettings() = runDesktopComposeUiTest(400, 800) {
         val f = buildFixture(withDownloads = false).fullBar()
         setContent { AppUnderTest(f) }; waitForIdle()
-        for (t in listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "EXPLORE", "LIBRARY")) onNodeWithTag("nav.tab.$t").assertExists()
+        for (t in listOf("HOME", "SHORTS", "SUBSCRIPTIONS", "LIBRARY", "SEARCH")) onNodeWithTag("nav.tab.$t").assertExists()
         onNodeWithTag("nav.tab.SETTINGS").assertDoesNotExist()
         onNodeWithTag("nav.tab.SUBSCRIPTIONS").performClick(); waitForIdle()
         assertEquals(Route.Subscriptions, f.navigator.current)

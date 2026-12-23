@@ -45,7 +45,17 @@ class InnertubeClient(
     }
 
     /** A GET of one of YouTube's own reporting addresses (`playbackTracking`), signed like every other call. */
-    fun ping(url: String) { session.send(CallKind.REPORT, "GET", url) }
+    fun ping(url: String) { session.send(CallKind.REPORT, "GET", url, extra = mapOf("User-Agent" to web.userAgent)) }
+
+    /**
+     * The signed-in player answer of a video, for its reporting addresses (`playbackTracking`) and length; its streams are not used.
+     * [now] gives the `signatureTimestamp`, the day (counted from 1970) the web player was made. Without one, or with one months old, YouTube answers
+     * "The page needs to be reloaded" and no addresses; today's day is accepted (measured 2026-12-23).
+     */
+    fun playerForReporting(videoId: String, now: kotlin.time.Instant): JsonElement = call("player", buildJsonObject {
+        put("videoId", videoId); put("contentCheckOk", true); put("racyCheckOk", true)
+        putJsonObject("playbackContext") { putJsonObject("contentPlaybackContext") { put("signatureTimestamp", now.epochSeconds / 86_400) } }
+    }, kind = CallKind.REPORT)
 
     /** [patience]: how long a listing may wait for the governor's browse window to reopen (see [com.greenaltambe.vela.auth.AccountGovernor.call]). */
     fun browse(browseId: String, patience: kotlin.time.Duration = kotlin.time.Duration.ZERO): JsonElement = call("browse", buildJsonObject { put("browseId", browseId) }, patience = patience)

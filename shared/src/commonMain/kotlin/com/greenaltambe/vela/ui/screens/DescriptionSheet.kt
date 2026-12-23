@@ -172,7 +172,7 @@ fun TranscriptPart(captions: List<CaptionTrack>, positionMs: Long, onSeek: (Long
     val cues by produceState<List<Cue>?>(null, chosen, fetch) {
         value = null
         // Auto-generated captions repeat each line as the next one scrolls in: keep the first of any run of identical lines.
-        value = chosen?.let { c -> fetch?.invoke(c.url) }?.let { Vtt.parse(it) }.orEmpty().let(::dedupeCues)
+        value = chosen?.let { c -> fetch?.let { Vtt.load(c.url, it) } }.orEmpty().let(::dedupeCues)
     }
     val lines = cues
     val listState = rememberLazyListState()

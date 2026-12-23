@@ -32,20 +32,20 @@ import kotlin.math.sqrt
 private const val STILL_TIME = 0.37f
 
 /**
- * The Lightning style's clock, in seconds. Unlike the wave's phase it does not loop every couple of seconds (the same bolts coming round again would
- * show), and stopping it holds the current picture. It moves in steps of a thirtieth of a second, the cadence of the footage the motion was taken from,
- * whatever the screen's refresh rate.
+ * The clock of Lightning and of the shaped styles, in seconds. Unlike the wave's phase it does not loop every couple of seconds (the same bolts coming
+ * round again would show), and stopping it holds the current picture. With [steps] it moves that many times a second whatever the screen's refresh rate:
+ * Lightning takes 30, the cadence of the footage its motion was taken from.
  * Read it inside a draw block only.
  */
 @Composable
-fun rememberLightningClock(active: Boolean): State<Float> {
+fun rememberBarClock(active: Boolean, steps: Int = 0): State<Float> {
     // Plain memory, not state: where the clock stood when it was last drawn, so a pause holds that picture and a resume carries on from it.
     val held = remember { floatArrayOf(STILL_TIME) }
     val run = active && !LocalMotion.current.reduced && com.greenaltambe.vela.ui.look.LocalAnimationsActive.current
     if (!run) return remember { mutableFloatStateOf(held[0]) }
     val from = remember { held[0] }
-    val seconds = rememberInfiniteTransition(label = "lightning").animateFloat(0f, 3600f, infiniteRepeatable(tween(3_600_000, easing = LinearEasing)), label = "lightningSeconds")
-    return remember(seconds) { derivedStateOf { (from + floor(seconds.value * 30f) / 30f).also { held[0] = it } } }
+    val seconds = rememberInfiniteTransition(label = "bar").animateFloat(0f, 3600f, infiniteRepeatable(tween(3_600_000, easing = LinearEasing)), label = "barSeconds")
+    return remember(seconds, steps) { derivedStateOf { (from + if (steps > 0) floor(seconds.value * steps) / steps else seconds.value).also { held[0] = it } } }
 }
 
 /*
@@ -61,7 +61,7 @@ private val GLOW = listOf(13f to 0.05f, 8f to 0.1f, 4.6f to 0.28f)
 private const val CHANNEL_SLOT = 0.22f
 
 /** A repeatable pseudo-random number in 0..1 for the three integers: the same moment always draws the same bolt. */
-private fun noise(a: Int, b: Int, c: Int = 0): Float {
+internal fun noise(a: Int, b: Int, c: Int = 0): Float {
     var h = a * 374761393 + b * 668265263 + c * 1274126177
     h = (h xor (h ushr 13)) * 1103515245
     h = h xor (h ushr 16)
@@ -212,7 +212,7 @@ private fun DrawScope.drawFilament(root: Offset, side: Float, length: Float, ang
 
 /**
  * The played part of the Lightning style: an arc drawn from the handle at [xNow], its source, to the start of the track. [time] is
- * [rememberLightningClock]'s value; [boldScale] above 1 (the bar is being dragged) overcharges it. [played] are the SponsorBlock pieces left of the
+ * [rememberBarClock]'s value; [boldScale] above 1 (the bar is being dragged) overcharges it. [played] are the SponsorBlock pieces left of the
  * handle, [gaps] the x positions of the chapter boundaries.
  */
 internal fun DrawScope.drawLightning(

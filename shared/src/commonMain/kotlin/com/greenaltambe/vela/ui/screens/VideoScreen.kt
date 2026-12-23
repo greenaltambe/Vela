@@ -22,7 +22,7 @@ import com.greenaltambe.vela.ui.designsystem.VelaMoreButton
 import com.greenaltambe.vela.ui.designsystem.VelaPanel
 import com.greenaltambe.vela.ui.designsystem.VelaSectionHeader
 import com.greenaltambe.vela.ui.designsystem.VelaTooltip
-import com.greenaltambe.vela.ui.designsystem.VelaVideoRow
+import com.greenaltambe.vela.ui.designsystem.VelaVideoListItem
 import com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton
 import com.greenaltambe.vela.ui.layout.LocalPhoneSideways
 import com.greenaltambe.vela.ui.layout.TWO_COLUMNS_DP
@@ -469,7 +469,7 @@ fun VideoScreen(
                 else -> {}
             }
             items(relatedShown, key = { "rel-${it.id}" }) { v ->
-                VelaVideoRow(v, { navigator.replaceWithVideo(v) }, extras = relatedExtras(v), onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }) { VideoMenu(services, v) }
+                VelaVideoListItem(v, { navigator.replaceWithVideo(v) }, extras = relatedExtras(v), onChannelClick = { navigator.push(Route.Channel(v.channelId, v.channelName)) }) { VideoMenu(services, v) }
             }
         }
     }
