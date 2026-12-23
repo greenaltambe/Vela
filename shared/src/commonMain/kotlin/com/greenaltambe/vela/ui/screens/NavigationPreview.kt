@@ -89,7 +89,7 @@ fun NavigationPreview(nav: NavConfig, services: AppServices, modifier: Modifier 
     val page: @Composable (Modifier) -> Unit = { m -> Box(Modifier.fillMaxSize().then(if (behind != null) Modifier.recordsBackdrop(behind) else Modifier)) { EmptyPage(m) } }
     val avatar: @Composable () -> Unit = { Box(Modifier.size(VelaTheme.styles.target), contentAlignment = Alignment.Center) { Box(Modifier.size(VelaTheme.styles.topBar.avatar).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)) } }
     val underTop = Modifier.padding(top = VelaTheme.styles.topBar.height)
-    val topLook = @Composable { if (nav.translucentBar) Modifier.frostedArea(behind, MaterialTheme.colorScheme.surface, edge = VelaTheme.surfaces.cardOutline, edgeAtBottom = true) else Modifier }
+    val topLook = @Composable { if (nav.translucentBar) Modifier.frostedArea(behind, MaterialTheme.colorScheme.surface, edge = VelaTheme.surfaces.line, edgeAtBottom = true) else Modifier }
     val top: @Composable () -> Unit = {
         if (wide && computer) Box(topLook()) {
             DesktopTopBar({}, {}, null, showSearch = true, onSearch = {}, buttons = navEntries(nav.top), chosen = null, onButton = {}, profile = avatar, translucent = nav.translucentBar)

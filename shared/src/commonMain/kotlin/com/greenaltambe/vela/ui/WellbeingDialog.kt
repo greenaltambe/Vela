@@ -23,7 +23,7 @@ import com.greenaltambe.vela.wellbeing.LocalClock
 
 /**
  * The question when a wellbeing limit is reached (docs/GUIDE.md W12, W14). Remind: carry on at once. Delay: "carry on" counts down first.
- * Lock: only an explanation. [resume] plays this tab's player again after carrying on. Back or a tap outside always means the gentle answer (rest, leave Shorts, stop for tonight), so it is never a trap.
+ * Lock: only an explanation. After carrying on, what the limit paused plays again; [resume] plays this tab's player when that is not known (after a restart). Back or a tap outside always means the gentle answer (rest, leave Shorts, stop for tonight), so it is never a trap.
  */
 @Composable
 fun WellbeingDialog(hold: Hold, services: AppServices, navigator: Navigator, resume: () -> Unit) {
@@ -66,7 +66,7 @@ fun WellbeingDialog(hold: Hold, services: AppServices, navigator: Navigator, res
         if (!locked) {
             val (label, tag) = when (hold.kind) { LimitKind.BREAK -> "Keep watching" to "break.keep"; LimitKind.SHORTS -> "5 more minutes" to "shorts.more"; LimitKind.BEDTIME -> "Keep watching" to "bedtime.keep" }
             // Playback that the limit paused (the Shorts, a Delay) goes on; a reminder paused nothing.
-            add(VelaAction(carryOnLabel(label), enabled = waitLeft == 0L, tag = tag) { if (guard.carryOn() && (hold.kind == LimitKind.SHORTS || hold.strictness == Strictness.DELAY)) resume() })
+            add(VelaAction(carryOnLabel(label), enabled = waitLeft == 0L, tag = tag) { if (guard.carryOn() && (hold.kind == LimitKind.SHORTS || hold.strictness == Strictness.DELAY) && !guard.resumePaused()) resume() })
         }
     }
     VelaDialog(title, { stop() }, stop, Modifier.testTag("wellbeing.dialog"), dismissLabel = null, others = others, icon = icon) {

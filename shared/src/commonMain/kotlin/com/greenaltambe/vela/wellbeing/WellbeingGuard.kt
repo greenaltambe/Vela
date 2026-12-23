@@ -37,13 +37,14 @@ data class Hold(
 /** What is in effect right now: Focus mode (by the switch, its schedule or bedtime) and bedtime. */
 data class WellbeingNow(val focus: Boolean = false, val bedtime: Boolean = false)
 
-/** What one player reports: whether it plays, and where. [pause] stops it; [startSleepTimer] sets its sleep timer (minutes), if it has one. */
+/** What one player reports: whether it plays, and where. [pause] stops it and [resume] plays on; [startSleepTimer] sets its sleep timer (minutes), if it has one. */
 class PlayState(
     val playing: Boolean,
     val inShorts: Boolean = false,
     val private: Boolean = false,
     val pause: () -> Unit = {},
     val startSleepTimer: ((Int) -> Unit)? = null,
+    val resume: (() -> Unit)? = null,
 )
 
 /** A limit's time and strictness, as they apply today. */
@@ -154,6 +155,10 @@ class WellbeingGuard(
     private var breakDue = false
     private var lastShortsTick: Long? = null
     private var lastTick: Long? = null
+    /** The players a limit paused last, for [resumePaused]. */
+    private var pausedLast: List<() -> PlayState> = emptyList()
+    /** Told each time a limit paused something, whichever caller's [tick] did it (Android says so in a notification when Vela is not on screen). */
+    var onPaused: ((Hold) -> Unit)? = null
     /** Time watched in incognito per day (no video, channel or title): statistics add it to the day's total. */
     val incognitoDays = DayTotals(store, "session.wellbeing.incognitoDays")
 
@@ -206,7 +211,8 @@ class WellbeingGuard(
     /** Counts the last second and applies the limits. Returns whether something was paused. */
     fun tick(): Boolean {
         val now = nowMs(); val off = offsetMinutes()
-        val states = sources.value.map { it() }
+        val players = sources.value.map { it to it() }
+        val states = players.map { it.second }
         val playing = states.any { it.playing }
         val shortsPlaying = states.any { it.playing && it.inShorts }
         val delta = lastTick?.let { (now - it).coerceIn(0L, MAX_STEP_MS) } ?: 0L
@@ -230,7 +236,9 @@ class WellbeingGuard(
             }
             if (lockOver || gone) { if (h.kind == LimitKind.BREAK) { breakTimer.startOver(); breakDue = false }; h = null }
         }
-        if (h == null) {
+        // Shorts locked for the day still leave the break and bedtime their say; more Shorts raise that lock again, as their time stays used up.
+        val shortsLock = h?.takeIf { it.kind == LimitKind.SHORTS && it.lockedUntil != null }
+        if (h == null || shortsLock != null) {
             val night = LocalClock.windowEnd(now, off, bed.from, bed.until)
             val nextAt = bedNextRemind(night)
             h = when {
@@ -239,20 +247,30 @@ class WellbeingGuard(
                     store.put(BED_KEY, SettingLayer.Global, "$night:${Long.MAX_VALUE}")
                     raise(LimitKind.BEDTIME, bed.strictness, 0, now, night)
                 }
-                shorts.minutes > 0 && shortsPlaying && shortsUsage.usedMs() >= shorts.minutes * 60_000L -> raise(LimitKind.SHORTS, shorts.strictness, shorts.minutes, now, LocalClock.nextMidnight(now, off))
+                shortsLock == null && shorts.minutes > 0 && shortsPlaying && shortsUsage.usedMs() >= shorts.minutes * 60_000L -> raise(LimitKind.SHORTS, shorts.strictness, shorts.minutes, now, LocalClock.nextMidnight(now, off))
                 breakDue && brk.minutes > 0 && playing -> raise(LimitKind.BREAK, brk.strictness, brk.minutes, now, now + BREAK_LOCK_MS)
-                else -> null
+                else -> shortsLock
             }
         }
         // What has to stop: the Shorts while their limit stands; everything during a Delay's wait or a Lock (or a bedtime Delay or Lock).
         var paused = false
         if (h != null) {
             val stops = h.strictness >= Strictness.DELAY
-            val targets = states.filter { it.playing && (if (h.kind == LimitKind.SHORTS) it.inShorts else stops) }
-            if (targets.isNotEmpty()) { targets.forEach { it.pause() }; paused = true; if (!h.shown) h = h.copy(shown = true) }
+            val targets = players.filter { (_, it) -> it.playing && (if (h.kind == LimitKind.SHORTS) it.inShorts else stops) }
+            if (targets.isNotEmpty()) { targets.forEach { (_, it) -> it.pause() }; pausedLast = targets.map { it.first }; paused = true; if (!h.shown) h = h.copy(shown = true) }
         }
         setHold(h)
+        if (paused) h?.let { onPaused?.invoke(it) }
         return paused
+    }
+
+    /** After [carryOn]: the players the limit paused play on (perhaps one in a tab behind the one in front). False if none of them is known any more, as after a restart. */
+    fun resumePaused(): Boolean {
+        val there = sources.value
+        val again = pausedLast.filter { it in there }.mapNotNull { it().resume }
+        pausedLast = emptyList()
+        again.forEach { it() }
+        return again.isNotEmpty()
     }
 
     private fun bedNextRemind(night: Long): Long {

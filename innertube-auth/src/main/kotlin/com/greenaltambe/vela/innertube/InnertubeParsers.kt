@@ -8,7 +8,7 @@ data class AccountInfo(val displayName: String, val email: String?, val avatarUr
 /** One profile (the main channel or a brand channel) of the signed-in Google account. [pageId] is what `X-Goog-PageId` carries to act as that channel; null for the main one. ASSUMPTION: read from `datasyncId` as "<pageId>||<userId>"; not verified because the test account has a single profile. */
 data class ProfileInfo(val name: String, val selected: Boolean, val pageId: String?)
 data class AccountPlaylistInfo(val id: String, val title: String, val videoCount: Int?, val thumbnailUrl: String?)
-data class AccountPlaylistVideo(val videoId: String, val title: String, val channelName: String?, val durationSeconds: Long?, val setVideoId: String?, val channelId: String = "")
+data class AccountPlaylistVideo(val videoId: String, val title: String, val channelName: String?, val durationSeconds: Long?, val setVideoId: String?, val channelId: String = "", val viewCount: Long? = null)
 /** [bell]: the channel's notification level on YouTube, when the listing shows its bell (`FEchannels` does); null when it does not. */
 data class SubscribedChannelInfo(val channelId: String, val title: String, val avatarUrl: String?, val bell: com.greenaltambe.vela.data.NotifyLevel? = null)
 

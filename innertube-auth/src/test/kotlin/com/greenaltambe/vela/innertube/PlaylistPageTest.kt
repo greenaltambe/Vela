@@ -45,6 +45,13 @@ class PlaylistPageTest {
         assertTrue("\"continuation\":\"p2\"" in sent[1])
     }
 
+    @Test fun theViewsOfEveryVideoComeWithTheListing() {
+        assertEquals(listOf<Long?>(10, 10), client(page(listOf(lockup("a"), nextNew("p2"))), appended(lockup("b"))).playlistListing("LL").first.map { it.viewCount })
+        val seen = classic("a").dropLast(2) + ""","videoInfo":{"runs":[{"text":"1.2M views"},{"text":" • "},{"text":"2 years ago"}]}}}"""
+        val old = page(listOf("""{"playlistVideoListRenderer":{"contents":[$seen,${classic("b")}]}}"""), header = oldHeader("2 videos"))
+        assertEquals(listOf(1_200_000L, null), client(old).playlistListing("WL").first.map { it.viewCount })
+    }
+
     @Test fun anEntryWithoutAChannelRowTakesTheNameFromTheChannelPicture() {
         val noRow = """{"lockupViewModel":{"contentType":"LOCKUP_CONTENT_TYPE_VIDEO","contentId":"a","metadata":{"lockupMetadataViewModel":{"title":{"content":"T"},
             "image":{"decoratedAvatarViewModel":{"a11yLabel":"Go to channel Some One"}},

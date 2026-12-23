@@ -137,7 +137,7 @@ fun VelaChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
             leadingIcon = shownIcon?.takeIf { label.isNotEmpty() }?.let { i -> { Icon(i, null, Modifier.size(s.icon)) } },
             trailingIcon = if (opensMenu) ({ Icon(AppIcons.chevronDown, null, Modifier.size(s.icon)) }) else null,
             colors = FilterChipDefaults.filterChipColors(
-                containerColor = VelaTheme.surfaces.field, labelColor = c.onSurface, iconColor = c.onSurfaceVariant, disabledContainerColor = VelaTheme.surfaces.field.copy(alpha = DISABLED_ALPHA),
+                containerColor = VelaTheme.surfaces.field, labelColor = c.onSurface, iconColor = c.onSurfaceVariant, disabledContainerColor = VelaTheme.surfaces.field.let { it.copy(alpha = it.alpha * DISABLED_ALPHA) },
                 selectedContainerColor = if (quiet) c.surface else if (blends) androidx.compose.ui.graphics.Color.Transparent else c.primary, selectedLabelColor = on, selectedLeadingIconColor = on, selectedTrailingIconColor = on,
             ),
         )

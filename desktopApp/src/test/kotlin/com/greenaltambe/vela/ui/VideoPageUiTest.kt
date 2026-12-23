@@ -174,8 +174,8 @@ class VideoPageUiTest {
         assertTrue(!f.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.railCollapsed), "the setting is left alone")
         tap("video.panel.comments"); assertTrue(has("comments.sheet")); picture("desktop-comments")
         tap("video.titleBlock"); picture("desktop-about")
-        assertTrue(has("video.description") && has("comments.sheet"), "the description opens in place, beside the comments")
-        onNodeWithTag("video.descriptionLess", useUnmergedTree = true).performScrollTo(); settle(); tap("video.descriptionLess"); assertTrue(!has("video.description"))
+        assertTrue(has("video.description") && !has("comments.sheet") && !has("video.panel.close"), "the description takes the column")
+        tap("video.panel.next"); assertTrue(has("video.side") && !has("video.description"))
         runOnUiThread { f.navigator.playerSheetState!!.collapse() }; settle(); picture("desktop-small")
     }
 
@@ -188,6 +188,26 @@ class VideoPageUiTest {
 
     @Test fun desktopInTheDark() = page(1280, 800, dark = true) { picture("desktop-dark") }
     @Test fun desktopLarge() = page(1920, 1080) { picture("desktop-1920") }
+
+    /** Of a window filled by the picture only a low strip is left under it: all of the description opens in the column, which is as high as the page. */
+    @Test fun aLongDescriptionHasTheHeightOfTheWindow() {
+        val long = (1..40).joinToString("\n") { "Line $it of what we did in the shed that winter, and why it took so long." }
+        val boats = object : Boats() { override suspend fun videoInfo(videoId: String): ExtractorResult<VideoInfo> = ExtractorResult.Success(VideoInfo(video.id, video.title, long, "UCboat", video.channelName, 1_845, 482_000, 21_000)) }
+        page(1920, 1000, f = fixture(extractor = boats)) {
+            picture("desktop-long-closed")
+            val card = box("video.descriptionCard"); assertTrue(card.bottom <= 1000f, "its beginning is in view: $card")
+            tap("video.descriptionCard"); picture("desktop-long")
+            val about = box("video.descriptionSheet"); assertTrue(about.height > 800f, "$about")
+            assertTrue(about.left > box("video.player").right, "and the picture stays whole beside it")
+        }
+        page(1280, 800, f = fixture(extractor = boats)) { f ->
+            runOnUiThread { f.navigator.wideVideo = true }; settle(); assertTrue(!has("video.panel"))
+            tap("video.descriptionCard"); picture("wide-about")
+            assertTrue(box("video.descriptionSheet").height > 600f && box("video.player").right < box("video.panel").left)
+            assertEquals(1, all("video.actions").size, "the buttons under the picture are not repeated")
+            tap("video.panel.close"); assertTrue(!has("video.panel"))
+        }
+    }
     @Test fun desktopNarrow() = page(1080, 720) { picture("desktop-1080"); assertTrue(box("video.share").right <= box("video.panel").left) }
 
     @Test fun fullScreen() = page(800, 360, full = true) {
@@ -244,6 +264,26 @@ class VideoPageUiTest {
         tap("video.download.pause"); assertTrue(!has("video.download.pause")); tap("video.download.progress"); assertTrue(has("video.download.resume"))
         tap("video.download.cancel"); assertTrue(has("video.download"))
         tap("video.download"); onAllNodesWithText("Change", useUnmergedTree = true).onLast().performClick(); settle(); picture("phone-download-change"); assertTrue(has("download.confirm"))
+    }
+
+    @Test fun holdingDownloadOpensTheOptions() {
+        page(360, 793) { f ->
+            fun own() = f.services.downloads!!.manager.items.value.filter { it.videoId == video.id }
+            onNodeWithTag("video.download", useUnmergedTree = true).performTouchInput { longClick(durationMillis = 900) }; settle(); picture("phone-download-hold")
+            assertTrue(has("download.confirm")); assertEquals(0, own().size, "holding starts nothing by itself")
+            tap("download.quality"); tap("download.quality.720"); tap("download.confirm")
+            assertEquals(1, own().size)
+            // While it runs, a hold offers to change it, and a tap still opens Pause and Cancel.
+            val first = own().single().id
+            onNodeWithTag("video.download.progress", useUnmergedTree = true).performTouchInput { longClick(durationMillis = 900) }; settle()
+            assertTrue(has("download.confirm") && !has("video.download.menu")); tap("download.confirm")
+            assertTrue(own().single().id != first, "the new choices take its place")
+            tap("video.download.progress"); assertTrue(has("video.download.pause"))
+        }
+        page(1280, 800) { f ->
+            onNodeWithTag("video.download", useUnmergedTree = true).performMouseInput { rightClick() }; settle(); picture("desktop-download-hold")
+            assertTrue(has("download.confirm")); assertEquals(0, f.services.downloads!!.manager.items.value.count { it.videoId == video.id })
+        }
     }
 
     @Test fun theRareThingsAreInTheThreeDots() = page(360, 793, f = fixture().also { it.settings.set(Settings.showContribute, true) }) { tap("video.more"); picture("phone-menu"); assertTrue(has("video.download.options")); tap("contribute.toggle"); picture("phone-contribute"); tap("contribute.close"); assertTrue(!has("contribute.close")) }

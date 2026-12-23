@@ -47,4 +47,22 @@ class SideScrollUiTest {
         waitForIdle()
         assertEquals(before, offset())
     }
+
+    /** A card taken back by the row with its tooltip still open broke the window at the next layout. */
+    @Test fun aTooltipGoesWhenItsCardMoves() = runDesktopComposeUiTest(800, 400) {
+        setContent {
+            CompositionLocalProvider(LocalVelaPlatform provides com.greenaltambe.vela.ui.platform.VelaPlatform.DESKTOP) {
+                HScrollRow(Modifier.fillMaxWidth().testTag("row")) {
+                    items(30) { com.greenaltambe.vela.ui.designsystem.VelaTooltip("Title $it") { Box(Modifier.width(200.dp).height(80.dp)) } }
+                }
+            }
+        }
+        fun tooltips() = onAllNodesWithText("Title", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
+        onNodeWithTag("row").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(1_000); waitForIdle()
+        assertEquals(1, tooltips(), "resting on a card shows its tooltip")
+        onNodeWithTag("row").performMouseInput { scroll(2f, ScrollWheel.Horizontal) }
+        mainClock.advanceTimeBy(100); waitForIdle()
+        assertEquals(0, tooltips(), "none while the row moves")
+    }
 }

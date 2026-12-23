@@ -115,7 +115,11 @@ class FallbackChain(
     override suspend fun channelLanding(channelId: String) =
         run("channelLanding($channelId)", AccountOp.CHANNELS) { it.channelLanding(channelId) }
     override suspend fun channelTab(channelId: String, tab: ChannelTab, filterOption: ChannelFilterOption?, continuation: String?) =
-        run("channelTab($channelId, ${tab.kind}${page(continuation)})", AccountOp.CHANNELS) { it.channelTab(channelId, tab, filterOption, continuation) }
+        run(
+            "channelTab($channelId, ${tab.kind}${page(continuation)})", AccountOp.CHANNELS,
+            // The full reader is asked first, but a token that is not its own goes straight to the simpler sources that issued it.
+            first = if (continuation != null && !continuation.startsWith("n1:")) ({ !it.channelTabFilters }) else null,
+        ) { it.channelTab(channelId, tab, filterOption, continuation) }
     override suspend fun channelTabByContinuation(token: String) =
         run("channelTabByContinuation(more)", AccountOp.CHANNELS) { it.channelTabByContinuation(token) }
     override suspend fun channelAbout(channelId: String, token: String?) =

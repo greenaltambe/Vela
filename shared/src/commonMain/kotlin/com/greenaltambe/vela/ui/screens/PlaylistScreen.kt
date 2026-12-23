@@ -77,6 +77,11 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
         val watched = if (sort == com.greenaltambe.vela.data.PlaylistVideoSort.UNWATCHED) services.history.watchedPercents() else emptyMap()
         com.greenaltambe.vela.data.sortVideos(items, sort, com.greenaltambe.vela.data.ResumeRule.FINISHED_PERCENT) { watched[it] }.map { it.toSummary() }
     }
+    // "Most popular" needs the views of every video: the ones not known here are read, and what still has none is said to come last.
+    val noViews = if (sort == com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR) items.count { it.viewCount == null } else 0
+    var viewsProblem by remember(playlistId) { mutableStateOf<String?>(null) }
+    fun readViews() { viewsProblem = null; services.playlistService.launch { viewsProblem = services.playlistService.readMissingViews(playlistId)?.takeIf { !it.ok }?.message } }
+    LaunchedEffect(playlistId, noViews > 0) { if (noViews > 0) readViews() }
     val videos = sorted.filter { it.id !in removal.hidden }
     var downloadFor by remember { mutableStateOf<List<VideoSummary>?>(null) }
     downloadFor?.let { DownloadDialog(services, it, onDismiss = { downloadFor = null; selected.clear() }) }
@@ -197,6 +202,15 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
             SortChip(sort, com.greenaltambe.vela.data.PlaylistVideoSort.entries, { it.label }, "playlist.sort", Modifier.padding(bottom = Spacing.sm)) {
                 services.playlists.setSort(playlistId, it); localRevision++
             }
+        }
+        if (noViews > 0) item(key = "views") {
+            val last = if (noViews == 1) "1 video has no view count and comes last." else "$noViews videos have no view count and come last."
+            VelaNotice(
+                if (reading) "Reading view counts…" else listOfNotNull(viewsProblem, last).joinToString(" "),
+                Modifier.padding(bottom = Spacing.sm).testTag("playlist.views"),
+                if (!reading && viewsProblem != null) VelaAction("Retry", tag = "playlist.viewsRetry") { readViews() } else null,
+                busy = reading,
+            )
         }
         if (videos.isEmpty()) item(key = "empty") {
             EmptyState(if (saved == null) "This playlist is empty. Add videos from the ⋮ menu on any video." else if (reading) "Reading the playlist…" else "No videos here yet. Choose Refresh to read it from YouTube.")

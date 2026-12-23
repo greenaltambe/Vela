@@ -103,13 +103,22 @@ tasks.register<Exec>("packageLinux") {
     val appImage = layout.buildDirectory.dir("compose/binaries/main/app/vela")
     val jpackage = File(System.getProperty("java.home"), "bin/jpackage").path
     val resources = rootProject.file("packaging/linux").path
+    val icon = rootProject.file("packaging/linux/vela.png").path
     val license = rootProject.file("LICENSE").path
     val out = linuxPackageDir.get().asFile
     val ver = VelaVersion.packageVersion(appVersion)
     commandLine("bash", "-c", """
         set -euo pipefail
         mkdir -p '${out.path}'
-        common=( --app-image '${appImage.get().asFile.path}' --name vela --app-version '$ver' --dest '${out.path}' --resource-dir '$resources'
+        # The menu entry names its icon by path, and GNOME keeps the picture of a path until the next login. The name carries the picture's hash, so an update shows a new icon at once.
+        lib='${appImage.get().asFile.path}/lib'
+        hash=${'$'}(sha256sum '$icon' | cut -c1-8)
+        rm -f "${'$'}lib"/vela-????????.png
+        cp '$icon' "${'$'}lib/vela-${'$'}hash.png"
+        rm -rf '${out.path}/resources'
+        cp -r '$resources' '${out.path}/resources'
+        sed -i "s|^Icon=.*|Icon=/opt/vela/lib/vela-${'$'}hash.png|" '${out.path}/resources/vela.desktop'
+        common=( --app-image '${appImage.get().asFile.path}' --name vela --app-version '$ver' --dest '${out.path}' --resource-dir '${out.path}/resources'
                  --description 'A YouTube client that keeps working: several sources for every video, your data on your device.'
                  --vendor 'Vela contributors' --license-file '$license' --linux-shortcut --linux-menu-group 'AudioVideo;Video;' --linux-app-category AudioVideo )
         if command -v dpkg-deb >/dev/null; then '$jpackage' --type deb "${'$'}{common[@]}" --linux-package-deps 'libmpv2 | libmpv1' --linux-deb-maintainer 'Vela contributors <noreply@users.noreply.github.com>'; else echo 'dpkg-deb not found: .deb skipped'; fi

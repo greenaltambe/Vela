@@ -30,19 +30,20 @@ val VelaShapes = Shapes(
 
 /**
  * What each layer of the window is painted with. Every colour is a Material role, so each palette, pure black and Material You bring their own; this only
- * settles which role does which job, and that the side bar, the page and the cards are never the same shade.
+ * settles which role does which job, and that a card never has the shade of the page. The side bar lies on the page itself.
  */
 @Immutable
 data class VelaSurfaces(
     val page: Color,
-    /** The desktop side bar: darker than the page in light, lighter in dark. */
-    val sideBar: Color,
+    /** The chosen row of the side bar, which has the page's own colour. */
     val sideBarSelected: Color,
     /** The full-width bottom bar. */
     val bottomBar: Color,
     /** A settings group or any other card lying on the page, with [cardOutline] around it. */
     val card: Color,
     val cardOutline: Color,
+    /** Where the side bar, the top bar or the chips under it end and the page begins ([edgeLine]). See-through, so that it stands out as softly on every ground. */
+    val line: Color,
     /** Sheets, menus, dialogs, tooltips and bars that float over the page. */
     val floating: Color,
     /** Text fields and chips that are not selected. */
@@ -51,15 +52,21 @@ data class VelaSurfaces(
     val sheetGroup: Color,
     /** Behind the chosen tab of the floating bar: a soft tint of whatever the bar lies on. */
     val chosen: Color,
+    /** A secondary button. */
+    val button: Color,
 ) {
     companion object {
-        fun of(c: ColorScheme): VelaSurfaces {
+        /** [seeThrough]: see [Palettes.seeThrough]. */
+        fun of(c: ColorScheme, seeThrough: Boolean = false): VelaSurfaces {
             val light = c.background.luminance() > 0.5f
-            return VelaSurfaces(
-                page = c.background, sideBar = c.surfaceContainerHigh, sideBarSelected = if (light) c.surfaceContainerLowest else c.surfaceContainerHighest,
-                card = c.surfaceContainerLow, cardOutline = c.outlineVariant, bottomBar = if (light) c.surfaceContainerHigh else c.surfaceContainer, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
-                sheetGroup = if (light) c.surfaceContainer else c.surfaceContainerHighest, chosen = c.onSurface.copy(alpha = if (light) 0.08f else 0.14f),
+            val own = VelaSurfaces(
+                page = c.background, sideBarSelected = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
+                card = c.surfaceContainerLow, cardOutline = c.outlineVariant, line = c.outlineVariant.copy(alpha = 0.6f), bottomBar = if (light) c.surfaceContainerHigh else c.surfaceContainer, floating = if (light) c.surfaceContainerLowest else c.surfaceContainerHigh, field = if (light) c.surfaceContainerHigh else c.surfaceContainerHighest,
+                sheetGroup = if (light) c.surfaceContainer else c.surfaceContainerHighest, chosen = c.onSurface.copy(alpha = if (light) 0.08f else 0.14f), button = c.secondaryContainer,
             )
+            if (!seeThrough) return own
+            val shade = YoutubeColorSchemes.additive(light)
+            return own.copy(sideBarSelected = shade, field = shade, sheetGroup = shade, chosen = shade, button = shade)
         }
     }
 }

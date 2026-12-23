@@ -182,9 +182,9 @@ class HomeLookUiTest {
         }
     }
 
-    /** The dots end as far from the right edge as the picture starts from the left, in a row and in a shelf's card, and their highlight stays on the screen. */
+    /** With touch the dots end as far from the right edge as the picture starts from the left, in a row and in a shelf's card, and their highlight stays on the screen. */
     @Test fun theThreeDotsStandInLineWithThePicture() {
-        for (platform in VelaPlatform.entries) for (font in listOf(1f, 2f)) home(Look("dots", 360, 900, platform, font = font), Reads(feed), prepare = ::watched) {
+        for (platform in VelaPlatform.entries.filter { !it.pointer }) for (font in listOf(1f, 2f)) home(Look("dots", 360, 900, platform, font = font), Reads(feed), prepare = ::watched) {
             settle()
             fun check(where: String) {
                 fun all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
@@ -202,6 +202,30 @@ class HomeLookUiTest {
             check("shelf and rows")
             onNodeWithTag("home.list").performScrollToIndex(6); settle()
             check("rows")
+        }
+    }
+
+    /** With a mouse both highlights show at once, so the round one of the dots is inside the card's: in the grid, in a shelf, in rows and with large pictures. */
+    @Test fun withAMouseTheHighlightOfTheDotsStaysInsideTheCard() {
+        for (density in LayoutDensity.entries) for (width in listOf(360, 1200)) for (large in listOf(false, true)) home(Look("hover", width, 900, VelaPlatform.DESKTOP, density = density), Reads(feed), prepare = { watched(it); if (large) it.settings.set(LookSettings.videoLists, com.greenaltambe.vela.core.settings.VideoListSize.LARGE) }) {
+            settle()
+            val circle = if (density == LayoutDensity.COMPACT) 13f else 16f
+            fun all(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            fun check(where: String) {
+                var seen = 0
+                for (card in all("component.video_card").filter { it.right < width - 1f && it.bottom < 800f }) {
+                    val menu = all("video.menu").firstOrNull { card.contains(it.center) } ?: continue
+                    val place = "$where, $density, $width wide, large $large: $menu in $card"
+                    assertTrue(card.right - menu.right >= 1.5f, "past the end: $place"); assertTrue(menu.center.y - circle - card.top >= 1.5f, "past the top: $place"); assertTrue(card.bottom - menu.center.y - circle >= 1.5f, "past the foot: $place"); seen++
+                }
+                assertTrue(seen > 0, where)
+            }
+            check("top")
+            onNodeWithTag("home.list").performScrollToIndex(6); settle(); check("scrolled")
+            if (density == LayoutDensity.COMFORTABLE && !large) {
+                val dots = all("video.menu").first { it.top > 200f && it.bottom < 800f }
+                onRoot().performMouseInput { moveTo(dots.center) }; mainClock.advanceTimeBy(300); screenshot("home/hovered-dots-$width")
+            }
         }
     }
 

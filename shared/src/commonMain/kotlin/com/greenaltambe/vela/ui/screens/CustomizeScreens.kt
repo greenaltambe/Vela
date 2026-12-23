@@ -444,7 +444,7 @@ private fun ColorSchemePicker(s: SettingsResolver, revision: Int, toasts: UndoTo
                         val look = Palettes.accents(p, dark, blend)
                         Box(Modifier.size(30.dp).clip(CircleShape).background(look?.fillBrush ?: androidx.compose.ui.graphics.SolidColor(c.primary)))
                         Box(Modifier.size(22.dp).clip(CircleShape).background(c.secondaryContainer))
-                        Box(Modifier.size(22.dp).clip(CircleShape).background(c.tertiary))
+                        Box(Modifier.size(22.dp).clip(CircleShape).background(Palettes.seek(p) ?: c.tertiary))
                     }
                     Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

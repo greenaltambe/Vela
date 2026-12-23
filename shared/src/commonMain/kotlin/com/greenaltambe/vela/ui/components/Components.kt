@@ -16,11 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.draw.drawWithContent
 import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.edgeLine
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -242,9 +241,6 @@ private fun TopBarSearchField(onOpen: () -> Unit, text: String, modifier: Modifi
 @Composable
 private fun profileMargin(): Dp = VelaTheme.styles.topBar.let { it.endMargin - (Spacing.minTouch - it.avatar) / 2 }
 
-/** The thin line a bar that is not see-through ends with. */
-private fun Modifier.bottomLine(color: androidx.compose.ui.graphics.Color): Modifier = drawWithContent { drawContent(); val h = 1.dp.toPx(); drawRect(color, androidx.compose.ui.geometry.Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h)) }
-
 /**
  * The desktop's top bar, on every page like a website's: the menu button (folds the side bar), the app's mark and name (to the Home page), the
  * search pill in the middle (opens the search page, which is where the suggestions and recent searches are), the navigation's buttons and the profile.
@@ -260,7 +256,7 @@ fun DesktopTopBar(
 ) {
     val cs = MaterialTheme.colorScheme
     // Three places in one box (weights left gaps when the pill is capped): the menu and mark at the left edge, the pill in the middle of the bar, the bell and profile at the right edge.
-    Box(modifier.fillMaxWidth().height(VelaTheme.styles.topBar.height).then(if (translucent) Modifier else Modifier.background(cs.background).bottomLine(VelaTheme.surfaces.cardOutline)).padding(start = Spacing.sm).testTag("topbar")) {
+    Box(modifier.fillMaxWidth().height(VelaTheme.styles.topBar.height).then(if (translucent) Modifier else Modifier.background(cs.background).edgeLine(VelaTheme.surfaces.line, com.greenaltambe.vela.ui.theme.BarEdge.BOTTOM)).padding(start = Spacing.sm).testTag("topbar")) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) { Icon(AppIcons.back, "Back") }
             IconButton(onClick = onToggleSideBar, modifier = Modifier.testTag("rail.toggle")) { Icon(AppIcons.menu, "Show or hide the navigation") }
@@ -272,7 +268,10 @@ fun DesktopTopBar(
                 TitleWithRegion("Vela", region, style = MaterialTheme.typography.titleLarge)
             }
         }
-        if (showSearch) searchPill?.invoke(Modifier.align(Alignment.Center).fillMaxWidth(0.42f).widthIn(min = 200.dp, max = 560.dp)) ?: TopBarSearchField(onSearch, searchText, Modifier.align(Alignment.Center).fillMaxWidth(0.42f).widthIn(min = 200.dp, max = 560.dp))
+        if (showSearch) {
+            val place = Modifier.align(Alignment.Center).fillMaxWidth(0.42f)
+            searchPill?.invoke(place) ?: TopBarSearchField(onSearch, searchText, place)
+        }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
             TopButtons(buttons, chosen, onButton)
             Box(Modifier.padding(end = profileMargin())) { profile() }

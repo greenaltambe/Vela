@@ -82,7 +82,7 @@ fun AboutPart(about: VideoAbout, actions: AboutActions, padding: PaddingValues, 
         DescriptionText(about, actions)
         CopyDescription(about.description)
         VelaLinkCard(listOfNotNull(
-            actions.onTranscript?.let { VelaLink("Transcript", AppIcons.captions, supporting = "Read along, or tap a line to go there", tag = "video.transcriptCard", onClick = it) },
+            actions.onTranscript?.let { VelaLink("Transcript", AppIcons.captions, supporting = "Read along, or choose a line to go there", tag = "video.transcriptCard", onClick = it) },
         ) + about.channels.map { c -> VelaLink(c.name, supporting = c.subscribersText ?: "Open the channel", avatar = VelaAvatar(c.avatarUrl), tag = "video.channelCard") { actions.onChannel(c) } })
         VideoTags(about.tags, actions.onTag)
     }

@@ -23,6 +23,12 @@ import androidx.compose.ui.graphics.SolidColor
 /** A colour the played part of the seek bar (and the watched bar on a card) takes instead of the primary, for a scheme whose primary is neutral (Classic: red). Null: the primary. */
 val LocalSeekColor = androidx.compose.runtime.staticCompositionLocalOf<Color?> { null }
 
+/** The progress bar's colours in a scheme whose bar is a blend though its accent is not ([Palettes.seekBlend]). */
+val LocalSeekBlend = androidx.compose.runtime.staticCompositionLocalOf<List<Color>?> { null }
+
+/** What links are mixed from ([Palettes.link]). Null: YouTube's blue. */
+val LocalLinkTint = androidx.compose.runtime.staticCompositionLocalOf<Color?> { null }
+
 /**
  * The accents of a scheme, as one colour or as a blend of two or three: [fill] for main buttons and the chosen tab, with [onFill] readable on all of it, [progress] for the
  * progress bars and the logo, and [glow], a wash at the top of the page (null: none). Text, links and icons keep the scheme's one primary.
@@ -57,14 +63,14 @@ object Accent {
 
     /** The colour of played / watched progress. */
     val seek: Color @Composable @ReadOnlyComposable get() = look?.progress?.first() ?: LocalSeekColor.current ?: MaterialTheme.colorScheme.primary
-    val seekBrush: Brush @Composable @ReadOnlyComposable get() = look?.let { Brush.horizontalGradient(it.progress) } ?: SolidColor(seek)
-    val seekColors: List<Color> @Composable @ReadOnlyComposable get() = look?.progress ?: seek.let { listOf(it, it) }
+    val seekBrush: Brush @Composable @ReadOnlyComposable get() = (look?.progress ?: LocalSeekBlend.current)?.let { Brush.horizontalGradient(it) } ?: SolidColor(seek)
+    val seekColors: List<Color> @Composable @ReadOnlyComposable get() = look?.progress ?: LocalSeekBlend.current ?: seek.let { listOf(it, it) }
 
     /** Links and times in text, readable on the page: the palette's red where it has one, else YouTube's blue. */
     val link: Color
         @Composable @ReadOnlyComposable get() {
             val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            return LocalSeekColor.current?.let { lerp(it, if (dark) Color.White else Color.Black, if (dark) 0.35f else 0.1f) } ?: if (dark) YoutubeLinkColors.onDark else YoutubeLinkColors.onLight
+            return LocalLinkTint.current?.let { lerp(it, if (dark) Color.White else Color.Black, if (dark) 0.35f else 0.1f) } ?: if (dark) YoutubeLinkColors.onDark else YoutubeLinkColors.onLight
         }
 
     val brush: Brush @Composable @ReadOnlyComposable get() = look?.fillBrush ?: SolidColor(MaterialTheme.colorScheme.primary)

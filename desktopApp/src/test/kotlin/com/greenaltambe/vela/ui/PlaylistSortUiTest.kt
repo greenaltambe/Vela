@@ -54,6 +54,22 @@ class PlaylistSortUiTest {
         assertEquals(listOf("s1", "s2", "s3"), f.services.playlists.items(id).map { it.videoId }, "the stored order is unchanged")
     }
 
+    @Test fun mostPopularSaysWhichVideosHaveNoViewCount() = runDesktopComposeUiTest(1280, 1000) {
+        val f = buildFixture(withDownloads = false)
+        val now = kotlin.time.Clock.System.now()
+        val id = f.services.playlists.create("By views", now)
+        f.services.playlists.add(id, listOf(v("s1", "Unknown"), v("s2", "Few").copy(viewCount = 5), v("s3", "Many").copy(viewCount = 500)), now)
+        f.navigator.selectTab(Route.Library)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        runOnUiThread { f.navigator.push(Route.Playlist(id)) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("playlist.row").fetchSemanticsNodes().size == 3 }
+        onNodeWithTag("playlist.views").assertDoesNotExist()
+        onNodeWithTag("playlist.sort").performScrollTo().performClick(); waitForIdle()
+        onNodeWithTag("playlist.sort.popular").performClick(); waitForIdle()
+        assertEquals(listOf("Many", "Few", "Unknown"), listOf("Unknown", "Few", "Many").sortedBy { t -> onNodeWithText(t, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top })
+        onNodeWithText("1 video has no view count and comes last.").assertExists()
+    }
+
     @Test fun theLibraryCanListPlaylistsByNameAndWatchLaterIsAShortcutNotARow() = runDesktopComposeUiTest(1280, 1400) {
         val f = buildFixture(withDownloads = false)
         val now = kotlin.time.Clock.System.now()

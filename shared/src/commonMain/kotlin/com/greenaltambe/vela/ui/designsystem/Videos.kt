@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.greenaltambe.vela.extractor.VideoSummary
@@ -162,13 +163,19 @@ private const val DOTS_SHARE = 4f / 24f
 /** How far the round highlight of the three dots reaches past the content, so that the dots themselves, not their box, end in line with the picture. */
 private val menuOverhang: Dp @Composable @ReadOnlyComposable get() = VelaTheme.styles.video.let { (it.menu - it.menuDots * DOTS_SHARE) / 2 }
 
-/** What [MenuSlot] takes from a row. */
-private val menuWidth: Dp @Composable @ReadOnlyComposable get() = VelaTheme.styles.target - menuOverhang
+/**
+ * [menuOverhang] on a card. A mouse shows the highlight of the card and that of its dots at once, so there the round one stays inside the card's: it reaches as
+ * far past the content's end as past its top. With touch only one of them shows, and the dots end in line with the picture.
+ */
+private val cardMenuOverhang: Dp @Composable @ReadOnlyComposable get() = if (LocalVelaPlatform.current.pointer) (VelaTheme.styles.video.menu / 2 - TITLE_MIDDLE).coerceIn(0.dp, VelaTheme.styles.video.pressPadding) else menuOverhang
 
-/** The place of a card's [VelaMoreButton]: the dots level with the title's first line and in line with the picture's end, the room to press reaching past both. */
+/** What [MenuSlot] takes from a row. */
+private val menuWidth: Dp @Composable @ReadOnlyComposable get() = VelaTheme.styles.target - cardMenuOverhang
+
+/** The place of a card's [VelaMoreButton]: level with the title's first line, at the picture's end, the room to press reaching a little past both ([cardMenuOverhang]). */
 @Composable
 internal fun MenuSlot(menu: @Composable () -> Unit) {
-    val over = menuOverhang
+    val over = cardMenuOverhang
     Box(Modifier.layout { measurable, constraints ->
         val p = measurable.measure(constraints)
         val up = (p.height / 2 - TITLE_MIDDLE.roundToPx()).coerceAtLeast(0)
@@ -195,7 +202,7 @@ internal fun Modifier.dotsInLine(): Modifier {
 
 /** For a round button that stands where a card's three dots would: its edge, not only its icon, ends in line with the picture. */
 @Composable
-internal fun Modifier.roundInLine(): Modifier = padding(end = menuOverhang)
+internal fun Modifier.roundInLine(): Modifier = padding(end = cardMenuOverhang)
 
 private val TITLE_MIDDLE = 12.dp
 
@@ -227,7 +234,7 @@ private fun Pressable(video: VideoSummary, onClick: () -> Unit, modifier: Modifi
     val s = VelaTheme.styles.video
     val source = remember { MutableInteractionSource() }
     val request = remember { CardMenuRequest() }
-    // The card itself does not clip: the three dots' highlight reaches past it. Only the card's own highlight is cut to shape, over the content.
+    // The card itself does not clip: with touch the three dots' highlight reaches past it. Only the card's own highlight is cut to shape, over the content.
     val pressable = @Composable { m: Modifier ->
         Box(m.bleed(s.pressPadding).fillMaxWidth().testTag(ComponentIds.VIDEO_CARD).combinedClickable(
             source, indication = null, role = Role.Button, onClick = onClick, onLongClickLabel = if (replaced) "Show the original title" else null, onLongClick = if (replaced) ({ original = !original }) else null,
@@ -283,7 +290,7 @@ fun VelaThumbnail(video: VideoSummary, url: String?, extras: CardExtras, modifie
         (url ?: video.id.takeIf { it.isNotBlank() }?.let { "https://i.ytimg.com/vi/$it/mqdefault.jpg" })?.let { AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
         val corner = Modifier.align(Alignment.TopStart).padding(s.badgeMargin)
         when {
-            video.isLive -> PictureBadge("LIVE", c.error, c.onError, corner)
+            video.isLive -> PictureBadge("LIVE", com.greenaltambe.vela.ui.theme.ExtraColors.live, com.greenaltambe.vela.ui.theme.ExtraColors.onLive, corner)
             video.isShort -> PictureBadge("SHORT", c.primary, c.onPrimary, corner)
             video.isMembersOnly -> PictureBadge("MEMBERS ONLY", c.tertiary, c.onTertiary, corner.testTag("card.membersOnly"))
         }

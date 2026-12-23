@@ -180,9 +180,6 @@ fun VideoScreen(
     var part by remember(video.id) { mutableStateOf<VideoPart?>(null) }
     var sidePart by remember(video.id) { mutableStateOf(VideoPart.NEXT) }
     var transcript by remember(video.id) { mutableStateOf(false) }
-    // In the wide view the panel can be closed when the transcript is chosen: it opens for the transcript alone and closes with it.
-    var transcriptAlone by remember(video.id) { mutableStateOf(false) }
-    var aboutOpen by remember(video.id) { mutableStateOf(false) }
     var contributing by remember(video.id) { mutableStateOf(false) }
     var relatedState by remember(video.id) { mutableStateOf<ListState>(if (offline != null || cached?.related?.isNotEmpty() == true) ListState.Ready else ListState.Loading) }
     var relatedTry by remember(video.id) { mutableStateOf(0) }
@@ -392,32 +389,30 @@ fun VideoScreen(
     val next = VideoPart.NEXT.takeIf { queued.isNotEmpty() || (!hideRelated && (relatedShown.isNotEmpty() || relatedState != ListState.Ready)) }
     val chaptersPart = VideoPart.CHAPTERS.takeIf { chapters.isNotEmpty() }
     val canWiden = layout == VideoPageLayout.WIDE && !fullscreenShown && com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
-    // Without the right column the panel opens beside the picture, as in full screen; the description stays under the title.
+    // Without the right column the panel opens beside the picture, as in full screen. The strip under a wide picture is low, so the description opens in the panel too.
     val wide = canWiden && navigator.wideVideo
     val column = layout == VideoPageLayout.WIDE && !fullscreenShown && !wide
     val parts = when {
-        column -> (listOf(next) + talk + chaptersPart).filterNotNull().ifEmpty { listOf(VideoPart.ABOUT) }
-        wide -> (talk + chaptersPart + next).filterNotNull().ifEmpty { listOf(VideoPart.ABOUT) }
+        column -> (listOf(next, VideoPart.ABOUT) + talk + chaptersPart).filterNotNull()
+        wide -> (listOf(VideoPart.ABOUT) + talk + chaptersPart + next).filterNotNull()
         fullscreenShown -> (listOf(VideoPart.ABOUT) + talk + chaptersPart + next).filterNotNull()
         else -> (listOf(VideoPart.ABOUT) + talk + chaptersPart).filterNotNull()
     }
-    val shownPart = if (column) sidePart.takeIf { it in parts } ?: parts.first() else part?.takeIf { it in parts }
+    val shownPart = if (column) sidePart.takeIf { it in parts } ?: parts.firstOrNull { it != VideoPart.ABOUT } ?: VideoPart.ABOUT else part?.takeIf { it in parts }
     val show: (VideoPart) -> Unit = { p ->
-        transcript = false; transcriptAlone = false
-        if (p == VideoPart.ABOUT && (column || wide)) aboutOpen = true else if (column) sidePart = p else part = p
+        transcript = false
+        if (column) sidePart = p else part = p
     }
-    val closePanel = { part = null; transcript = false; transcriptAlone = false }
-    val openTranscript = { if (shownPart == null) { part = parts.first(); transcriptAlone = true }; transcript = true }
-    val closeTranscript = { if (transcriptAlone) closePanel() else transcript = false }
+    val closePanel = { part = null; transcript = false }
     // What the player's own button opens.
     val openFirst = (talk + chaptersPart).filterNotNull().firstOrNull() ?: parts.first()
     val watching = if (liveNow) formatCount(info?.viewCount ?: video.viewCount)?.let { "$it watching" } else null
     // A player button closes the part it opened.
     val toggle: (VideoPart) -> Unit = { p -> if (!column && shownPart == p) closePanel() else show(p) }
     // What was open over the page goes on in the column when the window gets one (leaving full screen, a wider window).
-    LaunchedEffect(column) { if (column) { part?.takeIf { it != VideoPart.ABOUT }?.let { sidePart = it }; part = null } }
+    LaunchedEffect(column) { if (column) { part?.let { sidePart = it }; part = null } }
     PlatformBackHandler(enabled = !column && shownPart != null) { closePanel() }
-    PlatformBackHandler(enabled = transcript && shownPart != null) { closeTranscript() }
+    PlatformBackHandler(enabled = transcript && shownPart != null) { transcript = false }
 
     val chat = rememberLiveChat(services.liveChat, video.id, shown = shownPart == VideoPart.CHAT && fullyExpanded, replay = !liveNow, position = position, preopened = replayChat)
     val captionTracks by (host?.session?.captions ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.greenaltambe.vela.extractor.CaptionTrack>()) }).collectAsState()
@@ -436,7 +431,7 @@ fun VideoScreen(
     val about = VideoAbout(video.id, shownTitle, info?.description.orEmpty(), channels, info?.viewCount ?: video.viewCount, info?.likeCount, info?.uploadDate ?: video.uploadedAt, info?.tags.orEmpty())
     val aboutActions = AboutActions(
         onSeek = { ms -> host?.session?.seekTo(ms) }, onLink = navigator::openYoutubeLink, onChannel = openOne, onTag = { navigator.push(Route.Search(it)) },
-        onTranscript = if (captionTracks.isEmpty()) null else openTranscript,
+        onTranscript = if (captionTracks.isEmpty()) null else ({ transcript = true }),
     )
 
     val settingsRevision by services.settings.revision.collectAsState()
@@ -500,12 +495,12 @@ fun VideoScreen(
         VelaPanel(
             parts.map { PanelPart(it.id, if (it == VideoPart.NEXT && form == PanelForm.CARD) "Next" else it.label) }, open.id, { id -> parts.firstOrNull { it.id == id }?.let(show) }, m.testTag("video.panel"), form,
             onClose = if (column) null else closePanel, tag = "video.panel",
-            page = if (transcript) PanelPage(TRANSCRIPT) { closeTranscript() } else if (open == VideoPart.COMMENTS) repliesPage(replies) else null,
+            page = if (transcript) PanelPage(TRANSCRIPT) { transcript = false } else if (open == VideoPart.COMMENTS) repliesPage(replies) else null,
         ) { id, page, padding ->
             when {
                 page == TRANSCRIPT -> TranscriptPart(captionTracks, position, aboutActions.onSeek, padding)
-                id == VideoPart.ABOUT.id -> AboutPart(about, aboutActions, padding, extra = if (form != PanelForm.CARD) null else ({
-                    // The page's own buttons are not on screen beside a full-screen picture or in the wide view.
+                id == VideoPart.ABOUT.id -> AboutPart(about, aboutActions, padding, extra = if (!fullscreenShown) null else ({
+                    // The page's own buttons are not on screen beside a full-screen picture.
                     VideoTiles(pageActions)
                 }))
                 id == VideoPart.COMMENTS.id -> CommentsPart(
@@ -706,11 +701,11 @@ fun VideoScreen(
     LaunchedEffect(player?.status, autoplay) {
         if (!autoplay || navigator.repeatOne || autoplayed || offline != null || player?.status != com.greenaltambe.vela.player.PlaybackStatus.ENDED) return@LaunchedEffect
         autoplayed = true
+        // A queue goes on by itself in the shell, autoplay or not. It may just have done so, and this page is then no longer the video that is on.
+        if (navigator.queue.isNotEmpty() || navigator.nowPlaying?.id.let { it != null && it != video.id }) return@LaunchedEffect
         val nextRelated = relatedShown.firstOrNull { it.id != video.id && !it.isShort }
-        if (navigator.queue.isEmpty() && nextRelated == null) return@LaunchedEffect
-        navigator.advanceByItself(services.wellbeing.inARowLimit()) {
-            navigator.playNext() != null || nextRelated?.let { navigator.replaceWithVideo(it); true } == true
-        }
+        if (nextRelated == null) return@LaunchedEffect
+        navigator.advanceByItself(services.wellbeing.inARowLimit()) { navigator.replaceWithVideo(nextRelated); true }
     }
 
     if (downloadDialog) DownloadDialog(services, listOf(video), onDismiss = { downloadDialog = false })
@@ -814,10 +809,10 @@ fun VideoScreen(
                 VideoPageLayout.WIDE -> {
                     PageArea(under, progressNow) {
                         LazyColumn(Modifier.fillMaxSize().testTag("video.list"), detailsStates.getValue(layout), PaddingValues(start = space.smd, end = space.smd, top = pageStyle.top, bottom = end), userScrollEnabled = detailsScrollable, verticalArrangement = rowGap) {
-                            item(key = "title") { WideTitle(shownTitle, { aboutOpen = !aboutOpen }) }
+                            item(key = "title") { WideTitle(shownTitle, { show(VideoPart.ABOUT) }) }
                             item(key = "actions") { VideoActionLine(pageActions, channels, openChannel, menu = dots, control = subscribe) }
                             if (contributing && canContribute) item(key = "contribute") { contribute() }
-                            item(key = "about") { VideoDescriptionCard(about, aboutActions, meta, loadingInfo, aboutOpen, { aboutOpen = it }) }
+                            item(key = "about") { VideoDescriptionCard(about.description, meta, loadingInfo, { show(VideoPart.ABOUT) }) }
                         }
                     }
                     PageArea(beside, progressNow) {

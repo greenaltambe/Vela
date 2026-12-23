@@ -529,4 +529,37 @@ class ChannelBrowseTest {
         assertEquals(listOf(true, false), toggles.options.map { it.selected })
         assertEquals("off", toggles.options[0].token, "the selected toggle's token turns it off")
     }
+
+    /** The About panel in the header of every channel answer: a list with a token of its own. */
+    private val aboutPanel = """{"pageHeaderRenderer":{"onTap":{"showEngagementPanelEndpoint":{"engagementPanel":{"engagementPanelSectionListRenderer":{"content":
+        {"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[${more("ABOUT")}]}}]}}}}}}}}"""
+    private fun more(token: String) = """{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"$token"}}}}"""
+    private fun video(id: String) = """{"videoRenderer":{"videoId":"$id","title":{"simpleText":"Video $id"}}}"""
+    private fun tabPage(content: String) = ChannelBrowse().parseTabPage(
+        lenientJson.parseToJsonElement("""{"contents":{"tabs":[{"tabRenderer":{"content":$content}}]},"header":$aboutPanel}"""),
+    )
+
+    @Test
+    fun theAboutPanelsTokenIsNotTheNextPage() {
+        val grid = tabPage("""{"richGridRenderer":{"contents":[{"richItemRenderer":{"content":${video("a")}}},${more("VIDEOS")}]}}""")
+        assertEquals("n1:VIDEOS", grid.nextToken, "a grid of videos, Shorts or live streams")
+        val playlists = tabPage("""{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[{"gridRenderer":{"items":[${video("a")},${more("LISTS")}]}}]}}]}}""")
+        assertEquals("n1:LISTS", playlists.nextToken, "the grid of playlists")
+        val posts = tabPage("""{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[${video("a")},${more("POSTS")}]}}]}}""")
+        assertEquals("n1:POSTS", posts.nextToken, "the list of posts")
+        val last = tabPage("""{"richGridRenderer":{"contents":[{"richItemRenderer":{"content":${video("a")}}}]}}""")
+        assertNull(last.nextToken, "a tab that is complete has no next page")
+    }
+
+    @Test
+    fun searchInAChannelHasItsNextPageBesideTheSectionsAndLaterPagesInSections() {
+        val first = tabPage("""{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[${video("a")}]}},${more("SEARCH")}]}}""")
+        assertEquals("n1:SEARCH", first.nextToken)
+        val second = ChannelBrowse().parseTabPage(lenientJson.parseToJsonElement(
+            """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[
+                {"itemSectionRenderer":{"contents":[${video("b")}]}},{"itemSectionRenderer":{"contents":[${video("c")}]}},${more("SEARCH3")}]}}]}""",
+        ))
+        assertEquals(listOf("b", "c"), second.items.map { (it as ChannelItem.Video).summary.id })
+        assertEquals("n1:SEARCH3", second.nextToken)
+    }
 }

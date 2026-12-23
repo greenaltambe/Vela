@@ -16,6 +16,8 @@ import kotlin.time.Instant
 
 const val NATIVE_TOKEN_PREFIX = "n1:"
 private const val PLAYLIST_SPACING_MS = 500L
+/** The About panel comes with every channel answer, inside the header, as a list with a token of its own. Read as the tab's list, it hid the token for the next page. */
+private val SIDE_PANELS = setOf("engagementPanel", "engagementPanels")
 internal fun wrapNativeToken(token: String?): String? = token?.let { if (it.startsWith(NATIVE_TOKEN_PREFIX)) it else "$NATIVE_TOKEN_PREFIX$it" }
 internal fun unwrapNativeToken(token: String): String? {
     if (token.startsWith(NATIVE_TOKEN_PREFIX)) return token.removePrefix(NATIVE_TOKEN_PREFIX)
@@ -720,6 +722,13 @@ class ChannelBrowse(
                 return
             }
 
+            // A later page of the channel's own search wraps each result in a section
+            val section = it["itemSectionRenderer"]
+            if (section != null) {
+                for (item in section["contents"].array) inspectItem(item)
+                return
+            }
+
             // Continuation INSIDE list
             val cir = it["continuationItemRenderer"] ?: rir["continuationItemRenderer"]
             if (cir != null) {
@@ -735,27 +744,25 @@ class ChannelBrowse(
         }
 
         // Paging can be in reloadContinuationItemsCommand or appendContinuationItemsAction
-        for (action in json.findAll("reloadContinuationItemsCommand") + json.findAll("appendContinuationItemsAction")) {
+        for (action in json.findAll("reloadContinuationItemsCommand", SIDE_PANELS) + json.findAll("appendContinuationItemsAction", SIDE_PANELS)) {
             val list = action["continuationItems"].array
             for (it in list) inspectItem(it)
         }
 
         // Or in richGridRenderer / richGridContinuation / gridRenderer
-        val grid = json.findAll("richGridRenderer").firstOrNull()
-            ?: json.findAll("richGridContinuation").firstOrNull()
-            ?: json.findAll("gridRenderer").firstOrNull()
+        val grid = json.findAll("richGridRenderer", SIDE_PANELS).firstOrNull()
+            ?: json.findAll("richGridContinuation", SIDE_PANELS).firstOrNull()
+            ?: json.findAll("gridRenderer", SIDE_PANELS).firstOrNull()
         if (grid != null) {
             val contents = (grid["contents"] ?: grid["items"]).array
             for (it in contents) inspectItem(it)
         }
 
         // Or sectionListRenderer
-        for (sec in json.findAll("sectionListRenderer")) {
+        for (sec in json.findAll("sectionListRenderer", SIDE_PANELS)) {
             for (c in sec["contents"].array) {
-                val isr = c["itemSectionRenderer"]
-                if (isr != null) {
-                    for (item in isr["contents"].array) inspectItem(item)
-                }
+                // The token for the next page stands in a section (Posts) or beside the sections (the channel's own search).
+                if (c["itemSectionRenderer"] != null || c["continuationItemRenderer"] != null) inspectItem(c)
             }
         }
 

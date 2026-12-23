@@ -2,6 +2,16 @@
 
 package com.greenaltambe.vela.ui.designsystem
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.material3.TooltipState
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,13 +72,17 @@ import com.greenaltambe.vela.ui.theme.VelaTheme
  * behind the other, for a row that keeps its place among rows with icons; without any the [icon] shows. On a tile, [progress] puts a ring in the icon's place: how
  * much is done, or NaN while that is not known. With [checked] the row is a switch, and pressing it leaves the menu open. One that [stays] goes back to
  * the list before instead of closing the menu: a choice that is a part of something larger. [dot] marks news behind the row, such as an update. [note] is a quiet line
- * under the group that this row ends, in a sheet only.
+ * under the group that this row ends, in a sheet only. [hold] is what holding it does in a [VelaItemMenu], [VelaActionTiles] or a [VelaActionBar], or a right click on it.
  */
 @Immutable
 class VelaAction(
     val label: String, val icon: ImageVector? = null, val supporting: String? = null, val destructive: Boolean = false, val enabled: Boolean = true,
-    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val pictures: List<String> = emptyList(), val progress: Float? = null, val checked: Boolean? = null, /** What is chosen now, at the end of a row that leads to a list. */ val value: String? = null, val stays: Boolean = false, val dot: Boolean = false, val note: String? = null, val onClick: () -> Unit = {},
+    val selected: Boolean = false, val tag: String? = null, val short: String? = null, val page: VelaActionPage? = null, val avatar: VelaAvatar? = null, val pictures: List<String> = emptyList(), val progress: Float? = null, val checked: Boolean? = null, /** What is chosen now, at the end of a row that leads to a list. */ val value: String? = null, val stays: Boolean = false, val dot: Boolean = false, val note: String? = null, val hold: VelaHold? = null, val onClick: () -> Unit = {},
 )
+
+/** The second thing a button does, when it is held. [label] says it to screen readers. */
+@Immutable
+class VelaHold(val label: String, val action: () -> Unit)
 
 /** The round picture of a person or channel; without a [url], the first letter of the action's name. */
 @Immutable
@@ -247,17 +261,67 @@ private fun ToastButton(onClick: () -> Unit, content: @Composable () -> Unit) {
 
 /** A quiet explanation of [content], on hover with a mouse and on a long press with touch. Never the only place where something is said. */
 @Composable
-fun VelaTooltip(text: String, modifier: Modifier = Modifier, title: String? = null, content: @Composable () -> Unit) = TooltipBox(
-    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-    tooltip = {
-        val s = VelaTheme.styles.tooltip
-        PlainTooltip(
-            Modifier.border(VelaTheme.cardBorder, s.shape), maxWidth = s.maxWidth, shape = s.shape,
-            contentColor = MaterialTheme.colorScheme.onSurface, containerColor = VelaTheme.surfaces.floating, shadowElevation = s.shadow,
-        ) { TooltipBody(text, title) }
-    },
-    state = rememberTooltipState(), modifier = modifier, content = content,
-)
+fun VelaTooltip(text: String, modifier: Modifier = Modifier, title: String? = null, content: @Composable () -> Unit) {
+    val shown = rememberTooltipState()
+    val state = remember(shown) { StillTooltipState(shown) }
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = {
+            val s = VelaTheme.styles.tooltip
+            PlainTooltip(
+                Modifier.border(VelaTheme.cardBorder, s.shape), maxWidth = s.maxWidth, shape = s.shape,
+                contentColor = MaterialTheme.colorScheme.onSurface, containerColor = VelaTheme.surfaces.floating, shadowElevation = s.shadow,
+            ) { TooltipBody(text, title) }
+        },
+        state = state, modifier = modifier.onGloballyPositioned { state.anchorAt(it.positionInWindow().round()) }, content = content,
+    )
+}
+
+/**
+ * A tooltip only while what it explains stands still. It waits a moment, so cards that pass under the pointer in a scrolling row do not each show theirs,
+ * and it goes the moment its anchor moves. That is needed, not only calmer: a lazy row that takes back a card with its tooltip still open breaks the
+ * window at the next layout ("LayoutCoordinate operations are only valid when isAttached is true", Compose 1.12.2).
+ */
+private class StillTooltipState(private val shown: TooltipState) : TooltipState by shown {
+    private var hidden by mutableStateOf(false)
+    private var place: IntOffset? = null
+    private var moves = 0
+    private var waiting: Job? = null
+
+    override val isVisible: Boolean get() = shown.isVisible && !hidden
+
+    override suspend fun show(mutatePriority: MutatePriority) {
+        val wait = if (mutatePriority == MutatePriority.UserInput) HOVER_MS else SETTLE_MS
+        coroutineScope {
+            val still = launch { do { val before = moves; delay(wait) } while (before != moves) }
+            waiting = still
+            still.join()
+            if (still.isCancelled) return@coroutineScope
+            hidden = false
+            shown.show(mutatePriority)
+        }
+    }
+
+    /** Gone at once, without the fade: the fade would keep it open while its card may be taken back. */
+    override fun dismiss() {
+        waiting?.cancel()
+        hidden = true
+        shown.dismiss()
+    }
+
+    fun anchorAt(at: IntOffset) {
+        val moved = place != null && place != at
+        place = at
+        if (!moved) return
+        moves++
+        if (isVisible) dismiss()
+    }
+
+    private companion object {
+        const val HOVER_MS = 400L
+        const val SETTLE_MS = 100L
+    }
+}
 
 @Composable
 internal fun TooltipBody(text: String, title: String?) = Column(Modifier.padding(vertical = VelaTheme.spacing.xs)) {

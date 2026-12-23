@@ -18,6 +18,8 @@ class HomeFeedStore {
     var showing: String = "Trending"
     var note: String? = null
     var loadedAt: Instant? = null
+    /** Home has something final to show for the first time: a feed, an error, or the page without an account. The start-up screen waits for it. */
+    var settled = false
     /** Replaced (not reset) when the list it belongs to is thrown away: the old list saves its position as it goes, which must not land on the new one. */
     var scroll = ScrollMemory()
         private set

@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,8 +45,10 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.exp
 
 /**
  * A row that scrolls sideways. A finger does it everywhere; on desktop, where a mouse wheel only goes up and down, the row can also be dragged
@@ -231,6 +234,9 @@ fun RowArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, description:
 internal fun Modifier.sideScrollByPointer(state: androidx.compose.foundation.gestures.ScrollableState, scope: kotlinx.coroutines.CoroutineScope, perNotch: Float): Modifier = this
     .pointerInput(state) { detectDragGestures { change, drag -> change.consume(); scope.launch { state.scrollBy(-drag.x) } } }
     .pointerInput(state) {
+        // A swipe arrives as many small steps. They are added up and the row glides after them, instead of jumping once for each.
+        var left = 0f
+        var glide: Job? = null
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent()
@@ -243,7 +249,28 @@ internal fun Modifier.sideScrollByPointer(state: androidx.compose.foundation.ges
                     else -> 0f
                 }
                 val moves = dx != 0f && ((dx > 0f && state.canScrollForward) || (dx < 0f && state.canScrollBackward))
-                if (moves) { scope.launch { state.scrollBy(dx * perNotch) }; event.changes.forEach { it.consume() } }
+                if (!moves) continue
+                event.changes.forEach { it.consume() }
+                if (left * dx < 0f) left = 0f // turned around: the way back starts at once
+                left += dx * perNotch
+                if (glide?.isActive == true) continue
+                glide = scope.launch {
+                    try {
+                        state.scroll {
+                            var last = withFrameNanos { it }
+                            while (abs(left) > 0.5f) {
+                                val now = withFrameNanos { it }
+                                val step = left * (1f - exp(-(now - last) / GLIDE_NANOS))
+                                last = now
+                                left -= step
+                                if (step != 0f && scrollBy(step) == 0f) break // the end of the row
+                            }
+                        }
+                    } finally { left = 0f } // also when a drag or an arrow takes over
+                }
             }
         }
     }
+
+/** How quickly a row catches up with a swipe: after this long about a third of the way is left. */
+private const val GLIDE_NANOS = 45_000_000f

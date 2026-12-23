@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import com.greenaltambe.vela.extractor.*
 import com.greenaltambe.vela.ui.nav.Route
 import org.junit.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ChannelTabsNativeUiTest {
@@ -324,7 +325,7 @@ class ChannelTabsNativeUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("comment.reply").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("A reply here").assertExists()
         onNodeWithText("Top comment").assertExists()   // the thread's own comment stays on top
-        onNodeWithTag("channel.postThreadBack").performClick()
+        onNodeWithTag("channel.postPanel.back").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("channel.postComment").fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -447,5 +448,38 @@ class ChannelTabsNativeUiTest {
         waitForIdle()
 
         onNodeWithTag("channel.post").assertIsDisplayed()
+    }
+
+    @Test
+    fun theNextPagesOfATabLoadByThemselvesOnAScrollToTheEnd() {
+        for (width in listOf(400, 1400)) runDesktopComposeUiTest(width, 900) {
+            val asked = ArrayList<String>()
+            fun page(tab: String, n: Int) = ChannelTabPage(
+                items = (1..60).map { ChannelItem.Video(VideoSummary("$tab-$n-$it", "$tab $n $it", "UC_MORE", "More Channel", null, 60, 1)) },
+                nextToken = if (n < 3) "n1:$tab:${n + 1}" else null,
+            )
+            val channelExtractor = object : Extractor by FakeExtractor() {
+                override val capabilities = ExtractorCapabilities(channelTabs = true, channelTabFilters = true)
+                override suspend fun channelLanding(channelId: String): ExtractorResult<ChannelLanding> = ExtractorResult.Success(ChannelLanding(
+                    ChannelPage(channelId, "More Channel"), listOf(ChannelTab(ChannelTabKind.VIDEOS, "Videos", selected = true), ChannelTab(ChannelTabKind.SHORTS, "Shorts")),
+                ))
+                override suspend fun channelTab(channelId: String, tab: ChannelTab, filterOption: ChannelFilterOption?, continuation: String?): ExtractorResult<ChannelTabPage> {
+                    continuation?.let { asked += it }
+                    return ExtractorResult.Success(page(tab.kind.name, continuation?.substringAfterLast(':')?.toInt() ?: 1))
+                }
+            }
+            val f = buildFixture(withDownloads = false, extractorOverride = channelExtractor)
+            f.navigator.push(Route.Channel("UC_MORE", "More Channel"))
+            setContent { AppUnderTest(f) }
+            for (tab in listOf("VIDEOS", "SHORTS")) {
+                onNodeWithTag("channel.tab.${tab.lowercase()}").performClick()
+                waitForIdle()
+                assertTrue(asked.none { tab in it }, "$width: $tab loads nothing more at its top, asked $asked")
+                onNodeWithTag("channel.list").performScrollToNode(hasText("$tab 3 60"))
+                assertEquals(listOf("n1:$tab:2", "n1:$tab:3"), asked.filter { tab in it }, "$width: each page of $tab once")
+                onNodeWithTag("channel.list").performScrollToIndex(0)
+                waitForIdle()
+            }
+        }
     }
 }

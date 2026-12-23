@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -61,10 +60,11 @@ import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.VelaTheme
 
-private fun Modifier.grown(): Modifier = this.requiredWidthIn(min = 560.dp, max = 640.dp)
+/** The least width of the list under the pill: in a small window the pill itself is too narrow for it. */
+private val PanelMinWidth = 400.dp
 
 /**
- * The desktop's search: the pill of the top bar is the field itself. A click or "/" grows it in place and puts the cursor in it; under it stand the recent
+ * The desktop's search: the pill of the top bar is the field itself. A click or "/" puts the cursor in it, and it stays as wide as it was; under it stand the recent
  * searches while nothing is typed and the suggestions while something is. Up and Down move through the list, Enter searches, Escape closes it.
  * [text] is what was searched, when a results page is open.
  */
@@ -94,8 +94,7 @@ fun DesktopSearchPill(
     val density = LocalDensity.current
     var width by remember { mutableStateOf(0) }
     var height by remember { mutableStateOf(0) }
-    // Opening it grows the pill in place, over the bar's empty room on both sides.
-    Box(if (focused) modifier.grown() else modifier) {
+    Box(modifier) {
         BasicTextField(
             value, { value = it }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface), cursorBrush = SolidColor(cs.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { go(if (picked in rows.indices) rows[picked] else value.text) }),
@@ -128,8 +127,8 @@ fun DesktopSearchPill(
                 ) { Text("/", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant) }
             }
         }
-        if (focused && rows.isNotEmpty()) Popup(alignment = Alignment.TopStart, offset = IntOffset(0, height + with(density) { Spacing.xs.roundToPx() }), properties = PopupProperties(focusable = false)) {
-            Surface(Modifier.width(with(density) { width.toDp() }).testTag("nav.searchPanel"), shape = MaterialTheme.shapes.extraLarge, color = VelaTheme.surfaces.floating, shadowElevation = VelaTheme.styles.menu.shadow, border = VelaTheme.cardBorder) {
+        if (focused && rows.isNotEmpty()) Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, height + with(density) { Spacing.xs.roundToPx() }), properties = PopupProperties(focusable = false)) {
+            Surface(Modifier.width(with(density) { width.toDp() }.coerceAtLeast(PanelMinWidth)).testTag("nav.searchPanel"), shape = MaterialTheme.shapes.extraLarge, color = VelaTheme.surfaces.floating, shadowElevation = VelaTheme.styles.menu.shadow, border = VelaTheme.cardBorder) {
                 Column(Modifier.padding(vertical = Spacing.xs)) {
                     if (blank) Row(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         Text("Recent searches", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)

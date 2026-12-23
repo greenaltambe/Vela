@@ -60,7 +60,7 @@ fun VelaButton(
     val c = MaterialTheme.colorScheme
     val colors = when (kind) {
         ButtonKind.PRIMARY -> if (destructive) ButtonDefaults.buttonColors(c.error, c.onError) else ButtonDefaults.buttonColors()
-        ButtonKind.SECONDARY -> ButtonDefaults.buttonColors(c.secondaryContainer, if (destructive) c.error else c.onSecondaryContainer)
+        ButtonKind.SECONDARY -> ButtonDefaults.buttonColors(VelaTheme.surfaces.button, if (destructive) c.error else c.onSecondaryContainer)
         ButtonKind.TEXT -> ButtonDefaults.textButtonColors(contentColor = if (destructive) c.error else c.primary)
     }
     val side = if (kind == ButtonKind.TEXT) s.padding / 2 else s.padding

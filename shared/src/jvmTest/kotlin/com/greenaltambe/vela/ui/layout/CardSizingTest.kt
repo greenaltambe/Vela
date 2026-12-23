@@ -22,11 +22,6 @@ class CardSizingTest {
         assertTrue(cols.first() > cols.last())
     }
 
-    @Test fun channelPageUsesAWideWindowButNeverShrinksBelowTheOldCap() {
-        assertEquals(1280.dp, CardSizing(CardSize.SMALL).channelMax(32.dp))
-        assertTrue(CardSizing(CardSize.XLARGE).channelMax(32.dp) > 1280.dp)
-    }
-
     @Test fun settingsDefaultsAreTheOldLook() {
         assertEquals(CardSize.MEDIUM, LookSettings.cardSize.default)
         assertEquals(UiScale.P100, LookSettings.uiScale.default)

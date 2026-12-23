@@ -5,13 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.theme.BarEdge
+import com.greenaltambe.vela.ui.theme.edgeLine
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -70,9 +69,5 @@ fun Modifier.holdsClicks(): Modifier = pointerInput(Unit) {}
 fun Modifier.frostedArea(backdrop: BarBackdrop?, base: Color, edge: Color? = null, edgeAtBottom: Boolean = true): Modifier {
     val frosted = if (backdrop != null) frostedBackdrop(backdrop, base.copy(alpha = 0.62f), base.copy(alpha = 0.94f), base) else background(base.copy(alpha = 0.94f))
     if (edge == null) return frosted
-    return frosted.drawWithContent {
-        drawContent()
-        val h = 1.dp.toPx()
-        drawRect(edge, topLeft = Offset(0f, if (edgeAtBottom) size.height - h else 0f), size = Size(size.width, h))
-    }
+    return frosted.edgeLine(edge, if (edgeAtBottom) BarEdge.BOTTOM else BarEdge.TOP)
 }

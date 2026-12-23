@@ -9,6 +9,8 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.Density
 import com.greenaltambe.vela.auth.*
+import com.greenaltambe.vela.core.settings.LookSettings
+import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.platform.LocalVelaPlatform
 import com.greenaltambe.vela.ui.platform.VelaPlatform
 import org.junit.Test
@@ -26,9 +28,10 @@ class AccountPopupUiTest {
     private fun ComposeUiTest.press(tag: String) { onNodeWithTag(tag).performScrollTo().performClick(); settle() }
     private fun ComposeUiTest.settle() { repeat(3) { mainClock.advanceTimeBy(400); waitForIdle() } }
 
-    private fun popup(name: String, touch: Boolean = true, accounts: Int = 2, dark: Boolean = false, font: Float = 1f, check: DesktopComposeUiTest.(Fixture) -> Unit = {}) =
+    private fun popup(name: String, touch: Boolean = true, accounts: Int = 2, dark: Boolean = false, font: Float = 1f, seeThrough: Boolean = false, check: DesktopComposeUiTest.(Fixture) -> Unit = {}) =
         runDesktopComposeUiTest(if (touch) 360 else 1280, 800) {
             val f = buildFixture(dark = dark, withDownloads = false)
+            f.services.settings.set(LookSettings.translucentNavBar, seeThrough)
             // The last one added is the active one.
             (accounts downTo 1).forEach { f.services.accounts.addGoogle(GoogleIdentity(if (it == 1) "Mira Holm" else "Studio Holm", "p$it@example.com", null, "UC$it"), jar) }
             val links = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
@@ -73,6 +76,22 @@ class AccountPopupUiTest {
         onNodeWithTag("profile.signIn").assertIsDisplayed()
         assertFalse(exists("profile.add")); assertFalse(exists("profile.signOut"))
     }
+
+    /** With see-through bars a page with a header of its own is laid out in another way than Home, which must not start the popup anew. */
+    private fun leaves(touch: Boolean, seeThrough: Boolean) = popup("account-leaves", touch, seeThrough = seeThrough) { f ->
+        fun again() { f.navigator.back(); settle(); assertFalse(exists("profile.menu"), "nor on the way back"); onNodeWithTag("profile.button").performClick(); settle(); assertTrue(exists("profile.menu")) }
+        press("profile.settings")
+        assertEquals(Route.Settings, f.navigator.current); assertFalse(exists("profile.menu"), "Settings")
+        again(); press("profile.add")
+        assertEquals(Route.Accounts, f.navigator.current); assertFalse(exists("profile.menu"), "Add account")
+        again(); press("profile.about")
+        assertTrue(exists("about.text")); assertFalse(exists("profile.menu"), "About")
+    }
+
+    @Test fun whatItOpensClosesItWithAMouse() = leaves(touch = false, seeThrough = false)
+    @Test fun whatItOpensClosesItWithAMouseAndSeeThroughBars() = leaves(touch = false, seeThrough = true)
+    @Test fun whatItOpensClosesItWithTouch() = leaves(touch = true, seeThrough = false)
+    @Test fun whatItOpensClosesItWithTouchAndSeeThroughBars() = leaves(touch = true, seeThrough = true)
 
     @Test fun largeText() = popup("account-phone-200", font = 2f) { press("profile.about"); screenshot("popups/about-phone-200") }
 

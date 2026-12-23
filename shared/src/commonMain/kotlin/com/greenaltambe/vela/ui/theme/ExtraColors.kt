@@ -19,6 +19,9 @@ data class ExtraColorTokens(
     val mediaBackground: Color = Color(0xFF000000),
     /** The white-hot middle of the Lightning seek bar: its bolt, sparks and head burn from the accent colour towards this. */
     val lightningCore: Color = Color(0xFFFFFFFF),
+    /** The LIVE badge, where the scheme has a red of its own for it. Null: the scheme's error colours. */
+    val live: Color? = null,
+    val onLive: Color? = null,
     /** What marks incognito: the selected tab, the bar, the ring in place of the account's picture. */
     val incognito: Color = Color(0xFF5B46A0),
     /** An incognito tab that is not the one showing. */
@@ -58,6 +61,8 @@ object ExtraColors {
     val lightningCore: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.lightningCore
     val mediaScrim: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.mediaScrim
     val mediaBackground: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.mediaBackground
+    val live: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.live ?: MaterialTheme.colorScheme.error
+    val onLive: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.onLive ?: MaterialTheme.colorScheme.onError
     val incognito: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.incognito
     val incognitoDim: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.incognitoDim
     val onIncognito: Color @Composable @ReadOnlyComposable get() = LocalExtraColors.current.onIncognito

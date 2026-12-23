@@ -15,15 +15,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Vela's mark: the sails of the launcher icon, in the theme's colours (red sails and wave, the mast in the text colour). The numbers are the ones of
- * `tools/make-icon.py`, in a 512-unit square around the art (x 130..396, y 84..392).
+ * Vela's mark: the boat of the launcher icon, in the theme's colours (red sails and hull, the mast in the text colour). The numbers are the ones of
+ * `tools/make-icon.py`, in a 512-unit square around the art (x 140..402, y 57..392).
  */
 internal object Mark {
-    const val CENTER_X = 263f; const val CENTER_Y = 238f; const val CROP = 330f
-    const val SAIL = "M236,98C322,150 388,238 396,334C396,340 392,342 386,342L246,342C240,342 236,338 236,332Z"
-    const val JIB = "M208,176C182,226 168,282 164,334C164,340 168,342 174,342L208,342Z"
-    const val MAST = "M222,86L222,352"
-    const val WAVE = "M134,378C170,398 206,360 258,378C310,396 346,360 392,382"
+    const val CENTER_X = 266f; const val CENTER_Y = 229f; const val CROP = 340f
+    const val SAIL = "M242,76C328,128 394,216 402,312C402,318 398,320 392,320L252,320C246,320 242,316 242,310Z"
+    const val JIB = "M202,154C176,204 162,260 158,312C158,318 162,320 168,320L202,320Z"
+    const val MAST = "M222,66L222,316"; const val MAST_WIDTH = 17f
+    const val HULL = "M140,336L394,336C386,372 356,392 324,392L200,392C170,392 150,372 140,336Z"
 }
 
 @Composable
@@ -31,17 +31,17 @@ fun VelaMark(modifier: Modifier = Modifier, size: Dp = 32.dp) {
     val sail = remember { PathParser().parsePathString(Mark.SAIL).toPath() }
     val jib = remember { PathParser().parsePathString(Mark.JIB).toPath() }
     val mast = remember { PathParser().parsePathString(Mark.MAST).toPath() }
-    val wave = remember { PathParser().parsePathString(Mark.WAVE).toPath() }
+    val hull = remember { PathParser().parsePathString(Mark.HULL).toPath() }
     val one = com.greenaltambe.vela.ui.theme.LocalSeekColor.current ?: MaterialTheme.colorScheme.primary // Open water: the logo is red like the seek bar
     val look = com.greenaltambe.vela.ui.theme.Accent.look
-    val red = remember(one, look) { look?.let { androidx.compose.ui.graphics.Brush.horizontalGradient(it.progress, 134f, 396f) } ?: androidx.compose.ui.graphics.SolidColor(one) }
+    val red = remember(one, look) { look?.let { androidx.compose.ui.graphics.Brush.horizontalGradient(it.progress, 140f, 402f) } ?: androidx.compose.ui.graphics.SolidColor(one) }
     val ink = MaterialTheme.colorScheme.onSurface
     Canvas(modifier.size(size)) {
         val k = this.size.minDimension / Mark.CROP
         withTransform({ translate(-(Mark.CENTER_X - Mark.CROP / 2) * k, -(Mark.CENTER_Y - Mark.CROP / 2) * k); scale(k, k, Offset.Zero) }) {
             drawPath(sail, red); drawPath(jib, red)
-            drawPath(mast, ink, style = Stroke(width = 10f, cap = StrokeCap.Round))
-            drawPath(wave, red, style = Stroke(width = 16f, cap = StrokeCap.Round))
+            drawPath(mast, ink, style = Stroke(width = Mark.MAST_WIDTH, cap = StrokeCap.Round))
+            drawPath(hull, red)
         }
     }
 }

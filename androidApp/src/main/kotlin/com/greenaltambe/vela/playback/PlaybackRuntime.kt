@@ -293,15 +293,16 @@ class PlaybackRuntime private constructor(context: Context) {
         com.greenaltambe.vela.wellbeing.WellbeingGuard(settings, store, { System.currentTimeMillis() }, { java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000 }).also { guard ->
             guard.register {
                 com.greenaltambe.vela.wellbeing.PlayState(
-                    playing = switching.state.value.status == com.greenaltambe.vela.player.PlaybackStatus.PLAYING, private = incognito.on, pause = { session.pause() },
+                    playing = switching.state.value.status == com.greenaltambe.vela.player.PlaybackStatus.PLAYING, private = incognito.on, pause = { session.pause() }, resume = { session.play() },
                     startSleepTimer = { m -> if (session.sleepTimer.value == null) session.setSleepTimer(com.greenaltambe.vela.library.SleepTimerMode.After(kotlin.time.Duration.parse("${m}m"))) },
                 )
             }
+            // An open activity ticks the same guard, also while it is not on screen, so either of the two may be the one that pauses.
+            guard.onPaused = { hold -> if (!appVisible) WellbeingNotifier.show(appContext, hold) }
             scope.launch {
                 while (true) {
                     kotlinx.coroutines.delay(1_000)
-                    val paused = runCatching { guard.tick() }.getOrDefault(false)
-                    if (paused && !appVisible) guard.hold.value?.let { WellbeingNotifier.show(appContext, it) }
+                    runCatching { guard.tick() }
                 }
             }
         }

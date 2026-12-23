@@ -23,7 +23,7 @@ data class PlaylistPage(
     /** The number of videos the page's header states; null when it states none (later pages never do). */
     val statedCount: Int? = null,
 ) {
-    val videos: List<AccountPlaylistVideo> get() = entries.map { (v, set) -> AccountPlaylistVideo(v.id, v.title, v.channelName.ifBlank { null }, v.durationSeconds, set, v.channelId) }
+    val videos: List<AccountPlaylistVideo> get() = entries.map { (v, set) -> AccountPlaylistVideo(v.id, v.title, v.channelName.ifBlank { null }, v.durationSeconds, set, v.channelId, v.viewCount) }
 }
 
 /**

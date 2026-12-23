@@ -54,9 +54,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import com.greenaltambe.vela.ui.theme.Accent
@@ -72,7 +69,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -90,7 +86,10 @@ import com.greenaltambe.vela.ui.nav.frostedArea
 import com.greenaltambe.vela.ui.nav.holdsClicks
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.LocalMotion
+import com.greenaltambe.vela.ui.theme.BarEdge
 import com.greenaltambe.vela.ui.theme.VelaTheme
+import com.greenaltambe.vela.ui.theme.edgeLine
+import com.greenaltambe.vela.ui.theme.pageGround
 import com.greenaltambe.vela.ui.theme.floatingShadow
 
 /** How a bar's names are shown: a name is always whole or not there at all. */
@@ -150,7 +149,7 @@ private fun BoxWithConstraintsScope.Bar(
         val fits = widest <= tabWidth - NAME_MARGIN
         val names = when { !showLabels -> Names.NONE; fits -> Names.ALL; selected != null && widest <= besideRoom -> Names.CHOSEN; else -> Names.NONE }
         val look = if (translucent) Modifier.frostedArea(backdrop, surfaces.bottomBar, edge = surfaces.cardOutline, edgeAtBottom = false)
-            else Modifier.background(surfaces.bottomBar).drawWithContent { drawContent(); drawRect(surfaces.cardOutline, size = Size(size.width, 1.dp.toPx())) }
+            else Modifier.background(surfaces.bottomBar).edgeLine(surfaces.cardOutline, BarEdge.TOP)
         Row(
             Modifier.fillMaxWidth().then(look).holdsClicks().windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
                 .height(if (names == Names.ALL) maxOf(s.height, withNames + NAME_MARGIN * 2) else s.height).padding(horizontal = s.sidePadding),
@@ -327,7 +326,7 @@ fun VelaSideBar(
         else OpenRow(tag, chosen, name, onClick) { icon(it, null) }
     }
     Column(
-        modifier.testTag(ComponentIds.SIDE_RAIL).fillMaxHeight().background(surfaces.sideBar).sideBarEdge()
+        modifier.testTag(ComponentIds.SIDE_RAIL).fillMaxHeight().pageGround().edgeLine(surfaces.line, BarEdge.END)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)).width(if (collapsed) s.foldedWidth else openWidth).padding(s.padding),
         verticalArrangement = Arrangement.spacedBy(s.gap),
     ) {
@@ -340,7 +339,7 @@ fun VelaSideBar(
                 row("rail.tab.${e.tab.name}", chosen, if (collapsed) e.label else e.fullLabel, { onSelect(e.tab) }) { tint, described -> EntryIcon(e, chosen, animateIcons, if (described == null) null else e.spoken, tint, Modifier.size(s.icon)) }
             }
             if (!collapsed && library.isNotEmpty()) {
-                HorizontalDivider(Modifier.padding(horizontal = s.rowPadding, vertical = VelaTheme.spacing.sm), color = surfaces.cardOutline)
+                HorizontalDivider(Modifier.padding(horizontal = s.rowPadding, vertical = VelaTheme.spacing.sm), color = surfaces.line)
                 library.forEach { l -> row("rail.link.${l.id}", l.selected, l.label, l.onClick) { tint, _ -> Icon(l.icon, null, Modifier.size(s.icon), tint) } }
             }
         }
@@ -371,16 +370,5 @@ private fun FoldedRow(tag: String, chosen: Boolean, name: String?, onClick: () -
     ) {
         icon(ink)
         if (name != null) BarName(name, chosen, ink)
-    }
-}
-
-/** The thin line where the side bar ends and the page begins, next to their two shades. */
-@Composable
-private fun Modifier.sideBarEdge(): Modifier {
-    val line = VelaTheme.surfaces.cardOutline
-    return drawWithContent {
-        drawContent()
-        val w = 1.dp.toPx()
-        drawRect(line, Offset(if (layoutDirection == LayoutDirection.Ltr) size.width - w else 0f, 0f), Size(w, size.height))
     }
 }

@@ -138,7 +138,7 @@ internal fun SettingsPaneHost(services: AppServices, navigator: Navigator, route
     val detail = if (route == Route.Settings) SettingsPages.all.first().route() else route
     Row(modifier.fillMaxWidth().fillMaxHeight()) {
         Box(Modifier.width(400.dp).fillMaxHeight()) { KeepsPlace(navigator, Route.Settings) { SettingsHome(services, navigator, selectedId = selectedPageId(route), showBack = false) } }
-        VerticalDivider()
+        VerticalDivider(color = com.greenaltambe.vela.ui.theme.VelaTheme.surfaces.line)
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val fromOutside = route != Route.Settings && navigator.previous?.isSettingsPane() == false
             CompositionLocalProvider(LocalEmbeddedInPane provides !fromOutside) {

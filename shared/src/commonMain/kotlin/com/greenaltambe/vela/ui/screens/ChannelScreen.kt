@@ -29,6 +29,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.verticalScroll
@@ -216,6 +218,11 @@ fun ChannelScreen(
     val channelUrl = "https://www.youtube.com/channel/$channelId"
 
     val gutter = Spacing.gutter
+    // A wide window keeps the channel's identity in a column beside the list, so its bar needs neither the name nor a second Subscribe.
+    // A medium one has no room for that column next to the side bar: it has the phone's header over a grid.
+    val windowSize = com.greenaltambe.vela.ui.layout.LocalWindowSize.current
+    val wide = windowSize == com.greenaltambe.vela.ui.layout.WindowSizeClass.EXPANDED
+    val asRows = windowSize == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT
     val listState = rememberLazyListState(st.listIndex, st.listOffset)
     DisposableEffect(Unit) {
         onDispose {
@@ -238,16 +245,26 @@ fun ChannelScreen(
                 enter.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
             }
             if (listState.firstVisibleItemIndex > 1) listState.scrollToItem(1)
+            activePostDetail = null
         }
     }
     val tabMotion = Modifier.graphicsLayer {
         translationX = enter.value * size.width * 0.18f + drag.value
         alpha = (1f - kotlin.math.abs(enter.value) * 0.75f - kotlin.math.abs(drag.value) / (size.width.coerceAtLeast(1f) * 1.5f)).coerceIn(0.2f, 1f)
     }
-    val titleVisible by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val titleVisible by remember(wide) { derivedStateOf { !wide && listState.firstVisibleItemIndex > 0 } }
 
     LaunchedEffect(tab?.kind, channelId, landing != null) {
         if (tab != null && feed != null && landing != null && !feed.loaded) loadTab(scope, services, channelId, tab, feed, st.searchQuery, more = false)
+    }
+
+    // The next page loads by itself a few rows before the end. A page that failed is asked for again on the next scroll to the end, or with the button.
+    val nearEnd by remember(listState) { derivedStateOf { listState.layoutInfo.let { l -> (l.visibleItemsInfo.lastOrNull()?.index ?: -1) >= l.totalItemsCount - LOAD_AHEAD_ROWS } } }
+    LaunchedEffect(nearEnd, feed, feed?.nextToken, feed?.items?.size, feed?.state) {
+        // Not right after "Refreshed": a token that keeps being refused would reload the tab over and over.
+        if (nearEnd && tab != null && feed != null && feed.nextToken != null && !feed.refreshedNotice && !feed.loading && feed.state == ListState.Ready) {
+            loadTab(scope, services, channelId, tab, feed, st.searchQuery, more = true)
+        }
     }
 
     // Refresh (pull down, or the corner button / Ctrl+R on desktop): the header and tab list are read again and the open tab reloads with ITS selected sort/filter;
@@ -270,7 +287,8 @@ fun ChannelScreen(
     val scrollChrome = com.greenaltambe.vela.ui.nav.LocalScrollChrome.current
     // With translucent bars the page runs under the top bar, and a pinned tab row joins it there, both blurring the page as one surface (as Home's chips do).
     val settingsNow by services.settings.revision.collectAsState()
-    val frosted = remember(settingsNow) { services.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.translucentNavBar) }
+    // Not in a wide window: the strip would run over the identity column, which does not scroll, and cover its top.
+    val frosted = !wide && remember(settingsNow) { services.settings.resolve(com.greenaltambe.vela.core.settings.LookSettings.translucentNavBar) }
     val blurOk = remember { com.greenaltambe.vela.ui.platform.backdropBlurSupported() }
     val backdrop = com.greenaltambe.vela.ui.nav.rememberBarBackdrop()
     var barHeight by remember { mutableStateOf(64.dp) }
@@ -303,13 +321,14 @@ fun ChannelScreen(
     }
 
     // [clear]: on the frosted strip, which paints its own background and edge line. The tabs are the chips Home and Explore use.
+    var pageTop by remember { mutableFloatStateOf(0f) }
     val chipState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Swiping the pages moves the chosen tab; its chip follows into view, however far along the strip it is.
     LaunchedEffect(tabIndex) { com.greenaltambe.vela.ui.components.bringIntoView(chipState, tabIndex) }
     val tabRow: @Composable (Boolean, Modifier) -> Unit = { clear, place ->
         com.greenaltambe.vela.ui.components.ChipRow(
             place.fillMaxWidth().onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }.testTag("channel.tabs")
-                .then(if (clear) Modifier else Modifier.pageGround()).padding(vertical = Spacing.xs),
+                .then(if (clear) Modifier else if (wide) Modifier.channelGround { pageTop } else Modifier.pageGround()).padding(vertical = Spacing.xs),
             bleed = false, state = chipState,
         ) {
             items(tabs.size) { index ->
@@ -326,20 +345,28 @@ fun ChannelScreen(
     }
     val changeSubscription = rememberSubscriptionChange(services)
     val barSubscribe: (() -> Unit)? = if (channelId.isBlank()) null else ({ changeSubscription(subscriptionId, name, pageHeader?.avatarUrl, !subscribed) { subscribed = it } })
+    // The comments of a post open beside the posts wherever a window can have both. A phone or an upright tablet has the sheet.
+    val postPanel = wide || com.greenaltambe.vela.ui.platform.LocalVelaPlatform.current.pointer
     val pageList: @Composable (Modifier) -> Unit = { place ->
-        val wide = com.greenaltambe.vela.ui.layout.LocalWindowSize.current != com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT
-        RefreshBox(isRefreshing = refreshing, onRefresh = ::refresh, modifier = place) {
+        BoxWithConstraints(place) {
+        val post = activePostDetail?.takeIf { postPanel }
+        val panelWidth = minOf(VelaTheme.styles.videoPage.sideColumn, maxWidth)
+        // The refresh button would lie on the narrower posts' own buttons, so only Ctrl+R is left meanwhile.
+        // In a narrower window the identity column makes room for the comments; where even that is not enough they lie over the end of the list.
+        val room = if (post == null) maxWidth else maxWidth - panelWidth
+        val beside = post != null && room >= POST_MIN
+        RefreshBox(isRefreshing = refreshing, onRefresh = ::refresh, modifier = Modifier.fillMaxSize().padding(end = if (beside) panelWidth else 0.dp), button = !beside) {
         Row(Modifier.fillMaxSize()) {
-        if (wide) ChannelIdentityColumn(
-            services, subscriptionId, name, pageHeader, subscribed, { subscribed = it }, { aboutSheetOpen = true }, rhythm, Modifier.width(300.dp).fillMaxHeight(),
+        if (wide && (!beside || room - IDENTITY_WIDTH >= POST_MIN)) ChannelIdentityColumn(
+            services, subscriptionId, name, pageHeader, subscribed, { subscribed = it }, { aboutSheetOpen = true }, rhythm, Modifier.width(IDENTITY_WIDTH).fillMaxHeight(),
         )
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().testTag("channel.pager"), contentAlignment = Alignment.TopCenter) {
             // The videos are Home's rows on a phone and Home's grid on a wide window; the grid's columns come from the width the list really has.
-            val listWidth = minOf(maxWidth, com.greenaltambe.vela.ui.layout.LocalCardSizing.current.channelMax(Spacing.gutter)) - Spacing.gutter * 2
-            val grid = if (com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) null else com.greenaltambe.vela.ui.designsystem.videoColumns(listWidth)
+            val listWidth = maxWidth - Spacing.gutter * 2
+            val grid = if (asRows) null else com.greenaltambe.vela.ui.designsystem.videoColumns(listWidth)
             LazyColumn(
                 state = listState,
-                modifier = Modifier.widthIn(max = com.greenaltambe.vela.ui.layout.LocalCardSizing.current.channelMax(Spacing.gutter)).fillMaxSize().testTag("channel.list")
+                modifier = Modifier.fillMaxSize().testTag("channel.list")
                     .pointerInput(tabs.size, tabIndex) {
                         // A swipe sideways moves to the next / previous tab. Rows that scroll sideways (shelves) consume their own drags first.
                         var dx = 0f
@@ -365,8 +392,9 @@ fun ChannelScreen(
                     },
                 contentPadding = com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(bottom = 96.dp)),
             ) {
-                if (!wide) item(key = "header", contentType = "header") {
-                    ChannelHeader(
+                // Always there, also before the banner is known: the list opens at this row, so a banner that arrives later is not left above the fold.
+                item(key = "header", contentType = "header") {
+                    if (wide) WideBanner(pageHeader?.bannerUrl, listWidth) else ChannelHeader(
                         services = services, channelId = subscriptionId, name = name, page = pageHeader,
                         subscribed = subscribed, onSubscribedChange = { subscribed = it }, onOpenAbout = { aboutSheetOpen = true }, rhythm = rhythm,
                     )
@@ -381,13 +409,14 @@ fun ChannelScreen(
                     }
                     if (landing == null) {
                         // Until the landing arrives the tab list is only a placeholder (loading those tabs could hit ones this channel does not have).
-                        items(3) { com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton(Modifier.padding(horizontal = Spacing.gutter), row = com.greenaltambe.vela.ui.layout.LocalWindowSize.current == com.greenaltambe.vela.ui.layout.WindowSizeClass.COMPACT) }
+                        items(3) { com.greenaltambe.vela.ui.designsystem.VelaVideoSkeleton(Modifier.padding(horizontal = Spacing.gutter), row = asRows) }
                     } else if (tab != null && feed != null) {
                         channelTabItems(
                             services = services, navigator = navigator, tab = tab, feed = feed, extras = tabExtras,
                             searchQuery = st.searchQuery, onSearchQueryChange = { st.searchQuery = it },
                             onLoad = { more, filter -> loadTab(scope, services, channelId, tab, feed, st.searchQuery, more, filter) },
-                            onOpenPostDetail = { activePostDetail = it }, gutter = gutter,
+                            // Pressed again, the button beside an open panel closes it.
+                            onOpenPostDetail = { activePostDetail = if (postPanel && activePostDetail?.id == it.id) null else it }, gutter = gutter,
                             channelUrl = channelUrl, ownerId = channelId, ownerName = name, onOpenUrl = { uriHandler.openUri(it) },
                             motion = tabMotion, columns = grid?.count ?: 1, columnGap = grid?.gap ?: 0.dp,
                         )
@@ -397,10 +426,21 @@ fun ChannelScreen(
         }
         }
         }
+        if (post != null) {
+            val top = com.greenaltambe.vela.ui.nav.LocalTopBarInset.current
+            CompositionLocalProvider(com.greenaltambe.vela.ui.nav.LocalTopBarInset provides 0.dp) {
+                PostCommentsPanel(
+                    services, post, if (beside) com.greenaltambe.vela.ui.designsystem.PanelForm.COLUMN else com.greenaltambe.vela.ui.designsystem.PanelForm.BESIDE,
+                    onClose = { activePostDetail = null }, modifier = Modifier.align(Alignment.TopEnd).padding(top = top).width(panelWidth).fillMaxHeight(),
+                )
+            }
+        }
+        }
     }
 
-    if (!frosted) Column(modifier.fillMaxSize()) {
-        ChannelTopBar(name, showTitle = titleVisible, onBack = { navigator.back() }, menu = menu, subscribed = subscribed, onSubscribe = barSubscribe)
+    if (!frosted) Column(modifier.fillMaxSize().then(if (wide) Modifier.onPlaced { pageTop = it.positionInRoot().y }.channelGround { pageTop } else Modifier)) {
+        // On a wide window the bar lies on the wash that the whole page has.
+        ChannelTopBar(name, showTitle = titleVisible, onBack = { navigator.back() }, menu = menu, translucent = wide, subscribed = subscribed, onSubscribe = barSubscribe)
         pageList(Modifier.weight(1f).fillMaxWidth())
     } else Box(modifier.fillMaxSize()) {
         // The list, and the pull-to-refresh sign, leave the bar its room.
@@ -408,7 +448,7 @@ fun ChannelScreen(
             pageList(Modifier.fillMaxSize().then(if (blurOk) Modifier.recordsBackdrop(backdrop) else Modifier))
         }
         val cs = MaterialTheme.colorScheme
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("channel.top").holdsClicks()) {
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = VelaTheme.surfaces.line, edgeAtBottom = true).testTag("channel.top").holdsClicks()) {
             Box(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
                 ChannelTopBar(name, showTitle = titleVisible || tabsPinned, onBack = { navigator.back() }, menu = menu, translucent = true, subscribed = subscribed, onSubscribe = barSubscribe)
             }
@@ -440,8 +480,8 @@ fun ChannelScreen(
         }
     }
 
-    // Post Detail Sheet with comments
-    activePostDetail?.let { post ->
+    // Where there is no room beside the posts, a sheet with the post and its comments.
+    activePostDetail?.takeIf { !postPanel }?.let { post ->
         com.greenaltambe.vela.ui.components.VelaSheet({ activePostDetail = null }, Modifier.testTag("channel.postDetailSheet")) {
             // About three quarters of the screen, not all of it: the page stays in view behind the comments.
             Box(Modifier.fillMaxWidth().fillMaxHeight(0.75f)) {
@@ -482,7 +522,7 @@ private fun ChannelHeader(
     onOpenAbout: () -> Unit,
     rhythm: ChannelRhythm? = null,
 ) {
-    val tint = channelTint(channelId)
+    val tint = channelTint
     val avatarShape = CircleShape
     val changeSubscription = rememberSubscriptionChange(services)
     // A wide window has no header here: its identity is the column beside the tabs ([ChannelIdentityColumn]).
@@ -532,7 +572,7 @@ private fun ChannelHeader(
 }
 
 @Composable
-private fun AutoDownloadRow(services: AppServices, channelId: String, name: String, subscribed: Boolean) {
+private fun AutoDownloadRow(services: AppServices, channelId: String, name: String, subscribed: Boolean, inColumn: Boolean = false) {
     // Appears with the Subscribe button's own change: it grows open and fades in on a spring (and closes the same way) instead of popping in.
         AnimatedVisibility(
             subscribed && services.downloads != null,
@@ -547,15 +587,48 @@ private fun AutoDownloadRow(services: AppServices, channelId: String, name: Stri
                     if (it) services.autoDownloadRules.upsert(com.greenaltambe.vela.downloads.AutoDownloadRule(channelId, name, sinceMs = services.clock.now().toEpochMilliseconds()))
                     else services.autoDownloadRules.ruleFor(channelId)?.let { r -> services.autoDownloadRules.upsert(r.copy(enabled = false)) }
                 },
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainer).testTag("channel.autoDownload"),
+                // In the column of a wide window it lies on the page, its words and its switch on the column's edges, as the description does; on a phone it is a card.
+                Modifier.fillMaxWidth().then(
+                    if (inColumn) Modifier.reachOut(VelaTheme.styles.row.padding).clip(MaterialTheme.shapes.large)
+                    else Modifier.clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainer),
+                ).testTag("channel.autoDownload"),
             )
         }
 
 }
 
+/** Drawn [by] wider on both sides than the room it takes up. */
+private fun Modifier.reachOut(by: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
+    val side = by.roundToPx()
+    val wide = measurable.measure(constraints.copy(minWidth = constraints.minWidth + side * 2, maxWidth = constraints.maxWidth + side * 2))
+    layout(wide.width - side * 2, wide.height) { wide.place(-side, 0) }
+}
+
+/** The banner over the tabs of a wide window, in the shape YouTube makes it for computers, so nothing of it is cut off. It scrolls away with the list. */
+@Composable
+private fun WideBanner(url: String?, width: androidx.compose.ui.unit.Dp) {
+    if (url == null) Spacer(Modifier.height(Spacing.sm))
+    else AsyncImage(
+        url, null,
+        Modifier.padding(horizontal = Spacing.gutter).padding(top = Spacing.md, bottom = Spacing.sm).fillMaxWidth().height(minOf(width / WIDE_BANNER_RATIO, WIDE_BANNER_MAX))
+            .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("channel.banner"),
+        contentScale = ContentScale.Crop,
+    )
+}
+
+/** YouTube's banners for a computer are 1060 by 175. */
+private const val WIDE_BANNER_RATIO = 1060f / 175f
+private val WIDE_BANNER_MAX = 260.dp
+private val POST_MAX = 1040.dp
+/** The least room the posts keep beside their comments. */
+private val POST_MIN = 480.dp
+private val IDENTITY_WIDTH = 300.dp
+/** How many rows before the end of a tab its next page is asked for. */
+private const val LOAD_AHEAD_ROWS = 4
+
 /**
- * The channel's identity for a wide window (desktop, large tablet): a column on the left that does not scroll away with the tabs. The banner, the picture,
- * the name and the numbers, the description, Subscribe with its bell, and how often the channel posts, on a wash of the channel's colour.
+ * The channel's identity for a wide window (desktop, large tablet): a column on the left that does not scroll away with the tabs. The picture,
+ * the name and the numbers, the description, Subscribe with its bell, and how often the channel posts. It lies on the page itself ([channelGround]).
  */
 @Composable
 private fun ChannelIdentityColumn(
@@ -563,15 +636,11 @@ private fun ChannelIdentityColumn(
     rhythm: ChannelRhythm?, modifier: Modifier = Modifier,
 ) {
     val changeSubscription = rememberSubscriptionChange(services)
-    val tint = channelTint(channelId)
+    val tint = channelTint
     Column(
-        modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.16f), androidx.compose.ui.graphics.Color.Transparent), endY = 900f))
-            .verticalScroll(rememberScrollState()).padding(com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md))).testTag("channel.identity"),
+        modifier.verticalScroll(rememberScrollState()).padding(com.greenaltambe.vela.ui.nav.barPadding(PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md))).testTag("channel.identity"),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        page?.bannerUrl?.let { banner ->
-            AsyncImage(banner, null, Modifier.fillMaxWidth().aspectRatio(16f / 5f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("channel.banner"), contentScale = ContentScale.Crop)
-        }
         Avatar(name, size = 112.dp, url = page?.avatarUrl, shape = CircleShape)
         Text(name.colorEmoji(), style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("channel.name"))
         page?.handle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("channel.handle")) }
@@ -581,7 +650,8 @@ private fun ChannelIdentityColumn(
         ).joinToString(" \u2022 ")
         if (stats.isNotEmpty()) Text(stats, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("channel.stats"))
         page?.description?.takeIf { it.isNotBlank() }?.let { desc ->
-            Column(Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onOpenAbout).testTag("channel.aboutTrigger")) {
+            // The words keep the column's left edge; only the highlight under the mouse reaches past it, so that its round corners stay clear of them.
+            Column(Modifier.fillMaxWidth().reachOut(Spacing.md).clip(MaterialTheme.shapes.large).clickable(onClick = onOpenAbout).padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("channel.aboutTrigger")) {
                 Text(desc, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("More", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
@@ -590,7 +660,7 @@ private fun ChannelIdentityColumn(
             ChannelSubscribeButton(subscribed, { changeSubscription(channelId, name, page?.avatarUrl, !subscribed, onSubscribedChange) }, Modifier.testTag("channel.subscribe"))
             AnimatedVisibility(subscribed, enter = androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) + fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f), exit = androidx.compose.animation.shrinkHorizontally() + fadeOut()) { ChannelBell(services, channelId) }
         }
-        AutoDownloadRow(services, channelId, name, subscribed)
+        AutoDownloadRow(services, channelId, name, subscribed, inColumn = true)
         if (rhythm != null) ChannelRhythmCard(rhythm, tint, stacked = true)
     }
 }
@@ -645,7 +715,7 @@ private fun loadTab(
                     feed.state = ListState.Empty("Vela can't show this tab yet.")
                 } else if (feed.items.isEmpty() && feed.shelves.isEmpty()) {
                     feed.state = ListState.Error("Could not load: ${res.error.message}") { loadTab(scope, services, channelId, tab, feed, searchQuery, false, filterOption) }
-                }
+                } else feed.state = ListState.Ready // What was there stays, and its next page can still load.
             }
         }
         feed.loading = false
@@ -800,15 +870,15 @@ private fun LazyListScope.channelTabItems(
                     r.lists.forEach { pl -> Box(Modifier.weight(1f)) { CourseOrPlaylistCard(pl, vertical = true, onClick = { navigator.push(Route.ChannelPlaylist(pl.id, pl.title)) }) } }
                     repeat(columns - r.lists.size) { Spacer(Modifier.weight(1f)) }
                 }
-                is ChannelRow.Other -> Box(side.padding(top = Spacing.sm)) { ChannelItemCard(services, navigator, r.item, onOpenPostDetail, ownerId, extras = extras) }
+                // A post is text and one picture: across a whole computer screen it would be hard to read.
+                is ChannelRow.Other -> Box(side.padding(top = Spacing.sm).widthIn(max = POST_MAX)) { ChannelItemCard(services, navigator, r.item, onOpenPostDetail, ownerId, extras = extras) }
             }
         }
     }
 
-    // Paging footer: loads by itself when it scrolls into view (once, unless the page was just refreshed); the button is the manual way
+    // Paging footer: the page loads the next items by itself before this is reached; the button is the manual way
     if (feed.nextToken != null) {
         item(key = "more") {
-            if (!feed.refreshedNotice) LaunchedEffect(feed.nextToken, feed.items.size) { if (!feed.loading && feed.state == ListState.Ready) onLoad(true, feed.selectedFilter) }
             Box(motion.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
                 if (feed.loading) LoadingSpinner(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                 else com.greenaltambe.vela.ui.designsystem.VelaButton("Load more", { onLoad(true, feed.selectedFilter) }, Modifier.testTag("channel.loadMore"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT)
@@ -1207,31 +1277,12 @@ private fun PostDetailContent(
     post: ChannelPost,
     onDismiss: () -> Unit,
 ) {
-    var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
     val uriHandler = LocalUriHandler.current
-
-    LaunchedEffect(post.detailBrowseParams, attempt) {
-        loading = true
-        error = null
-        val params = post.detailBrowseParams
-        if (params == null) {
-            error = "Comments are not available for this post."
-        } else {
-            when (val r = services.extractor.postDetail(params)) {
-                is ExtractorResult.Success -> comments = r.value.second
-                is ExtractorResult.Failure -> error = "Could not load comments: ${r.error.message}"
-            }
-        }
-        loading = false
-    }
+    val comments = rememberPostComments(services, post)
 
     // The replies of a comment open as a thread, exactly as on the video page (same rows, lines and "Show more replies"); the post's author is
     // the "creator" whose name is marked.
-    val repliesScope = rememberCoroutineScope()
-    val repliesModel = remember(post.id) { RepliesModel(services, repliesScope, "") }
+    val repliesModel = comments.replies
     var thread by remember(post.id) { mutableStateOf<Comment?>(null) }
     com.greenaltambe.vela.ui.platform.PlatformBackHandler(enabled = thread != null) { thread = null }
     thread?.let { open ->
@@ -1250,25 +1301,11 @@ private fun PostDetailContent(
         item { PostCard(services, navigator, post, onOpenDetail = {}, showComments = false) }
         item {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (comments.isEmpty()) "Comments" else "${comments.size} comments", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                com.greenaltambe.vela.ui.designsystem.VelaButton("Open in browser", { uriHandler.openUri("https://www.youtube.com/post/${post.id}") }, Modifier.testTag("channel.postOpenBrowser"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT, AppIcons.link)
+                Text(if (comments.list.isEmpty()) "Comments" else "${comments.list.size} comments", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                com.greenaltambe.vela.ui.designsystem.VelaButton("Open in browser", { uriHandler.openUri(post.link) }, Modifier.testTag("channel.postOpenBrowser"), com.greenaltambe.vela.ui.designsystem.ButtonKind.TEXT, AppIcons.link)
             }
         }
-        when {
-            loading -> item { Box(Modifier.fillMaxWidth().padding(Spacing.md), contentAlignment = Alignment.Center) { LoadingSpinner(color = MaterialTheme.colorScheme.primary) } }
-            error != null -> item { ErrorRow(error!!, if (post.detailBrowseParams != null) ({ attempt++ }) else null, Modifier.testTag("channel.postCommentsError")) }
-            comments.isEmpty() -> item { Text("No comments on this post.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("channel.postNoComments")) }
-            else -> items(comments.size, key = { comments[it].id }) { i ->
-                val c = comments[i]
-                // The same comment row as under a video: a replies line opens the thread (a count without a way to open it is only shown).
-                CommentRow(
-                    c, avatar = 40.dp, onSeek = {}, creatorName = post.authorName, creatorAvatarUrl = post.authorAvatarUrl,
-                    modifier = Modifier.padding(vertical = Spacing.xs).testTag("channel.postComment"),
-                    onReplies = if (c.replyCount > 0 && c.repliesContinuation != null) ({ thread = c; repliesModel.open(c) }) else null,
-                    repliesCountOnly = true,
-                )
-            }
-        }
+        postComments(post, comments, 40.dp) { thread = it; repliesModel.open(it) }
     }
 }
 

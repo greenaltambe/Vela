@@ -88,7 +88,7 @@ class InnertubeAccountReads(
     override suspend fun playlistListing(playlistId: String): PlaylistListing? =
         run { readPlaylist(playlistId).let { PlaylistListing(it.videos.map { v -> v.toSummary() }, it.complete, PlaylistPageParser.details(it.firstPage, playlistId, signedIn = true)) } }
 
-    private fun AccountPlaylistVideo.toSummary() = VideoSummary(videoId, title, channelId, channelName.orEmpty(), durationSeconds = durationSeconds)
+    private fun AccountPlaylistVideo.toSummary() = VideoSummary(videoId, title, channelId, channelName.orEmpty(), durationSeconds = durationSeconds, viewCount = viewCount)
 
     override suspend fun playlistPage(playlistId: String, continuation: String?): PlaylistContents? {
         val token = if (continuation != null) ContinuationToken.unwrap(PLAYLIST_TOKEN, continuation) ?: return null else null

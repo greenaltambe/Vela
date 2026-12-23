@@ -26,12 +26,12 @@ internal val JsonElement?.obj: JsonObject? get() = this as? JsonObject
 internal fun JsonElement?.text(): String? =
     this["simpleText"].string ?: this["runs"].array.mapNotNull { it["text"].string }.takeIf { it.isNotEmpty() }?.joinToString("")
 
-/** Every object anywhere below this node that has [key], in document order: how renderers are found without knowing their nesting. */
-internal fun JsonElement?.findAll(key: String): List<JsonElement> {
+/** Every object anywhere below this node that has [key], in document order: how renderers are found without knowing their nesting. Nothing below a key in [skip] is looked at. */
+internal fun JsonElement?.findAll(key: String, skip: Set<String> = emptySet()): List<JsonElement> {
     val out = ArrayList<JsonElement>()
     fun walk(e: JsonElement?) {
         when (e) {
-            is JsonObject -> e.forEach { (k, v) -> if (k == key) out += v else walk(v) }
+            is JsonObject -> e.forEach { (k, v) -> if (k == key) out += v else if (k !in skip) walk(v) }
             is JsonArray -> e.forEach(::walk)
             else -> {}
         }

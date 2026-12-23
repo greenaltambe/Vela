@@ -1,5 +1,14 @@
 package com.greenaltambe.vela.ui.screens
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
+import com.greenaltambe.vela.ui.theme.pageGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,13 +68,25 @@ fun channelRhythm(uploads: List<Long>, now: Long): ChannelRhythm? {
     return ChannelRhythm(weeks.toList(), summary, last)
 }
 
-/** A colour for a channel, a blend of two theme colours picked by its id: a channel keeps the same one, and the page stays in the app's palette. */
+/** The colour of a channel page's wash and bars: the scheme's own accent. (It was a blend of two accents picked by the channel: Sakura's pink and mint made grey.) */
+val channelTint: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = com.greenaltambe.vela.ui.theme.Accent.seek
+
+/**
+ * The page's ground with a soft wash of the channel's colour, for a wide window: it lies behind the whole page as one surface, rising from nothing at the page's top
+ * and gone again below the header. [pageTop] is where the page begins in the window; whatever covers the page, such as the pinned tabs, is painted with this too.
+ */
 @Composable
-fun channelTint(channelId: String): Color {
-    val cs = MaterialTheme.colorScheme
-    val h = channelId.fold(7) { a, c -> a * 31 + c.code }.let { (it and 0x7fffffff) % 1000 } / 1000f
-    return lerp(cs.primary, cs.tertiary, h)
+internal fun Modifier.channelGround(pageTop: () -> Float): Modifier {
+    val tint = channelTint
+    var top by remember { mutableFloatStateOf(0f) }
+    return pageGround().onPlaced { top = it.positionInRoot().y }.drawBehind {
+        val start = pageTop() - top
+        val clear = tint.copy(alpha = 0f)
+        drawRect(Brush.verticalGradient(0f to clear, 0.3f to tint.copy(alpha = 0.16f), 1f to clear, startY = start, endY = start + WASH_HEIGHT.toPx()))
+    }
 }
+
+private val WASH_HEIGHT = 480.dp
 
 /** The summary line and twelve small bars, one for each week. */
 @Composable
@@ -86,7 +106,9 @@ fun ChannelRhythmCard(rhythm: ChannelRhythm, tint: Color, modifier: Modifier = M
             }
         }
     }
-    val frame = modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(cs.surfaceContainer).padding(horizontal = Spacing.md, vertical = Spacing.sm).testTag("channel.rhythm")
+    // In the column of a wide window it lies on the page, in line with the words above it; on a phone it is a card.
+    val card = if (stacked) Modifier.padding(vertical = Spacing.sm) else Modifier.clip(MaterialTheme.shapes.extraLarge).background(cs.surfaceContainer).padding(horizontal = Spacing.md, vertical = Spacing.sm)
+    val frame = modifier.fillMaxWidth().then(card).testTag("channel.rhythm")
         .semantics { contentDescription = "${rhythm.summary}. ${rhythm.last}." }
     // In a narrow column the words stand above the bars; on a phone they share a line.
     if (stacked) Column(frame, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { words(Modifier); bars() }

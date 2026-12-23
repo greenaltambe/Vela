@@ -78,6 +78,8 @@ fun main(args: Array<String>) {
         val toolkit = java.awt.Toolkit.getDefaultToolkit().javaClass
         toolkit.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, "Vela")
     }
+    // Java on Linux takes a sideways touchpad swipe for mouse buttons; this makes it scroll.
+    if (System.getProperty("os.name").orEmpty().startsWith("Linux")) SidewaysWheel.install()
     // Settings and history live in $XDG_DATA_HOME/vela/vela.db; if that cannot be opened, run with an in-memory
     // database rather than not at all.
     fun openDatabase(): com.greenaltambe.vela.data.db.VelaDatabase = createDatabase(JvmDatabaseDriverFactory(XdgPaths.databaseFile().path))
@@ -259,6 +261,8 @@ fun main(args: Array<String>) {
             val inhibitor = if (libmpv.isSuccess && !com.greenaltambe.vela.data.isWindows) com.greenaltambe.vela.mpris.ScreenSaverInhibitor.start(bridge.anyState, bridge.anySession) else null
             onDispose { mpris?.close(); inhibitor?.close() }
         }
+
+        TabLimits(workspace, services.wellbeing)
 
         val playerNote: @Composable () -> Unit = { if (libmpv.isFailure) PlayerMissingBanner(libmpv.exceptionOrNull()?.message) }
         run {

@@ -1,9 +1,11 @@
-@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 
 package com.greenaltambe.vela.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import com.greenaltambe.vela.ui.nav.Route
@@ -18,6 +20,16 @@ import kotlin.time.Clock
 class SearchPillUiTest {
     private fun DesktopComposeUiTest.settle() { repeat(4) { Thread.sleep(40); mainClock.advanceTimeBy(300); waitForIdle() } }
     private fun DesktopComposeUiTest.pillText() = onNodeWithTag("nav.searchField").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    /** One press of "/" as a real window sends it: the key, its character as an event of its own, the release. The test's own `pressKey` leaves the character out. */
+    private fun DesktopComposeUiTest.pressSlash() {
+        fun send(type: KeyEventType, id: Int, code: Int) = onAllNodes(isRoot()).onFirst().performKeyPress(
+            KeyEvent(if (type == KeyEventType.Unknown) Key.Unknown else Key.Slash, type, '/'.code, nativeEvent = java.awt.event.KeyEvent(java.awt.Label(), id, 0L, 0, code, '/')),
+        )
+        send(KeyEventType.KeyDown, java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.VK_SLASH); waitForIdle()
+        send(KeyEventType.Unknown, java.awt.event.KeyEvent.KEY_TYPED, java.awt.event.KeyEvent.VK_UNDEFINED); waitForIdle()
+        send(KeyEventType.KeyUp, java.awt.event.KeyEvent.KEY_RELEASED, java.awt.event.KeyEvent.VK_SLASH); settle()
+    }
 
     private fun open(after: DesktopComposeUiTest.(Fixture) -> Unit) = runDesktopComposeUiTest(1200, 800) {
         val f = buildFixture(withDownloads = false)
@@ -42,6 +54,26 @@ class SearchPillUiTest {
         assertTrue(f.navigator.current !is Route.Search)
         onNodeWithTag("nav.searchField").performTextInput("sail"); settle()
         assertEquals("sail", pillText())
+    }
+
+    @Test fun theSlashThatOpensSearchIsNotTypedButTheNextOneIs() = open {
+        pressSlash()
+        onNodeWithTag("nav.searchField").assertIsFocused()
+        assertEquals("", pillText())
+        pressSlash()
+        assertEquals("/", pillText(), "with the cursor in the pill a slash is a letter")
+        onNodeWithTag("nav.searchField").performTextInput("sail"); settle()
+        onNodeWithTag("nav.searchField").performKeyInput { pressKey(Key.Escape) }; settle()
+        pressSlash()
+        onNodeWithTag("nav.searchField").assertIsFocused()
+        assertEquals("/sail", pillText(), "what was typed before stays as it was")
+    }
+
+    @Test fun thePillKeepsItsPlaceAndWidthWhileSearching() = open {
+        fun bounds() = onNodeWithTag("nav.searchBar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val idle = bounds()
+        onNodeWithTag("nav.searchField").performClick(); settle()
+        assertEquals(idle, bounds())
     }
 
     @Test fun enterSearchesAndTheResultsKeepTheWords() = open { f ->

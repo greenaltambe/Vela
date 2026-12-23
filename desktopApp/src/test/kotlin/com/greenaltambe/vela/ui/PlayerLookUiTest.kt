@@ -227,13 +227,13 @@ class PlayerLookUiTest {
         assertTrue(onAllNodesWithText("Huge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), "the row of the caption style says so at once")
     }
 
-    @Test fun inTheWideViewTheTranscriptOpensThePanelAndClosesIt() = player(1280, 800) {
+    @Test fun inTheWideViewTheTranscriptOpensFromTheDescription() = player(1280, 800) {
         tap("player.wide"); assertTrue(!has("video.panel"))
-        tap("video.descriptionCard"); onNodeWithTag("video.transcriptCard", useUnmergedTree = true).performScrollTo(); tap("video.transcriptCard"); picture("wide-transcript")
-        assertTrue(has("video.panel.back"), "the transcript is in the panel")
-        tap("video.panel.back"); assertTrue(!has("video.panel"), "it was opened for the transcript alone")
-        tap("player.panel"); assertTrue(has("video.panel") && !has("video.panel.back"), "the panel opens with its own parts afterwards")
-        tap("video.transcriptCard"); assertTrue(has("video.panel.back")); tap("video.panel.back"); assertTrue(has("video.panel"), "over an open part, Back returns to it")
+        tap("video.descriptionCard"); assertTrue(has("video.descriptionSheet"), "the description is in the panel")
+        onNodeWithTag("video.transcriptCard", useUnmergedTree = true).performScrollTo(); tap("video.transcriptCard"); picture("wide-transcript")
+        assertTrue(has("video.panel.back"), "and the transcript over it")
+        tap("video.panel.back"); assertTrue(has("video.descriptionSheet") && !has("video.panel.back"), "Back returns to the description")
+        tap("video.panel.close"); assertTrue(!has("video.panel"))
     }
 
     @Test fun desktopFullScreen() = player(1280, 720, full = true, touch = false) {

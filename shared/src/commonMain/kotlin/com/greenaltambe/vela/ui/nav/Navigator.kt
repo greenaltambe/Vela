@@ -134,6 +134,9 @@ class Navigator {
     /** A page's own keys (the Shorts player's), tried before the shell's while that page shows. The page sets it and clears it when it leaves. */
     var pageKeys: ((KeyEvent) -> Boolean)? = null
 
+    /** The Shorts page that has the player: one that is left while another takes its place must not stop it. */
+    internal var shortsOnScreen: Any? = null
+
     /** Bumped by Ctrl+R on a page that has no refresh of its own: the page is built again and refetches (see [refreshPage]). */
     var pageRefresh by mutableIntStateOf(0)
         private set
@@ -191,6 +194,11 @@ class Navigator {
             if (v?.id != nowPlayingState?.id) { if (!advancingByItself) inARow = 1; heldBack = null }
             nowPlayingState = v
         }
+
+    /** The Short on screen in the player that was opened with [startId]: swiping goes on to others while the route stays the same. */
+    data class ShortShown(val startId: String, val video: VideoSummary)
+    var shortShown: ShortShown? by mutableStateOf(null)
+        internal set
 
     /** What "Stop after videos in a row" held back: how many had played, and what would have played next. */
     class HeldBack(val inARow: Int, internal val play: () -> Unit)

@@ -5,6 +5,41 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.3]
+
+### Added
+- A YouTube color scheme, with the colors of youtube.com in the light and the dark theme: black or white buttons, grey chips, blue links, and the red progress bar that ends in pink.
+- Hold the Download button of a video or a Short to choose the quality, sound only or subtitles first. With a mouse, a right click does the same. A tap still downloads with your settings.
+
+### Changed
+- A new app icon on Android, Linux and Windows: the boat has its hull instead of a wave, a thicker mast, and stays clear at small sizes. The logo in the app and the notification icon match.
+- The side bar of a wide window has the page's own color, in every color scheme, instead of a shade of its own.
+- On a computer the thin lines that separate the side bar, the top bar and the chips from the page look the same: one soft color and one width, at any display scale.
+- The soft color behind a channel's header is the color scheme's own accent, on phones too. It was mixed from two accents, which came out grey in Sakura for some channels. On a wide window it lies behind the whole top of the page, not only the channel's column.
+- The opening animation is about half as long. The ship starts where Android's start screen shows it, in the same red with every color scheme, and sails off as soon as the app is ready. A tap skips it, and Reduce motion turns it off.
+
+### Fixed
+- "Most popular" in a playlist orders the whole list. In Watch later, Liked videos and your other YouTube playlists it sorted only the few videos whose view count was known. The missing counts are now read when you choose it, and a line says how many videos have none.
+- Every tab of a channel page loads its next items by itself as you near the end: Videos, Shorts, Live, Playlists, Posts and the search in the channel. They stopped after the first page.
+- On a desktop, the arrows for the previous and next Short stay while About or Comments is open, and the keys work there too: Space and K play and pause, Up and Down change the Short. In a small window the arrows move to the left of the picture.
+- Typing in the search field on the Shorts page no longer pauses, mutes or changes the Short. A click on the Short takes the cursor out of the field, and the keys are the Short's again.
+- The Shorts tab plays when it is opened from a Short of a list. The page that was left stopped it, and Space and K did nothing.
+- A tab and its window are named after the Short on screen, not the first one that was opened.
+- On Linux, a two-finger sideways swipe on a touchpad scrolls the rows that go sideways: Continue watching, Shorts, the topic chips, channel shelves, tabs and the rest. The arrow buttons stay, and an up or down swipe still scrolls the page.
+- With a mouse, a video's full title appears after the pointer has rested on it for a moment, and goes as soon as the video moves. It popped up on every video that passed under the pointer, and scrolling a row with it open could break the window.
+- The account popup closes when you choose Settings or Add account from it. With see-through bars it stayed open over the new page.
+- On a desktop the description has room to be read. It opens in the column beside the video, as high as the window, instead of the low strip under the picture. "About" is there next to Up next and Comments, also in the wide view.
+- Opening Vela without an account no longer waits two seconds behind the opening animation.
+- On a desktop the comments of a channel's post open in a column beside the posts, as high as the page, instead of a small box over the post that showed the post again. Another post's Comments button shows its comments there, and Escape closes them.
+- Channel pages on a computer with see-through bars: the tabs no longer cover the top of the channel's column. The banner is whole and wide above the tabs, the videos use the full width of the window, there is one Subscribe button instead of two, and the about text is no longer cut by rounded corners and starts in line with the name. In a narrower window the whole header stands above the tabs, as on a phone.
+- On a desktop, Speed in the menu of a Short opens its slider and speeds. It opened as a thin, empty strip. Caption style under Captions opens too; pointing at it closed the list.
+- With a mouse, the round highlight of a video's three dots stays inside the highlight of the video. It stuck out at the right.
+- On a desktop, pressing / to search no longer types a "/" into the search box, and the box stays the same width while you search.
+- With Autoplay on, a queue no longer skips every second video, and "Stop after videos in a row" counts each video once.
+- On a desktop, the break reminder, the Shorts limit and Bedtime reach videos that play in a tab behind the one in front. After a Delay, "Keep watching" plays on what the limit had paused.
+- When the daily Shorts limit has locked Shorts, the break reminder and Bedtime still work for the rest of the day.
+- On Android, a limit that pauses a video while Vela is out of view always says so in a notification. It sometimes did not.
+
 ## [0.9.2]
 
 ### Added
@@ -605,7 +640,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/greenaltambe/Vela/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/greenaltambe/Vela/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/greenaltambe/Vela/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/greenaltambe/Vela/compare/v0.8.7...v0.9.0

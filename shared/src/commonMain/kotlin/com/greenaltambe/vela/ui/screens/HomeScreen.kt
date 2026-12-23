@@ -83,7 +83,7 @@ fun HomeScreen(services: AppServices, navigator: Navigator, modifier: Modifier =
     // Digital wellbeing: Calm Home (switched on, or by Focus mode) replaces the whole feed.
     val wellbeingNow by services.wellbeing.now.collectAsState()
     val calm = remember(revision, wellbeingNow) { services.wellbeing.calmHome() }
-    if (calm) { CalmHome(services, navigator, modifier); return }
+    if (calm) { LocalHomeFeed.current?.settled = true; CalmHome(services, navigator, modifier); return }
     val region = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion) }
     LocalHomeFeed.current?.forRegion(region)
     androidx.compose.runtime.key(region) { HomeContent(services, navigator, modifier) }
@@ -172,14 +172,14 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
                     !more -> note = "Could not refresh your feed. Showing what was loaded before."
                     // else: a later page failed; the list stays and its "Load more" button tries again.
                 }
-                loading = false
+                loading = false; store?.settled = true
                 return@launch
             }
             // Signed out: there is no feed (YouTube has no Trending page any more and shows no videos without an account). The list stays empty;
             // the shelves that work without an account and a sign-in card are what Home shows.
             feedFailed = false; note = null; showing = "None"
             feed = HomeList(); state = ListState.Ready
-            loading = false
+            loading = false; store?.settled = true
         }
     }
     /** Opens a chip (null = All): what it held a moment ago if that is fresh, otherwise its first page. The list that was open is kept for coming back to. */

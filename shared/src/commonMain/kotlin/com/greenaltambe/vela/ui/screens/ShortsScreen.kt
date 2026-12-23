@@ -353,9 +353,12 @@ private fun ShortsPages(
 
     // Remember where we were and what we loaded, for the next visit.
     DisposableEffect(Unit) {
+        val me = Any()
+        navigator.shortsOnScreen = me
         onDispose {
             if (store != null) { store.madeFor = madeFor; store.shorts = list; store.page = pager.settledPage }
-            host?.session?.stop()                 // nothing else shows this video: do not leave it playing out of sight
+            // Nothing else shows this video: do not leave it playing out of sight. From one Shorts page to another the new one has started its own by now.
+            if (navigator.shortsOnScreen === me) { navigator.shortsOnScreen = null; host?.session?.stop() }
         }
     }
     // The page in view plays; more is fetched as the end nears; its Return YouTube Dislike counts are asked for.
@@ -426,6 +429,9 @@ private fun ShortsPages(
             if (!scrolling && host != null && !paused && (sessionState as? SessionState.Ready)?.videoId == itemsNow.getOrNull(pager.settledPage)?.id) host.session.play()
         }
     }
+    // A tab and the window are named after the Short on screen, not the one the page was opened with.
+    val onScreen = items.getOrNull(pager.settledPage)
+    androidx.compose.runtime.SideEffect { if (start != null && onScreen != null) navigator.shortShown = Navigator.ShortShown(start.id, onScreen) }
     LaunchedEffect(note) { if (note != null) { kotlinx.coroutines.delay(2500); note = null } }
     // A short that ends starts over.
     LaunchedEffect(player.status) { if (player.status == PlaybackStatus.ENDED) { host?.session?.seekTo(0); host?.session?.play() } }
@@ -442,13 +448,12 @@ private fun ShortsPages(
     fun toggle() { if (host != null) { if (player.status == PlaybackStatus.PLAYING) { host.session.pause(); paused = true } else { host.session.play(); paused = false } } }
     fun turn(by: Int) { (pager.settledPage + by).takeIf { it in itemsNow.indices }?.let { scope.launch { pager.animateScrollToPage(it) } } }
     // YouTube's Shorts keys: Space or K play and pause, M mutes, Up and Down (or Page Up and Page Down) go to the previous and next Short, Left and
-    // Right seek 5 s, J and L 10 s. While a menu or a panel is open the keys are left alone (a panel may scroll with them).
+    // Right seek 5 s, J and L 10 s. They work beside an open panel too (Space would press the button clicked last, and close it). While a menu is open they are left alone.
     val shortsKeys by androidx.compose.runtime.rememberUpdatedState { e: androidx.compose.ui.input.key.KeyEvent ->
         val k = androidx.compose.ui.input.key.Key
         val plain = !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && !e.isShiftPressed
-        if (!plain || menuOpen || panel != null) false
-        else if (e.key == k.Spacebar || e.key == k.K || e.key == k.M || e.key == k.DirectionUp || e.key == k.DirectionDown || e.key == k.PageUp || e.key == k.PageDown ||
-            e.key == k.DirectionLeft || e.key == k.DirectionRight || e.key == k.J || e.key == k.L) {
+        if (!plain || menuOpen) false
+        else if (e.key == k.DirectionUp || e.key == k.DirectionDown || e.key == k.PageUp || e.key == k.PageDown || e.key == k.Spacebar || e.key == k.K || e.key == k.M || e.key == k.DirectionLeft || e.key == k.DirectionRight || e.key == k.J || e.key == k.L) {
             // Only the press acts; its release is taken too, so nothing else reacts to half of it.
             if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) when (e.key) {
                 k.Spacebar, k.K -> toggle()
@@ -524,7 +529,12 @@ private fun ShortsPages(
                 captionStyle = captionStyle, onCaptionStyle = { it.write(services.settings) }, onCaptionsOn = { captionsOn = it }, onNote = { note = it },
             )
         }
-        BoxWithConstraints(modifier.fillMaxSize().background(ground)) {
+        // A press on the page takes the cursor out of the search field, so that the keys are the Short's again.
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        val takesCursor = if (!pointer) Modifier else Modifier.pointerInput(focus) {
+            awaitPointerEventScope { while (true) if (awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).type == androidx.compose.ui.input.pointer.PointerEventType.Press) focus.clearFocus() }
+        }
+        BoxWithConstraints(modifier.fillMaxSize().background(ground).then(takesCursor)) {
             val direction = LocalLayoutDirection.current
             val safe = WindowInsets.safeDrawing.asPaddingValues()
             val safeTop = if (com.greenaltambe.vela.ui.LocalStatusBarTaken.current) 0.dp else safe.calculateTopPadding()
@@ -541,11 +551,16 @@ private fun ShortsPages(
             val covered = if (layout == ShortsLayout.UPRIGHT) (bar - (room - tall)).coerceAtLeast(0.dp).let { if (it > 0.dp) it + BAR_GAP else it } else 0.dp
             val beside = when (layout) { ShortsLayout.UPRIGHT -> 0.dp; ShortsLayout.SIDEWAYS -> VelaTheme.styles.panel.width + s.margin; ShortsLayout.WIDE -> minOf(s.column, maxWidth / 2) }
             val width = maxWidth - beside * open
-            val sideRoom = (s.round + SIDE_GAP) * 2 + (if (pointer) (s.round + SIDE_GAP + ARROW_EDGE) * 2 * (1f - open) else 0.dp)
+            val ownSides = (s.round + SIDE_GAP) * 2
+            val arrowSides = if (pointer) (s.round + SIDE_GAP + ARROW_EDGE) * 2 else 0.dp
+            val byHeight = (maxHeight - barInset - s.margin * 2) * 9 / 16
+            // Where the arrows would make the picture beside an open panel smaller, they stand at its left instead, in the room that mirrors the buttons' own.
+            val arrowsLeft = maxWidth - beside - ownSides - arrowSides < byHeight
+            val sideRoom = ownSides + arrowSides * (if (arrowsLeft) 1f - open else 1f)
             val picture: DpSize = when (layout) {
                 ShortsLayout.UPRIGHT -> DpSize(maxWidth, lerp(tall, s.small, open))
                 ShortsLayout.SIDEWAYS -> DpSize(minOf(maxHeight * 9 / 16, width), maxHeight)
-                ShortsLayout.WIDE -> { val w = minOf((maxHeight - barInset - s.margin * 2) * 9 / 16, width - sideRoom).coerceAtLeast(120.dp); DpSize(w, w * 16 / 9) }
+                ShortsLayout.WIDE -> { val w = minOf(byHeight, width - sideRoom).coerceAtLeast(120.dp); DpSize(w, w * 16 / 9) }
             }
             val cardTop = ((maxHeight - barInset - picture.height) / 2).coerceAtLeast(0.dp)
             Box(Modifier.padding(top = top).width(width).height(if (layout == ShortsLayout.UPRIGHT) lerp(room, s.small, open) else maxHeight)) {
@@ -635,8 +650,13 @@ private fun ShortsPages(
                     }
                 }
             }
-            if (layout == ShortsLayout.WIDE && pointer && open < 1f) Column(
-                Modifier.align(Alignment.CenterEnd).padding(end = ARROW_EDGE).alpha(1f - open), verticalArrangement = Arrangement.spacedBy(SIDE_GAP),
+            // They stay while a panel is open: beside the panel, or (faded over, half way) at the left of the picture.
+            val crossed = arrowsLeft && open >= 0.5f
+            if (layout == ShortsLayout.WIDE && pointer) Column(
+                (if (crossed) Modifier.align(Alignment.CenterStart).offset(x = ((width - picture.width) / 2 - SIDE_GAP - s.round).coerceAtLeast(0.dp))
+                else Modifier.align(Alignment.CenterEnd).padding(end = ARROW_EDGE + (if (arrowsLeft) 0.dp else beside * open)))
+                    .alpha(if (arrowsLeft) kotlin.math.abs(1f - 2f * open) else 1f),
+                verticalArrangement = Arrangement.spacedBy(SIDE_GAP),
             ) {
                 VelaRoundButton(AppIcons.chevronUp, "Previous Short", { turn(-1) }, Modifier.testTag("shorts.previous"), enabled = pager.settledPage > 0)
                 VelaRoundButton(AppIcons.chevronDown, "Next Short", { turn(1) }, Modifier.testTag("shorts.nextShort"), enabled = pager.settledPage < items.lastIndex)

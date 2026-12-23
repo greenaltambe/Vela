@@ -15,12 +15,10 @@ class VelaStylesTest {
         listOf("$p light" to Palettes.light(p), "$p dark" to Palettes.dark(p), "$p black" to Palettes.dark(p).asAmoled())
     }
 
-    /** The side bar, the page and the cards never look like one surface, in any palette; nor does the selected item of the side bar disappear in it. */
-    @Test fun sideBarPageAndCardsAreNeverTheSameShade() = schemes.forEach { (name, scheme) ->
+    /** A card never looks like the page, in any palette; nor does the chosen row of the side bar, which lies on the page, disappear in it. */
+    @Test fun cardsAndTheChosenRowStandOutFromThePage() = schemes.forEach { (name, scheme) ->
         val s = VelaSurfaces.of(scheme)
-        assertNotEquals(s.page, s.sideBar, "$name: side bar and page")
-        assertNotEquals(s.sideBar, s.card, "$name: side bar and card")
-        assertNotEquals(s.sideBar, s.sideBarSelected, "$name: selected item")
+        assertNotEquals(s.page, s.sideBarSelected, "$name: selected item")
         assertTrue(s.page != s.card || s.cardOutline != s.page, "$name: card and page")
     }
 

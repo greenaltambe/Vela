@@ -60,6 +60,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -73,12 +74,13 @@ import com.greenaltambe.vela.core.settings.LookSettings
 import com.greenaltambe.vela.core.settings.NavTab
 import com.greenaltambe.vela.core.settings.shortsEnabled
 import com.greenaltambe.vela.extractor.ExtractorResult
-import com.greenaltambe.vela.library.SleepTimerMode
 import com.greenaltambe.vela.player.PlaybackStatus
 import com.greenaltambe.vela.ui.components.DesktopSearchPill
 import com.greenaltambe.vela.ui.components.DesktopTopBar
 import com.greenaltambe.vela.ui.components.LocalRefreshHandle
 import com.greenaltambe.vela.ui.components.RefreshHandle
+import com.greenaltambe.vela.ui.components.CloseHandle
+import com.greenaltambe.vela.ui.components.LocalCloseHandle
 import com.greenaltambe.vela.ui.components.VelaTopBar
 import com.greenaltambe.vela.ui.components.navEntries
 import com.greenaltambe.vela.ui.components.trackSheetAnchor
@@ -189,7 +191,6 @@ import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.SpacingTokens
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.ui.theme.pageGround
-import com.greenaltambe.vela.wellbeing.PlayState
 import kotlin.time.Duration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -204,7 +205,10 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator() }, startupAnimation: Boolean = false, homeFeed: HomeFeedStore = remember { HomeFeedStore() }, onSplashDone: () -> Unit = {}) {
-    var splashDone by remember { mutableStateOf(!startupAnimation) }
+    // Reduce motion: no ship at all, the app is simply there.
+    val still = LocalMotion.current.reduced
+    var splashDone by remember { mutableStateOf(!startupAnimation || still) }
+    LaunchedEffect(Unit) { if (startupAnimation && splashDone) onSplashDone() }
     // Before anything below reads the page stack, so a hidden Home is never built (and never asks for its feed), also when a sync switches it off.
     val settingsNow by services.settings.revision.collectAsState()
     val computer = LocalVelaPlatform.current.pointer
@@ -221,8 +225,8 @@ fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator(
             LaunchedEffect(updates) { updates.checkOnStart() }
             if (splashDone && !LocalInPictureInPicture.current) UpdatePrompt(updates)
         }
-        // The ship that sails while the first page loads: ready once Home has its videos (or Home is not the page the app opened on).
-        if (!splashDone) StartupSplash(isReady = { homeFeed.loadedAt != null || navigator.current != Route.Home }, onFinished = { splashDone = true; onSplashDone() })
+        // The ship that sails while the first page loads: ready once Home has its answer, whatever it is (or Home is not the page the app opened on).
+        if (!splashDone) StartupSplash(isReady = { homeFeed.settled || navigator.current != Route.Home }, onFinished = { splashDone = true; onSplashDone() })
         val rev by services.settings.revision.collectAsState()
         val on = remember(rev) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.debugFrameStats) }
         // 90 Hz phones: 11.1 ms is the frame budget; the report prints through the platform log.
@@ -284,17 +288,12 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
     // Digital wellbeing: this tab's player reports to the shared guard, which counts time where video plays (also in the background on Android, and
     // in incognito) and applies the break reminder, the daily Shorts limit and bedtime, each as strict as the viewer chose.
     val guard = services.wellbeing
-    val inShorts = route.let { it == Route.Shorts || it is Route.ShortsPlayer }
+    val inShorts = route.playsShorts
     val currentHost by rememberUpdatedState(host)
     val currentInShorts by rememberUpdatedState(inShorts)
     DisposableEffect(guard) {
         val off = guard.register {
-            val h = currentHost
-            PlayState(
-                playing = h?.controllerState?.value?.status == PlaybackStatus.PLAYING, inShorts = currentInShorts, private = services.isPrivate,
-                pause = { h?.session?.pause() },
-                startSleepTimer = { m -> h?.session?.let { s -> if (s.sleepTimer.value == null) s.setSleepTimer(SleepTimerMode.After(Duration.parse("${m}m"))) } },
-            )
+            currentHost.playState(currentInShorts, services.isPrivate)
         }
         onDispose { off() }
     }
@@ -399,15 +398,18 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         stopped?.let { fillToasts.show(it) }
     }
     val refreshHandle = remember { RefreshHandle() }
+    val closeHandle = remember { CloseHandle() }
     // The search pill and "/": the typing view, with the current query in the field when a results page is open.
     val openSearch = {
         if (pointerPlatform) runCatching { pillFocus.requestFocus() }
         else navigator.push(Route.Search((route as? Route.Search)?.query.orEmpty(), edit = route is Route.Search))
     }
+    // On a desktop one press is two events: the key, then its character. The key moves the cursor into the search field, so the character that follows has to be taken too.
+    val slashTyped = remember { SlashTyped() }
     // "/" opens the search page (as on YouTube's site), from anywhere but its typing view.
     val slashSearch: (KeyEvent) -> Boolean = { e ->
         (e.type == KeyEventType.KeyDown && e.key == Key.Slash && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && !e.isShiftPressed && !typingSearch)
-            .also { if (it) openSearch() }
+            .also { if (it) { slashTyped.pending = true; openSearch() } }
     }
     val onKey: (KeyEvent) -> Boolean = onKey@{ e ->
         // Space: a tap toggles play, holding it plays fast until it is released (the speed is a playback setting). X11 reports a held key as release+press pairs,
@@ -478,6 +480,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         if (e.key == Key.Escape || (e.key == Key.DirectionLeft && e.isAltPressed)) {
             if (window?.isFullscreen == true) { window.toggleFullscreen(); return@onKey true }
             if (sheetState.isExpanded) { sheetState.collapse(); return@onKey true }
+            closeHandle.action?.let { it(); return@onKey true }
             return@onKey navigator.back()
         }
         // 0-9: jump to that tenth of the video (YouTube's own shortcut), on the video page only and never with a modifier held. Ctrl+1-9 go to the navigation bar (above).
@@ -506,8 +509,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             .focusable()
             // On the video page the keys are taken before a focused button can use them (Space would press the button the mouse last clicked). Elsewhere onKeyEvent
             // (not preview): a focused text field takes its own keys first, so typing never triggers a shortcut.
-            // A page with keys of its own (the Shorts player) takes them first, also before a focused button (Space would press it).
-            .onPreviewKeyEvent { if (sheetState.isExpanded) (slashSearch(it) || onKey(it)) else navigator.pageKeys?.invoke(it) == true }
+            // A page with keys of its own (the Shorts player) takes them first, also before a focused button (Space would press it), but not while the search field is typed in.
+            .onPreviewKeyEvent { if (slashTyped.takes(it)) true else if (sheetState.isExpanded) (slashSearch(it) || onKey(it)) else !typingSearch && navigator.pageKeys?.invoke(it) == true }
             .onKeyEvent { (pageFocused && slashSearch(it)) || onKey(it) },
     ) {
         val revision by services.settings.revision.collectAsState()
@@ -520,7 +523,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         val fullscreenVideo = (window?.isFullscreen == true || inPip) && sheetState.isExpanded
         // The Shorts player replaces whatever the mini player was showing; leaving it docked there looked wrong and expanded a video that was no longer loaded.
         val shortsUi = route == Route.Shorts || route is Route.ShortsPlayer
-        LaunchedEffect(shortsUi) { if (shortsUi && sheetState.isVisible) sheetState.releaseForShorts() }
+        LaunchedEffect(shortsUi, route) { if (shortsUi && sheetState.isVisible) sheetState.releaseForShorts() }
         val chrome = !fullscreenVideo
         val scrollChrome = remember { ScrollChrome() }
         // A new page starts with its chrome showing.
@@ -593,6 +596,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             val inShorts = route == Route.Shorts || route is Route.ShortsPlayer
             val darkShorts = inShorts && (!rail || sideways)
             val sideBarShown = chrome && rail && !(inShorts && sideways)
+            // Outside the layout below: that is built in another way for some pages, and the menu would start anew, open, on the page it has just led to.
+            if (profileOpen) ProfileMenu(services, navigator, profileAt) { profileOpen = false }
             Box(Modifier.fillMaxSize().then(if (darkShorts) Modifier.background(ExtraColors.mediaBackground) else Modifier)) {
             Column(Modifier.fillMaxSize()) {
             if (chrome && desktopBar && !underDesktopBar) desktopTop(false)
@@ -639,7 +644,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     val found = listOfNotNull(rememberAccountBanner(services, navigator), rememberHealthBanner(services, navigator), rememberCaptchaBanner(services))
                     val banners = if (chrome) found else emptyList()
                     val bannersAtEdge = banners.isNotEmpty() && !topBarShown && !desktopBar
-                    // Everything above the page: the top bar, the profile menu, the banners.
+                    // Everything above the page: the top bar, the banners.
                     val topArea: @Composable (Boolean) -> Unit = { frosted ->
                         if (topBarShown) {
                             VelaTopBar(
@@ -650,7 +655,6 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                                 region = regionCode.takeIf { route == Route.Home },
                             )
                         }
-                        if (profileOpen) ProfileMenu(services, navigator, profileAt) { profileOpen = false }
                         if (bannersAtEdge) {
                             val area: @Composable () -> Unit = {
                                 Column(
@@ -673,7 +677,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                         val topInset = if (overlayTop) topChrome else 0.dp
                         val selfPadded = route.drawsUnderBar()
                         CompositionLocalProvider(
-                            LocalRefreshHandle provides refreshHandle,
+                            LocalRefreshHandle provides refreshHandle, LocalCloseHandle provides closeHandle,
                             LocalBarInset provides (if (selfPadded) bottomInset else 0.dp),
                             LocalTopBarInset provides (if (selfPadded) topInset else 0.dp),
                             LocalTopExtras provides topExtras,
@@ -724,7 +728,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                         if (overlayTop) Column(
                             // As wide as the page: under the desktop's bar there may be nothing in it but room.
                             Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                                .frostedArea(frostSource, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true)
+                                .frostedArea(frostSource, cs.surface, edge = VelaTheme.surfaces.line, edgeAtBottom = true)
                                 .testTag("shell.top")
                                 .holdsClicks()
                                 // The room kept for the lists is not re-measured while the strip is slid away on scroll, so they do not jump.
@@ -863,3 +867,15 @@ private fun Destination(services: AppServices, navigator: Navigator, route: Rout
 
 /** The space bar's hold state: the pending "start fast playback" timer, and whether fast playback is on. */
 private class SpaceHold { var job: Job? = null; var release: Job? = null; var fast = false }
+
+/** The character of a "/" that opened search: [pending] from the key's press until its character arrives, or another key does. */
+private class SlashTyped {
+    var pending = false
+
+    /** Whether [e] is that character, which no text field may get. A character has an event of its own only on a desktop, of no known type. */
+    fun takes(e: KeyEvent): Boolean {
+        if (!pending) return false
+        pending = false
+        return e.type == KeyEventType.Unknown && e.utf16CodePoint == '/'.code
+    }
+}

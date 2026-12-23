@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -233,7 +234,7 @@ internal fun ItemSheetBody(
             (page?.groups?.filter { it.isNotEmpty() } ?: groups).forEach { group ->
                 Column(Modifier.fillMaxWidth().clip(s.groupShape).background(VelaTheme.surfaces.sheetGroup).testTag("menu.group")) {
                     val wide = group.any { it.avatar != null }
-                    group.forEach { a -> MenuRow(a, { press(a, at, onOpen, onDismiss) }, s.rowHeight, s.icon, s.avatar, s.rowAvatar, wide = wide) }
+                    group.forEach { a -> MenuRow(a, { press(a, at, onOpen, onDismiss) }, s.rowHeight, s.icon, s.avatar, s.rowAvatar, wide = wide, before = onDismiss) }
                 }
                 group.last().note?.let { Text(it, Modifier.padding(horizontal = VelaTheme.spacing.sm).padding(bottom = VelaTheme.spacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
@@ -260,7 +261,7 @@ private fun MainButton(a: VelaAction, onDismiss: () -> Unit, modifier: Modifier 
 @Composable
 private fun QuickActions(actions: List<VelaAction>, onDismiss: () -> Unit) {
     val s = VelaTheme.styles.sheet
-    VelaActionTiles(actions, Modifier.testTag("menu.tiles"), TileStyle(s.tileHeight, s.gap, s.groupShape, s.icon, TILE_SIDE, even = true)) { onDismiss(); it.onClick() }
+    VelaActionTiles(actions, Modifier.testTag("menu.tiles"), TileStyle(s.tileHeight, s.gap, s.groupShape, s.icon, TILE_SIDE, even = true), before = onDismiss)
 }
 
 private val TILE_SIDE = 2.dp
@@ -273,14 +274,14 @@ private val AVATAR_ROOM = 8.dp
 
 /** A row of either form. Its icon or avatar is as far from the side as from the top of the row, so the first one sits evenly in its group's corner. Among rows with an avatar ([wide]) an icon stands in the middle of an avatar's place, so that the words stay in line. */
 @Composable
-private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, avatar: Dp, rowAvatar: Dp, modifier: Modifier = Modifier, iconLabel: String? = null, title: Boolean = false, source: MutableInteractionSource? = null, wide: Boolean = false) {
+private fun MenuRow(a: VelaAction, onClick: () -> Unit, height: Dp, icon: Dp, avatar: Dp, rowAvatar: Dp, modifier: Modifier = Modifier, iconLabel: String? = null, title: Boolean = false, source: MutableInteractionSource? = null, wide: Boolean = false, /** Before what a hold does: a menu closes first. */ before: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val side = if (a.avatar != null || wide) AVATAR_ROOM else (height - icon) / 2
     val end = (height - icon) / 2
     val touches = source ?: remember { MutableInteractionSource() }
     val ripple = androidx.compose.foundation.LocalIndication.current
     Row(
-        modifier.then(a.tagged()).fillMaxWidth().then(
+        modifier.then(a.tagged()).fillMaxWidth().held(a, before).then(
             if (a.checked != null) Modifier.toggleable(a.checked, touches, ripple, a.enabled, Role.Switch) { onClick() } else Modifier.clickable(touches, ripple, enabled = a.enabled, role = Role.Button, onClick = onClick),
         )
             .heightIn(min = if (a.avatar != null) avatar + AVATAR_ROOM * 2 else height).padding(start = side, end = end, top = VelaTheme.spacing.xs, bottom = VelaTheme.spacing.xs).alpha(if (a.enabled) 1f else DISABLED_ALPHA),
@@ -446,24 +447,25 @@ fun VelaPagedMenu(
     }
 }
 
-/** The inside of the mouse's card: rows as in its other menus, and a list in place of the first page. */
+/** The inside of the mouse's card: rows as in its other menus, and a list in place of the first page. [content] stands above the first page's rows; the card grows away from [hold]. */
 @Composable
-internal fun PagedCardBody(open: List<String>, onOpen: (List<String>) -> Unit, onDismiss: () -> Unit, groups: List<List<VelaAction>>) {
+internal fun PagedCardBody(open: List<String>, onOpen: (List<String>) -> Unit, onDismiss: () -> Unit, groups: List<List<VelaAction>>, content: (@Composable () -> Unit)? = null, hold: Alignment = Alignment.BottomEnd) {
     val s = VelaTheme.styles.menu
     val icon = VelaTheme.styles.button.icon
     val motion = LocalMotion.current
     val shift = with(LocalDensity.current) { VelaMotion.PAGE_SHIFT_MAX.roundToPx() }
-    AnimatedContent(open, transitionSpec = { VelaMotion.pageTransition(motion, if (targetState.size > initialState.size) 1 else -1, shift) }, contentAlignment = Alignment.BottomEnd, label = "menu page") { at ->
+    AnimatedContent(open, transitionSpec = { VelaMotion.pageTransition(motion, if (targetState.size > initialState.size) 1 else -1, shift) }, contentAlignment = hold, label = "menu page") { at ->
         val page = groups.pageAt(at)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(s.padding)) {
             if (page != null) {
                 MenuRow(VelaAction(page.title, AppIcons.back, value = page.value, tag = "menu.back") {}, { onOpen(at.dropLast(1)) }, s.rowHeight, icon, s.avatar, s.rowAvatar, Modifier.clip(s.itemShape).semantics { heading() }, iconLabel = "Back", title = true)
                 page.content?.invoke()
-            }
+            } else content?.invoke()
             (page?.groups?.filter { it.isNotEmpty() } ?: groups).forEachIndexed { i, group ->
                 if (i > 0) HorizontalDivider(Modifier.padding(vertical = s.padding), color = VelaTheme.surfaces.cardOutline)
+                val wide = group.any { it.avatar != null }
                 group.forEach { a ->
-                    MenuRow(a, { press(a, at, onOpen, onDismiss) }, s.rowHeight, icon, s.avatar, s.rowAvatar, Modifier.clip(s.itemShape))
+                    MenuRow(a, { press(a, at, onOpen, onDismiss) }, s.rowHeight, icon, s.avatar, s.rowAvatar, Modifier.clip(s.itemShape), wide = wide, before = onDismiss)
                 }
             }
         }
@@ -525,8 +527,10 @@ private fun AnchoredMenu(onDismiss: () -> Unit, groups: List<List<VelaAction>>, 
     val motion = LocalMotion.current
     val visible = remember { MutableTransitionState(motion.reduced).apply { targetState = true } }
     val focus = remember { FocusRequester() }
-    // One window-sized layer for the menu and its side list: a press anywhere else closes both.
-    Popup(WholeWindow, onDismissRequest = { if (open != null) open = null else onDismiss() }, properties = PopupProperties(focusable = true)) {
+    // The lists opened inside the side list, in place of its first page.
+    var inside by remember(open) { mutableStateOf(emptyList<String>()) }
+    // One window-sized layer for the menu and its side list: a press anywhere else closes both. Esc goes one step back.
+    Popup(WholeWindow, onDismissRequest = { if (inside.isNotEmpty()) inside = inside.dropLast(1) else if (open != null) open = null else onDismiss() }, properties = PopupProperties(focusable = true)) {
         val page = groups.flatten().firstNotNullOfOrNull { a -> a.page?.takeIf { it.title == open } }
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().clearAndSetSemantics { }.pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); onDismiss() } })
@@ -540,7 +544,10 @@ private fun AnchoredMenu(onDismiss: () -> Unit, groups: List<List<VelaAction>>, 
                         modifier.focusRequester(focus).focusable().onPlaced { menu = it }.semantics { if (title != null) paneTitle = title },
                         main, head,
                     )
-                    if (page != null) MenuCard(page.groups.filter { it.isNotEmpty() }, onDismiss, null, { _, _ -> open = null }, Modifier.testTag("menu.side").semantics { paneTitle = page.title })
+                    if (page != null) key(page.title) {
+                        // A choice that stays, on the first page, asks for the page before it: that is the menu itself.
+                        SideList(page, inside, { if (it.isEmpty() && inside.isEmpty()) open = null else inside = it }, onDismiss)
+                    }
                 }) { measurables, constraints ->
                     val window = IntSize(constraints.maxWidth, constraints.maxHeight)
                     val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (window.height - 2 * gap).coerceAtLeast(0))
@@ -560,6 +567,16 @@ private fun AnchoredMenu(onDismiss: () -> Unit, groups: List<List<VelaAction>>, 
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
+}
+
+/** The list beside the menu: what stands above its rows, such as a slider, then the rows. A list behind one of them opens in place, with a way back. */
+@Composable
+private fun SideList(page: VelaActionPage, open: List<String>, onOpen: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    val s = VelaTheme.styles.menu
+    Surface(
+        Modifier.width(s.width).testTag("menu.side").semantics { paneTitle = page.title }.movesWithArrows(),
+        shape = s.shape, color = VelaTheme.surfaces.floating, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = s.shadow, border = VelaTheme.cardBorder,
+    ) { PagedCardBody(open, onOpen, onDismiss, page.groups.filter { it.isNotEmpty() }, page.content, Alignment.TopStart) }
 }
 
 /** One card of the menu. [onOpen] opens the list behind a row, or closes it (null) when the pointer rests on a row without one. */
@@ -587,7 +604,7 @@ internal fun MenuCardBody(groups: List<List<VelaAction>>, onDismiss: () -> Unit,
                 if (onOpen != null) LaunchedEffect(hovered) { if (hovered) { delay(HOVER_MS); if (a.page?.title != open) onOpen(a.page?.title, place) } }
                 MenuRow(
                     a, { if (a.page != null) onOpen?.invoke(a.page.title, place) else { if (a.stays) onOpen?.invoke(null, null) else if (a.checked == null) onDismiss(); a.onClick() } }, s.rowHeight, VelaTheme.styles.button.icon, s.avatar, s.rowAvatar,
-                    Modifier.onPlaced { place = it }.clip(s.itemShape).background(if (a.page != null && a.page.title == open) VelaTheme.surfaces.field else Color.Transparent), source = source, wide = wide,
+                    Modifier.onPlaced { place = it }.clip(s.itemShape).background(if (a.page != null && a.page.title == open) VelaTheme.surfaces.field else Color.Transparent), source = source, wide = wide, before = onDismiss,
                 )
             }
         }

@@ -10,12 +10,12 @@ import com.greenaltambe.vela.core.settings.ColorPalette
 /**
  * The colour schemes you can pick in Customize. Each palette is a handful of hand-chosen accent colours (primary, secondary and tertiary with their containers,
  * for the light and the dark theme) and one tint; the neutral surfaces and the text colours are built from that tint, so a scheme's page, cards and sheets
- * all carry a little of its colour (a plain grey page is what made the old dark theme look dull). Open water has its own [OpenWaterColorSchemes].
- * Every text/background pair is checked to 4.5:1 by `SchemeContrastTest`. The raw colour values live in this file and in [OpenWaterColorSchemes] only.
+ * all carry a little of its colour (a plain grey page is what made the old dark theme look dull). Open water has its own [OpenWaterColorSchemes], and YouTube [YoutubeColorSchemes].
+ * Every text/background pair is checked to 4.5:1 by `SchemeContrastTest`. The raw colour values live in this file and in those two only.
  */
 object Palettes {
-    fun light(p: ColorPalette): ColorScheme = when (p) { ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU -> OpenWaterColorSchemes.Light; else -> lightScheme(spec(p)) }
-    fun dark(p: ColorPalette): ColorScheme = when (p) { ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU -> OpenWaterColorSchemes.Dark; else -> darkScheme(spec(p)) }
+    fun light(p: ColorPalette): ColorScheme = when (p) { ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU -> OpenWaterColorSchemes.Light; ColorPalette.YOUTUBE -> YoutubeColorSchemes.Light; else -> lightScheme(spec(p)) }
+    fun dark(p: ColorPalette): ColorScheme = when (p) { ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU -> OpenWaterColorSchemes.Dark; ColorPalette.YOUTUBE -> YoutubeColorSchemes.Dark; else -> darkScheme(spec(p)) }
 
     /** One palette: accent roles for light then dark, and the tint the neutrals take. */
     private class Spec(
@@ -51,10 +51,10 @@ object Palettes {
 
     /**
      * What buttons, the chosen tab, the logo and the progress bar are filled with. [blend] is the setting "Two-color accents"; without it, and in a scheme that has
-     * no blend, that is the one primary. Null in the three schemes that keep a neutral tint behind the chosen tab.
+     * no blend, that is the one primary. Null in the schemes that keep a neutral tint behind the chosen tab.
      */
     fun accents(p: ColorPalette, dark: Boolean, blend: Boolean): AccentLook? {
-        if (p == ColorPalette.OPEN_WATER || p == ColorPalette.MATERIAL_YOU || p == ColorPalette.SAKURA) return null
+        if (p == ColorPalette.OPEN_WATER || p == ColorPalette.MATERIAL_YOU || p == ColorPalette.SAKURA || p == ColorPalette.YOUTUBE) return null
         if (blend) blended(p, dark)?.let { return it }
         val scheme = if (dark) dark(p) else light(p)
         // A yellow that carries text on white is brown, too dark for a progress bar over video.
@@ -81,10 +81,22 @@ object Palettes {
     private fun look(onFill: Long, glow: Long, fill: List<Long>, progress: List<Long> = fill) = AccentLook(fill.map(::c), c(onFill), progress.map(::c), c(glow))
 
     /** The red that the progress bar, the logo and the unread dots take in a scheme whose primary is black or white. Null: the primary. */
-    fun seek(p: ColorPalette): Color? = if (p == ColorPalette.OPEN_WATER) OpenWaterColorSchemes.ProgressRed else null
+    fun seek(p: ColorPalette): Color? = when (p) { ColorPalette.OPEN_WATER -> OpenWaterColorSchemes.ProgressRed; ColorPalette.YOUTUBE -> YoutubeColorSchemes.BrandRed; else -> null }
+
+    /** The progress bar's colours where it is not all [seek]. Null: it is. */
+    fun seekBlend(p: ColorPalette): List<Color>? = if (p == ColorPalette.YOUTUBE) YoutubeColorSchemes.Progress else null
+
+    /** The colour that links are mixed from ([Accent.link]). Null: YouTube's blue. */
+    fun link(p: ColorPalette): Color? = if (p == ColorPalette.OPEN_WATER) OpenWaterColorSchemes.ProgressRed else null
+
+    /** Whether buttons, chips and fields are a see-through shade of what they lie on, as on youtube.com, and not a colour of the scheme. */
+    fun seeThrough(p: ColorPalette): Boolean = p == ColorPalette.YOUTUBE
+
+    /** The colours that have no Material role, in this scheme. */
+    fun extras(p: ColorPalette, base: ExtraColorTokens): ExtraColorTokens = if (p == ColorPalette.YOUTUBE) base.copy(live = YoutubeColorSchemes.Live, onLive = YoutubeColorSchemes.OnLive) else base
 
     /** What "on" looks like over video in such a scheme ([LocalMediaAccent]). */
-    fun mediaAccent(p: ColorPalette): Color? = if (p == ColorPalette.OPEN_WATER) OpenWaterColorSchemes.MediaRed else null
+    fun mediaAccent(p: ColorPalette): Color? = when (p) { ColorPalette.OPEN_WATER -> OpenWaterColorSchemes.MediaRed; ColorPalette.YOUTUBE -> YoutubeColorSchemes.MediaRed; else -> null }
 
     /** The palettes to offer: Material You only where the system has wallpaper colours. */
     fun offered(dynamic: Boolean): List<ColorPalette> = ColorPalette.entries.filter { dynamic || it != ColorPalette.MATERIAL_YOU }
@@ -124,7 +136,7 @@ object Palettes {
         ColorPalette.MINT -> keyed(0xFF86C8A8, 1.6f, 0xFF5F8078, 1.9f, 0xFF23694D, 0xFFD3EFE0, 0xFF062A1B, 0xFF8A4A68, 0xFFAEE6C8, 0xFF0F3D29, 0xFF3F5850, 0xFFDCF5E8, 0xFFF2BCD2)
         ColorPalette.POWDER_BLUE -> keyed(0xFF8FBBE6, 1.6f, 0xFF64789C, 1.9f, 0xFF2F5F94, 0xFFD8E7F8, 0xFF0A2440, 0xFF8F4A3A, 0xFFB2D4F8, 0xFF143555, 0xFF445470, 0xFFE0ECFB, 0xFFFAC3B0)
         ColorPalette.BUTTER -> keyed(0xFFE0C878, 1.5f, 0xFF7A7480, 1.9f, 0xFF6D5A10, 0xFFF5E9BF, 0xFF272000, 0xFF6A4F94, 0xFFF3E0A0, 0xFF3D320A, 0xFF55505C, 0xFFFBF1CF, 0xFFD5C0F5)
-        ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU -> error("${p.name} has its own scheme object")
+        ColorPalette.OPEN_WATER, ColorPalette.MATERIAL_YOU, ColorPalette.YOUTUBE -> error("${p.name} has its own scheme object")
     }
 
     private val white = c(0xFFFFFFFF)

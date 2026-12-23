@@ -118,6 +118,42 @@ class WellbeingGuardTest {
         assertNull(g.hold.value)
     }
 
+    @Test fun aShortsLockLeavesTheBreakAndBedtimeWorking() {
+        settings.set(Settings.shortsDailyLimit, ShortsLimit.M15); settings.set(Settings.shortsStrictness, Strictness.LOCK)
+        settings.set(Settings.breakReminder, BreakReminder.M30); settings.set(Settings.breakStrictness, Strictness.LOCK)
+        settings.set(Settings.bedtime, true); settings.set(Settings.bedtimeStrictness, Strictness.LOCK)
+        clockMs = midnight + 21 * hour
+        val g = guard(); val shorts = Player(inShorts = true); val video = Player(playing = false)
+        g.register(shorts::state); g.register(video::state)
+        g.advance(15 * 60 + 2); assertEquals(LimitKind.SHORTS, g.hold.value?.kind); g.stop()
+        video.playing = true; g.advance(15 * 60 + 5)
+        assertEquals(LimitKind.BREAK, g.hold.value?.kind); assertFalse(video.playing)
+        g.advance(5 * 60 + 1); assertNull(g.hold.value)
+        shorts.playing = true; g.advance(1)
+        assertFalse(shorts.playing, "Shorts stay locked"); assertEquals(LimitKind.SHORTS, g.hold.value?.kind); assertEquals(midnight + day, g.hold.value?.lockedUntil)
+        clockMs = midnight + 23 * hour; video.playing = true; g.advance(1)
+        assertEquals(LimitKind.BEDTIME, g.hold.value?.kind); assertFalse(video.playing)
+    }
+
+    @Test fun aPauseIsToldWhicheverTickerMadeIt() {
+        settings.set(Settings.breakReminder, BreakReminder.M15); settings.set(Settings.breakStrictness, Strictness.LOCK)
+        val g = guard(); val p = Player(); g.register(p::state)
+        val told = mutableListOf<LimitKind>(); g.onPaused = { told += it.kind }
+        // Android: the open activity ticks just before the playback service, which then finds nothing left to pause.
+        repeat(16 * 60) { clockMs += 1000; g.tick(); g.tick() }
+        assertEquals(listOf(LimitKind.BREAK), told)
+    }
+
+    @Test fun carryingOnResumesOnlyWhatTheLimitPaused() {
+        settings.set(Settings.breakReminder, BreakReminder.M15); settings.set(Settings.breakStrictness, Strictness.DELAY)
+        val g = guard(); var behind = true; var front = false
+        g.register { PlayState(front, pause = { front = false }, resume = { front = true }) }
+        g.register { PlayState(behind, pause = { behind = false }, resume = { behind = true }) }
+        g.advance(15 * 60 + 2); assertFalse(behind)
+        g.advance(60); assertTrue(g.carryOn()); assertTrue(g.resumePaused())
+        assertTrue(behind); assertFalse(front); assertFalse(g.resumePaused(), "once")
+    }
+
     @Test fun twoPlayersAndTwoTickersDoNotCountTwice() {
         settings.set(Settings.shortsDailyLimit, ShortsLimit.M15)
         val g = guard(); val a = Player(inShorts = true); val b = Player(inShorts = true)

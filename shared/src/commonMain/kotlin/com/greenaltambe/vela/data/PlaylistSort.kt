@@ -4,7 +4,7 @@ package com.greenaltambe.vela.data
  * How a playlist's videos are shown. Only the order on screen changes: positions, the sync with YouTube and the sync between devices keep the
  * playlist's own order. The choices follow YouTube's for your own playlists, without "Date published" (a playlist row stores no upload date).
  * "Most popular" uses the views stored with each row: as YouTube gave them when the video was added, refreshed at each sync of a synced or saved
- * playlist.
+ * playlist, and read for the whole list when that sort is chosen and some are missing (PlaylistService.readMissingViews).
  */
 enum class PlaylistVideoSort(val label: String) {
     PLAYLIST("Playlist order"),

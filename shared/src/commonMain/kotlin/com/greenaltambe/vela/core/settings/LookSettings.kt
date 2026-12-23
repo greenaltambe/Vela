@@ -2,9 +2,9 @@ package com.greenaltambe.vela.core.settings
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** The colour schemes on offer (Customize > Color scheme). The palettes themselves live in `ui/theme/Palettes.kt`. */
-/** [OPEN_WATER] is the default. [MATERIAL_YOU] is made by the phone from its wallpaper (Android 12 and later); anywhere else it looks like [OPEN_WATER]. */
+/** [OPEN_WATER] is the default. [MATERIAL_YOU] is made by the phone from its wallpaper (Android 12 and later); anywhere else it looks like [OPEN_WATER]. [YOUTUBE] has the colours of youtube.com. */
 enum class ColorPalette(/** Whether it blends two or three accent colours ([LookSettings.twoColorAccents]). */ val blends: Boolean = false) {
-    OPEN_WATER, MATERIAL_YOU, VELA_RED(true), SAKURA, OCEAN(true), EMERALD(true), AURORA(true), TWILIGHT(true), NEON(true), SUNSET(true), GOLD(true),
+    OPEN_WATER, MATERIAL_YOU, YOUTUBE, VELA_RED(true), SAKURA, OCEAN(true), EMERALD(true), AURORA(true), TWILIGHT(true), NEON(true), SUNSET(true), GOLD(true),
     ROYAL(true), BERRY(true), MIDNIGHT, FJORD, CLAY,
     LAVENDER, ROSE_MILK, PEACH, MINT, POWDER_BLUE, BUTTER,
 }
@@ -56,8 +56,8 @@ object LookSettings {
 
     val colorScheme = pick(
         "look.colorScheme", ColorPalette.OPEN_WATER, ColorPalette.entries, "Color scheme",
-        mapOf(ColorPalette.OPEN_WATER to "Open water", ColorPalette.MATERIAL_YOU to "Material You", ColorPalette.VELA_RED to "Vela red", ColorPalette.SAKURA to "Sakura pink", ColorPalette.ROSE_MILK to "Rose milk", ColorPalette.POWDER_BLUE to "Powder blue"),
-        listOf("color", "colour", "scheme", "palette", "accent", "pink", "red", "blue", "green", "purple", "orange", "yellow", "gold", "cute", "theme", "material you", "dynamic", "wallpaper", "open water", "emerald", "aurora", "neon", "royal", "navy", "berry", "midnight", "lavender", "lilac", "pastel", "fjord", "clay", "brown", "rose", "peach", "mint", "powder", "butter"),
+        mapOf(ColorPalette.OPEN_WATER to "Open water", ColorPalette.MATERIAL_YOU to "Material You", ColorPalette.YOUTUBE to "YouTube", ColorPalette.VELA_RED to "Vela red", ColorPalette.SAKURA to "Sakura pink", ColorPalette.ROSE_MILK to "Rose milk", ColorPalette.POWDER_BLUE to "Powder blue"),
+        listOf("color", "colour", "scheme", "palette", "accent", "pink", "red", "blue", "green", "purple", "orange", "yellow", "gold", "cute", "theme", "material you", "dynamic", "wallpaper", "open water", "youtube", "original", "official", "emerald", "aurora", "neon", "royal", "navy", "berry", "midnight", "lavender", "lilac", "pastel", "fjord", "clay", "brown", "rose", "peach", "mint", "powder", "butter"),
         "The accent and the tint of the surfaces, in both the light and the dark theme.",
         // Classic was all but Open water, and Emerald is the green one now.
         gone = mapOf("CLASSIC" to ColorPalette.OPEN_WATER, "FOREST" to ColorPalette.EMERALD),

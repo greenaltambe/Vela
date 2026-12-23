@@ -64,7 +64,7 @@ fun tabTitle(navigator: Navigator, front: Boolean): String {
     if (videoOpen && playing != null) return playing.title.ifBlank { "Video" }
     return when (val route = navigator.current) {
         Route.Home -> "Home"
-        is Route.ShortsPlayer -> route.video.title.ifBlank { "Shorts" }
+        is Route.ShortsPlayer -> (navigator.shortShown?.takeIf { it.startId == route.video.id }?.video ?: route.video).title.ifBlank { "Shorts" }
         is Route.Search -> if (route.query.isBlank()) "Search" else "Search: ${route.query}"
         else -> routeTitle(route)
     }

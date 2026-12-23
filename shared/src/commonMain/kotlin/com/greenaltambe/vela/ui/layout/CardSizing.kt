@@ -18,8 +18,6 @@ class CardSizing(val size: CardSize = CardSize.MEDIUM) {
     /** A Short in a shelf between videos: on a phone narrow enough that its picture is about as tall as a video's. */
     fun shelfShort(phone: Boolean): Dp = ((if (phone) 120f else 150f) * r).dp
     val libraryMin: Dp get() = (156f * r).dp
-    /** How wide the channel page may grow: four shelf cards and the gutters, never under the old 1280. */
-    fun channelMax(gutter: Dp): Dp = maxOf(1280.dp, shelfCard * 4 + (gutter + 12.dp) * 2 + 48.dp)
 
     private companion object { const val BASE_GRID = 280f }
 }

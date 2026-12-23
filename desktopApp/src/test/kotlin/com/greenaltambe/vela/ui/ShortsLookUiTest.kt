@@ -4,6 +4,7 @@ package com.greenaltambe.vela.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.Density
@@ -33,8 +34,8 @@ class ShortsLookUiTest {
         override suspend fun streams(videoId: String): ExtractorResult<StreamSet> = ExtractorResult.Failure(ExtractorError.ParseFailure("The video is private."))
     }
 
-    private fun DesktopComposeUiTest.open(tube: Extractor = Tube(), platform: VelaPlatform = VelaPlatform.ANDROID, dark: Boolean = false, font: Float = 1f, route: Route? = null): Fixture {
-        val f = buildFixture(dark = dark, extractorOverride = tube, http = { r ->
+    private fun DesktopComposeUiTest.open(tube: Extractor = Tube(), platform: VelaPlatform = VelaPlatform.ANDROID, dark: Boolean = false, font: Float = 1f, route: Route? = null, downloads: Boolean = false): Fixture {
+        val f = buildFixture(dark = dark, withDownloads = downloads, extractorOverride = tube, http = { r ->
             if ("votes" in r.url) com.greenaltambe.vela.core.http.HttpResponse(200, """{"id":"x","likes":12400,"dislikes":310,"viewCount":90000}""") else com.greenaltambe.vela.core.http.HttpResponse(404, "")
         })
         f.controller.startMs = 19_000; f.controller.durationMs = 42_000
@@ -132,6 +133,19 @@ class ShortsLookUiTest {
         waitUntil("the blocked one is passed over", 5_000) { mainClock.advanceTimeBy(50); f.services.player!!.session.media.value?.videoId == "s2" }
     }
 
+    @Test fun holdingDownloadInTheMenuOpensTheOptions() {
+        for (platform in listOf(VelaPlatform.ANDROID, VelaPlatform.DESKTOP)) runDesktopComposeUiTest(if (platform.pointer) 1280 else 400, 860) {
+            val f = open(platform = platform, downloads = true)
+            val before = f.services.downloads!!.manager.items.value.map { it.id }
+            onNodeWithTag("shorts.menu").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle()
+            val button = onNodeWithTag("video.download", useUnmergedTree = true)
+            if (platform.pointer) button.performMouseInput { rightClick() } else button.performTouchInput { longClick(durationMillis = 900) }
+            mainClock.advanceTimeBy(1_000); waitForIdle(); screenshot("shorts/download-options-${platform.pointer}")
+            assertTrue(there("download.confirm")); assertFalse(there("shorts.save"), "the menu closed")
+            assertEquals(before, f.services.downloads!!.manager.items.value.map { it.id }, "holding starts nothing by itself")
+        }
+    }
+
     @Test fun savingOpensThePlaylistsAfterTheMenu() = runDesktopComposeUiTest(400, 860) {
         open()
         onNodeWithTag("shorts.menu").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle()
@@ -195,15 +209,134 @@ class ShortsLookUiTest {
         onNodeWithTag("shorts.mute").performClick(); waitForIdle(); assertTrue(f.services.player!!.session.muted.value)
         val before = box("shorts.channel").width
         onNodeWithTag("shorts.comments").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle(); screenshot("shorts/desktop-$n-comments")
-        assertEquals(before, box("shorts.channel").width); assertFalse(there("shorts.nextShort"))
+        assertEquals(before, box("shorts.channel").width); arrowsStandClear()
         assertTrue(box("shorts.like").right < box("shorts.panel").left)
         onNodeWithTag("shorts.panel.close").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle()
         onNodeWithTag("shorts.menu").performClick(); mainClock.advanceTimeBy(600); waitForIdle(); screenshot("shorts/desktop-$n-menu")
         onNodeWithTag("shorts.speed").assertExists()
     }
 
+    /** Both arrows are on screen and lie on nothing else. */
+    private fun DesktopComposeUiTest.arrowsStandClear() {
+        listOf("shorts.previous", "shorts.nextShort").forEach { t ->
+            onNodeWithTag(t).assertIsDisplayed()
+            val arrow = box(t)
+            listOf("shorts.like", "shorts.dislike", "shorts.comments", "shorts.share", "shorts.menu", "shorts.channel", "shorts.title", "shorts.progress", "shorts.panel", "shorts.back").filter { there(it) }.forEach { o ->
+                assertFalse(arrow.overlaps(box(o)), "$t at $arrow lies on $o at ${box(o)}")
+            }
+        }
+    }
+
+    /** With the panel open, on either part, the arrows and the Up and Down keys go on to other Shorts, in a wide window and in small ones. */
+    @Test fun theArrowsStayBesideAnOpenPanel() {
+        for ((w, h) in listOf(1920 to 1000, 1280 to 800, 1000 to 900, 700 to 800, 700 to 420)) runDesktopComposeUiTest(w, h) {
+            val f = open(platform = VelaPlatform.DESKTOP, route = Route.ShortsPlayer(short(1), listOf(short(2), short(3)), from = ShortsFrom("Watch later", ShortsFrom.LIST)))
+            fun playing(id: String) { waitUntil("$id plays at $w x $h", 5_000) { mainClock.advanceTimeBy(50); f.services.player!!.session.media.value?.videoId == id }; mainClock.advanceTimeBy(600); waitForIdle() }
+            fun press(key: Key) { onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(key) }; waitForIdle() }
+            arrowsStandClear()
+            onNodeWithTag("shorts.comments").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle(); screenshot("shorts/desktop-arrows-$w-$h")
+            arrowsStandClear()
+            onNodeWithTag("shorts.nextShort").performClick(); playing("s2")
+            press(Key.DirectionDown); playing("s3")
+            press(Key.DirectionUp); playing("s2")
+            onNodeWithTag("shorts.panel.about").performClick(); mainClock.advanceTimeBy(600); waitForIdle(); arrowsStandClear()
+            press(Key.DirectionDown); playing("s3")
+            onNodeWithTag("shorts.previous").performClick(); playing("s2")
+            assertTrue(there("shorts.panel"), "the panel stays open")
+        }
+    }
+
+    /** Space and K play and pause whatever was clicked last, with the panel closed and open. */
+    @Test fun spaceAndKPlayAndPauseWhereverTheFocusIs() = runDesktopComposeUiTest(1280, 800) {
+        val f = open(platform = VelaPlatform.DESKTOP, route = Route.ShortsPlayer(short(1), listOf(short(2), short(3)), from = ShortsFrom("Watch later", ShortsFrom.LIST)))
+        fun settle() { mainClock.advanceTimeBy(1_000); waitForIdle() }
+        val wrong = mutableListOf<String>()
+        fun works(after: String) = listOf(Key.Spacebar to "Space", Key.K to "K").forEach { (key, name) ->
+            val before = f.controller.state.value.status
+            onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(key) }; settle()
+            if (f.controller.state.value.status == before) wrong += "$name after $after"
+            else { onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(key) }; settle(); if (f.controller.state.value.status != before) wrong += "$name again after $after" }
+        }
+        works("opening")
+        onNodeWithTag("shorts.pager").performMouseInput { click(Offset(centerX, centerY)) }; settle(); works("a click on the picture")
+        onNodeWithTag("shorts.pager").performMouseInput { click(Offset(centerX, centerY)) }; settle()
+        onNodeWithTag("shorts.mute").performClick(); settle(); works("mute")
+        onNodeWithTag("shorts.nextShort").performClick(); settle(); works("the next arrow")
+        onNodeWithTag("shorts.menu").performClick(); settle(); onNodeWithTag("shorts.copyLink").performClick(); settle(); assertFalse(there("shorts.options")); works("the menu")
+        onNodeWithTag("shorts.comments").performClick(); settle(); works("opening Comments")
+        onNodeWithTag("shorts.panel.about").performClick(); settle(); works("About")
+        assertTrue(there("shorts.panel"), "the keys press nothing in the panel")
+        onNodeWithTag("shorts.panel.close").performClick(); settle(); works("closing the panel")
+        onNodeWithTag("nav.searchField").performClick(); settle()
+        onNodeWithTag("shorts.pager").performMouseInput { click(Offset(centerX, centerY)) }; settle(); works("the search field and a click on the picture")
+        assertEquals(emptyList(), wrong)
+    }
+
+    /** The page that is left must not stop the Short of the page that took its place, also where a video was opened in between. */
+    @Test fun theShortsTabPlaysAfterAShortFromAList() {
+        for (video in listOf(false, true)) runDesktopComposeUiTest(1280, 800) {
+            val f = open(platform = VelaPlatform.DESKTOP, route = Route.ShortsPlayer(short(9), listOf(short(8)), from = ShortsFrom("Watch later", ShortsFrom.LIST)))
+            if (video) { f.navigator.push(Route.Video(FakeData.videos[0])); mainClock.advanceTimeBy(1_000); waitForIdle() }
+            f.navigator.selectTab(Route.Shorts)
+            repeat(30) { mainClock.advanceTimeBy(100); waitForIdle() }
+            assertEquals("s1", f.services.player!!.session.media.value?.videoId, "video in between: $video")
+            assertEquals(PlaybackStatus.PLAYING, f.controller.state.value.status, "video in between: $video")
+            assertEquals(null, f.navigator.nowPlaying, "no mini player over a Short")
+            onRoot().performKeyInput { pressKey(Key.Spacebar) }; waitForIdle()
+            assertEquals(PlaybackStatus.PAUSED, f.controller.state.value.status)
+        }
+    }
+
+    @Test fun theShortsKeysLeaveTheSearchFieldAlone() = runDesktopComposeUiTest(1280, 800) {
+        val f = open(platform = VelaPlatform.DESKTOP)
+        onNodeWithTag("shorts.comments").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle()
+        onNodeWithTag("nav.searchField").performClick(); waitForIdle()
+        listOf(Key.DirectionDown, Key.K, Key.M).forEach { k -> onNodeWithTag("nav.searchField").performKeyInput { pressKey(k) } }
+        mainClock.advanceTimeBy(1_000); waitForIdle()
+        assertEquals("s1", f.services.player!!.session.media.value?.videoId); assertEquals(PlaybackStatus.PLAYING, f.controller.state.value.status)
+        assertFalse(f.services.player!!.session.muted.value)
+    }
+
+    @Test fun theTabIsNamedAfterTheShortOnScreen() = runDesktopComposeUiTest(1280, 800) {
+        val f = open(platform = VelaPlatform.DESKTOP, route = Route.ShortsPlayer(short(1), listOf(short(2)), from = ShortsFrom("Watch later", ShortsFrom.LIST)))
+        assertEquals(short(1).title, com.greenaltambe.vela.tabTitle(f.navigator, front = true))
+        onNodeWithTag("shorts.nextShort").performClick()
+        waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeBy(50); com.greenaltambe.vela.tabTitle(f.navigator, front = true) == short(2).title }
+    }
+
     @Test fun desktopLight() = wide(false)
     @Test fun desktopDark() = wide(true)
+
+    /** With a mouse the lists of the menu open beside it, also those that are more than rows: the speed's slider, and the caption style, which opens in place. */
+    @Test fun theMenusListsOnADesktop() = runDesktopComposeUiTest(1280, 800) {
+        val tube = object : Tube() {
+            override suspend fun streams(videoId: String) = super.streams(videoId).map { it.copy(captions = listOf(CaptionTrack("en", "English", "https://example.invalid/en.vtt"))) }
+        }
+        val f = open(tube, VelaPlatform.DESKTOP)
+        fun settle() { mainClock.advanceTimeBy(600); waitForIdle() }
+        fun rest(tag: String) { onNodeWithTag(tag).performMouseInput { moveTo(center) }; settle() }
+        onNodeWithTag("shorts.menu").performClick(); settle()
+
+        rest("shorts.speed"); screenshot("shorts/desktop-menu-speed")
+        val side = box("menu.side"); val slider = box("player.speed.slider"); val chips = onAllNodesWithTag("player.speed.chip").fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(12, chips.size)
+        (chips + slider).forEach { assertTrue(it.width > 0 && it.height > 0 && it.left >= side.left && it.right <= side.right && it.top >= side.top && it.bottom <= side.bottom, "$it is inside $side") }
+        onNode(hasTestTag("player.speed.chip") and hasText("1.5×")).performClick(); settle()
+        assertEquals(1.5f, f.services.player!!.session.overrides.value.speed)
+        assertTrue(there("menu.side"), "another speed can be tried")
+
+        rest("shorts.captionsMenu"); screenshot("shorts/desktop-menu-captions")
+        assertFalse(there("player.speed.slider")); onNodeWithText("English").assertExists()
+        rest("shorts.captionStyle"); assertTrue(there("menu.side"), "resting on a row that leads on does not close the list")
+        onNodeWithTag("shorts.captionStyle").performClick(); settle(); screenshot("shorts/desktop-menu-caption-style")
+        listOf("caption.preview", "caption.creatorStyle").forEach { onNodeWithTag(it, useUnmergedTree = true).assertIsDisplayed() }
+        onNodeWithTag("menu.back").performClick(); settle()
+        onNodeWithText("English").performClick(); settle()
+        assertEquals("English", f.services.player!!.session.activeCaption.value?.label); assertFalse(there("shorts.options"))
+
+        onNodeWithTag("shorts.menu").performClick(); settle(); rest("shorts.less"); screenshot("shorts/desktop-menu-less")
+        onNodeWithTag("shorts.block").assertIsDisplayed()
+    }
 
     @Test fun desktopArrowsAndWayBack() = runDesktopComposeUiTest(1280, 800) {
         val f = open(platform = VelaPlatform.DESKTOP, route = Route.ShortsPlayer(short(1), listOf(short(2)), from = ShortsFrom("Watch later", ShortsFrom.LIST)))

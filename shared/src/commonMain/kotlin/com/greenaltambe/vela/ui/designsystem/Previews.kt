@@ -286,7 +286,7 @@ private fun ChoiceRowSamples() = VelaCardGroup {
 }
 
 @Composable
-private fun DialogSamples() = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = VelaTheme.surfaces.sideBar) { Box {
+private fun DialogSamples() = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = VelaTheme.surfaces.page) { Box {
     DialogCard("Delete this playlist?", {}, VelaAction("Delete", destructive = true) {}, Modifier.padding(VelaTheme.spacing.md).heightIn(max = SAMPLE_MAX), text = "The 12 videos in it are not deleted. This cannot be undone.")
 } }
 

@@ -61,6 +61,45 @@ class PlaylistServiceTest {
     private fun repo(id: String) = PlaylistRepository(db, id)
     private fun ids(repo: PlaylistRepository, list: Long) = repo.items(list).map { it.videoId }
 
+    /** "Most popular" sorted only the videos whose views happened to be known: those of a synced list are read for all of it, and nothing else changes. */
+    @Test fun theViewsASyncedListLacksAreReadForAllOfItAndOnlyOnce() = runBlocking<Unit> {
+        val g = google("UC1"); val remote = Remote()
+        var reads = 0; var cut = false
+        val counted = object : AccountReads by remote {
+            override suspend fun playlistListing(playlistId: String): PlaylistListing {
+                reads++
+                val all = remote.lists[playlistId]!!.map { VideoSummary(it, "T $it", "UC", "C", viewCount = it.drop(1).toLong()) }
+                return PlaylistListing(if (cut) all.take(100) else all, !cut)
+            }
+        }
+        val svc = PlaylistService(db, accounts, remote, counted, extractor = null)
+        val id = svc.create("Mine", synced = true).id!!
+        svc.add(id, (1..250).map { v("v$it") })
+        assertTrue(repo(g.id).items(id).all { it.viewCount == null })
+        remote.lists.values.single().add("v999")
+        reads = 0; remote.calls.clear(); cut = true
+        assertFalse(svc.readMissingViews(id)!!.ok)
+        assertEquals(150, repo(g.id).items(id).count { it.viewCount == null }, "a reading that stopped early keeps what it got")
+        cut = false
+        assertTrue(svc.readMissingViews(id)!!.ok, "and may be tried again")
+        val items = repo(g.id).items(id)
+        assertEquals((250 downTo 1).map { "v$it" }, com.greenaltambe.vela.data.sortVideos(items, com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR, 90) { null }.map { it.videoId })
+        assertEquals((1..250).map { "v$it" }, items.map { it.videoId }, "bringing videos in is the sync's work")
+        assertEquals(emptyList(), remote.calls, "nothing is written")
+        assertNull(svc.readMissingViews(id)); assertEquals(2, reads)
+    }
+
+    @Test fun noViewsAreReadForAListOnThisDeviceNorInIncognito() = runBlocking<Unit> {
+        google("UC1"); val remote = Remote()
+        val svc = service(remote)
+        val local = svc.create("Here", synced = false).id!!
+        svc.add(local, listOf(v("a")))
+        assertNull(svc.readMissingViews(local))
+        val synced = svc.create("There", synced = true).id!!
+        svc.add(synced, listOf(v("a")))
+        assertNull(PlaylistService(db, accounts, remote, remote, incognito = { true }).readMissingViews(synced))
+    }
+
     @Test fun aRefusedLaterBatchTakesBackOnlyWhatYouTubeDidNotGet() = runBlocking<Unit> {
         val g = google("UC1"); val remote = Remote()
         val id = service(remote).create("Mine", synced = true).id!!

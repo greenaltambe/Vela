@@ -41,8 +41,6 @@ import com.greenaltambe.vela.ui.designsystem.VelaAction
 import com.greenaltambe.vela.ui.designsystem.VelaActionBar
 import com.greenaltambe.vela.ui.designsystem.VelaActionTiles
 import com.greenaltambe.vela.ui.designsystem.VelaAvatars
-import com.greenaltambe.vela.ui.designsystem.VelaLink
-import com.greenaltambe.vela.ui.designsystem.VelaLinkCard
 import com.greenaltambe.vela.ui.designsystem.VelaSmallSwitch
 import com.greenaltambe.vela.ui.designsystem.largeText
 import com.greenaltambe.vela.ui.look.shimmer
@@ -131,7 +129,7 @@ fun VideoActionLine(actions: VideoActions, channels: List<VideoChannel>, onOpen:
     }
 }
 
-/** The title on a wide window, which opens the description under it. */
+/** The title on a wide window, which opens the description in the panel. */
 @Composable
 fun WideTitle(title: String, onAbout: () -> Unit, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().bleedClick(VelaTheme.styles.video.pressPadding, onAbout).testTag("video.titleBlock")) {
     Text(
@@ -149,29 +147,19 @@ private fun Modifier.bleedClick(by: Dp, onClick: () -> Unit): Modifier = layout 
     layout(constraints.maxWidth, (p.height - 2 * e).coerceAtLeast(0)) { p.place(-e, -e) }
 }.clip(VelaTheme.styles.video.pressShape).clickable(role = Role.Button, onClickLabel = "Show the description", onClick = onClick).padding(by)
 
-/** The description on a wide window: its beginning on a card that opens where it stands, with the tags and the transcript under it. */
+/** The numbers and the beginning of the description on a wide window. The room under the picture is low, so all of it opens in the panel, which is as high as the page. */
 @Composable
-fun VideoDescriptionCard(about: VideoAbout, actions: AboutActions, meta: String, loading: Boolean, open: Boolean, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun VideoDescriptionCard(description: String, meta: String, loading: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val space = VelaTheme.spacing
-    val toggle = Modifier.clickable(role = Role.Button, onClickLabel = if (open) "Show less" else "Show more") { onOpen(!open) }
     Column(
-        modifier.fillMaxWidth().clip(VelaTheme.styles.card.shape).background(VelaTheme.surfaces.sheetGroup).then(if (open) Modifier else toggle).padding(horizontal = space.md, vertical = space.smd).testTag("video.descriptionCard"),
+        modifier.fillMaxWidth().clip(VelaTheme.styles.card.shape).background(VelaTheme.surfaces.sheetGroup).clickable(role = Role.Button, onClickLabel = "Show the description", onClick = onOpen)
+            .padding(horizontal = space.md, vertical = space.smd).testTag("video.descriptionCard"),
         verticalArrangement = Arrangement.spacedBy(space.xs),
     ) {
         if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.titleSmall)
-        if (!open) {
-            val start = remember(about.description) { beginning(plainDescription(about.description)).replace(Regex("\\s*\\n\\s*"), " ") }
-            if (start.isEmpty() && loading) { ShapeLine(0.9f, TEXT_LINE); ShapeLine(0.6f, TEXT_LINE) }
-            else Text(withMore(cut(start, BEGINNING)), Modifier.testTag("video.descriptionMore"), style = MaterialTheme.typography.bodyMedium)
-            return@Column
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(space.smd)) {
-            DescriptionText(about, actions)
-            CopyDescription(about.description)
-            VideoTags(about.tags, actions.onTag)
-            actions.onTranscript?.let { VelaLinkCard(listOf(VelaLink("Transcript", AppIcons.captions, supporting = "Read along, or click a line to go there", tag = "video.transcriptCard", onClick = it)), outlined = true) }
-            Text("Show less", Modifier.clip(MaterialTheme.shapes.extraSmall).then(toggle).padding(vertical = space.xs).testTag("video.descriptionLess"), style = MaterialTheme.typography.titleSmall)
-        }
+        val start = remember(description) { beginning(plainDescription(description)).replace(Regex("\\s*\\n\\s*"), " ") }
+        if (start.isEmpty() && loading) { ShapeLine(0.9f, TEXT_LINE); ShapeLine(0.6f, TEXT_LINE) }
+        else Text(withMore(cut(start, BEGINNING)), Modifier.testTag("video.descriptionMore"), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

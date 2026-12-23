@@ -43,7 +43,7 @@ fun OwnBarPage(modifier: Modifier, bar: @Composable ColumnScope.(translucent: Bo
     Scaffold(
         modifier,
         topBar = {
-            Column(Modifier.fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = cs.outlineVariant.copy(alpha = 0.6f), edgeAtBottom = true).testTag("page.top").holdsClicks()) { bar(true) }
+            Column(Modifier.fillMaxWidth().frostedArea(if (blurOk) backdrop else null, cs.surface, edge = com.greenaltambe.vela.ui.theme.VelaTheme.surfaces.line, edgeAtBottom = true).testTag("page.top").holdsClicks()) { bar(true) }
         },
         containerColor = Color.Transparent,
         // The window's own edges are already taken care of by the headers and the shell.

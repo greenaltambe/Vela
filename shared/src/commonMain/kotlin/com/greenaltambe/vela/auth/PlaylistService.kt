@@ -83,6 +83,8 @@ class PlaylistService(
         val lock get() = oneAtATime
         var startHandled = false
         val reading = MutableStateFlow(emptySet<Long>())
+        /** Playlists whose view counts were read whole since the app started: what is still missing then has none to give. */
+        val viewsRead = MutableStateFlow(emptySet<Long>())
         /** Lives as long as the app: a change started from a sheet that closes at once must still finish. */
         val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     }
@@ -401,6 +403,31 @@ class PlaylistService(
                 changed()
                 if (whole && !suspicious) PlaylistResult.ok(id = id) else PlaylistResult.failed("Only part of \"${cur.name}\" could be read; nothing was taken out of your copy.")
             }
+        } finally {
+            reading.update { it - id }
+        }
+    }
+
+    /**
+     * Reads the view counts a synced or saved playlist lacks, so that "Most popular" orders all of it and not only the videos that happen to have one.
+     * Nothing is sent and no video comes or goes in a synced playlist: that is the sync's work. Null when there is nothing to read (a playlist on this
+     * device only, incognito, all counts known, or read before since the app started).
+     */
+    suspend fun readMissingViews(id: Long): PlaylistResult? {
+        if (incognito() || id in shared.viewsRead.value) return null
+        val lists = repo
+        val p = lists.get(id) ?: return null
+        if (p.isLocal || lists.items(id).none { it.viewCount == null }) return null
+        if (p.isSaved) return refreshSaved(id).also { r -> if (r.ok && id !in reading.value) shared.viewsRead.update { it + id } }
+        val source = reads ?: return null
+        if (!accounts.active.value.isSignedIn) return null
+        if (id in reading.getAndUpdate { it + id }) return null
+        try {
+            val listing = source.playlistListing(p.remoteId!!) ?: return PlaylistResult.failed("The view counts could not be read.")
+            lists.refreshViews(id, listing.videos)
+            if (listing.complete) shared.viewsRead.update { it + id }
+            changed()
+            return if (listing.complete) PlaylistResult.ok(id = id) else PlaylistResult.failed("Only some of the view counts could be read.")
         } finally {
             reading.update { it - id }
         }

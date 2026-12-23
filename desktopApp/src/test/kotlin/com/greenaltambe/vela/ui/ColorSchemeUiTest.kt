@@ -68,6 +68,9 @@ class ColorSchemeUiTest {
         assertEquals(3, seek(ColorPalette.AURORA, blend = true).first.distinct().size)
         assertEquals(1, seek(ColorPalette.AURORA, blend = false).first.distinct().size)
         assertEquals(1, seek(ColorPalette.LAVENDER, blend = true).first.distinct().size)
+        // YouTube's bar is red for four fifths and ends in pink, whatever the switch says; its buttons are black.
+        val (youtube, black) = seek(ColorPalette.YOUTUBE, blend = false)
+        assertEquals(List(5) { Color(0xFFFF0033) } + Color(0xFFFF2791), youtube); assertEquals(Color(0xFF0F0F0F), black)
     }
 
     /** The seek bar's colours and the primary, in the light theme. */
@@ -84,21 +87,22 @@ class ColorSchemeUiTest {
 
     /** Pictures of the schemes on real pages, to look at; the chips and the tabs have to work in them too. */
     @Test fun blendedSchemesDrawHomeAndTheirBar() {
-        for ((p, mode) in listOf(ColorPalette.AURORA to ThemeMode.DARK, ColorPalette.GOLD to ThemeMode.LIGHT, ColorPalette.ROYAL to ThemeMode.DARK, ColorPalette.LAVENDER to ThemeMode.DARK, ColorPalette.BERRY to ThemeMode.LIGHT, ColorPalette.CLAY to ThemeMode.LIGHT, ColorPalette.ROSE_MILK to ThemeMode.DARK, ColorPalette.MINT to ThemeMode.LIGHT)) runDesktopComposeUiTest(412, 915) {
+        for ((p, mode) in listOf(ColorPalette.YOUTUBE to ThemeMode.LIGHT, ColorPalette.YOUTUBE to ThemeMode.DARK, ColorPalette.AURORA to ThemeMode.DARK, ColorPalette.GOLD to ThemeMode.LIGHT, ColorPalette.ROYAL to ThemeMode.DARK, ColorPalette.LAVENDER to ThemeMode.DARK, ColorPalette.BERRY to ThemeMode.LIGHT, ColorPalette.CLAY to ThemeMode.LIGHT, ColorPalette.ROSE_MILK to ThemeMode.DARK, ColorPalette.MINT to ThemeMode.LIGHT)) runDesktopComposeUiTest(412, 915) {
             val f = buildFixture(withDownloads = false)
             f.settings.set(LookSettings.theme, mode); f.settings.set(LookSettings.colorScheme, p)
+            val name = if (p == ColorPalette.YOUTUBE) "${p.name}-$mode" else p.name
             setContent { AppUnderTest(f) }; waitForIdle()
-            screenshot("scheme-${p.name}-home")
+            screenshot("scheme-$name-home")
             onNodeWithTag("nav.tab.LIBRARY").performClick(); waitForIdle()
             onNodeWithTag("nav.tab.LIBRARY").assertIsSelected()
-            screenshot("scheme-${p.name}-library")
-            f.navigator.push(Route.Customize); waitForIdle(); screenshot("scheme-${p.name}-customize")
-            f.navigator.push(Route.History); waitForIdle(); screenshot("scheme-${p.name}-history")
+            screenshot("scheme-$name-library")
+            f.navigator.push(Route.Customize); waitForIdle(); screenshot("scheme-$name-customize")
+            f.navigator.push(Route.History); waitForIdle(); screenshot("scheme-$name-history")
         }
-        runDesktopComposeUiTest(1280, 800) {
+        for ((p, mode) in listOf(ColorPalette.NEON to ThemeMode.DARK, ColorPalette.YOUTUBE to ThemeMode.DARK, ColorPalette.YOUTUBE to ThemeMode.LIGHT)) runDesktopComposeUiTest(1280, 800) {
             val f = buildFixture(withDownloads = false)
-            f.settings.set(LookSettings.theme, ThemeMode.DARK); f.settings.set(LookSettings.colorScheme, ColorPalette.NEON)
-            setContent { AppUnderTest(f) }; waitForIdle(); screenshot("scheme-NEON-wide")
+            f.settings.set(LookSettings.theme, mode); f.settings.set(LookSettings.colorScheme, p)
+            setContent { AppUnderTest(f) }; waitForIdle(); screenshot("scheme-${p.name}-$mode-wide")
         }
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.indication
@@ -214,13 +213,13 @@ class VelaLink(
 
 /** Rows that each open something, in one card. A card on a page that lies flat says "this opens", so nothing else there has one. */
 @Composable
-fun VelaLinkCard(links: List<VelaLink>, modifier: Modifier = Modifier, /** For a card lying on another one. */ outlined: Boolean = false) {
+fun VelaLinkCard(links: List<VelaLink>, modifier: Modifier = Modifier) {
     if (links.isEmpty()) return
     val s = VelaTheme.styles.row
     val c = MaterialTheme.colorScheme
     // Icons and pictures stand in places of one width, so the words of all rows begin on one line.
     val lead = if (links.any { it.avatar != null }) AVATAR else ICON
-    Column(modifier.fillMaxWidth().clip(VelaTheme.styles.card.shape).then(if (outlined) Modifier.border(VelaTheme.cardBorder, VelaTheme.styles.card.shape) else Modifier.background(VelaTheme.surfaces.sheetGroup))) {
+    Column(modifier.fillMaxWidth().clip(VelaTheme.styles.card.shape).background(VelaTheme.surfaces.sheetGroup)) {
         links.forEachIndexed { i, l ->
             if (i > 0) HorizontalDivider(color = VelaTheme.surfaces.cardOutline)
             Row(

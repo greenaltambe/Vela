@@ -42,15 +42,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.greenaltambe.vela.ui.components.onHold
 import com.greenaltambe.vela.ui.theme.TileStyle
 import com.greenaltambe.vela.ui.theme.VelaTheme
 
 /**
  * The few things done most with what a page or a menu is about, as tiles with a word under each icon, all in reach without scrolling sideways. Where the words do not
- * fit in one line (large text, a narrow phone) the tiles take two, the first one the longer. [onPress] is for a menu, which closes first.
+ * fit in one line (large text, a narrow phone) the tiles take two, the first one the longer. [before] is for a menu, which closes first.
  */
 @Composable
-fun VelaActionTiles(actions: List<VelaAction>, modifier: Modifier = Modifier, style: TileStyle = VelaTheme.styles.tile, onPress: (VelaAction) -> Unit = { it.onClick() }) {
+fun VelaActionTiles(actions: List<VelaAction>, modifier: Modifier = Modifier, style: TileStyle = VelaTheme.styles.tile, before: () -> Unit = {}) {
     val word = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -63,7 +64,7 @@ fun VelaActionTiles(actions: List<VelaAction>, modifier: Modifier = Modifier, st
         Column(verticalArrangement = Arrangement.spacedBy(style.gap)) {
             actions.chunked(perLine).forEach { line ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(style.gap)) {
-                    line.forEachIndexed { i, a -> Tile(a, style, Modifier.weight(widths?.get(i)?.value ?: 1f)) { onPress(a) } }
+                    line.forEachIndexed { i, a -> Tile(a, style, Modifier.weight(widths?.get(i)?.value ?: 1f), before) }
                 }
             }
         }
@@ -114,12 +115,12 @@ fun VelaChoiceTiles(options: List<VelaAction>, columns: Int, modifier: Modifier 
 private val CHOICE_ROOM = 8.dp
 
 @Composable
-private fun Tile(a: VelaAction, s: TileStyle, modifier: Modifier, onClick: () -> Unit) {
+private fun Tile(a: VelaAction, s: TileStyle, modifier: Modifier, before: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val ink = if (a.selected) c.onPrimary else c.onSurface
     Column(
         a.tagged().then(modifier).fillMaxHeight().clip(s.shape).background(if (a.selected) c.primary else VelaTheme.surfaces.sheetGroup).described(a)
-            .clickable(enabled = a.enabled, role = Role.Button, onClick = onClick).heightIn(min = s.height).padding(horizontal = 2.dp, vertical = VelaTheme.spacing.sm),
+            .held(a, before).clickable(enabled = a.enabled, role = Role.Button) { before(); a.onClick() }.heightIn(min = s.height).padding(horizontal = 2.dp, vertical = VelaTheme.spacing.sm),
         verticalArrangement = Arrangement.spacedBy(VelaTheme.spacing.xs, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ActionIcon(a, s.icon, ink)
@@ -143,6 +144,9 @@ private val RING = 2.5.dp
 
 /** A tile may show only a number or a short word: screen readers hear the whole name. */
 private fun Modifier.described(a: VelaAction) = semantics { if (a.selected) selected = true; if (a.short != null && a.short != a.label) contentDescription = a.label }
+
+/** Holding it, or a right click, does the action's [VelaAction.hold], after [before]. */
+internal fun Modifier.held(a: VelaAction, before: () -> Unit = {}) = if (a.hold == null || !a.enabled) this else onHold(a.hold.label) { before(); a.hold.action() }
 
 /**
  * The same actions as one line of buttons, for a page with a mouse. [joined] ones share one pill, such as like and dislike; then those with their word, then
@@ -175,7 +179,7 @@ internal fun ActionPill(a: VelaAction, shape: Shape, wide: Boolean) {
     val c = MaterialTheme.colorScheme
     val ink = if (a.selected) c.onPrimary else c.onSurface
     Row(
-        a.tagged().clip(shape).background(if (a.selected) c.primary else VelaTheme.surfaces.sheetGroup).described(a).clickable(enabled = a.enabled, role = Role.Button, onClick = a.onClick)
+        a.tagged().clip(shape).background(if (a.selected) c.primary else VelaTheme.surfaces.sheetGroup).described(a).held(a).clickable(enabled = a.enabled, role = Role.Button, onClick = a.onClick)
             .heightIn(min = s.minHeight).widthIn(min = s.minHeight).padding(horizontal = if (wide) VelaTheme.spacing.smd else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(VelaTheme.spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
