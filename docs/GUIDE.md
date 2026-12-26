@@ -55,7 +55,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
 3. yt-dlp
 4. The signed-in account
 
-- **Remember what worked.** A source that keeps failing is skipped for a while, then tried again.
+- **Remember what worked.** A source that keeps failing is skipped for a while, then tried again. An answer about the video itself (age-restricted, private, for members, not in this country) is never remembered (`VideoVerdict`).
 - **The account is a setting:** only when the others fail (default), always, or never. Downloads use it only if allowed.
 - **Addresses first.** NewPipe asks YouTube five things in a row for a video; the second answer holds the addresses, the length and the verdict (age-restricted, removed). `NewPipeExtractor.streams` and `duration` stop there (`AddressesOnly`) and read the whole page only when that gave nothing usable; a verdict or a network failure is not asked twice. The details and the related videos come from one shared lookup (`SharedLookup`, kept for a minute, never in incognito). After an update of NewPipe, check that the order of its requests is still the same (`QuickLookupTest` covers ours only; the live tests cover YouTube's).
 - **A tapped video goes first.** `PacedExtractor` spaces the anonymous requests; a video's streams start past that queue, one at a time.

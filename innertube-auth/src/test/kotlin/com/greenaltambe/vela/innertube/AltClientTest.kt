@@ -47,6 +47,8 @@ class AltClientTest {
         assertIs<ExtractorError.RateLimited>(err(RawResponse(429, "", emptyMap(), "")))
         assertIs<ExtractorError.Blocked>(err(RawResponse(403, "", emptyMap(), "")))
         assertIs<ExtractorError.RateLimited>(err(player("LIVE_STREAM_OFFLINE", "rate limited, try later", streams = false)))
+        assertIs<ExtractorError.Unplayable>(err(player("LIVE_STREAM_OFFLINE", "This live event will begin in a few moments.", streams = false)))
+        assertIs<ExtractorError.Blocked>(err(player("SOMETHING_NEW", "x", streams = false)))
     }
 
     /** A player answer whose one audio file states its size, as YouTube's addresses do. */

@@ -112,6 +112,42 @@ class AgeRestrictedChainTest {
         assertTrue("yt-dlp 2026.08.19 is older" in e.message)
     }
 
+    /** NewPipe and the other clients refuse only the video "special", with [verdict]; the account plays everything. */
+    private fun afterOneSpecialVideo(verdict: String, first: MutableList<String>, second: MutableList<String>): FallbackChain {
+        fun source(asked: MutableList<String>) = object : Extractor by StubExtractor() {
+            override suspend fun streams(videoId: String): ExtractorResult<StreamSet> {
+                asked += videoId
+                return if (videoId == "special") ExtractorResult.Failure(ExtractorError.SignInRequired(verdict)) else ExtractorResult.Success(StreamSet(emptyList(), emptyList()))
+            }
+        }
+        return FallbackChain(
+            listOf(ExtractorTier(TierId.ANONYMOUS, source(first)), ExtractorTier(TierId.ALT_CLIENT, source(second)), ExtractorTier(TierId.YT_DLP, ytDlpFails()), ExtractorTier(TierId.AUTHENTICATED, StubExtractor())),
+            { AccountFallbackMode.ONLY_ON_FAILURE }, log, clock, signedInAccount = { "google:ab12cd" }, tierOrder = { TierOrder.Default },
+        )
+    }
+    private fun served() = log.attempts.value.last { it.outcome == AttemptOutcome.SUCCESS }.tier
+
+    @Test fun aVerdictAboutOneVideoDoesNotSendTheNextOnesPastTheFastSources() = runTest {
+        for (verdict in listOf(
+            "Got error LOGIN_REQUIRED: \"Sign in to confirm your age\"", "ANDROID: This video may be inappropriate for some users.", "ANDROID: This video is private",
+            "ANDROID: Join this channel to get access to members-only content like this video", "ANDROID: The uploader has not made this video available in your country",
+            "ANDROID: This video has been removed by the uploader",
+        )) {
+            val newPipe = ArrayList<String>()
+            val c = afterOneSpecialVideo(verdict, newPipe, ArrayList())
+            assertIs<ExtractorResult.Success<*>>(c.streams("special")); assertEquals(TierId.AUTHENTICATED, served(), verdict)
+            assertIs<ExtractorResult.Success<*>>(c.streams("normal")); assertEquals(TierId.ANONYMOUS, served(), verdict)
+            assertEquals(listOf("special", "normal"), newPipe, verdict)
+        }
+    }
+
+    @Test fun beingTakenForABotIsStillRemembered() = runTest {
+        val newPipe = ArrayList<String>(); val alt = ArrayList<String>()
+        val c = afterOneSpecialVideo("Sign in to confirm you're not a bot", newPipe, alt)
+        c.streams("special"); c.streams("normal")
+        assertEquals(TierId.AUTHENTICATED, served()); assertEquals(listOf("special"), newPipe); assertEquals(listOf("special"), alt)
+    }
+
     @Test fun nonSignInFailuresKeepTheLastError() = runTest {
         val c = FallbackChain(listOf(ExtractorTier(TierId.ANONYMOUS, StubExtractor(ExtractorError.Network("offline")))), { AccountFallbackMode.ONLY_ON_FAILURE }, log, clock)
         assertIs<ExtractorError.Network>(c.failure())

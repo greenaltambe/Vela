@@ -36,6 +36,8 @@ fun interface PoTokenProvider {
 
 /** The file's size, which googlevideo addresses carry. */
 private val LENGTH = Regex("[?&]clen=(\\d+)")
+/** Player statuses, besides UNPLAYABLE and ERROR, that say something about the video and nothing about the client that asked. */
+private val ABOUT_THE_VIDEO = setOf("LIVE_STREAM_OFFLINE", "AGE_VERIFICATION_REQUIRED", "AGE_CHECK_REQUIRED", "CONTENT_CHECK_REQUIRED")
 
 /**
  * Tier 3: the player endpoint called as the other Google clients (iOS, Android...), which hand out directly playable
@@ -182,7 +184,12 @@ class AltClientExtractor(
                 }
                 "LOGIN_REQUIRED" -> last = ExtractorError.SignInRequired("${p.name}: $reason")
                 "UNPLAYABLE", "ERROR" -> last = ExtractorError.Unplayable("${p.name}: $reason")
-                else -> last = if (reason?.contains("rate", true) == true) ExtractorError.RateLimited("${p.name}: $reason") else ExtractorError.Blocked("${p.name}: $status $reason")
+                else -> last = when {
+                    reason?.contains("rate", true) == true -> ExtractorError.RateLimited("${p.name}: $reason")
+                    // About the video too (it has not started, or its age or content has to be confirmed), not a refusal of this client.
+                    status in ABOUT_THE_VIDEO -> ExtractorError.Unplayable("${p.name}: $status $reason")
+                    else -> ExtractorError.Blocked("${p.name}: $status $reason")
+                }
             }
             onProfile("${p.name} ${status ?: "?"}")
         }

@@ -204,7 +204,7 @@ class FallbackChain(
                     if (subject.startsWith("streams(")) lastStreamsTier = tier.id
                     record(subject, tier.id, AttemptOutcome.SUCCESS, null, servedDetail(tier, account, result.value), took)
                     if (op != AccountOp.CHANNELS && remember) {
-                        failures.filter { (_, e) -> e.reason.isTierHealthIssue }
+                        failures.filter { (_, e) -> e.reason.isTierHealthIssue && !VideoVerdict.matches(e.message) }
                             .forEach { (failed, e) -> memory.remember(failed, e.reason, tier.id) }
                     }
                     return result
@@ -348,4 +348,17 @@ class FallbackChain(
 internal object AgeText {
     private val needles = listOf("age-restricted", "age restricted", "confirm your age", "inappropriate for some users")
     fun matches(message: String) = needles.any { message.contains(it, ignoreCase = true) }
+}
+
+/**
+ * Messages that are about the video asked for (age-restricted, private, for members, not in this country, gone), whatever [FailureReason] they came with:
+ * the player API answers "sign in" both for these and when it takes the viewer for a bot. They say nothing about how the source would do with the next
+ * video, so [FallbackChain] does not remember them; it did, and one age-restricted video sent every other one past NewPipe for a quarter of an hour.
+ */
+internal object VideoVerdict {
+    private val needles = listOf(
+        "video is private", "private video", "members-only", "members only", "join this channel", "in your country", "video unavailable",
+        "video is unavailable", "video is not available", "has been removed", "no longer available",
+    )
+    fun matches(message: String) = AgeText.matches(message) || needles.any { message.contains(it, ignoreCase = true) }
 }
