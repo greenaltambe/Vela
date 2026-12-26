@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.6]
+
 ### Changed
 - On a phone, signed in, age-restricted videos start sooner from the second one on: Vela keeps the part of YouTube's player script that took longest to prepare. It is prepared again when YouTube changes the player.
 - History shows at the top how many videos are saved in all. It showed only how many the page had read so far. Older history on this device now comes by itself as you scroll; the button at the end is only for older history from YouTube.
@@ -703,7 +705,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.5...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/greenaltambe/Vela/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/greenaltambe/Vela/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/greenaltambe/Vela/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/greenaltambe/Vela/compare/v0.9.2...v0.9.3
