@@ -168,12 +168,12 @@ class SyncService(
 
     /**
      * Call when the viewer deliberately clears a lot at once (Clear history, Clear recent searches): the next sync may then delete everything on the other
-     * devices too, instead of being stopped by the safety rule against a sync that wipes most of what it knows (meant for a failed read). Valid for 15 minutes
-     * or until the next successful sync, whichever is first.
+     * devices too, instead of being stopped by the safety rule against a sync that wipes most of what it knows (meant for a failed read). Valid until
+     * the next successful sync, however long that takes (offline, or a schedule by hand).
      */
     fun markIntentionalDelete() { put(ALLOW_MASS_DELETE, clock.now().toEpochMilliseconds().toString()); if (_config.value.isSetUp) lastFingerprint = null }
 
-    private fun massDeleteAllowed(): Boolean = (get(ALLOW_MASS_DELETE)?.toLongOrNull() ?: 0L).let { it > 0 && clock.now().toEpochMilliseconds() - it < 15 * 60_000L }
+    private fun massDeleteAllowed(): Boolean = (get(ALLOW_MASS_DELETE)?.toLongOrNull() ?: 0L) > 0
 
     /** For tests. */
     fun deviceIdForTest(): String = deviceId()
@@ -290,7 +290,7 @@ class SyncService(
         for (id in ids) {
             if (SyncKind.SUBSCRIPTIONS in cfg.kinds) { add(SubscriptionsDomain(db, now, id)); add(GroupsDomain(id) { SubscriptionGroups(store, id) }); add(LocalFeedsDomain(id) { com.greenaltambe.vela.feed.LocalFeeds(store, id) }) }
             if (SyncKind.PLAYLISTS in cfg.kinds) { add(PlaylistsDomain(db, now, id)); add(SavedPlaylistsDomain(db, now, id)) }
-            if (SyncKind.HISTORY in cfg.kinds) { add(HistoryDomain(db, now, id)); add(ContinueRemovalsDomain(db, id)); add(SearchHistoryDomain(db, now, id)) }
+            if (SyncKind.HISTORY in cfg.kinds) { add(HistoryDomain(db, now, id)); if (id != com.greenaltambe.vela.data.LOCAL_ACCOUNT) { add(HistoryRemovedDomain(db, id)); add(HistoryClearedDomain(db, id)) }; add(ContinueRemovalsDomain(db, id)); add(SearchHistoryDomain(db, now, id)) }
         }
         if (SyncKind.BLOCKLIST in cfg.kinds) add(BlocklistDomain(blocklist))
         if (SyncKind.SETTINGS in cfg.kinds) add(SettingsDomain(db, onSettingsChanged))

@@ -32,6 +32,27 @@ UPDATE AccountWatched SET hiddenAt = ?, removed = 1 WHERE accountId = ? AND vide
 hideAll:
 UPDATE AccountWatched SET hiddenAt = ?, removed = 0 WHERE accountId = ? AND hiddenAt IS NULL;
 
+-- Another device cleared the list, or removed the video: like clearing it here, a later watch brings it back.
+hideUntil:
+UPDATE AccountWatched SET hiddenAt = :at, removed = 0 WHERE accountId = :accountId AND hiddenAt IS NULL AND seenAt <= :at;
+
+hideOne:
+UPDATE AccountWatched SET hiddenAt = ?, removed = 0 WHERE accountId = ? AND videoId = ? AND hiddenAt IS NULL;
+
+-- What was removed on YouTube too, for Sync.
+selectRemoved:
+SELECT videoId, hiddenAt FROM AccountWatched WHERE accountId = ? AND removed = 1 AND hiddenAt IS NOT NULL;
+
+-- A removal from another device. One this device has not read yet is noted without a title: it is never shown, and the next reading drops it.
+noteRemoved:
+INSERT OR IGNORE INTO AccountWatched(accountId, videoId, title, seenAt, hiddenAt, removed) VALUES (:accountId, :videoId, '', :at, :at, 1);
+
+hideRemoved:
+UPDATE AccountWatched SET hiddenAt = :at, removed = 1 WHERE accountId = :accountId AND videoId = :videoId AND seenAt <= :at;
+
+deleteRemoved:
+DELETE FROM AccountWatched WHERE accountId = ? AND videoId = ? AND removed = 1;
+
 show:
 UPDATE AccountWatched SET hiddenAt = NULL, removed = 0 WHERE accountId = ? AND videoId = ?;
 

@@ -1,5 +1,6 @@
 package com.greenaltambe.vela.sync
 
+import com.greenaltambe.vela.auth.AccountHistoryService
 import com.greenaltambe.vela.core.settings.SettingLayer
 import com.greenaltambe.vela.core.settings.SettingScope
 import com.greenaltambe.vela.core.settings.Settings
@@ -199,10 +200,48 @@ class HistoryDomain(private val db: VelaDatabase, private val now: () -> Instant
         val lib = lib
         for ((k, v) in changes) {
             val id = unesc(k.removePrefix(prefix))
-            if (v == null) { lib.deleteVideo(id); continue }
+            // The account's own list, read from YouTube, would show it again: the device that removed it tells YouTube.
+            if (v == null) { lib.deleteVideo(id); AccountWatchedRepository(db, accountId).removedElsewhere(id, now()); continue }
             val f = fields(v)
             val at = Instant.fromEpochMilliseconds(f[0].toLongOrNull() ?: continue)
             lib.received(id, f.getOrElse(4) { "" }, f.getOrElse(5) { "" }, at, f[1].toLongOrNull() ?: 0, f[2].toLongOrNull() ?: 0, f[3].toLongOrNull() ?: 0)
+        }
+    }
+}
+
+/** When an account's YouTube history was cleared from the list ("Clear all"). The list itself is not synced: each device reads its own from YouTube. */
+class HistoryClearedDomain(private val db: VelaDatabase, private val accountId: String) : SyncDomain {
+    override val prefix = scopePrefix(accountId) + "histclr/"
+    private val store = SqlDelightSettingsStore(db)
+
+    override fun read(): Map<String, String> = AccountHistoryService.clearedAt(store, accountId)?.let { mapOf(prefix + "at" to it.toEpochMilliseconds().toString()) }.orEmpty()
+
+    override fun happenedAt(value: String) = value.toLongOrNull()
+
+    override fun apply(changes: Map<String, String?>) {
+        val at = changes[prefix + "at"]?.toLongOrNull() ?: return
+        if ((AccountHistoryService.clearedAt(store, accountId)?.toEpochMilliseconds() ?: 0L) >= at) return
+        db.transaction {
+            store.put(AccountHistoryService.clearedKey(accountId), SettingLayer.Global, at.toString())
+            store.remove(AccountHistoryService.olderKey(accountId), SettingLayer.Global)
+            AccountWatchedRepository(db, accountId).hideUntil(Instant.fromEpochMilliseconds(at))
+        }
+    }
+}
+
+/** Videos removed from an account's YouTube history, with when: the other devices take them out of the list they read from YouTube, and need not ask YouTube. */
+class HistoryRemovedDomain(private val db: VelaDatabase, private val accountId: String) : SyncDomain {
+    override val prefix = scopePrefix(accountId) + "histrm/"
+    private val repo get() = AccountWatchedRepository(db, accountId)
+
+    override fun read(): Map<String, String> = repo.removed().entries.associate { (id, at) -> "$prefix${esc(id)}" to at.toEpochMilliseconds().toString() }
+
+    override fun happenedAt(value: String) = value.toLongOrNull()
+
+    override fun apply(changes: Map<String, String?>) = db.transaction {
+        for ((k, v) in changes) {
+            val id = unesc(k.removePrefix(prefix))
+            if (v == null) repo.dropRemoved(id) else v.toLongOrNull()?.let { repo.noteRemoved(id, Instant.fromEpochMilliseconds(it)) }
         }
     }
 }

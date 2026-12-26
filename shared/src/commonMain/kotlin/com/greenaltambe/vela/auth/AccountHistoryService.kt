@@ -2,10 +2,12 @@ package com.greenaltambe.vela.auth
 
 import com.greenaltambe.vela.core.settings.AccountHistorySync
 import com.greenaltambe.vela.core.settings.SettingLayer
+import com.greenaltambe.vela.core.settings.SettingsStore
 import com.greenaltambe.vela.core.settings.Settings
 import com.greenaltambe.vela.core.settings.SettingsResolver
 import com.greenaltambe.vela.data.AccountWatchedEntry
 import com.greenaltambe.vela.data.AccountWatchedRepository
+import com.greenaltambe.vela.data.HiddenEntry
 import com.greenaltambe.vela.data.HistoryLibrary
 import com.greenaltambe.vela.data.SqlDelightSettingsStore
 import com.greenaltambe.vela.data.db.VelaDatabase
@@ -94,9 +96,11 @@ class AccountHistoryService(
             var read = 0; var added = 0; var index = 0
             val offsetMs = utcOffsetMinutes() * 60_000L
             fun dayOf(t: Instant) = (t.toEpochMilliseconds() + offsetMs).floorDiv(DAY_MS)
-            // Where "Load older" goes on: only a run that stopped at the limit knows, one that reached the end says there is no more.
-            fun noteOlder(stopped: Boolean) { val next = token; if (next == null) store.remove(olderKey(account.id), SettingLayer.Global) else if (stopped) store.put(olderKey(account.id), SettingLayer.Global, next) }
+            // What is older than the last "Clear all" stays out of the list. (Of that day itself, only what was already in it: the rest may be newer.)
+            val cleared = clearedAt(store, account.id)
             var day: Long? = null
+            // Where "Load older" goes on: only a run that stopped at the limit knows, one that reached the end says there is no more.
+            fun noteOlder(stopped: Boolean) { val next = token?.takeUnless { cleared != null && day.let { d -> d != null && d < dayOf(cleared) } }; if (next == null) store.remove(olderKey(account.id), SettingLayer.Global) else if (stopped) store.put(olderKey(account.id), SettingLayer.Global, next) }
             val seen = HashSet<String>()
             val waiting = actions?.waitingHistoryRemovals().orEmpty()
             // Everything before this day is stored already. Null (nothing stored, or stored by a version that could leave gaps): read all there is.
@@ -124,7 +128,7 @@ class AccountHistoryService(
                         val at = Instant.fromEpochMilliseconds(end - index)
                         repo.upsert(AccountWatchedEntry(v.id, v.title, v.channelId.ifBlank { null }, v.watchedPercent, at, v.isShort, note?.removeToken), repo.hidden(v.id)?.takeIf { h ->
                             if (h.removed) v.id in waiting || now - h.at < REMOVAL_LAG else dayOf(at) <= dayOf(h.at)
-                        })
+                        } ?: cleared?.takeIf { dayOf(at) < dayOf(it) }?.let { HiddenEntry(it, removed = false) })
                         index++; read++
                     }
                 }
@@ -246,7 +250,11 @@ class AccountHistoryService(
     }
 
     /** "Clear all" clears the list here; what is on YouTube stays there and does not come back into the list by itself. */
-    fun clearHere() { AccountWatchedRepository(db, accounts.active.value.id).hideAll(clock.now()); revision.value++ }
+    fun clearHere() {
+        val id = accounts.active.value.id
+        db.transaction { AccountWatchedRepository(db, id).hideAll(clock.now()); store.put(clearedKey(id), SettingLayer.Global, clock.now().toEpochMilliseconds().toString()); store.remove(olderKey(id), SettingLayer.Global) }
+        revision.value++
+    }
 
     private fun finish(accountId: String, now: Instant, added: Int, read: Int): HistorySyncStatus {
         store.put(lastKey(accountId), SettingLayer.Global, now.toEpochMilliseconds().toString())
@@ -258,11 +266,14 @@ class AccountHistoryService(
     /** Holds the newest day of the last run that got to its end (up to 0.9.4: "true"). */
     private fun daysKey(accountId: String) = "history.accountSync.days.$accountId"
     /** The place in YouTube's history where [loadOlder] goes on. */
-    private fun olderKey(accountId: String) = "history.accountSync.older.$accountId"
     private fun removalsKey(accountId: String) = "history.accountSync.removals.$accountId"
     private fun lastRun(accountId: String): Instant? = store.get(lastKey(accountId), SettingLayer.Global)?.toLongOrNull()?.let { Instant.fromEpochMilliseconds(it) }
 
     companion object {
+        /** When the account's list was last cleared, here or on a device this one syncs with. */
+        fun clearedAt(store: SettingsStore, accountId: String): Instant? = store.get(clearedKey(accountId), SettingLayer.Global)?.toLongOrNull()?.let(Instant::fromEpochMilliseconds)
+        internal fun olderKey(accountId: String) = "history.accountSync.older.$accountId"
+        internal fun clearedKey(accountId: String) = "history.accountSync.clearedAt.$accountId"
         /** Entries read per run at most. */
         const val DEFAULT_MAX_ENTRIES = 1_000
         private const val DAY_MS = 86_400_000L

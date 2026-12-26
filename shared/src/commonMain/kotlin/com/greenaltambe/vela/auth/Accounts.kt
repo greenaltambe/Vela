@@ -163,6 +163,7 @@ class AccountManager(
             db.apiCacheQueries.deleteEntry(com.greenaltambe.vela.home.SavedHome.key(id))
             q.delete(id)
         }
+        settings.remove(AccountHistoryService.clearedKey(id), SettingLayer.Global)
         if (_active.value.id == id) switchTo(LOCAL_ACCOUNT)
         reload()
     }

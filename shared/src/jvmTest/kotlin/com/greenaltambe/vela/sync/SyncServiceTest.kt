@@ -329,4 +329,76 @@ class SyncServiceTest {
         val svc = SyncService(db, s, CredentialStore(InMemorySecretStore()), null, null, null, Blocklist(s), null, "X", clock)
         assertEquals(SyncStatus.NotSetUp, svc.syncNow())
     }
+
+    private class YouTube : com.greenaltambe.vela.auth.AccountReads {
+        /** Video to the day it was watched (days since 1970), newest first. */
+        var history: List<Pair<String, Long>> = emptyList()
+        override suspend fun recommended() = null
+        override suspend fun playlists() = null
+        override suspend fun playlistVideos(playlistId: String) = null
+        override suspend fun historyPage(continuation: String?): com.greenaltambe.vela.auth.HistoryPage {
+            val pages = history.chunked(2); val i = continuation?.toInt() ?: 0; val page = pages.getOrElse(i) { emptyList() }
+            return com.greenaltambe.vela.auth.HistoryPage(page.map { VideoSummary(it.first, "T", "UC", "C", watchedPercent = 100) }, if (i + 1 < pages.size) "${i + 1}" else null, page.associate { it.first to com.greenaltambe.vela.auth.HistoryNote(it.second, "token") })
+        }
+    }
+    private val today get() = t / 86_400_000
+    /** Two devices signed in to one account; both have read its YouTube history. */
+    private suspend fun twoWithYouTube(yt: YouTube): List<Pair<AccDevice, com.greenaltambe.vela.auth.AccountHistoryService>> = listOf("Phone", "PC").map { name ->
+        val d = AccDevice(name, folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        d.accounts.addGoogle(com.greenaltambe.vela.auth.GoogleIdentity("Test Person", "t@example.com", null, "UCtest"), com.greenaltambe.vela.auth.CookieJar(listOf(com.greenaltambe.vela.auth.Cookie("SAPISID", "x", ".youtube.com"))))
+        d to com.greenaltambe.vela.auth.AccountHistoryService(yt, d.db, d.accounts, com.greenaltambe.vela.core.settings.SettingsResolver(com.greenaltambe.vela.core.settings.InMemorySettingsStore()), clock).also { it.sync() }
+    }
+    private fun list(d: AccDevice) = AccountWatchedRepository(d.db, d.accounts.active.value.id).recent().map { it.videoId }
+
+    @Test fun aVideoRemovedOnOneDeviceAlsoLeavesTheYouTubeListOfTheOther() = runTest {
+        val yt = YouTube().apply { history = listOf("new" to today, "both" to today - 5, "ytOnly" to today - 6, "old" to today - 9) }
+        val (pc, phone) = twoWithYouTube(yt); val a = pc.first; val b = phone.first; val acct = a.accounts.active.value.id
+        SqlDelightWatchHistoryRepository(a.db).begin(acct, "both", "UC", "T", at, 60_000, 600_000, 1)
+        a.service.syncNow(); b.service.syncNow()
+        assertEquals(listOf("both"), HistoryLibrary(b.db, acct).recent().map { it.videoId })
+
+        HistoryLibrary(a.db, acct).deleteVideo("both")
+        AccountWatchedRepository(a.db, acct).let { it.hide("both", clock.now()); it.hide("ytOnly", clock.now()) }
+        a.service.syncNow(); b.service.syncNow()
+        assertTrue(HistoryLibrary(b.db, acct).recent().isEmpty())
+        assertEquals(listOf("new", "old"), list(b), "neither comes back as watched on YouTube")
+        assertFalse(WatchedMap(b.db, acct) { true }.now().isWatched("both", 90), "and it no longer counts as watched")
+
+        // It settles, and reading YouTube again (which no longer has them) changes nothing.
+        yt.history = listOf("new" to today, "old" to today - 9)
+        for ((d, h) in listOf(pc, phone, pc)) { h.sync(); assertTrue(d.service.syncNow() is SyncStatus.Idle); assertEquals(listOf("new", "old"), list(d)) }
+        // Watched again on another day, it is back on both.
+        t += 2 * 86_400_000L; yt.history = listOf("both" to today) + yt.history
+        for ((d, h) in listOf(pc, phone, pc, phone)) { h.sync(); d.service.syncNow() }
+        assertEquals(listOf("both", "new", "old"), list(a)); assertEquals(listOf("both", "new", "old"), list(b))
+    }
+
+    @Test fun clearAllAlsoClearsTheYouTubeListOfTheOtherDevice() = runTest {
+        val yt = YouTube().apply { history = (1..6).map { "v$it" to today - it } }
+        val (pc, phone) = twoWithYouTube(yt); val a = pc.first; val b = phone.first
+        a.service.syncNow(); b.service.syncNow()
+        a.service.markIntentionalDelete(); pc.second.clearHere(); a.service.syncNow(); b.service.syncNow()
+        assertTrue(list(b).isEmpty(), "${list(b)}")
+        // Watched since, on the same day too: that is shown, and what was cleared stays away.
+        yt.history = listOf("later" to today) + yt.history
+        for ((d, h) in listOf(pc, phone)) { h.sync(); d.service.syncNow(); assertEquals(listOf("later"), list(d)) }
+        // A device that reads its YouTube history for the first time only now does not bring it back either.
+        val c = AccDevice("Tablet", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        c.accounts.addGoogle(com.greenaltambe.vela.auth.GoogleIdentity("Test Person", "t@example.com", null, "UCtest"), com.greenaltambe.vela.auth.CookieJar(listOf(com.greenaltambe.vela.auth.Cookie("SAPISID", "x", ".youtube.com"))))
+        c.service.syncNow()
+        com.greenaltambe.vela.auth.AccountHistoryService(yt, c.db, c.accounts, com.greenaltambe.vela.core.settings.SettingsResolver(com.greenaltambe.vela.core.settings.InMemorySettingsStore()), clock).sync()
+        assertEquals(listOf("later"), list(c))
+    }
+
+    @Test fun clearingEverythingStillWorksWhenTheNextSyncComesHoursLater() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        fun fill() = repeat(30) { SqlDelightWatchHistoryRepository(a.db).begin(LOCAL_ACCOUNT, "v$it", "UC", "T", clock.now(), 1000, 10_000, 1000) }
+        fill(); a.service.syncNow(); b.service.syncNow()
+        a.service.markIntentionalDelete(); HistoryLibrary(a.db).clear(); t += 5 * 3_600_000L
+        assertTrue(a.service.syncNow() is SyncStatus.Idle); b.service.syncNow()
+        assertTrue(HistoryLibrary(b.db).recent().isEmpty())
+        // Good for that one sync only.
+        fill(); a.service.syncNow(); HistoryLibrary(a.db).clear()
+        assertTrue(a.service.syncNow() is SyncStatus.Failed)
+    }
 }

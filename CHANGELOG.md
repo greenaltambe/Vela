@@ -23,6 +23,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Searching History looks through all of it, not only the latest 500 watches.
 - Sync between your devices no longer deletes the oldest videos of a history with more than 10,000. All your devices need this version for that.
 - Sync no longer counts the time of a video several times when it runs while you watch.
+- With Sync and YouTube history both on, a video you remove on one device also leaves the YouTube videos in the History of your other devices, and so does everything when you use "Clear all". Until now it came back there as "Watched on YouTube".
+- "Clear all" no longer stops Sync when the next sync comes more than 15 minutes later, for example because you were offline.
 - Lists that are open follow at once when a video is marked as watched, or when Vela has read your YouTube history. They did so only after a reload.
 - Reading your YouTube history no longer leaves videos out for good. That happened when you had watched an older video again, or when an earlier read had stopped partway. The first read after this update fills such gaps, up to the usual 1,000 videos.
 - On a computer, thumbnails are kept in your cache folder. They were in the folder for temporary files, which on many systems takes up memory and is emptied at every restart.

@@ -218,6 +218,19 @@ class AccountWatchedRepository(private val db: VelaDatabase, private val account
     fun hide(videoId: String, at: Instant) { q.hide(at.toEpochMilliseconds(), accountId, videoId) }
     /** Takes everything out of the list without touching YouTube. */
     fun hideAll(at: Instant) { q.hideAll(at.toEpochMilliseconds(), accountId) }
+    /** The list was cleared on another device at [at]: what was watched after that stays. */
+    fun hideUntil(at: Instant) { q.hideUntil(at = at.toEpochMilliseconds(), accountId = accountId) }
+    /** The video was removed on another device, which tells YouTube itself. A watch on a later day brings it back. */
+    fun removedElsewhere(videoId: String, at: Instant) { q.hideOne(at.toEpochMilliseconds(), accountId, videoId) }
+    /** The videos removed on YouTube too, with when. */
+    fun removed(): Map<String, Instant> = q.selectRemoved(accountId).executeAsList().associate { it.videoId to Instant.fromEpochMilliseconds(it.hiddenAt ?: 0L) }
+    /** Another device removed the video on YouTube at [at]. One watched after that stays. */
+    fun noteRemoved(videoId: String, at: Instant) {
+        val ms = at.toEpochMilliseconds()
+        q.noteRemoved(accountId = accountId, videoId = videoId, at = ms); q.hideRemoved(at = ms, accountId = accountId, videoId = videoId)
+    }
+    /** The note of a removal has done its work: YouTube no longer lists the video, or it was watched again and comes back with the next reading. */
+    fun dropRemoved(videoId: String) { q.deleteRemoved(accountId, videoId) }
     fun show(videoId: String) { q.show(accountId, videoId) }
     /** The stored videos seen at [at] or later, hidden ones too. */
     fun idsSince(at: Instant): Set<String> = q.idsSince(accountId, at.toEpochMilliseconds()).executeAsList().toSet()
