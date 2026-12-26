@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.5]
+
 ### Added
 - "Load older from YouTube" at the end of History goes past the latest 1,000 videos of your YouTube history.
 - After you sign in, Vela offers to copy the history you had without an account to the new one.
@@ -693,7 +695,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.4...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.5...HEAD
+[0.9.5]: https://github.com/greenaltambe/Vela/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/greenaltambe/Vela/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/greenaltambe/Vela/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/greenaltambe/Vela/compare/v0.9.1...v0.9.2
