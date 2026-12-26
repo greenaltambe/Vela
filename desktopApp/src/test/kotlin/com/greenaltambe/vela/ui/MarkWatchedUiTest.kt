@@ -88,9 +88,9 @@ class MarkWatchedUiTest {
 
     @Test fun removingFromContinueWatchingReachesYouTubeWhenItsHistoryIsKeptHere() = runDesktopComposeUiTest(400, 800) {
         val actions = Recording()
-        val f = buildFixture(withDownloads = false, actions = actions, reads = object : AccountReads by suggesting() { override suspend fun history() = listOf(FakeData.videos[1]) })
+        val f = buildFixture(withDownloads = false, actions = actions, reads = object : AccountReads by suggesting() { override suspend fun historyPage(continuation: String?) = HistoryPage(listOf(FakeData.videos[1]), null) })
         signIn(f)
-        kotlinx.coroutines.runBlocking { f.services.accountHistory.sync() }
+        kotlinx.coroutines.runBlocking { kotlin.test.assertIs<HistorySyncStatus.Done>(f.services.accountHistory.sync()) }
         setContent { AppUnderTest(f) }; waitForIdle()
         val first = f.services.history.continueWatching().first().videoId
         onAllNodes(hasTestTag("video.menu") and hasAnyAncestor(hasTestTag("home.continueWatching.item")), useUnmergedTree = true)[0].performClick(); waitForIdle()
