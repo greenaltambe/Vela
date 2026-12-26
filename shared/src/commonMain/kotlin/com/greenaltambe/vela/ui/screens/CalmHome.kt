@@ -14,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.ui.designsystem.VelaSectionHeader
@@ -24,6 +26,7 @@ import com.greenaltambe.vela.ui.designsystem.VelaVideoShelf
 import com.greenaltambe.vela.ui.designsystem.videoColumns
 import com.greenaltambe.vela.ui.theme.VelaTheme
 import com.greenaltambe.vela.AppServices
+import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.modules.dearrow.DeArrowSurface
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
@@ -37,7 +40,14 @@ import com.greenaltambe.vela.ui.theme.Spacing
 fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     val private = services.isPrivate
     val playlistsRevision = playlistRevision(services)
-    val continueWatching = remember(playlistsRevision, navigator.nowPlaying?.id, private) { if (private) emptyList() else services.history.continueWatching(limit = 10) }
+    // What a card's menu changes: the history, and which channels are blocked.
+    var continueTick by remember { mutableStateOf(0) }
+    val blockedRevision by services.blocklist.revision.collectAsState()
+    val continueWatching = remember(playlistsRevision, navigator.nowPlaying?.id, private, continueTick, blockedRevision) {
+        if (private) return@remember emptyList()
+        val rules = services.blocklist.rules()
+        services.history.continueWatching(limit = 10) { rules.blocks(VideoSummary(it.videoId, it.title, it.channelId, "")) }
+    }
     val watchLaterId = remember { services.playlists.watchLaterId() }
     val watchLater = remember(playlistsRevision) { services.playlists.items(watchLaterId).map { it.toSummary() } }
     val entries by services.feed.entries.collectAsState()
@@ -67,10 +77,10 @@ fun CalmHome(services: AppServices, navigator: Navigator, modifier: Modifier = M
             )
         }
         if (continueWatching.isNotEmpty()) item(key = "continue", span = full) {
-            ContinueShelf(continueWatching, navigator, tag = "calm.continue")
+            ContinueBlock(continueWatching, emptyMap(), navigator, services, tag = "calm.continue") { continueTick++ }
         }
         if (shownLater.isNotEmpty()) item(key = "later", span = full) {
-            VelaVideoShelf("Watch later", shownLater, { navigator.openFrom(shownLater, it, com.greenaltambe.vela.ui.nav.ShortsFrom("Watch later", com.greenaltambe.vela.ui.nav.ShortsFrom.ROW)) }, tag = "calm.watchLater", extras = extras, onSeeAll = { navigator.push(Route.Playlist(watchLaterId)) })
+            VelaVideoShelf("Watch later", shownLater, { navigator.openFrom(shownLater, it, com.greenaltambe.vela.ui.nav.ShortsFrom("Watch later", com.greenaltambe.vela.ui.nav.ShortsFrom.ROW)) }, tag = "calm.watchLater", extras = extras, onSeeAll = { navigator.push(Route.Playlist(watchLaterId)) }, menu = { v -> VideoMenu(services, v) })
         }
         if (shownNewest.isNotEmpty()) {
             item(key = "subsHeader", span = full) { VelaSectionHeader("New from your subscriptions") }

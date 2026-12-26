@@ -10,7 +10,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - History shows at the top how many videos are saved in all. It showed only how many the page had read so far. Older history on this device now comes by itself as you scroll; the button at the end is only for older history from YouTube.
 
 ### Fixed
-- The videos under "Recently watched" in the Library have the three-dot menu that videos have elsewhere, with "Remove from watch history" in it.
+- The videos under "Recently watched" in the Library have the three-dot menu that videos have elsewhere, with "Remove from watch history" in it. So do "Continue watching" and "Watch later" on Calm Home, where "Continue watching" now also leaves out blocked channels.
 
 ## [0.9.5]
 

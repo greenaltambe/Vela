@@ -544,7 +544,7 @@ private fun ShelfBlock(
     LaunchedEffect(shelf, tick) { ensure() }
     Box(Modifier.fillMaxWidth().easeSize()) {
         if (shelf == HomeShelf.CONTINUE) {
-            if (continueWatching.isNotEmpty()) ContinueBlock(continueWatching, channelNames, navigator, services, onContinueChanged)
+            if (continueWatching.isNotEmpty()) ContinueBlock(continueWatching, channelNames, navigator, services, onRemoved = onContinueChanged)
             return@Box
         }
         when (ui) {
@@ -606,10 +606,10 @@ private fun YouTubeGroup(
 
 /** Videos started and not finished, as the same carousel: the progress bar on the picture and what is left as the numbers line. */
 @Composable
-private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, String>, navigator: Navigator, services: AppServices, onRemoved: () -> Unit) {
+internal fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, String>, navigator: Navigator, services: AppServices, tag: String = "home.continueWatching", onRemoved: () -> Unit) {
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
     ContinueShelf(
-        records, navigator, tag = "home.continueWatching", channelNames = channelNames,
+        records, navigator, tag = tag, channelNames = channelNames,
         menu = { v ->
             VideoMenu(
                 services, v,

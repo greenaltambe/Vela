@@ -49,6 +49,31 @@ class WellbeingLimitsUiTest {
         assertTrue(cards.map { it.boundsInRoot.top }.distinct().size < cards.size, "several cards share a row")
     }
 
+    /** The cards of both rows have the menu of other videos, and what it takes away leaves its row at once. */
+    @Test fun calmHomeRowsHaveTheVideoMenu() = runDesktopComposeUiTest(400, 1600) {
+        val f = fixture()
+        val later = f.services.playlists.watchLaterId()
+        if (f.services.playlists.items(later).isEmpty()) f.services.playlists.add(later, FakeData.videos.take(2), kotlin.time.Clock.System.now())
+        f.services.settings.set(Settings.calmHome, true)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        mainClock.advanceTimeBy(2_000); waitForIdle()
+        fun dots(row: String) = onAllNodes(hasTestTag("video.menu") and hasAnyAncestor(hasTestTag("$row.item")), useUnmergedTree = true)
+        waitUntil(timeoutMillis = 10_000) { dots("calm.continue").fetchSemanticsNodes().isNotEmpty() && dots("calm.watchLater").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("calm-home-menus")
+
+        val started = f.services.history.continueWatching().first()
+        fun card() = onAllNodes(hasText(started.title, substring = true) and hasAnyAncestor(hasTestTag("calm.continue.item")), useUnmergedTree = true).fetchSemanticsNodes().size
+        assertTrue(card() > 0)
+        dots("calm.continue")[0].performClick(); waitForIdle()
+        onNodeWithTag("video.menu.removeContinue").performScrollTo().performClick(); waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { card() == 0 }
+
+        val saved = f.services.playlists.items(later).size
+        dots("calm.watchLater")[0].performScrollTo().performClick(); waitForIdle()
+        onNodeWithTag("video.menu.watchLater").performClick(); waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { f.services.playlists.items(later).size == saved - 1 }
+    }
+
     @Test fun focusModeHidesRelatedAndCalmsHome() = runDesktopComposeUiTest(1400, 1000) {
         val f = fixture()
         f.services.settings.set(Settings.focusMode, FocusMode.ON)
