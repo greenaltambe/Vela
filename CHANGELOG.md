@@ -21,7 +21,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Refreshing your subscriptions asks YouTube for less: finding out how long the new videos are takes two short requests for each instead of five.
 - The description, the likes and the related videos come in about half the time. Vela asks YouTube for the parts of the page at the same time instead of one after the other.
 - Live videos start in 2 to 3 seconds on a computer, most of them. They took 5 to 11, because the player opened every quality first.
-- Signed in, an age-restricted video goes to your account at once instead of trying the sources that cannot play it. On a phone, what takes longest there is now kept for the next such video, and the description no longer waits for a second round.
+- Signed in, an age-restricted video goes to your account at once instead of trying the sources that cannot play it first, and its description comes with it instead of after a second round. On a phone it still takes about 25 seconds to start.
 - On a computer the window shows sooner, from the second start on.
 
 ### Fixed

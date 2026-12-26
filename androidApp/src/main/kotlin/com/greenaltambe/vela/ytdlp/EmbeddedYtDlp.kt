@@ -38,9 +38,9 @@ class EmbeddedYtDlp(context: Context) {
     val cookieDir: File by lazy { File(app.noBackupFilesDir, "ytdlp-cookies").also { it.mkdirs(); sweepCookies(it) } }
 
     /**
-     * yt-dlp's cache. YouTube's player hides the stream addresses behind a script puzzle, and most of the work of solving it is the same for every video of
-     * a player version: 11 s on a phone, 1 s when kept (measured 2026-12-26). It holds player code only, nothing about videos or accounts, and Android may
-     * clear it at any time. A version is about 5 MB and is used for some days, so old ones are deleted, and so are puzzles left by a run that was stopped.
+     * yt-dlp's cache. It holds small pieces of YouTube's player code only, nothing about videos or accounts, and Android may clear it at any time. The
+     * script puzzle that takes most of a run is not in it: yt-dlp has that switched off (T81 in the guide). Files that have not been written for ten days
+     * are deleted, and so are scripts left by a run that was stopped.
      */
     val cacheDir: File by lazy { File(app.cacheDir, "yt-dlp").also { it.mkdirs(); sweepCache(it, app.cacheDir, System.currentTimeMillis()) } }
 
