@@ -401,4 +401,47 @@ class SyncServiceTest {
         fill(); a.service.syncNow(); HistoryLibrary(a.db).clear()
         assertTrue(a.service.syncNow() is SyncStatus.Failed)
     }
+
+    private fun watch(d: Device, id: String, now: Instant) = SqlDelightWatchHistoryRepository(d.db).begin(LOCAL_ACCOUNT, id, "UC", "T", now, 60_000, 600_000, 60_000)
+    private fun history(d: Device) = HistoryLibrary(d.db).recent().map { it.videoId }
+
+    @Test fun anOldDevicesFileDoesNotBringARemovedVideoBackAfterMonths() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val old = Device("Old phone", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        watch(old, "removed", clock.now()); watch(old, "kept", clock.now()); old.service.syncNow(); a.service.syncNow()
+        HistoryLibrary(a.db).deleteVideo("removed"); a.service.syncNow()
+        for (days in listOf(80, 20, 200)) { t += days * 86_400_000L; repeat(2) { a.service.syncNow() }; assertEquals(listOf("kept"), history(a)) }
+        // A new device gets the same, and so does the old one when it is used again.
+        val c = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD"); c.service.syncNow(); assertEquals(listOf("kept"), history(c))
+        old.service.syncNow(); a.service.syncNow(); assertEquals(listOf("kept"), history(old)); assertEquals(listOf("kept"), history(a))
+    }
+
+    @Test fun undoReachesTheOtherDeviceWhenASyncRanBeforeIt() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        watch(a, "v", clock.now()); a.service.syncNow(); b.service.syncNow(); t += 3_600_000L
+        val undo = HistoryLibrary(a.db).removeVideo("v"); a.service.syncNow(); b.service.syncNow()
+        assertTrue(history(b).isEmpty())
+        undo(); repeat(2) { a.service.syncNow(); b.service.syncNow() }
+        assertEquals(listOf("v"), history(a)); assertEquals(listOf("v"), history(b))
+        // And removing it for good afterwards still works.
+        HistoryLibrary(b.db).deleteVideo("v"); b.service.syncNow(); a.service.syncNow(); b.service.syncNow()
+        assertTrue(history(a).isEmpty() && history(b).isEmpty())
+    }
+
+    @Test fun aVideoWatchedAgainAfterARemovalStaysOnADeviceWhoseClockIsSlow() = runTest {
+        val slow = object : Clock { override fun now(): Instant = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds() - 30 * 60_000L) }
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, slow, "AAAA-BBBB-CCCC-DDDD")
+        watch(a, "v", clock.now()); a.service.syncNow(); b.service.syncNow(); t += 3_600_000L
+        HistoryLibrary(a.db).deleteVideo("v"); a.service.syncNow(); b.service.syncNow(); t += 600_000L
+        watch(b, "v", slow.now()); repeat(2) { b.service.syncNow(); a.service.syncNow() }
+        assertEquals(listOf("v"), history(a)); assertEquals(listOf("v"), history(b))
+    }
+
+    @Test fun aRemovalReadWhileHistoryWasSwitchedOffIsNotTakenForAnUndo() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        watch(a, "v", clock.now()); a.service.syncNow(); b.service.syncNow()
+        b.service.setKind(SyncKind.HISTORY, false); b.service.syncNow()
+        HistoryLibrary(a.db).deleteVideo("v"); a.service.syncNow(); b.service.syncNow()
+        b.service.setKind(SyncKind.HISTORY, true); repeat(2) { b.service.syncNow(); a.service.syncNow() }
+        assertTrue(history(a).isEmpty() && history(b).isEmpty())
+    }
 }

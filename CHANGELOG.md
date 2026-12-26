@@ -25,6 +25,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Sync no longer counts the time of a video several times when it runs while you watch.
 - With Sync and YouTube history both on, a video you remove on one device also leaves the YouTube videos in the History of your other devices, and so does everything when you use "Clear all". Until now it came back there as "Watched on YouTube".
 - "Clear all" no longer stops Sync when the next sync comes more than 15 minutes later, for example because you were offline.
+- With Sync on, a device you no longer use does not bring removed videos back after 90 days, Undo reaches your other devices even when a sync ran in between, and a video you watch again after removing it stays when a device's clock is wrong.
 - Lists that are open follow at once when a video is marked as watched, or when Vela has read your YouTube history. They did so only after a reload.
 - Reading your YouTube history no longer leaves videos out for good. That happened when you had watched an older video again, or when an earlier read had stopped partway. The first read after this update fills such gaps, up to the usual 1,000 videos.
 - On a computer, thumbnails are kept in your cache folder. They were in the folder for temporary files, which on many systems takes up memory and is emptied at every restart.

@@ -49,6 +49,8 @@ class SyncEngine(
         val lastWall: Long = 0, val lastCounter: Int = 0, val records: Map<String, SyncRecord> = emptyMap(), val publishedSig: String = "", val publishedAt: Long = 0, val seenLocal: Set<String>? = null,
         /** A merge being written here: each key with the value it had before. Empty or null when nothing is half done. */
         val applying: Map<String, String?>? = null,
+        /** The domains the last finished sync wrote to: a deletion on record in one of them was carried out here. */
+        val writtenTo: Set<String> = emptySet(),
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -97,7 +99,11 @@ class SyncEngine(
         val local = readLocal()
         val authored = ArrayList<SyncRecord>()
         for ((k, v) in local) if (known[k]?.value != v) {
-            val at = domains.first { k.startsWith(it.prefix) }.happenedAt(v)
+            val domain = domains.first { k.startsWith(it.prefix) }
+            // Something that was deleted here and is back (Undo, or watched again) came after the deletion, whatever its own time says: an Undo brings
+            // the old time back, and a clock can be wrong.
+            val isBack = known[k].let { it != null && it.value == null } && domain.prefix in saved.writtenTo
+            val at = if (isBack) null else domain.happenedAt(v)
             authored += SyncRecord(k, v, if (at != null) Hlc(at, 0, deviceId) else tick())
         }
         // Only what this device really had before can have been deleted here. Records that arrived from elsewhere but were never applied here (a domain that
@@ -116,6 +122,7 @@ class SyncEngine(
         val skipped = ArrayList<String>()
         var wrongCode = 0
         val devices = ArrayList<SyncDevice>()
+        val aliveElsewhere = HashSet<String>()
         for (name in backend.list()) {
             if (!name.endsWith(".vsync") || name == fileName(deviceId)) continue
             val file = try {
@@ -130,6 +137,7 @@ class SyncEngine(
             devices += SyncDevice(file.device, file.name.ifBlank { file.device }, file.syncedAt)
             for (r in file.records) {
                 if (r.hlc.wallMs > wall || (r.hlc.wallMs == wall && r.hlc.counter > counter)) { wall = r.hlc.wallMs; counter = r.hlc.counter }
+                if (r.value != null) aliveElsewhere += r.key
                 val cur = known[r.key]
                 if (cur == null || r.hlc > cur.hlc) known[r.key] = r
             }
@@ -151,7 +159,7 @@ class SyncEngine(
 
         // Published: these changes are on record from here, so a run cut off after this does not date them anew.
         val seenNow = had + local.keys
-        state.save(json.encodeToString(Saved(wall, counter, saved.records + authored.associateBy { it.key }, sig, publishedAt, seenNow, saved.applying)))
+        state.save(json.encodeToString(Saved(wall, counter, saved.records + authored.associateBy { it.key }, sig, publishedAt, seenNow, saved.applying, saved.writtenTo)))
 
         // 4. Apply what differs locally. Only after the upload succeeded, so a failed sync changes nothing here.
         val pending = domains.map { d ->
@@ -161,16 +169,17 @@ class SyncEngine(
         if (total > 0) {
             beforeApply?.invoke(total)
             val before = pending.flatMap { it.second.keys }.associateWith { local[it] }
-            state.save(json.encodeToString(Saved(wall, counter, known, sig, publishedAt, seenNow, saved.applying.orEmpty() + before)))
+            state.save(json.encodeToString(Saved(wall, counter, known, sig, publishedAt, seenNow, saved.applying.orEmpty() + before, domains.mapTo(HashSet()) { it.prefix })))
         }
         var applied = 0
         for ((d, changes) in pending) { d.apply(changes); applied += changes.size }
 
-        // 5. Remember. Tombstones older than 90 days are dropped from the books.
+        // 5. Remember. Tombstones older than 90 days are dropped from the books, but not while a file still has the item: a device that is no longer used
+        // leaves its file behind, and without the tombstone the item would come back from there. A file that could not be read may have it, too.
         val cutoff = now() - 90L * 24 * 3600 * 1000
-        known.entries.removeAll { it.value.value == null && it.value.hlc.wallMs < cutoff }
+        known.entries.removeAll { it.value.value == null && it.value.hlc.wallMs < cutoff && skipped.isEmpty() && it.key !in aliveElsewhere }
         val seen = (had.filter { k -> domains.none { k.startsWith(it.prefix) } } + known.filter { (k, r) -> r.value != null && domains.any { k.startsWith(it.prefix) } }.keys).toSet()
-        state.save(json.encodeToString(Saved(wall, counter, known, sig, publishedAt, seen, saved.applying)))
+        state.save(json.encodeToString(Saved(wall, counter, known, sig, publishedAt, seen, saved.applying, domains.mapTo(HashSet()) { it.prefix })))
         return SyncResult(authored.size, applied, devicesRead, skipped, wrongCode, devices)
     }
 }
