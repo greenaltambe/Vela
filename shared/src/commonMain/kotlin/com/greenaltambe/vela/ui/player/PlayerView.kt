@@ -156,6 +156,8 @@ fun PlayerView(
     /** How captions are drawn, and how a change is saved (null hides the style controls). */
     captionStyle: com.greenaltambe.vela.core.settings.CaptionStyle = com.greenaltambe.vela.core.settings.CaptionStyle(),
     onCaptionStyleChange: ((com.greenaltambe.vela.core.settings.CaptionStyle) -> Unit)? = null,
+    /** False while the picture is swiped or on its way to a smaller form: no captions then. A provider, so that a frame of that way recomposes nothing. */
+    captionsShown: () -> Boolean = { true },
     /** Volume boost: null hides the row (a device that cannot boost). */
     boost: com.greenaltambe.vela.core.settings.VolumeBoost? = null,
     onBoostChange: ((com.greenaltambe.vela.core.settings.VolumeBoost) -> Unit)? = null,
@@ -292,7 +294,9 @@ fun PlayerView(
             value = if (track == null || fetch == null) emptyList() else com.greenaltambe.vela.library.Vtt.load(track.url, fetch)
         }
         val shownCues = if (active && cues.isNotEmpty()) remember(cues, position / 100) { com.greenaltambe.vela.library.Vtt.active(cues, position) } else emptyList()
-        if (shownCues.isNotEmpty()) CaptionOverlay(shownCues, captionStyle, fullscreen, bottomInset = if (overlayShown && (overRow || showControls)) aboveControls + (if (overRow) 0.dp else OVERLAY_ROOM) else if (showControls) aboveControls + Spacing.sm else Spacing.md, modifier = Modifier.matchParentSize())
+        val captionsNow by androidx.compose.runtime.rememberUpdatedState(captionsShown)
+        val captionsSeen by remember { androidx.compose.runtime.derivedStateOf { captionsNow() } }
+        if (captionsSeen && shownCues.isNotEmpty()) CaptionOverlay(shownCues, captionStyle, fullscreen, bottomInset = if (overlayShown && (overRow || showControls)) aboveControls + (if (overRow) 0.dp else OVERLAY_ROOM) else if (showControls) aboveControls + Spacing.sm else Spacing.md, modifier = Modifier.matchParentSize())
 
         // Fullscreen only (the small player's vertical swipes belong to the page): up or down on the left half changes the brightness, on the right half the volume.
         val levels = com.greenaltambe.vela.ui.platform.LocalPlayerLevels.current

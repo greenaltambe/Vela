@@ -156,4 +156,47 @@ class ShortcutsUiTest {
         press(Key.F, ctrl = true); press(Key.C, ctrl = true)
         assertEquals(start, state.value.positionMs)
     }
+
+    private fun ComposeUiTest.videoPageWithSearch(): Fixture {
+        val f = buildFixture(withDownloads = false)
+        f.navigator.push(Route.Video(FakeData.videos[0]))
+        setContent { Desktop(f) }; waitForIdle()
+        mainClock.advanceTimeBy(1000); waitForIdle()
+        onNodeWithTag("nav.searchField").performClick(); waitForIdle()
+        onNodeWithTag("nav.searchField").assertIsFocused()
+        return f
+    }
+
+    @Test fun typingInTheSearchFieldNeverReachesTheVideo() = runDesktopComposeUiTest(1280, 800) {
+        val f = videoPageWithSearch()
+        val before = f.controller.state.value
+        val muted = f.services.player!!.session.muted.value
+        val wide = f.navigator.wideVideo
+        for (key in listOf(Key.K, Key.Spacebar, Key.J, Key.L, Key.L, Key.M, Key.T, Key.C, Key.Five, Key.Period, Key.DirectionLeft, Key.DirectionRight, Key.DirectionRight, Key.MoveHome, Key.MoveEnd)) {
+            press(key); mainClock.advanceTimeBy(600); waitForIdle()
+            val now = f.controller.state.value
+            assertEquals(before.status, now.status, "$key: playing"); assertEquals(before.positionMs, now.positionMs, "$key: position"); assertEquals(before.speed, now.speed, "$key: speed")
+            assertEquals(muted, f.services.player!!.session.muted.value, "$key: mute"); assertEquals(wide, f.navigator.wideVideo, "$key: wide view")
+        }
+        // Cut is the field's; it closed the video.
+        press(Key.X, ctrl = true); assertEquals(FakeData.videos[0].id, f.navigator.nowPlaying?.id)
+        // The app's own keys still work from the field.
+        press(Key.M, ctrl = true); mainClock.advanceTimeBy(1000); waitForIdle()
+        assertEquals(false, f.navigator.playerSheetState!!.isExpanded, "Ctrl+M minimises")
+    }
+
+    @Test fun theVideoKeysComeBackAfterTheSearchField() = runDesktopComposeUiTest(1280, 800) {
+        val f = videoPageWithSearch()
+        val state = f.controller.state
+        fun settle() { mainClock.advanceTimeBy(1000); waitForIdle() }
+        press(Key.Escape); settle()
+        assertEquals(true, f.navigator.playerSheetState!!.isExpanded, "Escape leaves the field, not the video page")
+        press(Key.K); assertEquals(com.greenaltambe.vela.player.PlaybackStatus.PAUSED, state.value.status, "after Escape")
+        onNodeWithTag("nav.searchField").performClick(); waitForIdle()
+        // A press on the video page takes the cursor out of the field.
+        onRoot().performMouseInput { click(androidx.compose.ui.geometry.Offset(centerX, height - 20f)) }; settle()
+        onNodeWithTag("nav.searchField").assertIsNotFocused()
+        val status = state.value.status
+        press(Key.K); kotlin.test.assertNotEquals(status, state.value.status, "after a click on the page")
+    }
 }

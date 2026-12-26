@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** What started a sync: the user (History screen), the app starting, or the periodic worker / timer. */
@@ -31,6 +32,9 @@ sealed interface HistorySyncStatus {
  * `AccountWatched` table. Incremental: pages are followed until a page contains a video that is already stored, or [maxEntries] entries were read.
  * Everything goes through [AccountReads], i.e. the account's governor as BROWSE with patience. A failed read changes nothing that is stored.
  * With the setting OFF, or nobody signed in, no request is made.
+ *
+ * YouTube names the day of each entry, never the time. A video that is gone from the days a run read in full was removed on YouTube and is dropped here;
+ * [remove] is the other direction.
  */
 class AccountHistoryService(
     private val reads: AccountReads?,
@@ -42,6 +46,8 @@ class AccountHistoryService(
     private val maxPages: Int = 20,
     /** True while no run may start by itself (incognito: no request uses the account). */
     private val paused: () -> Boolean = { false },
+    private val actions: AccountActions? = null,
+    private val utcOffsetMinutes: () -> Int = { 0 },
 ) {
     val status = MutableStateFlow<HistorySyncStatus>(HistorySyncStatus.Idle)
     /** Raised whenever stored rows may have changed, so a screen showing them re-reads. */
@@ -82,6 +88,13 @@ class AccountHistoryService(
             val now = clock.now()
             var token: String? = null
             var read = 0; var added = 0; var index = 0
+            val offsetMs = utcOffsetMinutes() * 60_000L
+            fun dayOf(t: Instant) = (t.toEpochMilliseconds() + offsetMs).floorDiv(DAY_MS)
+            var day: Long? = null
+            val seen = HashSet<String>()
+            val waiting = actions?.waitingHistoryRemovals().orEmpty()
+            // Entries stored before the days were read are put right by one run that does not stop at the first known page.
+            val whole = store.get(daysKey(account.id), SettingLayer.Global) == null
             repeat(maxPages) {
                 val page = try { source.historyPage(token) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                 if (page == null) { status.value = HistorySyncStatus.Failed; return HistorySyncStatus.Failed }
@@ -89,18 +102,59 @@ class AccountHistoryService(
                 db.transaction {
                     for (v in page.videos) {
                         if (read >= maxEntries) break
+                        if (!seen.add(v.id)) continue // an older watch of a video already read
                         if (repo.contains(v.id)) sawKnown = true else added++
-                        // YouTube lists no time per entry: the order is kept by stepping back a millisecond per entry from the time of the read.
-                        repo.upsert(AccountWatchedEntry(v.id, v.title, v.channelId.ifBlank { null }, v.watchedPercent, Instant.fromEpochMilliseconds(now.toEpochMilliseconds() - index)))
+                        val note = page.notes[v.id]
+                        // A page can go on with a day that the page before it named.
+                        note?.day?.let { day = it }
+                        // The order within a day is kept by stepping back a millisecond per entry, from the end of the day or from now.
+                        val end = day?.let { minOf((it + 1) * DAY_MS - offsetMs - 1, now.toEpochMilliseconds()) } ?: now.toEpochMilliseconds()
+                        val at = Instant.fromEpochMilliseconds(end - index)
+                        repo.upsert(AccountWatchedEntry(v.id, v.title, v.channelId.ifBlank { null }, v.watchedPercent, at, v.isShort, note?.removeToken), repo.hidden(v.id)?.takeIf { h ->
+                            if (h.removed) v.id in waiting || now - h.at < REMOVAL_LAG else dayOf(at) <= dayOf(h.at)
+                        })
                         index++; read++
                     }
                 }
                 token = page.continuation
-                if (sawKnown || read >= maxEntries || token == null) { return finish(account.id, now, added, read) }
+                if ((sawKnown && (!whole || day == null)) || read >= maxEntries || token == null) {
+                    // Only days read to their end say what is missing: the last one goes on, unless this was the end of the history.
+                    val from = day?.let { if (token == null && read < maxEntries) Instant.DISTANT_PAST else Instant.fromEpochMilliseconds((it + 1) * DAY_MS - offsetMs) }
+                    if (from != null && read > 0) (repo.idsSince(from) - seen - waiting).forEach(repo::delete)
+                    if (day != null) store.put(daysKey(account.id), SettingLayer.Global, "true")
+                    return finish(account.id, now, added, read)
+                }
             }
             return finish(account.id, now, added, read)
         } finally { lock.unlock() }
     }
+
+    /** True when the account's history is kept in the app: a video removed here is then removed on YouTube too. */
+    fun removesOnYouTube(): Boolean = accounts.active.value.let { it.isSignedIn && actions != null && mode() != AccountHistorySync.OFF && lastRun(it.id) != null }
+
+    /**
+     * Removes [videoIds] from the account's YouTube history when that history is kept here ([removesOnYouTube]). They leave the list at once; one that
+     * YouTube refuses comes back, and the answer says so. Null when all is well. YouTube has no undo for this, so callers wait for theirs to pass.
+     */
+    suspend fun remove(videoIds: List<String>): String? {
+        val writer = actions?.takeIf { removesOnYouTube() } ?: return null
+        val account = accounts.active.value.id
+        val repo = AccountWatchedRepository(db, account)
+        db.transaction { videoIds.forEach { repo.hide(it, clock.now()) } }
+        revision.value++
+        var problem: String? = null
+        for (id in videoIds) {
+            if (accounts.active.value.id != account) break
+            // Never seen on YouTube, and Vela does not tell YouTube what is watched: there is nothing to look for.
+            if (repo.removeToken(id) == null && !repo.contains(id) && !settings.resolve(Settings.accountReportActivity)) continue
+            val r = writer.removeFromHistory(id, repo.removeToken(id))
+            if (r is ActionResult.Failed) { repo.show(id); problem = r.message; revision.value++ }
+        }
+        return problem
+    }
+
+    /** "Clear all" clears the list here; what is on YouTube stays there and does not come back into the list by itself. */
+    fun clearHere() { AccountWatchedRepository(db, accounts.active.value.id).hideAll(clock.now()); revision.value++ }
 
     private fun finish(accountId: String, now: Instant, added: Int, read: Int): HistorySyncStatus {
         store.put(lastKey(accountId), SettingLayer.Global, now.toEpochMilliseconds().toString())
@@ -109,11 +163,15 @@ class AccountHistoryService(
     }
 
     private fun lastKey(accountId: String) = "history.accountSync.lastAt.$accountId"
+    private fun daysKey(accountId: String) = "history.accountSync.days.$accountId"
     private fun lastRun(accountId: String): Instant? = store.get(lastKey(accountId), SettingLayer.Global)?.toLongOrNull()?.let { Instant.fromEpochMilliseconds(it) }
 
     companion object {
         /** Entries read per run at most. */
-        const val DEFAULT_MAX_ENTRIES = 200
+        const val DEFAULT_MAX_ENTRIES = 1_000
+        private const val DAY_MS = 86_400_000L
+        /** A page read this soon after a removal may still list the video. */
+        private val REMOVAL_LAG = 10.minutes
         private val SIX_HOURS = 6.hours
     }
 }

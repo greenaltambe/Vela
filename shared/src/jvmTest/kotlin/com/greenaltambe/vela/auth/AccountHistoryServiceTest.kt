@@ -134,4 +134,110 @@ class AccountHistoryServiceTest {
         service(Pages(listOf(listOf(v("a"))))).sync()
         assertEquals(1, AccountWatchedRepository(db, g.id).recent().size)
     }
+
+    // ---- days, removals and clearing ----
+
+    private val noon = Instant.parse("2026-03-10T12:00:00Z")
+    private val today = noon.toEpochMilliseconds() / 86_400_000L
+
+    /** A history as YouTube has it: day (0 = today, 1 = yesterday) to video ids, [size] to a page. */
+    private class Days(val today: Long, var days: List<Pair<Int, List<String>>>, val size: Int = 100) : AccountReads {
+        var requests = 0
+        override suspend fun recommended() = null
+        override suspend fun playlists() = null
+        override suspend fun playlistVideos(playlistId: String) = null
+        override suspend fun historyPage(continuation: String?): HistoryPage {
+            requests++
+            val pages = days.flatMap { (d, ids) -> ids.map { it to HistoryNote(today - d, "t-$it") } }.chunked(size)
+            val i = continuation?.toInt() ?: 0
+            val page = pages.getOrElse(i) { emptyList() }
+            return HistoryPage(page.map { VideoSummary(it.first, "T", "UC", "C") }, if (i + 1 < pages.size) "${i + 1}" else null, page.toMap())
+        }
+    }
+
+    private class Writer(var answer: ActionResult = ActionResult.Ok) : AccountActions {
+        val removed = mutableListOf<Pair<String, String?>>()
+        var waiting = emptySet<String>()
+        private fun no(): ActionResult = error("not used")
+        override suspend fun subscribe(channelId: String) = no()
+        override suspend fun unsubscribe(channelId: String) = no()
+        override suspend fun rate(videoId: String, rating: VideoRating) = no()
+        override suspend fun addToPlaylist(playlistId: String, videoId: String) = no()
+        override suspend fun removeFromPlaylist(playlistId: String, videoId: String) = no()
+        override suspend fun createPlaylist(title: String) = no() to null
+        override suspend fun renamePlaylist(playlistId: String, title: String) = no()
+        override suspend fun deletePlaylist(playlistId: String) = no()
+        override suspend fun removeFromHistory(videoId: String, token: String?): ActionResult { removed += videoId to token; return answer }
+        override fun waitingHistoryRemovals() = waiting
+    }
+
+    private val ticking = Ticking(noon)
+    private fun service(reads: Days, writer: Writer?, max: Int = 1_000, offset: Int = 0) = AccountHistoryService(reads, db, accounts, settings, ticking, maxEntries = max, actions = writer, utcOffsetMinutes = { offset })
+    private fun shown() = AccountWatchedRepository(db, accounts.active.value.id).recent().map { it.videoId }
+
+    @Test fun anEntryStandsOnTheDayYouTubeNamesWhereTheViewerIs() = runBlocking {
+        val g = google("UC1")
+        service(Days(today, listOf(0 to listOf("a", "b"), 1 to listOf("c"))), null, offset = 330).sync()
+        val rows = AccountWatchedRepository(db, g.id).recent()
+        assertEquals(listOf("a", "b", "c"), rows.map { it.videoId }, "YouTube's order")
+        assertEquals(listOf(0L, 0L, 1L), rows.map { today - (it.seenAt.toEpochMilliseconds() + 330 * 60_000L).floorDiv(86_400_000L) })
+        assertEquals("t-a", rows.first().removeToken)
+    }
+
+    @Test fun theFirstReadWithDaysGoesPastKnownPagesAndLaterOnesStop() = runBlocking {
+        google("UC1")
+        service(Pages(listOf(listOf(v("a"), v("b"), v("c"))))).sync()   // stored before Vela knew days
+        val reads = Days(today, listOf(0 to listOf("a"), 1 to listOf("b"), 2 to listOf("c")), size = 1)
+        service(reads, null).sync(); assertEquals(3, reads.requests)
+        service(reads, null).sync(); assertEquals(4, reads.requests)
+    }
+
+    @Test fun aVideoRemovedOnYouTubeLeavesTheListOnlyWhenItsDayWasReadToTheEnd() = runBlocking {
+        google("UC1")
+        val reads = Days(today, listOf(0 to listOf("a", "b"), 1 to listOf("c", "d"), 2 to listOf("e")), size = 3)
+        service(reads, null).sync(); assertEquals(listOf("a", "b", "c", "d", "e"), shown())
+        reads.days = listOf(0 to listOf("a", "x"), 1 to listOf("c"), 2 to listOf("e")) // b and d are gone; the first page ends inside yesterday
+        service(reads, null).sync()
+        assertEquals(listOf("a", "x", "c", "d", "e"), shown(), "yesterday was not read to its end, so nothing is said about d")
+    }
+
+    @Test fun removingTellsYouTubeAndAPageThatIsBehindDoesNotBringItBack() = runBlocking {
+        google("UC1")
+        val reads = Days(today, listOf(0 to listOf("a", "b")))
+        val writer = Writer(); val svc = service(reads, writer)
+        assertFalse(svc.removesOnYouTube(), "nothing was read yet"); assertNull(svc.remove(listOf("a"))); assertTrue(writer.removed.isEmpty())
+        svc.sync(); assertTrue(svc.removesOnYouTube())
+        assertNull(svc.remove(listOf("a", "elsewhere")))
+        assertEquals(listOf<Pair<String, String?>>("a" to "t-a"), writer.removed, "a video YouTube never listed is not looked for")
+        assertEquals(listOf("b"), shown())
+        svc.sync(); assertEquals(listOf("b"), shown(), "the page still listed it")
+        ticking.now += 1.hours; svc.sync()
+        assertEquals(listOf("a", "b"), shown(), "still there an hour later: it was watched again")
+        writer.waiting = setOf("a"); svc.remove(listOf("a")); ticking.now += 5.hours; svc.sync()
+        assertEquals(listOf("b"), shown(), "a removal that still waits is not undone by a read")
+    }
+
+    @Test fun aRemovalYouTubeRefusesBringsTheVideoBackAndSaysWhy() = runBlocking {
+        google("UC1")
+        val svc = service(Days(today, listOf(0 to listOf("a", "b"))), Writer(ActionResult.Failed("No.")))
+        svc.sync()
+        assertEquals("No.", svc.remove(listOf("a"))); assertEquals(listOf("a", "b"), shown())
+    }
+
+    @Test fun aWatchVelaReportedIsLookedForOnYouTube() = runBlocking {
+        google("UC1"); settings.set(Settings.accountReportActivity, true)
+        val writer = Writer(); val svc = service(Days(today, listOf(0 to listOf("a"))), writer); svc.sync()
+        svc.remove(listOf("watched-here"))
+        assertEquals(listOf<Pair<String, String?>>("watched-here" to null), writer.removed)
+    }
+
+    @Test fun clearingEmptiesTheListHereAndOnlyNewWatchesComeBack() = runBlocking {
+        val g = google("UC1")
+        val writer = Writer(); val reads = Days(today, listOf(0 to listOf("a", "b"), 1 to listOf("c")))
+        val svc = service(reads, writer); svc.sync(); svc.clearHere()
+        assertTrue(shown().isEmpty()); assertTrue(writer.removed.isEmpty(), "YouTube keeps its history")
+        assertTrue(AccountWatchedRepository(db, g.id).percents().isEmpty(), "and nothing counts as watched")
+        reads.days = listOf(0 to listOf("n", "a", "b"), 1 to listOf("c")); svc.sync()
+        assertEquals(listOf("n"), shown())
+    }
 }

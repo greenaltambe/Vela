@@ -143,6 +143,14 @@ class HomeFeedParserTest {
         assertEquals(listOf("g1"), page.groups.single().videos.map { it.id })
     }
 
+    @Test fun aSuggestionCarriesWhatTellsYouTubeNotInterested() {
+        val new = ""","menu":{"listItemViewModel":{"leadingImage":{"sources":[{"clientResource":{"imageName":"HIDE"}}]},"tap":{"feedbackEndpoint":{"feedbackToken":"t-new"}}}}"""
+        val old = item("""{"videoRenderer":{"videoId":"c1","title":{"simpleText":"T"},"menu":{"menuRenderer":{"items":[
+            {"menuServiceItemRenderer":{"icon":{"iconType":"REMOVE"},"serviceEndpoint":{"feedbackEndpoint":{"feedbackToken":"t-channel"}}}},
+            {"menuServiceItemRenderer":{"icon":{"iconType":"NOT_INTERESTED"},"serviceEndpoint":{"feedbackEndpoint":{"feedbackToken":"t-old"}}}}]}}}}""")
+        assertEquals(listOf("t-new", "t-old", null), parse(first(item(lockup("a1", extra = new)), old, video("a2"))).videos.map { it.notInterestedToken })
+    }
+
     @Test fun aRepeatedVideoIsListedOnce() {
         assertEquals(listOf("a1", "a2"), parse(first(video("a1"), video("a2"), video("a1"))).ids())
     }

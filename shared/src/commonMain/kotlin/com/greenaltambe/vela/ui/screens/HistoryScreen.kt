@@ -34,6 +34,7 @@ import com.greenaltambe.vela.data.AccountWatchedEntry
 import com.greenaltambe.vela.data.WatchRecord
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.library.groupHistoryByDay
+import com.greenaltambe.vela.library.mergeHistory
 import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.MediaRow
@@ -58,7 +59,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Watch history: one list of rows grouped by day under sticky day labels. Long press selects rows (then Delete, Save, Download act on all of them);
- * every removal shows an Undo toast; "Clear all" asks once. The account's own history can be added from the menu, loaded once, under its own label.
+ * every removal shows an Undo toast; "Clear all" asks once. What the sync read from the YouTube account's history stands among this device's watches,
+ * each video on the day YouTube gives; removing one removes it on YouTube too.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -92,34 +94,37 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     val signedIn = services.accounts.active.value.isSignedIn
     val syncStatus by services.accountHistory.status.collectAsState()
     val accountRevision by services.accountHistory.revision.collectAsState()
-    val accountRows = rememberAsync(revision, accountRevision, services.activeId, keepWhileLoading = true, first = { emptyList<AccountWatchedEntry>() }, compute = { if (signedIn) services.accountWatched.recent() else emptyList() })
+    val accountRows = rememberAsync(revision, accountRevision, services.activeId, keepWhileLoading = true, first = { emptyList<AccountWatchedEntry>() }, compute = { if (signedIn && services.accountHistory.mode() != AccountHistorySync.OFF) services.accountWatched.recent(ACCOUNT_ROWS) else emptyList() })
     var askedHere by remember { mutableStateOf(false) }   // the "N on your account" line is only for a read the viewer asked for on this screen
-    var accountShown by remember { mutableStateOf(40) }
     val hereIds = remember(loaded) { loaded.orEmpty().mapTo(HashSet()) { it.videoId } }
-    // De-duplicated by video: a video watched on this device is listed once, in the local part (the account's entries carry no time of their own).
-    val accountItems = remember(accountRows, hereIds, loaded == null) { if (loaded == null) emptyList() else accountRows.filter { it.videoId !in hereIds } }
-
-    val records = remember(loaded, removal.hidden.size, query) {
-        loaded.orEmpty().filter { it.videoId !in removal.hidden && (query.isBlank() || it.title.contains(query.trim(), ignoreCase = true)) }
+    val offset = services.utcOffsetMinutes()
+    val merged = remember(loaded, accountRows, limit) {
+        val here = loaded ?: return@remember null
+        // While older rows of this device wait behind "Load older", the account's list ends where they begin: rows would appear in the middle otherwise.
+        val end = here.lastOrNull()?.watchedAt?.takeIf { here.size >= limit }
+        mergeHistory(here, if (end == null) accountRows else accountRows.filter { it.seenAt >= end }, offset)
     }
-    val days = remember(records) { groupHistoryByDay(records, services.clock.now(), services.utcOffsetMinutes()) }
-    fun summary(r: WatchRecord) = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000, isShort = r.isShort)
+    val accountPercent = remember(accountRows) { accountRows.associate { it.videoId to it.percent } }
+
+    val records = remember(merged, removal.hidden.size, query) {
+        merged.orEmpty().filter { it.videoId !in removal.hidden && (query.isBlank() || it.title.contains(query.trim(), ignoreCase = true)) }
+    }
+    val days = remember(records) { groupHistoryByDay(records, services.clock.now(), offset) }
+    fun summary(r: WatchRecord) = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = (r.durationMs / 1000).takeIf { !r.fromAccount }, isShort = r.isShort)
+    fun keyOf(r: WatchRecord): String = if (r.fromAccount) "a-${r.videoId}" else "h-${r.id}"
     val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
     // Which heading each row sits under, by the row's key.
-    val headings: Map<Any, String> = remember(days, accountItems) {
-        buildMap {
-            days.forEach { day -> day.records.forEach { put("h-${it.id}", day.label) } }
-            accountItems.forEach { put("a-${it.videoId}", ACCOUNT_HEADING) }
-        }
+    val headings: Map<Any, String> = remember(days) {
+        buildMap { days.forEach { day -> day.records.forEach { put(keyOf(it), day.label) } } }
     }
     fun toggle(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
     fun delete(ids: List<String>) {
         selected.clear()
-        removal.remove(ids, if (ids.size == 1) "Removed from history" else "Removed ${ids.size} from history") { if (ids.size >= 10) services.syncService.markIntentionalDelete(); ids.forEach { services.history.deleteVideo(it) }; revision++ }
+        removal.remove(ids, historyRemovedText(services, ids.size)) { if (ids.size >= 10) services.syncService.markIntentionalDelete(); ids.forEach { services.history.deleteVideo(it) }; removeFromYouTubeHistory(services, ids, toasts); revision++ }
     }
 
     LibraryScaffold(
-        "History", modifier, subtitle = loaded?.let { "${it.map { r -> r.videoId }.distinct().size} videos" }, onBack = { navigator.back() }, listTag = "history.list", state = listState,
+        "History", modifier, subtitle = merged?.let { "${it.map { r -> r.videoId }.distinct().size} videos" }, onBack = { navigator.back() }, listTag = "history.list", state = listState,
         headingOf = { headings[it] }, videos = true,
         barActions = { IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.testTag("history.search")) { Icon(AppIcons.search, "Search history") } },
         menu = buildList {
@@ -151,8 +156,8 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         else if (records.isEmpty()) item(key = "empty") { EmptyState(if (query.isBlank()) "Nothing watched yet." else "Nothing in your history matches \"$query\".") }
         days.forEach { day ->
             listHeading("day-${day.label}", underBar) { DayLabel(day.label) }
-            mediaItems(day.records, columns, { "h-${it.id}" }, "history") { r ->
-                HistoryRow(services, r, progress[r.videoId], r.videoId in selected, selected.isNotEmpty(), { toggle(r.videoId) },
+            mediaItems(day.records, columns, { keyOf(it) }, "history") { r ->
+                HistoryRow(services, r, if (r.fromAccount) accountPercent[r.videoId]?.let { it / 100f } else progress[r.videoId], r.videoId in selected, selected.isNotEmpty(), { toggle(r.videoId) },
                     onOpen = { navigator.openFrom(records.map(::summary).distinctBy { it.id }, summary(r), com.greenaltambe.vela.ui.nav.ShortsFrom("History", com.greenaltambe.vela.ui.nav.ShortsFrom.LIST)) },
                     onRemove = { delete(listOf(r.videoId)) })
             }
@@ -160,23 +165,12 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         if (loaded != null && loaded.size >= limit) item(key = "load-older") {
             VelaButton("Load older history (showing the latest $limit)", { limit += 500 }, Modifier.testTag("history.older"), ButtonKind.TEXT)
         }
-        accountItems.takeIf { it.isNotEmpty() && query.isBlank() }?.let { list ->
-            listHeading("account-header", underBar) { DayLabel(ACCOUNT_HEADING, Modifier.testTag("history.accountHeader")) }
-            val shown = list.take(accountShown)
-            mediaItems(shown, columns, { "a-${it.videoId}" }, "history") { e ->
-                MediaRow(
-                    e.title, "https://i.ytimg.com/vi/${e.videoId}/mqdefault.jpg", onClick = { navigator.push(Route.Video(VideoSummary(e.videoId, e.title, e.channelId.orEmpty(), ""))) }, onLongClick = {},
-                    progress = e.percent?.let { it / 100f }, supporting = listOf(e.percent?.let { "$it% watched" } ?: "On your account"),
-                )
-            }
-            if (list.size > accountShown) item(key = "account-more") { VelaButton("Show more (${list.size - accountShown} left)", { accountShown += 40 }, kind = ButtonKind.TEXT) }
-        }
     }
 
     if (confirmClear) VelaDialog(
         "Clear all watch history?", { confirmClear = false },
-        VelaAction("Clear", destructive = true, tag = "history.clearConfirm") { services.syncService.markIntentionalDelete(); services.history.clear(); revision++; confirmClear = false },
-        text = if (services.syncService.config.value.isSetUp && com.greenaltambe.vela.sync.SyncKind.HISTORY in services.syncService.config.value.kinds) "This clears your watch history here and, through Sync, on your other devices too. Automatic backups keep the last copies." else "This only removes the history on this device.",
+        VelaAction("Clear", destructive = true, tag = "history.clearConfirm") { services.syncService.markIntentionalDelete(); services.history.clear(); services.accountHistory.clearHere(); revision++; confirmClear = false },
+        text = if (services.syncService.config.value.isSetUp && com.greenaltambe.vela.sync.SyncKind.HISTORY in services.syncService.config.value.kinds) "This clears your watch history here and, through Sync, on your other devices too. Automatic backups keep the last copies." else if (accountRows.isNotEmpty()) "This clears the list in Vela. Your history on YouTube stays." else "This only removes the history on this device.",
     )
     saveFor?.let { list -> SaveManySheet(services, list, onDismiss = { saveFor = null; selected.clear() }) }
     downloadFor?.let { list -> DownloadDialog(services, list, onDismiss = { downloadFor = null; selected.clear() }) }
@@ -188,7 +182,8 @@ private fun AccountNote(text: String, tag: String) {
     VelaNotice(text, Modifier.padding(vertical = Spacing.xs).testTag(tag))
 }
 
-private const val ACCOUNT_HEADING = "From your YouTube account"
+/** More than the sync ever keeps in reach of a scroll; the rows are small. */
+private const val ACCOUNT_ROWS = 5_000L
 
 /** A day label that stays at the top while its rows scroll: a small tonal pill. [floating] over the rows, it is the pill alone, without the strip behind it. */
 @Composable
@@ -206,15 +201,15 @@ private fun HistoryRow(
     services: AppServices, r: WatchRecord, watched: Float?, selected: Boolean, selecting: Boolean,
     toggle: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit,
 ) {
-    val v = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = r.durationMs / 1000, isShort = r.isShort)
+    val v = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = (r.durationMs / 1000).takeIf { !r.fromAccount }, isShort = r.isShort)
     // A right click on the row opens the same menu as its three dots.
     val request = remember { CardMenuRequest() }
     CompositionLocalProvider(LocalCardMenuRequest provides request) {
         MediaRow(
             r.title, "https://i.ytimg.com/vi/${r.videoId}/mqdefault.jpg",
             onClick = { if (selecting) toggle() else onOpen() }, onLongClick = toggle,
-            duration = com.greenaltambe.vela.ui.components.formatDuration(r.durationMs / 1000), progress = watched, selected = selected,
-            supporting = listOf(com.greenaltambe.vela.ui.components.formatAge(r.watchedAt, services.clock.now())?.let { "Watched $it" } ?: ""),
+            duration = if (r.fromAccount) null else com.greenaltambe.vela.ui.components.formatDuration(r.durationMs / 1000), progress = watched, selected = selected,
+            supporting = listOf(if (r.fromAccount) "Watched on YouTube" else com.greenaltambe.vela.ui.components.formatAge(r.watchedAt, services.clock.now())?.let { "Watched $it" } ?: ""),
             modifier = Modifier.opensMenu(request).testTag("history.row"),
             trailing = { VideoMenu(services, v, onRemoveFromHistory = onRemove, button = { label, show -> com.greenaltambe.vela.ui.designsystem.VelaMoreButton(label, show, Modifier.testTag("history.rowMenu")) }) },
         )

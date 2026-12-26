@@ -85,8 +85,7 @@ fun SessionCheckEffect(services: AppServices) {
 }
 
 /**
- * The gate before a Google account is added: what the app does, what it never does, the risk in plain words, and the
- * activity-reporting choice (off). [onAccepted] runs only after both acknowledgements are ticked.
+ * The gate before a Google account is added: the risk in plain words, and the activity-reporting choice (off). Kept short on purpose. [onAccepted] runs only after both acknowledgements are ticked.
  */
 @Composable
 fun AccountOnboardingDialog(services: AppServices, onDismiss: () -> Unit, onAccepted: () -> Unit) {
@@ -96,14 +95,12 @@ fun AccountOnboardingDialog(services: AppServices, onDismiss: () -> Unit, onAcce
         "Before you add an account", onDismiss,
         VelaAction("Continue", enabled = understandsTerms && throwaway, tag = "onboarding.continue") { onAccepted() },
     ) {
-        Text("Vela is not made by YouTube. Using a third-party app with your Google account goes against YouTube's terms, and Google can limit or close an account it dislikes. Use a throwaway account, not your main one.", style = MaterialTheme.typography.bodyMedium)
-        Text("Vela uses the account only when a video cannot be opened without signing in (age limits, bot checks), keeps requests few and spaced out, and sends them only to YouTube and Google sign-in hosts. It never sends the account to search, trending, comments, downloads, SponsorBlock, or other sites. Every request is listed under Diagnostics > Account activity.", style = MaterialTheme.typography.bodyMedium)
-        Text("Remove everything: Accounts > Remove, or Sign out everywhere. Both delete the stored cookies from this device.", style = MaterialTheme.typography.bodyMedium)
+        Text("YouTube's terms don't allow third-party apps like Vela, so Google could limit or close the account you add. A spare account is safer.", style = MaterialTheme.typography.bodyMedium)
         VelaCardGroup {
-            VelaCheckRow("I understand the risk to this account", understandsTerms, { understandsTerms = it }, Modifier.testTag("onboarding.terms"))
-            VelaCheckRow("This is a throwaway account", throwaway, { throwaway = it }, Modifier.testTag("onboarding.throwaway"), "Or I accept the risk for it")
+            VelaCheckRow("I understand", understandsTerms, { understandsTerms = it }, Modifier.testTag("onboarding.terms"))
+            VelaCheckRow("I'm using a spare account", throwaway, { throwaway = it }, Modifier.testTag("onboarding.throwaway"), "Or I'm fine with using this one")
         }
-        Text("Off by default: Vela does not tell YouTube what you watch. You can turn that on in Settings > Privacy; it then adds what you watch to your YouTube history, like the official app.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("onboarding.noReporting"))
+        Text("What you watch isn't added to your YouTube history unless you turn that on in Settings > Privacy.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("onboarding.noReporting"))
     }
 }
 

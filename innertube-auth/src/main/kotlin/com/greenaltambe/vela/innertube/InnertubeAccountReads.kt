@@ -125,10 +125,13 @@ class InnertubeAccountReads(
     }
 
     /** Read-only listing through the governor as BROWSE with patience (it waits for the budget rather than failing), like the playlist sync. */
-    override suspend fun historyPage(continuation: String?): HistoryPage? = run {
+    override suspend fun historyPage(continuation: String?): HistoryPage? = run({ web.copy(utcOffsetMinutes = java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.ofEpochMilli(clock.now().toEpochMilliseconds())).totalSeconds / 60) }) {
         val listing = kotlin.time.Duration.parse("70s")
         val page = if (continuation == null) browse("FEhistory", listing) else continuation(continuation, listing)
         if (InnertubeParsers.isSignedOutPage(page)) throw AuthFailure.LoggedOut("history is the signed-out page")
-        HistoryPage(InnertubeParsers.videos(page), InnertubeParsers.continuationToken(page))
+        val today = java.time.Instant.ofEpochMilli(clock.now().toEpochMilliseconds()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        // A video watched on several days is listed under each; the newest one counts.
+        val entries = HistoryPageParser.entries(page, today).distinctBy { it.video.id }
+        HistoryPage(entries.map { it.video }, InnertubeParsers.continuationToken(page), entries.associate { it.video.id to it.note })
     }
 }

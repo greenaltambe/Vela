@@ -1,0 +1,5 @@
+-- 19 -> 20: the YouTube history is one list with this device's: what removes an entry on YouTube, whether it is a Short, and entries taken out of the list here.
+ALTER TABLE AccountWatched ADD COLUMN isShort INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE AccountWatched ADD COLUMN removeToken TEXT;
+ALTER TABLE AccountWatched ADD COLUMN hiddenAt INTEGER;
+ALTER TABLE AccountWatched ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;

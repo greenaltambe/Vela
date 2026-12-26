@@ -14,7 +14,8 @@ import java.util.concurrent.TimeUnit
 class AccountHistoryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
         val rt = PlaybackRuntime.get(applicationContext)
-        AccountHistoryService(rt.reads, rt.database, rt.accounts, rt.settings, paused = { rt.incognito.on }).syncIfDue(HistorySyncTrigger.PERIODIC)
+        AccountHistoryService(rt.reads, rt.database, rt.accounts, rt.settings, paused = { rt.incognito.on }, actions = rt.actions,
+            utcOffsetMinutes = { java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000 }).syncIfDue(HistorySyncTrigger.PERIODIC)
         Result.success()
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Result.retry() }
 

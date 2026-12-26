@@ -15,7 +15,8 @@ concurrency:
 
 env:
   CI: "true"
-  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  # The runners have the memory and 4 cores: gradle.properties is sized for a laptop.
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx3072M"
 
 jobs:
   test-linux:

@@ -44,7 +44,7 @@ data class HomeParseReport(
  */
 object HomeFeedParser {
     private const val GENERIC_TITLE = "More from YouTube"
-    private val VIDEO_KEYS = setOf("videoRenderer", "gridVideoRenderer", "lockupViewModel", "shortsLockupViewModel", "reelItemRenderer")
+    internal val VIDEO_KEYS = setOf("videoRenderer", "gridVideoRenderer", "lockupViewModel", "shortsLockupViewModel", "reelItemRenderer")
 
     /** Item kinds that are not videos and are left out knowingly. */
     private val NOT_VIDEOS = setOf(
@@ -179,7 +179,14 @@ object HomeFeedParser {
 
     private fun isVideoLockup(type: String) = type.contains("VIDEO") || type.contains("SHORT") || type.contains("REEL")
 
-    private fun video(key: String, v: JsonElement): VideoSummary? = when (key) {
+    /** The pictures beside "Not interested" in a card's menu: the new cards' and the classic ones'. */
+    private val NOT_INTERESTED = setOf("HIDE", "NOT_INTERESTED")
+
+    internal fun video(key: String, v: JsonElement): VideoSummary? = read(key, v)?.let { video ->
+        InnertubeParsers.menuFeedbackToken(v, NOT_INTERESTED)?.let { video.copy(notInterestedToken = it) } ?: video
+    }
+
+    private fun read(key: String, v: JsonElement): VideoSummary? = when (key) {
         "videoRenderer", "gridVideoRenderer" -> InnertubeParsers.videoRenderer(v)?.shortIf(v.at("navigationEndpoint", "reelWatchEndpoint"))
         "lockupViewModel" -> {
             val type = v["contentType"].string.orEmpty()

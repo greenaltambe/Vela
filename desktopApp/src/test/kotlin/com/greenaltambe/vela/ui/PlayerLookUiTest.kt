@@ -3,6 +3,8 @@
 package com.greenaltambe.vela.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toPixelMap
@@ -63,6 +65,49 @@ class PlayerLookUiTest {
         setContent { CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalWindowControls provides Window(full), LocalVelaPlatform provides (if (touch) VelaPlatform.ANDROID else VelaPlatform.DESKTOP)) { AppUnderTest(f) } }
         settle(); waitUntil(timeoutMillis = 10_000) { has("player.seek") }; settle()
         check(f)
+        f.dir.deleteRecursively()
+    }
+
+    @Test fun captionsKeepOutWhileTheVideoGetsSmaller() = runDesktopComposeUiTest(360, 793) {
+        val f = buildFixture(withDownloads = false, extractorOverride = Sea(), http = { if ("//c/en" in it.url) HttpResponse(200, "WEBVTT\n\n00:00:00.000 --> 00:30:00.000\nLand ahead\n") else HttpResponse(404, "") })
+        f.navigator.push(Route.Video(video))
+        var full by androidx.compose.runtime.mutableStateOf(false)
+        val window = object : WindowControls { override val isFullscreen get() = full; override fun toggleFullscreen() { full = !full } }
+        setContent { CompositionLocalProvider(LocalDensity provides Density(1f), LocalWindowControls provides window, LocalVelaPlatform provides VelaPlatform.ANDROID) { AppUnderTest(f) } }
+        settle(); waitUntil(timeoutMillis = 10_000) { has("player.captions") }
+        val session = f.services.player!!.session; val sheet = f.navigator.playerSheetState!!
+        runOnUiThread { session.selectCaption(session.captions.value.first()) }
+        waitUntil(timeoutMillis = 10_000) { has("player.caption") }; picture("captions-open")
+        fun dragTo(p: Float) { runOnUiThread { kotlinx.coroutines.runBlocking { sheet.snapProgress(p) } }; settle() }
+        dragTo(0.98f); picture("captions-dragged"); assertTrue(!has("player.caption"), "gone from the start of the way down")
+        dragTo(1f); assertTrue(has("player.caption"), "a drag that springs back has them again")
+        runOnUiThread { sheet.collapse() }; settle(); assertTrue(sheet.isCollapsed && !has("player.caption"), "none in the mini player")
+        assertTrue(session.activeCaption.value != null, "but they are still switched on")
+        runOnUiThread { sheet.expand() }; settle(); settle(); assertTrue(has("player.caption"), "back with the page")
+
+        // Pulled down a little and up again with the finger still down: hidden until it lifts.
+        // The finger is followed on the window, which does not move under it.
+        val glass = onAllNodes(isRoot()).onFirst(); var at = 0f
+        fun press(y: Float) { at = y; glass.performTouchInput { down(Offset(180f, y)) } }
+        fun drag(by: Float) { repeat(10) { at += by / 10; glass.performTouchInput { moveTo(Offset(180f, at), delayMillis = 30) }; waitForIdle() } }
+        fun lift() { glass.performTouchInput { advanceEventTime(400); up() }; settle(); settle() }
+        press(100f); lift(); assertTrue(has("player.caption"), "a tap hides nothing")
+        press(100f); drag(20f); assertTrue(sheet.progress > 0.9f && !has("player.caption"), "gone with the first movement: ${sheet.progress}"); lift(); assertTrue(has("player.caption"))
+        press(100f); drag(150f); assertTrue(sheet.progress < 0.9f && !has("player.caption"), "pulled down: ${sheet.progress}")
+        drag(-150f); assertTrue(sheet.progress > 0.98f && !has("player.caption"), "at full size again, and still hidden: ${sheet.progress}"); picture("captions-held")
+        lift(); assertTrue(sheet.isExpanded && has("player.caption"), "back when the finger lifts")
+        press(100f); drag(150f); drag(-90f); drag(400f); lift(); assertTrue(sheet.isCollapsed && !has("player.caption"), "let go low, it is minimised without them")
+        runOnUiThread { sheet.expand() }; settle(); settle(); assertTrue(has("player.caption"), "and the hold is over")
+        full = true; settle(); assertTrue(has("player.caption"), "in full screen")
+        onNodeWithTag("player.surface", useUnmergedTree = true).performTouchInput { down(center); repeat(8) { moveBy(Offset(0f, 9f)) } }; waitForIdle()
+        assertTrue(!has("player.caption"), "gone early in the swipe out of full screen")
+        onNodeWithTag("player.surface", useUnmergedTree = true).performTouchInput { advanceEventTime(500); up() }; settle(); assertTrue(full && has("player.caption"), "a short swipe springs back")
+        press(390f); drag(22f); assertTrue(!has("player.caption"), "at once in full screen too"); lift(); assertTrue(full && has("player.caption"))
+        press(390f); drag(70f); assertTrue(!has("player.caption")); drag(-70f); assertTrue(!has("player.caption"), "held in full screen too")
+        lift(); assertTrue(full && has("player.caption"), "and back when the finger lifts")
+        mainClock.autoAdvance = false; full = false
+        repeat(15) { mainClock.advanceTimeByFrame(); assertTrue(it < 2 || !has("player.caption"), "not while the window turns, frame $it") }
+        mainClock.autoAdvance = true; settle(); assertTrue(!full && has("player.caption"), "back once it has turned")
         f.dir.deleteRecursively()
     }
 

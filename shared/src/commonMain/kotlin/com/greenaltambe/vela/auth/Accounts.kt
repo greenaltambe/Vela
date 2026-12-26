@@ -247,6 +247,17 @@ interface AccountActions {
     suspend fun markWatched(videoId: String, durationMs: Long): ActionResult = ActionResult.Failed("Marking as watched on YouTube is not available here.")
 
     /**
+     * Takes [videoId] out of the account's YouTube history, every watch of it. [token] is what the history page gave for it ([HistoryNote.removeToken]);
+     * without one, or when it is no longer taken, the video is looked for in the newest pages. Not finding it there is an Ok: there is nothing to remove.
+     */
+    suspend fun removeFromHistory(videoId: String, token: String?): ActionResult = ActionResult.Failed("Removing from the YouTube history is not available here.")
+    /** The videos still waiting to be removed from the active account's history. */
+    fun waitingHistoryRemovals(): Set<String> = emptySet()
+
+    /** Tells YouTube "Not interested" about a suggestion; [token] is its [com.greenaltambe.vela.extractor.VideoSummary.notInterestedToken]. */
+    suspend fun notInterested(videoId: String, token: String): ActionResult = ActionResult.Failed("Telling YouTube is not available here.")
+
+    /**
      * Asks YouTube to make a custom feed from [description]; with an Ok comes the name YouTube gave it. Custom feed changes are answered now or not at
      * all, never queued.
      */
@@ -376,5 +387,8 @@ interface AccountReads {
  */
 class PlaylistListing(val videos: List<com.greenaltambe.vela.extractor.VideoSummary>, val complete: Boolean, val details: com.greenaltambe.vela.extractor.PlaylistDetails? = null)
 
-/** A page of the account's watch history, newest first; [continuation] is null at the end. */
-class HistoryPage(val videos: List<com.greenaltambe.vela.extractor.VideoSummary>, val continuation: String?)
+/** A page of the account's watch history, newest first; [continuation] is null at the end. [notes] by video id, where the source gives them. */
+class HistoryPage(val videos: List<com.greenaltambe.vela.extractor.VideoSummary>, val continuation: String?, val notes: Map<String, HistoryNote> = emptyMap())
+
+/** What the history page says about an entry besides the video: the day it stands under ([day], days since 1970 where the viewer is) and what removes it. */
+class HistoryNote(val day: Long?, val removeToken: String?)

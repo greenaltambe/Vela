@@ -30,7 +30,7 @@ Vela is a YouTube client for Android (the main platform) and Linux desktop; Wind
 - Gradle runs on JDK 21 (it downloads Azul Zulu 21 for its daemon). The Android SDK is needed even for `:shared`.
 - Desktop UI tests need a display; without one, prefix the command with `xvfb-run -a`.
 - `liveTest` tasks use the real network and tools. They are not part of `check` or CI.
-- Full builds use a lot of memory. Run them with limits, for example `--max-workers=2 -Dorg.gradle.jvmargs=-Xmx2048m -Pkotlin.daemon.jvmargs=-Xmx2048m`.
+- On a Linux desktop, run builds and tests as `./tools/gradle.sh ...` in place of `./gradlew ...`. All builds started this way share one memory limit, so they cannot take the computer down. If it answers "Not started" (exit code 75), too little memory is free: wait and try again, do not go round it. Run the Android build and the desktop tests one after the other.
 
 ## Architecture
 

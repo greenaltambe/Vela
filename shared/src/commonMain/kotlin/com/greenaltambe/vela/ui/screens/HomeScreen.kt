@@ -320,10 +320,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
         }
     }
     LaunchedEffect(accountId, shelfTick, shelfOrder) { shelfOrder.filter { it != HomeShelf.CONTINUE }.take(2).forEach(::ensureShelf) }
-    fun notInterested(v: VideoSummary) {
-        services.homePrefs.dismissVideo(v.id); dismissed = services.homePrefs.dismissed()
-        toasts.show("Not interested. Hidden from Home.") { services.homePrefs.restoreVideo(v.id); dismissed = services.homePrefs.dismissed() }
-    }
+    fun notInterested(v: VideoSummary) = sendAway(services, v, toasts) { dismissed = services.homePrefs.dismissed() }
     fun hideChannel(v: VideoSummary) {
         services.homePrefs.hideChannel(v.channelId); dismissed = services.homePrefs.dismissed()
         toasts.show("${v.channelName.ifBlank { "This channel" }} is hidden from Home.") { services.homePrefs.restoreChannel(v.channelId); dismissed = services.homePrefs.dismissed() }
@@ -600,7 +597,9 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
                 onRemoveFromHistory = {
                     val undo = services.history.removeVideo(v.id)
                     onRemoved()
-                    toasts.show("Removed from history") { undo(); onRemoved() }
+                    val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
+                    toasts.show(historyRemovedText(services, 1)) { undone.value = true; undo(); onRemoved() }
+                    removeFromYouTubeHistory(services, listOf(v.id), toasts, { undone.value }, MARK_WATCHED_UNDO_MS)
                 },
                 onMarkedWatched = onRemoved,
             )

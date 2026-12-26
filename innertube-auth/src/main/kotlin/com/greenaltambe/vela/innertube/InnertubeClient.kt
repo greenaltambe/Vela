@@ -4,11 +4,12 @@ import com.greenaltambe.vela.auth.CallKind
 import kotlinx.serialization.json.*
 
 /** The website client identity every account call presents. Bundled in `innertube-web.json`; [override] wins when present. */
-data class WebClient(val clientName: String, val clientVersion: String, val hl: String, val gl: String, val userAgent: String, val visitorData: String? = null) {
+data class WebClient(val clientName: String, val clientVersion: String, val hl: String, val gl: String, val userAgent: String, val visitorData: String? = null, /** The viewer's offset from UTC, for pages that sort by day. */ val utcOffsetMinutes: Int? = null) {
     fun context(): JsonObject = buildJsonObject {
         putJsonObject("client") {
             put("clientName", clientName); put("clientVersion", clientVersion); put("hl", hl); put("gl", gl)
             visitorData?.let { put("visitorData", it) }
+            utcOffsetMinutes?.let { put("utcOffsetMinutes", it) }
         }
     }
 
@@ -127,8 +128,11 @@ class InnertubeClient(
         put("submitFormId", formId)
     })
 
-    fun deleteCustomFeed(deleteToken: String): JsonElement = write("feedback", buildJsonObject {
-        putJsonArray("feedbackTokens") { add(deleteToken) }
+    fun deleteCustomFeed(deleteToken: String): JsonElement = feedback(deleteToken)
+
+    /** Sends one of YouTube's feedback commands ("Not interested", "Remove from watch history"), as its menus do; the answer says whether it was taken. */
+    fun feedback(token: String): JsonElement = write("feedback", buildJsonObject {
+        putJsonArray("feedbackTokens") { add(token) }
         put("isFeedbackTokenUnencrypted", false); put("shouldMerge", false)
     })
 

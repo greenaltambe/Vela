@@ -161,7 +161,17 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
 }
 
 /** One video of the account's own watch history. [percent] is null when YouTube listed it without a progress figure. */
-data class AccountWatchedEntry(val videoId: String, val title: String, val channelId: String?, val percent: Int?, val seenAt: Instant)
+data class AccountWatchedEntry(
+    val videoId: String, val title: String, val channelId: String?, val percent: Int?,
+    /** YouTube says the day only: the time within it just keeps YouTube's order. */
+    val seenAt: Instant,
+    val isShort: Boolean = false,
+    /** What removes it on YouTube ([com.greenaltambe.vela.auth.HistoryNote.removeToken]). */
+    val removeToken: String? = null,
+)
+
+/** Why an entry of the account's history is not in the list: [removed] as a video (on YouTube too), or else with everything when the list was cleared here. */
+class HiddenEntry(val at: Instant, val removed: Boolean)
 
 /**
  * The signed-in account's watch history as last read (task 83), per account, stored apart from the local [HistoryLibrary]. Re-fetchable, so it is
@@ -171,14 +181,27 @@ class AccountWatchedRepository(private val db: VelaDatabase, private val account
     private val q get() = db.accountWatchedQueries
 
     fun recent(limit: Long = 500): List<AccountWatchedEntry> = q.selectRecent(accountId, limit).executeAsList()
-        .map { AccountWatchedEntry(it.videoId, it.title, it.channelId, it.percent?.toInt(), Instant.fromEpochMilliseconds(it.seenAt)) }
+        .map { AccountWatchedEntry(it.videoId, it.title, it.channelId, it.percent?.toInt(), Instant.fromEpochMilliseconds(it.seenAt), it.isShort != 0L, it.removeToken) }
+
+    fun removeToken(videoId: String): String? = q.selectOne(accountId, videoId).executeAsOneOrNull()?.removeToken
+    fun hidden(videoId: String): HiddenEntry? = q.selectOne(accountId, videoId).executeAsOneOrNull()?.let { r -> r.hiddenAt?.let { HiddenEntry(Instant.fromEpochMilliseconds(it), r.removed != 0L) } }
+    /** Takes one video out of the list (it is being removed on YouTube). */
+    fun hide(videoId: String, at: Instant) { q.hide(at.toEpochMilliseconds(), accountId, videoId) }
+    /** Takes everything out of the list without touching YouTube. */
+    fun hideAll(at: Instant) { q.hideAll(at.toEpochMilliseconds(), accountId) }
+    fun show(videoId: String) { q.show(accountId, videoId) }
+    /** The stored videos seen at [at] or later, hidden ones too. */
+    fun idsSince(at: Instant): Set<String> = q.idsSince(accountId, at.toEpochMilliseconds()).executeAsList().toSet()
+    fun delete(videoId: String) { q.delete(accountId, videoId) }
 
     fun contains(videoId: String): Boolean = q.exists(accountId, videoId).executeAsOne() > 0
 
-    /** Every stored video with its percent (null = unknown), for the watched lookup. */
+    /** Every video of the list with its percent (null = unknown), for the watched lookup. */
     fun percents(): Map<String, Int?> = q.selectIdsAndPercent(accountId).executeAsList().associate { it.videoId to it.percent?.toInt() }
 
-    fun upsert(e: AccountWatchedEntry) { q.upsert(accountId, e.videoId, e.title, e.channelId, e.percent?.toLong(), e.seenAt.toEpochMilliseconds()) }
+    fun upsert(e: AccountWatchedEntry, hidden: HiddenEntry? = null) {
+        q.upsert(accountId, e.videoId, e.title, e.channelId, e.percent?.toLong(), e.seenAt.toEpochMilliseconds(), if (e.isShort) 1 else 0, e.removeToken, hidden?.at?.toEpochMilliseconds(), if (hidden?.removed == true) 1 else 0)
+    }
 
     fun clear() { q.clearForAccount(accountId) }
 }

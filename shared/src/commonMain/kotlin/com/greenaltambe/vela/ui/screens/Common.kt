@@ -175,7 +175,7 @@ private fun rememberChannels(services: AppServices, video: VideoSummary): List<c
     return channels
 }
 
-/** Runs the YouTube part of [markAsWatched]: it must outlive the menu, which closes as soon as the item is chosen. */
+/** Runs the YouTube part of [markAsWatched] and its like: it must outlive the menu, which closes as soon as the item is chosen. */
 private val markWatchedScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
 /** The Undo toast stays this long ([com.greenaltambe.vela.ui.look.UndoHost], 5 s) and a little more: YouTube is told only after it. */
@@ -197,6 +197,41 @@ internal fun markAsWatched(services: AppServices, video: VideoSummary, toasts: c
         if (undone.value) return@launch
         val r = actions.markWatched(video.id, (video.durationSeconds ?: 0L) * 1000)
         if (r is com.greenaltambe.vela.auth.ActionResult.Failed) toasts.show("Not marked on YouTube: ${r.message}")
+    }
+}
+
+/** The word a toast adds when a removal from the history reaches YouTube too. */
+internal fun historyRemovedText(services: AppServices, count: Int): String =
+    (if (count == 1) "Removed from history" else "Removed $count from history") + if (services.accountHistory.removesOnYouTube()) ", also on YouTube" else ""
+
+/** The YouTube part of removing [videoIds] from the history, after the Undo has had its time: YouTube has none. A failure there is shown. */
+internal fun removeFromYouTubeHistory(services: AppServices, videoIds: List<String>, toasts: com.greenaltambe.vela.ui.look.UndoToasts, undone: () -> Boolean = { false }, undoWindowMs: Long = 0L) {
+    val account = services.activeId
+    if (!services.accountHistory.removesOnYouTube()) return
+    markWatchedScope.launch {
+        kotlinx.coroutines.delay(undoWindowMs)
+        if (undone() || services.activeId != account) return@launch
+        services.accountHistory.remove(videoIds)?.let { toasts.show("Not removed on YouTube: $it") }
+    }
+}
+
+/**
+ * "Not interested" on Home: hidden here at once (Undo brings it back). When YouTube suggested it to the signed-in account, YouTube is told as well,
+ * once the Undo has had its time. [onChanged] runs after each change here.
+ */
+internal fun sendAway(services: AppServices, video: VideoSummary, toasts: com.greenaltambe.vela.ui.look.UndoToasts, undoWindowMs: Long = MARK_WATCHED_UNDO_MS, onChanged: () -> Unit) {
+    services.homePrefs.dismissVideo(video.id); onChanged()
+    val account = services.activeId
+    val token = video.notInterestedToken
+    val actions = services.actions?.takeIf { token != null && services.accounts.active.value.isSignedIn }
+    val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
+    toasts.show(if (actions != null) "Not interested. YouTube will suggest less like it." else "Not interested. Hidden from Home.") { undone.value = true; services.homePrefs.restoreVideo(video.id); onChanged() }
+    if (actions == null || token == null) return
+    markWatchedScope.launch {
+        kotlinx.coroutines.delay(undoWindowMs)
+        if (undone.value || services.activeId != account) return@launch
+        val r = actions.notInterested(video.id, token)
+        if (r is com.greenaltambe.vela.auth.ActionResult.Failed) toasts.show("YouTube was not told: ${r.message}")
     }
 }
 

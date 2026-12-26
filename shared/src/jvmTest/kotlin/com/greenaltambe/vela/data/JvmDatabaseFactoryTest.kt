@@ -56,6 +56,7 @@ class JvmDatabaseFactoryTest {
         fun upgraded(vararg old: Pair<String, String>): SettingsResolver {
             val file = File(dir, "${old.joinToString("-") { it.first + it.second }}.db").path
             val v18 = JvmDatabaseDriverFactory(file).create()
+            v18.dropVersion19Changes()
             v18.execute(null, "PRAGMA user_version = 18", 0)
             for ((k, v) in old) v18.execute(null, "INSERT INTO Setting(`key`, layerScope, layerId, value) VALUES ('look.nav.$k','GLOBAL','','$v')", 0)
             v18.close()
@@ -85,7 +86,22 @@ class JvmDatabaseFactoryTest {
     }
 
     /** Takes a current database back to what version 17 looked like: a channel does not know when its newest video came out. */
-    private fun SqlDriver.dropVersion17Changes() { execute(null, "ALTER TABLE Subscription DROP COLUMN newestAt", 0) }
+    /** Undoes what migration 19 -> 20 added. */
+    private fun SqlDriver.dropVersion19Changes() { for (c in listOf("isShort", "removeToken", "hiddenAt", "removed")) execute(null, "ALTER TABLE AccountWatched DROP COLUMN $c", 0) }
+
+    @Test
+    fun versionNineteenKeepsTheAccountsHistoryAndShowsAllOfIt() {
+        val v19 = JvmDatabaseDriverFactory(file).create()
+        v19.dropVersion19Changes()
+        v19.execute(null, "PRAGMA user_version = 19", 0)
+        v19.execute(null, "INSERT INTO AccountWatched(accountId, videoId, title, channelId, percent, seenAt) VALUES ('g1','v1','T','UC',40,5)", 0)
+        v19.close()
+        val e = AccountWatchedRepository(createDatabase(JvmDatabaseDriverFactory(file)), "g1").recent().single()
+        assertEquals(listOf("v1", 40, false, null), listOf(e.videoId, e.percent, e.isShort, e.removeToken))
+        assertEquals(VelaDatabase.Schema.version, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA user_version"))
+    }
+
+    private fun SqlDriver.dropVersion17Changes() { dropVersion19Changes(); execute(null, "ALTER TABLE Subscription DROP COLUMN newestAt", 0) }
 
     @Test
     fun versionSeventeenChannelsTakeTheirNewestVideoFromTheFeed() {

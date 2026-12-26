@@ -89,6 +89,10 @@ class InnertubeAccountActions(
             if (value == PendingWrite.SUBSCRIBED) subscribe(channelId) else unsubscribe(channelId)
         } else if (key.startsWith(PendingWrite.BELL)) {
             setBell(key.removePrefix(PendingWrite.BELL), com.greenaltambe.vela.data.NotifyLevel.valueOf(value))
+        } else if (key.startsWith(PendingWrite.HISTORY)) {
+            removeFromHistory(key.removePrefix(PendingWrite.HISTORY), value.ifEmpty { null })
+        } else if (key.startsWith(PendingWrite.NOT_INTERESTED)) {
+            check(InnertubeParsers.feedbackProcessed(feedback(value))) { "YouTube did not take it." }
         } else {
             rate(key.removePrefix(PendingWrite.RATING), VideoRating.valueOf(value))
         }
@@ -103,6 +107,10 @@ class InnertubeAccountActions(
         // This write supersedes a waiting one, which comes back if this one is refused (the caller then returns to the state that one stands for).
         val older = pending.get(account, key)
         pending.remove(account, key)
+        if (paused()) { // incognito: it waits like one the limit refused
+            pending.put(PendingWrite(account, key, value, clock.now().toEpochMilliseconds())); startDrain()
+            return ActionResult.Queued("Saved here. It will reach your account after incognito.")
+        }
         return when (val a = attempt(account) { send(key, value) }) {
             is Attempt.Done -> { if (a.result is ActionResult.Failed) older?.let(pending::put); a.result }
             is Attempt.Denied -> {
@@ -159,6 +167,8 @@ class InnertubeAccountActions(
 
     private fun gaveUp(write: PendingWrite, why: String): String {
         val what = when {
+            write.key.startsWith(PendingWrite.HISTORY) -> "remove a video from the history of"
+            write.key.startsWith(PendingWrite.NOT_INTERESTED) -> "send \"Not interested\" to"
             !write.key.startsWith(PendingWrite.SUBSCRIPTION) -> "send a rating to"
             write.value == PendingWrite.SUBSCRIBED -> "subscribe on"
             else -> "unsubscribe on"
@@ -200,6 +210,29 @@ class InnertubeAccountActions(
     }) {
         is Attempt.Done -> a.result
         is Attempt.Denied -> ActionResult.Failed(friendly(a.denial))
+    }
+    override suspend fun removeFromHistory(videoId: String, token: String?) = queueable(PendingWrite.HISTORY + videoId, token.orEmpty())
+    override fun waitingHistoryRemovals(): Set<String> = accounts.active.value.id.let { id ->
+        pending.all().filter { it.accountId == id && it.key.startsWith(PendingWrite.HISTORY) }.mapTo(HashSet()) { it.key.removePrefix(PendingWrite.HISTORY) }
+    }
+    override suspend fun notInterested(videoId: String, token: String) = queueable(PendingWrite.NOT_INTERESTED + videoId, token)
+
+    /** With [token] when YouTube still takes it, else with the one the history page has now. */
+    private fun InnertubeClient.removeFromHistory(videoId: String, token: String?) {
+        if (token != null && InnertubeParsers.feedbackProcessed(feedback(token))) return
+        var page = browse("FEhistory", INTERACTIVE)
+        if (InnertubeParsers.isSignedOutPage(page)) throw AuthFailure.LoggedOut("history is the signed-out page")
+        repeat(LOOKUP_PAGES) { i ->
+            val found = HistoryPageParser.entries(page, java.time.LocalDate.now()).firstOrNull { it.video.id == videoId }
+            if (found != null) {
+                val fresh = found.note.removeToken ?: error("YouTube does not offer removing this video.")
+                check(InnertubeParsers.feedbackProcessed(feedback(fresh))) { "YouTube did not remove the video." }
+                return
+            }
+            val next = InnertubeParsers.continuationToken(page)
+            if (next == null || i == LOOKUP_PAGES - 1) return
+            page = continuation(next, INTERACTIVE)
+        }
     }
     override suspend fun unsavePlaylist(playlistId: String) = deferrable { unsavePlaylist(playlistId) }
 
@@ -256,6 +289,8 @@ class InnertubeAccountActions(
         val RETRY_AFTER = 60.seconds
         val INTERACTIVE = 20.seconds
         const val MAX_ATTEMPTS = 5
+        /** History pages searched for a video whose token is not known; a page holds some 200 entries. */
+        const val LOOKUP_PAGES = 2
     }
 }
 

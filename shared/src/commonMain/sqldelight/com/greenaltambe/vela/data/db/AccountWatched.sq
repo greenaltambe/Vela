@@ -6,23 +6,50 @@ CREATE TABLE AccountWatched (
     title TEXT NOT NULL,
     channelId TEXT,
     percent INTEGER,
+    -- when it was watched, as near as YouTube says: the day is right, the time within it only keeps the order
     seenAt INTEGER NOT NULL,
+    isShort INTEGER NOT NULL DEFAULT 0,
+    -- the command that takes it out of the YouTube history
+    removeToken TEXT,
+    -- when it was taken out of the list here; null = shown
+    hiddenAt INTEGER,
+    -- 1 = hidden because the video was removed (on YouTube too), 0 = because the list was cleared here
+    removed INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (accountId, videoId)
 );
 
 CREATE INDEX AccountWatched_account_time ON AccountWatched(accountId, seenAt DESC);
 
 upsert:
-INSERT OR REPLACE INTO AccountWatched(accountId, videoId, title, channelId, percent, seenAt) VALUES (?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO AccountWatched(accountId, videoId, title, channelId, percent, seenAt, isShort, removeToken, hiddenAt, removed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectOne:
+SELECT * FROM AccountWatched WHERE accountId = ? AND videoId = ?;
+
+hide:
+UPDATE AccountWatched SET hiddenAt = ?, removed = 1 WHERE accountId = ? AND videoId = ?;
+
+hideAll:
+UPDATE AccountWatched SET hiddenAt = ?, removed = 0 WHERE accountId = ? AND hiddenAt IS NULL;
+
+show:
+UPDATE AccountWatched SET hiddenAt = NULL, removed = 0 WHERE accountId = ? AND videoId = ?;
+
+idsSince:
+SELECT videoId FROM AccountWatched WHERE accountId = ? AND seenAt >= ?;
+
+delete:
+DELETE FROM AccountWatched WHERE accountId = ? AND videoId = ?;
 
 selectRecent:
-SELECT * FROM AccountWatched WHERE accountId = ? ORDER BY seenAt DESC LIMIT ?;
+SELECT * FROM AccountWatched WHERE accountId = ? AND hiddenAt IS NULL ORDER BY seenAt DESC LIMIT ?;
 
 exists:
 SELECT COUNT(*) FROM AccountWatched WHERE accountId = ? AND videoId = ?;
 
+-- An entry taken out of the list does not count as watched any more.
 selectIdsAndPercent:
-SELECT videoId, percent FROM AccountWatched WHERE accountId = ?;
+SELECT videoId, percent FROM AccountWatched WHERE accountId = ? AND hiddenAt IS NULL;
 
 clearForAccount:
 DELETE FROM AccountWatched WHERE accountId = ?;

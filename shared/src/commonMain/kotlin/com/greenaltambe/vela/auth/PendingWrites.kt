@@ -9,6 +9,10 @@ data class PendingWrite(val accountId: String, val key: String, val value: Strin
         const val RATING = "rate:"
         /** A channel's bell; the value is a [com.greenaltambe.vela.data.NotifyLevel] name. */
         const val BELL = "bell:"
+        /** A video to take out of the YouTube history; the value is its remove token, or empty. */
+        const val HISTORY = "history:"
+        /** "Not interested" in a suggested video; the value is its token. */
+        const val NOT_INTERESTED = "dismiss:"
         const val SUBSCRIBED = "1"
         const val UNSUBSCRIBED = "0"
     }

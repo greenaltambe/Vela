@@ -523,6 +523,8 @@ fun VideoScreen(
         val gestureLock = com.greenaltambe.vela.ui.components.LocalPlayerGestureLock.current
         var swipeRoot by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         val bandPx = with(density) { com.greenaltambe.vela.ui.components.PlayerGestureLock.BAND_DP.dp.toPx() }
+        // The captions are away from the first movement of that swipe until the finger lifts, also when it goes back up: a way to hide them for a moment.
+        var fsSwiped by remember { mutableStateOf(false) }
         // The title, the comments or the chapters button opens the panel at the right, and the picture gets smaller beside it and stays whole.
         val sidePanel = shownPart != null
         val panelStyle = VelaTheme.styles.panel
@@ -544,15 +546,18 @@ fun VideoScreen(
             repeat = navigator.repeatOne, onRepeatChange = { navigator.repeatOne = it },
             seekStepSeconds = seekStep, holdSpeed = holdSpeedSetting, swipeBrightness = swipeBrightness, swipeVolume = swipeVolume, onPrevious = onPreviousVideo, onNext = onNextVideo,
             captionStyle = captionStyle, onCaptionStyleChange = { it.write(services.settings) },
+            captionsShown = { !fsSwiped && progressNow() > CAPTIONS_FROM },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
             modifier = modifier.fillMaxSize()
                 .onGloballyPositioned { swipeRoot = it.positionInRoot() }
                 .then(if (inPip) Modifier else Modifier.playerVerticalSwipe(
                     startsOn = { at -> gestureLock?.onBar(swipeRoot + at, bandPx) != true },
                     lock = gestureLock,
-                    onDelta = { dy -> fsDrag = (fsDrag + dy).coerceAtLeast(0f) },
+                    onDelta = { dy -> fsDrag = (fsDrag + dy).coerceAtLeast(0f); fsSwiped = true },
                     onEnd = { total, v ->
-                        if (total > leaveAt || v > 1200f) leaveFullscreen()
+                        val leaves = total > leaveAt || v > 1200f
+                        fsSwiped = leaves
+                        if (leaves) leaveFullscreen()
                         else scope.launch { androidx.compose.animation.core.animate(fsDrag, 0f) { x, _ -> fsDrag = x } }
                     },
                 ))
@@ -624,6 +629,10 @@ fun VideoScreen(
     val resolveStart = androidx.compose.runtime.remember(video.id) { kotlin.time.Clock.System.now() }
     val resolvingNote = resolveNote(attemptLog, video.id, resolveStart, services.accounts.active.value.isSignedIn && !services.isPrivate, services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.accountFallbackMode) != com.greenaltambe.vela.core.settings.AccountFallbackMode.NEVER)
 
+    val sheetNow = navigator.playerSheetState
+    // Out of full screen the window turns and the picture finds its new place first; the captions come back after that.
+    var captionsBack by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(CAPTIONS_WAIT_MS); captionsBack = true }
     val incognitoActions = com.greenaltambe.vela.ui.LocalIncognitoActions.current
     val playerBox: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().testTag("video.player")) {
@@ -633,6 +642,7 @@ fun VideoScreen(
                 autoplay = autoplay, onAutoplayChange = setAutoplay,
                 repeat = navigator.repeatOne, onRepeatChange = { navigator.repeatOne = it },
                 captionStyle = captionStyle, onCaptionStyleChange = { it.write(services.settings) },
+                captionsShown = { captionsBack && sheetNow?.dragged != true && progressNow() > CAPTIONS_FROM },
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
                 controlsEnabled = (fullyExpanded && !inPip),
                 isLive = liveNow, resolvingNote = resolvingNote, storyboard = info?.storyboard,
@@ -864,6 +874,12 @@ private fun PageArea(rect: IntRect, progress: () -> Float, content: @Composable 
     },
     content = content,
 )
+
+/** How far open the page must be for captions: they go with the first movement towards the mini player, and stay away there. */
+private const val CAPTIONS_FROM = 0.99f
+
+/** About as long as a phone takes to turn upright. */
+private const val CAPTIONS_WAIT_MS = 400L
 
 /** The panel over a part of the page: it slides in from below or from the end, and what it showed stays in it while it leaves. */
 @Composable

@@ -134,6 +134,9 @@ class PlayerSheetState(
     /** 0f (collapsed / miniplayer) to 1f (expanded / full video page). */
     val progress: Float get() = animatable.value
 
+    /** A finger is dragging the page (or let go of it low, and it is still on its way down). Captions are hidden meanwhile, wherever the page is. */
+    var dragged by mutableStateOf(false)
+
     /** Vertical slide-in translation (px) for fresh video launch: windowHeightPx -> 0f. */
     val slideY: Float get() = slideAnimatable.value
 
@@ -251,7 +254,9 @@ class PlayerSheetState(
             } else {
                 spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
             }
-            animatable.animateTo(target, spec)
+            // On its way down it still counts as dragged, so that nothing comes back for a moment.
+            if (target == 1f) dragged = false
+            try { animatable.animateTo(target, spec) } finally { dragged = false }
         }
     }
 

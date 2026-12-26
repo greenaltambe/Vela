@@ -134,6 +134,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
   - Touch has the way out, captions and the gear on top, previous, play and next in the middle, and the time, the chapter and full screen at the bottom. Full screen adds the title, Comments and Speed. Beside an open panel fewer buttons are left.
   - A mouse has everything in one line under the progress line, and a click on the picture pauses. A narrow window drops the volume slider first, then the chapter, Speed, and previous and next.
   - While the line is dragged everything else goes away and a small picture with its time and chapter stands over the thumb. Hidden controls leave a thin line, except in full screen.
+  - Captions go at once when the picture is swiped (`PlayerSheetState.dragged` on the page, `fsSwiped` in full screen) and wait for the finger to lift, also when the video is back at full size. The mini player has none, and out of full screen they wait until the window has turned. There is no fade.
   - The gear is one list in every mode (`PlayerSettings`), with what is chosen now in each row and what is rarely changed under More. `VelaPagedMenu` gives it its form: an action sheet upright, a dark card at the right in full screen, and a card over the gear with a mouse. Its lists open in place, also with a mouse, because they go two steps deep. A list of short values in it, such as speeds and caption sizes, is `VelaChoiceTiles`; the Shorts menu has the same lists. Captions begins with Caption style, above the languages, because that list can be very long.
   - The skip button of SponsorBlock never shares a place with another control: above the row of buttons where there is room, and in a small picture in that row, where the chapter gives way to it. `PlayerLookUiTest` checks it in ten layouts.
   - The wide view (the button or the T key, `Navigator.wideVideo`) gives the picture the whole width of a two-column window. The panel then opens beside it from a button in the player.
@@ -150,6 +151,7 @@ Sources are tried in this order until one plays (the order is a setting; the acc
 
   **Library** (`LibraryScreens.kt`) is three shortcuts (History, Downloads, Watch later), the Recently watched shelf, a sync line (signed in only) and the playlists.
   - Watch later is a shortcut and not a row of the list, because it is the one list everyone has; Liked videos stays first among the rows. A playlist is a row with a stacked cover and a count badge on a phone and a card in the grid on wider windows.
+  - **History** shows this device's watches and the account's as one list (`mergeHistory` in `library/HistoryMerge.kt`). The account's rows come from `AccountHistoryService`; YouTube names their day, never the time, so they keep YouTube's order within the day. A video missing from days that were read to their end was removed on YouTube and goes. Removing here calls `AccountActions.removeFromHistory` once Undo has had its time, because YouTube has none; it needs one read of the account's history first (`removesOnYouTube`). "Clear all" never touches YouTube.
   - A playlist has one menu (`VelaItemMenu`: Play all, Shuffle, Download, Share, then Rename and Sync settings, then Delete last), from its dots, a hold or a right click. Delete still asks first.
   - New playlist and Rename are `VelaInfoSheet(form = true)`. The sync line reads "Synced with YouTube 5 minutes ago" with Sync now, which is the same action as before and keeps the account's safety limits.
   - `LibraryLookUiTest` writes pictures of it (phone, dark, 200% text, desktop, menu, new playlist).
@@ -211,6 +213,8 @@ Report vulnerabilities privately (see `SECURITY.md`). What counts: credential le
 | Windows `.msi` | `./gradlew :desktopApp:packageMsi` (on Windows, with WiX) |
 | Licence notices | `./gradlew generateThirdPartyNotices` (rewrite) or `checkThirdPartyNotices` (verify) |
 | Live tests (real network and tools, never in CI) | `./gradlew :extractor-newpipe:liveTest :extractor-ytdlp:liveTest` and the other modules' `liveTest` |
+
+**Memory.** On a Linux desktop use `./tools/gradle.sh` in place of `./gradlew`, with the same arguments. It puts Gradle, Kotlin and the tests of every build started this way under one shared limit (`velabuild.slice`), marks them as the first to go when memory runs out, and does not start (exit code 75) while too little is free. `VELA_BUILD_MEMORY=<MB>` changes the limit. Plain `./gradlew` and Android Studio get the smaller heaps and two workers of `gradle.properties`, but no hard limit. GitHub's builds set their own, larger values in `GRADLE_OPTS`.
 
 Run `./gradlew generateThirdPartyNotices` after changing dependencies; CI checks that `THIRD_PARTY_NOTICES.md` matches. Screenshot tests write to `desktopApp/build/screens`. Tests that only draw pictures and check nothing start with `picturesOnly()` and are skipped unless you ask: `./gradlew :desktopApp:test -Ppictures --tests '*ScreenshotsTest'`. `./gradlew :desktopApp:test --tests '*DesignSystemUiTest'` draws every shared component there, in light, dark, pure black and large text, for phone and desktop; Android Studio shows the same in `ui/designsystem/Previews.kt`. Big builds can use a lot of memory: run them in a limited scope.
 
@@ -426,6 +430,8 @@ The one list of open work. **How to keep it:** one entry per item with the next 
 **Android system media players (T51):** quick settings, lock screen and a launcher's player show picture and channel; play, pause and next work, also with the screen off. Tested in simulated Android and the desktop harness only.
 
 **NewPipeExtractor 0.27.1 and yt-dlp 2026.11.23 on Android (T60):** videos, Shorts, search and channels still load and play; the app installs yt-dlp 2026.11.23 by itself; an age-restricted video plays signed in. Desktop measured; Android compile-only.
+
+**YouTube's history in Vela's, removal on both sides and "Not interested" (0.9.4):** on a phone, the History list after "Update from YouTube account", a removal there and one from Continue watching, and "Not interested" on Home. The calls worked on a test account (`LiveHistoryRemovalTest`) and the screens in desktop tests; the app on a phone was not tried.
 
 **Mark as watched reaches YouTube's history (T59):** signed in, it appears in the account's history on youtube.com; with Undo nothing reaches it. Tested against a fake server only.
 

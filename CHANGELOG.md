@@ -5,6 +5,20 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.9.4]
+
+### Added
+- Signed in, History is one list: what you watched on YouTube elsewhere stands among this device's videos, on the day YouTube gives, marked "Watched on YouTube". Choose "Update from YouTube account" in the History menu, or let Vela read it by itself with "Read my YouTube history" in the settings. A video you removed on YouTube leaves the list at the next read.
+- Once Vela has read your YouTube history, removing a video from History or from Continue watching removes it on YouTube too, after the time for Undo has passed. "Clear all" clears the list in Vela only; your history on YouTube stays.
+- Signed in, "Not interested" on Home also tells YouTube, after the time for Undo has passed.
+
+### Changed
+- The note before you add a Google account is much shorter and calmer. It still says that Google could limit or close the account, and that a spare one is safer.
+
+### Fixed
+- On a desktop, typing in the search field with a video page open no longer pauses, seeks, mutes or closes the video. A click on the page, or Escape, takes the cursor out of the field, and the keys are the video's again.
+- Captions no longer stay over the picture while the video gets smaller: they go the moment you swipe it, stay away in the mini player, and come back when the page is open again. While your finger is down they stay hidden even if you drag the video back up, so a short swipe hides them for a moment.
+
 ## [0.9.3]
 
 ### Added
@@ -640,7 +654,8 @@ First public beta. Android is the primary platform, Linux is supported, Windows 
 ### Packaging
 - Android APK (arm64-v8a), Linux .deb, .rpm and portable tarball, Windows .msi and portable zip (experimental).
 
-[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/greenaltambe/Vela/compare/v0.9.4...HEAD
+[0.9.4]: https://github.com/greenaltambe/Vela/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/greenaltambe/Vela/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/greenaltambe/Vela/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/greenaltambe/Vela/compare/v0.9.0...v0.9.1

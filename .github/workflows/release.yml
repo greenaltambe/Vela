@@ -14,7 +14,8 @@ concurrency:
 
 env:
   CI: "true"
-  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  # The runners have the memory and 4 cores: gradle.properties is sized for a laptop.
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx3072M"
   # Windows libmpv (not in the repository): a pinned build, checksum verified. Update the three lines together; see docs/GUIDE.md, Windows.
   LIBMPV_URL: https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261021/mpv-dev-x86_64-20261021-git-e471496c56.7z
   LIBMPV_SHA256: efc719eff3dc5954b4a5efc800632808bcec01cc9034940dd14e5eb7fe9ea633

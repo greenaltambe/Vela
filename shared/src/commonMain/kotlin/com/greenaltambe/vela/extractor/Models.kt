@@ -35,6 +35,8 @@ data class VideoSummary(
     val isMembersOnly: Boolean = false,
     /** For a Short taken from a YouTube listing: the token that asks for the Shorts YouTube would play after it. Null elsewhere. */
     val shortsSequence: String? = null,
+    /** On the signed-in Home: what tells YouTube "Not interested" for this suggestion. Belongs to the account; null elsewhere. */
+    val notInterestedToken: String? = null,
     /** Every channel the video is by, the uploader first: several for a collaboration. Empty when the source does not say (see [Extractor.videoChannels]). */
     val channels: List<VideoChannel> = emptyList(),
 )

@@ -136,6 +136,15 @@ object InnertubeParsers {
 
     fun customFeedRenamed(json: JsonElement): Boolean = json.findAll("renameCustomFeedFormResult").firstOrNull() != null
 
+    /**
+     * The feedback command behind the item of a card's menu whose picture is one of [icons]; null when the menu has none. Known by the picture because
+     * the words follow the language.
+     */
+    fun menuFeedbackToken(card: JsonElement, icons: Set<String>): String? =
+        (card.findAll("listItemViewModel").filter { it.at("leadingImage", "sources", 0, "clientResource", "imageName").string in icons } +
+            card.findAll("menuServiceItemRenderer").filter { it.at("icon", "iconType").string in icons })
+            .firstNotNullOfOrNull { item -> item.findAll("feedbackEndpoint").firstNotNullOfOrNull { it["feedbackToken"].string } }
+
     /** Whether a feedback command was taken. */
     fun feedbackProcessed(json: JsonElement): Boolean = json["feedbackResponses"].array.any { (it["isProcessed"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true" }
 

@@ -371,6 +371,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
     // The desktop's search pill is a text field of the shell: while it holds the cursor the shell leaves the focus alone and "/" is a letter.
     var pillFocused by remember { mutableStateOf(false) }
     val pillFocus = remember { FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val pointerPlatform = LocalVelaPlatform.current.pointer
     val typingSearch = pillFocused || route.let { it is Route.Search && (it.query.isBlank() || it.edit) }
     // Shortcuts need the page to hold focus; a text field the user used earlier must not keep it after navigating.
@@ -415,7 +416,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
         // Space: a tap toggles play, holding it plays fast until it is released (the speed is a playback setting). X11 reports a held key as release+press pairs,
         // so a release only counts when no press follows within a moment.
         // The playback keys belong to the video page; with the mini player (or PiP) showing, other pages keep Space and the letters for themselves.
-        if (e.key == Key.Spacebar && host != null && navigator.nowPlaying != null && sheetState.isExpanded) {
+        // Nor are they the video's while the search field is typed in; only a hold that began before that still ends with its release.
+        if (e.key == Key.Spacebar && host != null && navigator.nowPlaying != null && sheetState.isExpanded && (!pillFocused || (e.type == KeyEventType.KeyUp && spaceHold.job != null))) {
             when (e.type) {
                 KeyEventType.KeyDown -> if (spaceHold.release != null) { spaceHold.release?.cancel(); spaceHold.release = null }
                     else if (spaceHold.job == null) spaceHold.job = shellScope.launch {
@@ -483,6 +485,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             closeHandle.action?.let { it(); return@onKey true }
             return@onKey navigator.back()
         }
+        // From here on they are plain keys. A text field lets a letter's key press through (it takes the character that follows), so they have to be left alone here.
+        if (pillFocused) return@onKey false
         // 0-9: jump to that tenth of the video (YouTube's own shortcut), on the video page only and never with a modifier held. Ctrl+1-9 go to the navigation bar (above).
         if (!e.isShiftPressed && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed) digitSeekTenth(e.key)?.let { tenth ->
             if (host == null || navigator.nowPlaying == null || !sheetState.isExpanded) return@onKey false
@@ -507,10 +511,11 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
             .focusRequester(focus)
             .trackSheetAnchor()
             .focusable()
-            // On the video page the keys are taken before a focused button can use them (Space would press the button the mouse last clicked). Elsewhere onKeyEvent
+            // On the video page the keys are taken before a focused button can use them (Space would press the button the mouse last clicked), but the search field
+            // of the top bar, which stays over that page, gets its keys first. Elsewhere onKeyEvent
             // (not preview): a focused text field takes its own keys first, so typing never triggers a shortcut.
             // A page with keys of its own (the Shorts player) takes them first, also before a focused button (Space would press it), but not while the search field is typed in.
-            .onPreviewKeyEvent { if (slashTyped.takes(it)) true else if (sheetState.isExpanded) (slashSearch(it) || onKey(it)) else !typingSearch && navigator.pageKeys?.invoke(it) == true }
+            .onPreviewKeyEvent { if (slashTyped.takes(it)) true else if (sheetState.isExpanded) !pillFocused && (slashSearch(it) || onKey(it)) else !typingSearch && navigator.pageKeys?.invoke(it) == true }
             .onKeyEvent { (pageFocused && slashSearch(it)) || onKey(it) },
     ) {
         val revision by services.settings.revision.collectAsState()
@@ -757,6 +762,8 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                 services = services,
                 navigator = navigator,
                 sheetState = sheetState,
+                // A press on the video or its page takes the cursor out of the search field, so that the keys are the video's again.
+                onPress = { if (pillFocused) focusManager.clearFocus() },
                 miniSlot = miniSlot,
                 frosted = nav.translucentBar, backdrop = if (blurOk) backdrop else null,
                 // The open video page starts under the desktop top bar, which stays on screen.

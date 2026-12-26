@@ -22,10 +22,11 @@ class PendingWritesTest {
     private val sent = mutableListOf<String>()
     private var status = 200
     private var offline = false
+    private var answer: (String, String) -> String = { _, _ -> """{"responseContext":{}}""" }
     private val transport = FakeTransport { _, url, _, body ->
         if (offline) throw java.io.IOException("no route")
         sent += url.substringAfter("/v1/").substringBefore('?') + " " + body.orEmpty().toString().substringAfter("channelIds", "")
-        RawResponse(status, """{"responseContext":{}}""", emptyMap(), "")
+        RawResponse(status, answer(url, body.orEmpty()), emptyMap(), "")
     }
     private var paused = false
     private fun actions() = InnertubeAccountActions(accounts, registry, transport, WebClient("WEB", "2.0", "en", "US", "UA"), clock, pending = DbPendingWrites(db), paused = { paused })
@@ -92,5 +93,40 @@ class PendingWritesTest {
         actions().queue { unsubscribe("UCwait") }
         accounts.remove(account.id)
         assertTrue(DbPendingWrites(db).all().isEmpty())
+    }
+
+    // ---- the history and "Not interested" ----
+
+    private fun taken(yes: Boolean) = """{"feedbackResponses":[{"isProcessed":$yes}]}"""
+    private fun historyWith(vararg videos: String) = """{"contents":[{"itemSectionRenderer":{"header":{"itemSectionHeaderRenderer":{"title":{"runs":[{"text":"Today"}]}}},"contents":[${videos.joinToString(",") { """{"lockupViewModel":{"contentId":"$it","contentType":"LOCKUP_CONTENT_TYPE_VIDEO","metadata":{"lockupMetadataViewModel":{"title":{"content":"T"}}},"menu":{"listItemViewModel":{"leadingImage":{"sources":[{"clientResource":{"imageName":"DELETE"}}]},"tap":{"feedbackEndpoint":{"feedbackToken":"fresh-$it"}}}}}}""" }}]}}]}"""
+    private fun paths() = sent.map { it.substringBefore(' ') }
+
+    @Test fun aVideoLeavesTheHistoryWithItsTokenInOneCall() = runBlocking<Unit> {
+        answer = { _, _ -> taken(true) }
+        assertEquals(ActionResult.Ok, actions().removeFromHistory("v1", "known")); assertEquals(listOf("feedback"), paths())
+    }
+
+    @Test fun withAnOldTokenOrNoneTheVideoIsLookedForAndNotFindingItIsFine() = runBlocking<Unit> {
+        answer = { url, body -> if ("feedback" in url) taken("fresh-v1" in body) else historyWith("v0", "v1") }
+        assertEquals(ActionResult.Ok, actions().removeFromHistory("v1", null)); assertEquals(listOf("browse", "feedback"), paths())
+        sent.clear(); clock.ahead = 2.hours
+        assertEquals(ActionResult.Ok, actions().removeFromHistory("gone", null)); assertEquals(listOf("browse"), paths())
+    }
+
+    @Test fun aRefusedNotInterestedIsAFailure() = runBlocking<Unit> {
+        answer = { _, _ -> taken(false) }
+        assertIs<ActionResult.Failed>(actions().notInterested("v1", "t"))
+        answer = { _, _ -> taken(true) }; clock.ahead = 2.hours
+        assertEquals(ActionResult.Ok, actions().notInterested("v1", "t"))
+    }
+
+    @Test fun inIncognitoARemovalWaitsAndIsSentAfterwards() = runBlocking<Unit> {
+        answer = { _, _ -> taken(true) }
+        paused = true
+        val actions = actions()
+        assertIs<ActionResult.Queued>(actions.removeFromHistory("v1", "known"))
+        assertTrue(sent.isEmpty(), "no request uses the account in incognito"); assertEquals(setOf("v1"), actions.waitingHistoryRemovals())
+        paused = false; clock.ahead = 2.hours; actions.sendDue()
+        assertEquals(listOf("feedback"), paths()); assertTrue(actions.waitingHistoryRemovals().isEmpty())
     }
 }

@@ -166,7 +166,7 @@ class AppServices(
     /** The account's own watch history as last read (empty for the local account). */
     val accountWatched get() = com.greenaltambe.vela.data.AccountWatchedRepository(db, activeId)
     /** Reads that history by the `history.accountSync` setting; one per app so its status is shared by the screens. */
-    val accountHistory: com.greenaltambe.vela.auth.AccountHistoryService = origin?.accountHistory ?: com.greenaltambe.vela.auth.AccountHistoryService(accountReads, database, accounts, settings, clock, paused = { incognito.on })
+    val accountHistory: com.greenaltambe.vela.auth.AccountHistoryService = origin?.accountHistory ?: com.greenaltambe.vela.auth.AccountHistoryService(accountReads, database, accounts, settings, clock, paused = { incognito.on }, actions = accountActions, utcOffsetMinutes = utcOffsetMinutes)
     /** What counts as watched right now: this device's history by progress and the synced account history. Reads the database; call off the main thread. */
     fun watchedLookup(): com.greenaltambe.vela.feed.WatchedLookup =
         com.greenaltambe.vela.feed.WatchedLookup.progress(history.watchedPercents(), if (accounts.active.value.isSignedIn) accountWatched.percents() else emptyMap())

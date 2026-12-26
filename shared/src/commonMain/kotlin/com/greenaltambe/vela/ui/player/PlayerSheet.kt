@@ -77,7 +77,10 @@ fun PlayerSheet(
     /** Translucent bars: the mini player's card shows the page under it, blurred where there is a [backdrop] to take it from. */
     frosted: Boolean = false,
     backdrop: com.greenaltambe.vela.ui.nav.BarBackdrop? = null,
+    /** Any press on the sheet, also one that a button in it takes. */
+    onPress: () -> Unit = {},
 ) {
+    val pressed by androidx.compose.runtime.rememberUpdatedState(onPress)
     val video = sheetState.currentVideo ?: return
     val host = com.greenaltambe.vela.ui.nav.LocalTabPlayer.current?.host ?: services.player ?: return
     // Only what changes the mini player's look is read in composition (playing or not); the position is read when the bar is drawn, so a tick every
@@ -178,6 +181,7 @@ fun PlayerSheet(
     val gestureLock = remember { PlayerGestureLock() }
     var sheetRoot by remember { mutableStateOf(Offset.Zero) }
     var areaRoot by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(winW, winH, isFullscreen, floating) { sheetState.dragged = false } // the gesture below starts over with these, without its end
     val gestureModifier = Modifier.onGloballyPositioned { sheetRoot = it.positionInRoot() }.pointerInput(winW, winH, isFullscreen, floating) {
         var startProgress = 0f
         var startWindowY = 0f
@@ -267,6 +271,7 @@ fun PlayerSheet(
             val touchSlop = with(density) { 8.dp.toPx() }
 
             var lastTotal = 0f
+            var settles = false
             while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -297,7 +302,7 @@ fun PlayerSheet(
                         // On the open video page, a firm swipe UP on the picture turns it fullscreen (landscape). Down still minimises (below).
                         val swipedUp = startProgress > 0.9f && !gestureLock.isLocked(change.uptimeMillis) && (lastTotal < -with(density) { 72.dp.toPx() } || vY < -1500f)
                         if (swipedUp && controlsForGesture.value?.isFullscreen == false) controlsForGesture.value?.toggleFullscreen()
-                        else sheetState.settle(vY)
+                        else { settles = true; sheetState.settle(vY) }
                     }
                     break
                 }
@@ -324,9 +329,11 @@ fun PlayerSheet(
                 if (isDragging) {
                     change.consume()
                     val newP = (startProgress - totalDragY / dragRangePx).coerceIn(0f, 1f)
+                    sheetState.dragged = true
                     scope.launch { sheetState.snapProgress(newP) }
                 }
             }
+            if (!settles) sheetState.dragged = false
         }
     }
 
@@ -353,6 +360,9 @@ fun PlayerSheet(
                     ambientShadowColor = com.greenaltambe.vela.ui.theme.FloatingShadowColor; spotShadowColor = com.greenaltambe.vela.ui.theme.FloatingShadowColor
                 }
                 .drawBehind { if (progressNow() > 0.4f) drawRect(backgroundExpanded) else if (!translucentMini || progressNow() > FROSTED_UNTIL) drawRect(backgroundCollapsed) }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) if (awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).type == androidx.compose.ui.input.pointer.PointerEventType.Press) pressed() }
+                }
                 .then(gestureModifier)
                 // Collapsed, the sheet is the mini player: named as such for the tests and for accessibility tooling.
                 .then(if (sheetState.isCollapsed) Modifier.testTag(com.greenaltambe.vela.ui.look.ComponentIds.MINI_PLAYER) else Modifier)

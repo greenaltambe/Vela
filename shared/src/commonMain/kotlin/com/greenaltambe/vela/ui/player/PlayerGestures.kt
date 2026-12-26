@@ -31,7 +31,7 @@ fun Modifier.playerVerticalSwipe(
         val tracker = VelocityTracker()
         detectVerticalDragGestures(
             onDragStart = { at -> total = 0f; active = accepts(at); tracker.resetTracking() },
-            onVerticalDrag = { change, dy -> if (active && lock?.isLocked(change.uptimeMillis) == true) active = false; if (active) { total += dy; tracker.addPosition(change.uptimeMillis, change.position); change.consume(); delta(dy) } },
+            onVerticalDrag = { change, dy -> if (active && lock?.isLocked(change.uptimeMillis) == true) { active = false; end(0f, 0f) }; if (active) { total += dy; tracker.addPosition(change.uptimeMillis, change.position); change.consume(); delta(dy) } },
             onDragEnd = { if (active) end(total, tracker.calculateVelocity().y) },
             onDragCancel = { if (active) end(0f, 0f) },
         )
