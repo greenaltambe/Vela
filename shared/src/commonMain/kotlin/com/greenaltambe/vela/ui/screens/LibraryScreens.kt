@@ -128,6 +128,7 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     var libraryError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val compact = LocalWindowSize.current == WindowSizeClass.COMPACT
+    val toasts = LocalUndoToasts.current
 
     // Recently watched, for the row under the shortcuts: read off the main thread, a skeleton-less empty row until it answers.
     val recent: List<WatchRecord> = rememberAsync(revision, keepWhileLoading = true, first = { emptyList<WatchRecord>() }, compute = { services.history.recent(60).distinctBy { it.videoId }.take(14) })
@@ -155,7 +156,11 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
                 else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md)) { tiles.forEach { LibraryTile(it, compact, Modifier.weight(1f)) } }
             }
             if (recent.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                WatchedShelf("Recently watched", recent, navigator, tag = "library.recent")
+                WatchedShelf("Recently watched", recent, navigator, tag = "library.recent", menu = { v ->
+                    // The card does not say that a video is a Short; what the menu notes about it has to.
+                    val short = recent.any { it.videoId == v.id && it.isShort }
+                    VideoMenu(services, v.copy(isShort = short), onRemoveFromHistory = { removeFromHistory(services, v.id, toasts) { localRevision++ } }, onMarkedWatched = { localRevision++ })
+                })
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 // With large text the title has its own line, so it is never squeezed out by the chips.
@@ -195,7 +200,6 @@ fun LibraryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     }
 
     libraryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = LocalTopBarInset.current).padding(horizontal = Spacing.gutter).testTag("library.error")) }
-    val toasts = LocalUndoToasts.current
     fun report(r: PlaylistResult, done: String? = null) {
         if (!r.ok) libraryError = r.message else { libraryError = null; (r.message ?: done)?.let { toasts.show(it) } }
         localRevision++

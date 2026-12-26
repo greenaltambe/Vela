@@ -220,6 +220,16 @@ internal fun removeFromYouTubeHistory(services: AppServices, videoIds: List<Stri
     }
 }
 
+/** "Remove from watch history" on a card of a shelf: every watch of the video goes at once, and Undo brings them back. [onChanged] runs after each change here. */
+internal fun removeFromHistory(services: AppServices, videoId: String, toasts: com.greenaltambe.vela.ui.look.UndoToasts, onChanged: () -> Unit) {
+    val undo = services.history.removeVideo(videoId)
+    onChanged()
+    val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
+    services.accountHistory.noteRemovals(listOf(videoId))
+    toasts.show(historyRemovedText(services, 1)) { undone.value = true; services.accountHistory.forgetRemovals(listOf(videoId)); undo(); onChanged() }
+    removeFromYouTubeHistory(services, listOf(videoId), toasts, { undone.value }, MARK_WATCHED_UNDO_MS)
+}
+
 /**
  * "Not interested" on Home: hidden here at once (Undo brings it back). When YouTube suggested it to the signed-in account, YouTube is told as well,
  * once the Undo has had its time. [onChanged] runs after each change here.

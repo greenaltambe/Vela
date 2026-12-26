@@ -619,14 +619,7 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
                         toasts.show("Removed from Continue watching") { services.history.restoreContinue(v.id); onRemoved() }
                     }
                 },
-                onRemoveFromHistory = {
-                    val undo = services.history.removeVideo(v.id)
-                    onRemoved()
-                    val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
-                    services.accountHistory.noteRemovals(listOf(v.id))
-                    toasts.show(historyRemovedText(services, 1)) { undone.value = true; services.accountHistory.forgetRemovals(listOf(v.id)); undo(); onRemoved() }
-                    removeFromYouTubeHistory(services, listOf(v.id), toasts, { undone.value }, MARK_WATCHED_UNDO_MS)
-                },
+                onRemoveFromHistory = { removeFromHistory(services, v.id, toasts, onRemoved) },
                 onMarkedWatched = onRemoved,
             )
         },

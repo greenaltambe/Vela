@@ -5,11 +5,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.greenaltambe.vela.auth.*
@@ -90,4 +94,20 @@ class LibraryLookUiTest {
         onNodeWithTag("library.syncAccount").assertIsDisplayed()
         assertTrue(onAllNodesWithTag("library.syncNote").fetchSemanticsNodes().isNotEmpty())
     }
+
+    private fun recentCardsHaveTheMenu(name: String, platform: VelaPlatform, width: Int) = page(name, platform, width, 800, signedIn = false) { f ->
+        val first = f.services.history.recent().first().videoId
+        fun dots() = onAllNodes(hasTestTag("video.menu") and hasAnyAncestor(hasTestTag("library.recent.item")), useUnmergedTree = true)
+        dots()[0].performClick(); settle()
+        screenshot("library/$name-open")
+        onNodeWithTag("video.menu.playNext").assertExists()
+        onNodeWithTag("video.menu.save").assertExists()
+        onNodeWithTag("video.menu.removeHistory").performScrollTo().performClick(); settle()
+        assertTrue(f.services.history.recent().none { it.videoId == first }, "gone from the history")
+        onNodeWithText("Undo").performClick(); settle()
+        assertTrue(f.services.history.recent().any { it.videoId == first }, "back after Undo")
+    }
+
+    @Test fun recentlyWatchedHasTheVideoMenuOnAPhone() = recentCardsHaveTheMenu("phone-recent-menu", VelaPlatform.ANDROID, 360)
+    @Test fun recentlyWatchedHasTheVideoMenuOnADesktop() = recentCardsHaveTheMenu("desktop-recent-menu", VelaPlatform.DESKTOP, 1200)
 }
