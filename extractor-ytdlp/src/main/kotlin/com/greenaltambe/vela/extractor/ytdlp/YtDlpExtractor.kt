@@ -8,6 +8,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+internal class VideoAnswer(val streams: ExtractorResult<StreamSet>, val info: ExtractorResult<VideoInfo>)
+
 internal const val TOKEN_TIER = "ytdlp"
 
 /**
@@ -47,6 +49,14 @@ class YtDlpExtractor(
 
     override suspend fun streams(videoId: String) =
         dump(listOf("--no-playlist", videoUrl(videoId))) { it.toStreamSet() }
+
+    /** Both parts of a video from one run: yt-dlp prints the details and the streams together. */
+    internal suspend fun video(videoId: String): ExtractorResult<VideoAnswer> =
+        dump(listOf("--no-playlist", videoUrl(videoId))) { json -> VideoAnswer(part { json.toStreamSet() }, part { json.toVideoInfo() }) }
+
+    private fun <T> part(read: () -> T): ExtractorResult<T> = try { ExtractorResult.Success(read()) } catch (e: Exception) {
+        ExtractorResult.Failure(ExtractorError.ParseFailure(e.message ?: "Unexpected yt-dlp output", e))
+    }
 
     override suspend fun channel(channelId: String): ExtractorResult<ChannelPage> {
         val end = channelPageSize

@@ -99,6 +99,15 @@ class AgeRestrictedChainTest {
         assertTrue("The account also failed (something unexpected happened something unexpected happened something…)." in long, long)
     }
 
+    @Test fun anAgeRestrictedVideoGoesStraightToTheAccountAndToTheOthersOnlyIfItFails() = runTest {
+        val ytDlp = StubExtractor()
+        assertIs<ExtractorResult.Success<*>>(chain(ytDlp).streams("x"))
+        assertEquals(listOf(TierId.ANONYMOUS, TierId.AUTHENTICATED), log.attempts.value.map { it.tier }.distinct())
+        assertEquals(0, ytDlp.calls)
+        assertIs<ExtractorResult.Success<*>>(chain(ytDlp, account = StubExtractor(ExtractorError.Network("offline"))).streams("x"))
+        assertEquals(1, ytDlp.calls)
+    }
+
     /** Android today: no yt-dlp, no account tier. The message must say there is no anonymous path. */
     @Test fun androidShapeSaysNoAnonymousPathExists() = runTest {
         val e = assertIs<TiersFailed>(chain(ytDlp = null, accountTier = false).failure())

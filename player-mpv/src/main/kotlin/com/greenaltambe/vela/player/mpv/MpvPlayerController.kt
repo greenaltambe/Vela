@@ -135,8 +135,10 @@ class MpvPlayerController(
         submit {
             if (generation != currentGeneration()) return@submit
             proxy?.reset()
+            val live = plan as? PlaybackPlan.Hls
+            val opened = proxy?.let { p -> live?.copy(url = p.registerLive(live.url, live.headers)) } ?: plan
             val load = MpvOptions.build(
-                plan, startPositionMs, playWhenReady, metadata,
+                opened, startPositionMs, playWhenReady, metadata,
                 route = { role, url, headers -> proxy?.takeIf { plan !is PlaybackPlan.Hls && plan !is PlaybackPlan.Local }?.register(role, url, headers) ?: url },
                 chunked = proxy != null,
             )

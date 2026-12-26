@@ -37,6 +37,13 @@ class EmbeddedYtDlp(context: Context) {
     /** Private folder for per-call cookie files; anything left in it by a killed process is deleted here, at startup. */
     val cookieDir: File by lazy { File(app.noBackupFilesDir, "ytdlp-cookies").also { it.mkdirs(); sweepCookies(it) } }
 
+    /**
+     * yt-dlp's cache. YouTube's player hides the stream addresses behind a script puzzle, and most of the work of solving it is the same for every video of
+     * a player version: 11 s on a phone, 1 s when kept (measured 2026-12-26). It holds player code only, nothing about videos or accounts, and Android may
+     * clear it at any time. A version is about 5 MB and is used for some days, so old ones are deleted, and so are puzzles left by a run that was stopped.
+     */
+    val cacheDir: File by lazy { File(app.cacheDir, "yt-dlp").also { it.mkdirs(); sweepCache(it, app.cacheDir, System.currentTimeMillis()) } }
+
     suspend fun ensureInit() {
         if (ready) return
         initLock.withLock {
@@ -51,6 +58,14 @@ class EmbeddedYtDlp(context: Context) {
     suspend fun version(): String? = try { ensureInit(); readYtDlpVersion(ytDlpFile) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
 
     companion object {
+        private const val DAY = 24 * 60 * 60 * 1000L
+
+        /** Deletes what has not been written for ten days from [cache], and yt-dlp's own temporary scripts older than an hour from [temp]. */
+        fun sweepCache(cache: File, temp: File, now: Long) {
+            cache.walkBottomUp().filter { it.isFile && now - it.lastModified() > 10 * DAY }.forEach { it.delete() }
+            temp.listFiles { f -> f.isFile && f.name.startsWith("tmp") && f.name.endsWith(".js") && now - f.lastModified() > DAY / 24 }.orEmpty().forEach { it.delete() }
+        }
+
         /** Cookie files are named `vela-<uuid>.cookies.txt`; none should survive a call, so any found on startup are leftovers of a kill. */
         fun sweepCookies(dir: File): Int = dir.listFiles { f -> f.name.endsWith(".cookies.txt") }.orEmpty().count { it.delete() }
     }
@@ -61,7 +76,7 @@ class EmbeddedProcessRunner(private val yt: EmbeddedYtDlp) : ProcessRunner {
     override suspend fun run(command: List<String>, timeout: Duration, maxStdoutBytes: Int): ProcessOutput {
         yt.ensureInit()
         val id = "vela-${UUID.randomUUID()}"
-        val request = YoutubeDLRequest(emptyList()).addCommands(command.drop(1))
+        val request = YoutubeDLRequest(emptyList()).addOption("--cache-dir", yt.cacheDir.path).addCommands(command.drop(1)) // without the option the library turns the cache off
         return try {
             withTimeout(timeout) {
                 kotlinx.coroutines.runInterruptible(Dispatchers.IO) {

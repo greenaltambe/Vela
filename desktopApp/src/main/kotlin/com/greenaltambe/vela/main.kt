@@ -116,6 +116,7 @@ fun main(args: Array<String>) {
     val wiring = buildDesktopWiring(database, settings, secretStore, SystemProcessRunner(), log, logSink = logFile, remote = remote, managedDir = java.io.File(XdgPaths.dataDir(), "bin"), faults = faults, incognito = { incognito.on })
     // Fetched in the background at start; failures only change the status line (and keep the last good config).
     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        launch { kotlinx.coroutines.delay(20_000); wiring.recheckPrograms() } // the start used the remembered versions
         remote.refresh()
         log.record(TierAttempt("remote config", TierId.ALT_CLIENT, AttemptOutcome.NOTE, null, remote.status.value, Duration.ZERO, Clock.System.now()))
     }

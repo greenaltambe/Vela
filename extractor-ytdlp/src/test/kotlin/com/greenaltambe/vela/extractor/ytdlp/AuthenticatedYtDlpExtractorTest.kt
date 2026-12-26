@@ -5,6 +5,7 @@ import com.greenaltambe.vela.auth.CookieJar
 import com.greenaltambe.vela.auth.GovernorLimits
 import com.greenaltambe.vela.auth.GovernorRegistry
 import com.greenaltambe.vela.extractor.*
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -92,8 +93,8 @@ class AuthenticatedYtDlpExtractorTest {
         val governors = GovernorRegistry(limits = { GovernorLimits(playbackPerHour = 2, minSpacingMs = 0) })
         val runner = FakeRunner.ok(stdout)
         val t = AuthenticatedYtDlpExtractor({ AccountCookies("a1", "google:a1", jar()) }, governors, { _, _ -> }, dir, runner)
-        t.videoInfo("v"); t.streams("v")
-        val third = assertIs<ExtractorResult.Failure>(t.streams("v")).error
+        t.videoInfo("one"); t.streams("two")
+        val third = assertIs<ExtractorResult.Failure>(t.streams("three")).error
         assertIs<ExtractorError.TierUnavailable>(third); assertEquals(2, runner.commands.size)
     }
 
@@ -113,6 +114,33 @@ class AuthenticatedYtDlpExtractorTest {
             assertTrue("--cookies" in runner.commands[1], "the second try is still the account's")
             assertEquals(0, dir.listFiles()!!.size)
         }
+    }
+
+    @Test fun aVideoAndItsDetailsAreOneRunWhicheverComesFirst() = runTest {
+        for (streamsFirst in listOf(true, false)) {
+            val runner = FakeRunner.ok(stdout)
+            val t = tier({ AccountCookies("a1", "google:a1", jar()) }, { _, _ -> }, dir, runner)
+            val answers = if (streamsFirst) listOf(async { t.streams("v") }, async { t.videoInfo("v") }) else listOf(async { t.videoInfo("v") }, async { t.streams("v") })
+            answers.forEach { assertIs<ExtractorResult.Success<*>>(it.await()) }
+            assertEquals(1, runner.commands.size, "streams first: $streamsFirst")
+            t.videoInfo("v"); assertEquals(1, runner.commands.size, "the details are kept for a while")
+            t.streams("v"); assertEquals(2, runner.commands.size, "streams that did not play are looked up again")
+            t.streams("other"); assertEquals(3, runner.commands.size)
+        }
+    }
+
+    @Test fun nothingIsHandedToAnotherAccount() = runTest {
+        val runner = FakeRunner.ok(stdout); var id = "a1"
+        val t = tier({ AccountCookies(id, "google:$id", jar()) }, { _, _ -> }, dir, runner)
+        t.streams("v"); id = "a2"; t.videoInfo("v")
+        assertEquals(2, runner.commands.size)
+    }
+
+    @Test fun aFailureIsSharedByWhoeverWaitedForItAndNotKept() = runTest {
+        val runner = FakeRunner.failing(1, "ERROR: [youtube] v: Video unavailable")
+        val t = tier({ AccountCookies("a1", "google:a1", jar()) }, { _, _ -> }, dir, runner)
+        assertIs<ExtractorResult.Failure>(t.streams("v")); assertIs<ExtractorResult.Failure>(t.videoInfo("v"))
+        assertEquals(2, runner.commands.size, "asked after the failure: tried again")
     }
 
     @Test fun thereIsNoThirdTry() = runTest {

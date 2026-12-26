@@ -111,7 +111,8 @@ class NewPipeExtractor(downloader: () -> Downloader = { OkHttpDownloader() }, pr
         val private = isPrivateRequest()
         val found = detailLookups.get(Triple(videoId, region(), private), keep = !private) {
             guarded {
-                val page = StreamInfo.getInfo(youtube, videoUrl(videoId))
+                val service = youtube // sets the region first: the parts asked for ahead use it too
+                val page = AllAtOnce.run(videoId) { StreamInfo.getInfo(service, videoUrl(videoId)) }
                 Details(runCatching { page.toVideoInfo() }, runCatching { page.relatedItems.orEmpty().toVideoSummaries() })
             }
         }

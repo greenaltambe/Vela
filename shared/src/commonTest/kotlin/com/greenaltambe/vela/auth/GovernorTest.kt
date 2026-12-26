@@ -173,6 +173,18 @@ class GovernorTest {
         assertEquals(5, audit.count { it.result == "ok" })
     }
 
+    @Test fun aListingLeavesRequestsForWhatSomeoneTaps() = runTest {
+        limits = limits.copy(browsePerMinute = 6)
+        val g = gov()
+        repeat(4) { g.call(CallKind.BROWSE, "h", patience = 70.seconds) { "page" } }
+        assertTrue(sleeps.none { it >= 50_000 }, "the first four pages do not wait: $sleeps")
+        repeat(2) { assertEquals("ok", g.ok()) } // no patience: these would be refused if the listing had used everything
+        assertFailsWith<GovernorDenied> { g.ok() }
+        // The next page waits until fewer than four calls are left in the window, not only until the oldest one has gone.
+        g.call(CallKind.BROWSE, "h", patience = 70.seconds) { "page" }
+        assertTrue(audit.count { it.result == "ok" } == 7)
+    }
+
     @Test fun withoutPatienceOrWithTooLittleOrForOtherDenialsTheRefusalIsImmediateAndAudited() = runTest {
         limits = limits.copy(browsePerMinute = 1)
         val g = gov(); g.ok()

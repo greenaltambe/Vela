@@ -80,4 +80,16 @@ class EmbeddedYtDlpTest {
         assertTrue(src.isNotEmpty())
         for (f in src) assertTrue(Regex("""\b(Log\.[a-z]\(|println\(|print\(|Timber\.)""").find(f.readText()) == null, "${f.name} must not log")
     }
+
+    @Test fun oldPuzzlesAndLeftoverScriptsAreDeletedAndNothingElse() {
+        val temp = java.nio.file.Files.createTempDirectory("vela-cache").toFile()
+        try {
+            val now = 1_800_000_000_000L; val hour = 3_600_000L
+            fun file(name: String, age: Long) = java.io.File(temp, name).apply { parentFile!!.mkdirs(); writeText("x"); setLastModified(now - age) }
+            val old = file("yt-dlp/challenge-solver/old.json", 11 * 24 * hour); val current = file("yt-dlp/challenge-solver/new.json", 24 * hour)
+            val left = file("tmpabc.js", 2 * hour); val running = file("tmpdef.js", hour / 60); val other = file("picture.js", 99 * hour)
+            EmbeddedYtDlp.sweepCache(java.io.File(temp, "yt-dlp"), temp, now)
+            assertEquals(listOf(false, true, false, true, true), listOf(old, current, left, running, other).map { it.exists() })
+        } finally { temp.deleteRecursively() }
+    }
 }

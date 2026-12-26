@@ -56,7 +56,11 @@ class DesktopWiring(
     val ytDlpCopies: List<com.greenaltambe.vela.health.ToolCopy>,
     val ytDlpVersion: String?,
     val ytDlpUpdater: com.greenaltambe.vela.health.ManagedUpdater?,
+    /** Runs the programs whose version was remembered from an earlier start; for after the window is there. */
+    val recheckPrograms: suspend () -> Unit = {},
 )
+
+private const val VERSIONS_KEY = "health.ytdlp.versions"
 
 /** The command that updates a yt-dlp installed at [path]. Reported, never run. */
 fun ytDlpUpdateHint(path: String, home: String = System.getProperty("user.home").orEmpty()): String = when {
@@ -86,15 +90,21 @@ fun buildDesktopWiring(
     fun note(subject: String, tier: TierId, detail: String, outcome: AttemptOutcome = AttemptOutcome.NOTE) =
         log.record(TierAttempt(subject, tier, outcome, null, detail, Duration.ZERO, clock.now()))
 
+    // "health." keys are not part of a backup.
+    val store = com.greenaltambe.vela.data.SqlDelightSettingsStore(database)
+    val versions = com.greenaltambe.vela.extractor.ytdlp.RememberedVersions(
+        runner, load = { store.get(VERSIONS_KEY, com.greenaltambe.vela.core.settings.SettingLayer.Global) },
+        save = { store.put(VERSIONS_KEY, com.greenaltambe.vela.core.settings.SettingLayer.Global, it) },
+    )
     // Programs are found by an explicit lookup (setting, PATH, common locations) because a launcher's PATH is short.
     val configured = settings.resolve(Settings.ytDlpPath).trim()
     val explicit = configured.contains('/') || configured.contains('\\') || configured != Settings.ytDlpPath.default
     // yt-dlp is often installed twice (distro package + pip) and the two differ by months; the newest one wins unless the user named one.
     val (chosen, probed) = if (explicit) {
-        locator.locate("yt-dlp", configured).takeIf { it.found }?.let { runBlocking { chooseYtDlp(runner, listOf(it)) } } ?: (null to emptyList())
+        locator.locate("yt-dlp", configured).takeIf { it.found }?.let { runBlocking { chooseYtDlp(versions, listOf(it)) } } ?: (null to emptyList())
     } else runBlocking {
         val managed = managedDir?.let { java.io.File(it, com.greenaltambe.vela.extractor.ytdlp.YtDlpUpdater.managedFileName()) }?.takeIf { it.isFile && it.canExecute() }?.let { FoundBinary("yt-dlp", it.path, "managed by Vela") }
-        chooseYtDlp(runner, listOfNotNull(managed) + locator.locateAll("yt-dlp").filter { it.path != managed?.path })
+        chooseYtDlp(versions, listOfNotNull(managed) + locator.locateAll("yt-dlp").filter { it.path != managed?.path })
     }
     val ytDlpFound = chosen?.binary ?: locator.locate("yt-dlp", configured).let { if (it.found) FoundBinary("yt-dlp", null, "${it.path} does not run") else it }
     probed.forEach { c -> note("binaries", TierId.YT_DLP, "yt-dlp candidate ${c.binary.path} (${c.binary.source}): ${c.version ?: "does not run"}${if (c === chosen) "  <- used" else ""}") }
@@ -114,7 +124,7 @@ fun buildDesktopWiring(
     val activeYtDlp = java.util.concurrent.atomic.AtomicReference(ytDlpFound.path)
     val ytDlpBinary = { activeYtDlp.get() ?: settings.resolve(Settings.ytDlpPath) }
     val ytDlp = if (ytDlpFound.found) runBlocking {
-        createYtDlpTier(runner, binary = ytDlpBinary, log = log, path = locator, onReady = { ytDlpArgs = it })
+        createYtDlpTier(versions, binary = ytDlpBinary, log = log, path = locator, onReady = { ytDlpArgs = it })
     } else {
         note("yt-dlp setup", TierId.YT_DLP, "yt-dlp not installed (${ytDlpFound.source})", AttemptOutcome.SKIPPED)
         null
@@ -191,5 +201,5 @@ fun buildDesktopWiring(
             }
         }
     } else null
-    return DesktopWiring(log, accounts, audit, governors, tiers, chain, downloadChain, health, ytDlpFound, jsFound, ffmpegFound, copies, chosen?.version, updater)
+    return DesktopWiring(log, accounts, audit, governors, tiers, chain, downloadChain, health, ytDlpFound, jsFound, ffmpegFound, copies, chosen?.version, updater, versions::recheck)
 }

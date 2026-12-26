@@ -23,15 +23,19 @@ class QuickLookupTest {
     private val asked: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private var player = playable()
     private var playerFailure: IOException? = null
+    /** When set, the first requests wait for each other: a lookup that asks one thing after the other never gets past them. */
+    private var together: java.util.concurrent.CountDownLatch? = null
+    private var relatedFailure: Exception? = null
 
     private val fake = object : Downloader() {
         override fun execute(request: Request): Response {
             val path = request.url().substringBefore('?').substringAfterLast('/')
             asked += path
+            together?.let { gate -> if (path == "next" || path == "visitor_id") { gate.countDown(); assertTrue(gate.await(5, java.util.concurrent.TimeUnit.SECONDS), "asked one after the other: $asked") } }
             val body = when (path) {
                 "visitor_id" -> """{"responseContext":{"visitorData":"CgtpbnZlbnRlZDAwMCiAgICABg%3D%3D","note":"padding"}}"""
                 "player" -> { playerFailure?.let { throw it }; player }
-                "next" -> NEXT
+                "next" -> { relatedFailure?.let { relatedFailure = null; throw it }; NEXT }
                 else -> throw IOException("unexpected request: ${request.url()}")
             }
             return Response(200, "OK", mapOf("content-type" to listOf("application/json")), body, request.url())
@@ -46,7 +50,7 @@ class QuickLookupTest {
         field("clientVersion").set(null, version); field("clientVersionExtracted").set(null, version != null)
     }
 
-    @BeforeTest fun useFake() { webVersion("2.20260101.00.00"); NewPipe.init(AddressesOnly(fake), NewPipe.getPreferredLocalization(), NewPipe.getPreferredContentCountry()) }
+    @BeforeTest fun useFake() { webVersion("2.20260101.00.00"); NewPipe.init(AllAtOnce(AddressesOnly(fake)), NewPipe.getPreferredLocalization(), NewPipe.getPreferredContentCountry()) }
     @AfterTest fun restore() { webVersion(null); NewPipe.init(before, NewPipe.getPreferredLocalization(), NewPipe.getPreferredContentCountry()) }
 
     @Test fun streamsStopAtTheAnswerThatHoldsTheAddresses() = runBlocking {
@@ -94,6 +98,19 @@ class QuickLookupTest {
         assertIs<ExtractorResult.Success<*>>(info.await()); assertIs<ExtractorResult.Success<*>>(related.await())
         assertIs<ExtractorResult.Success<*>>(extractor.related(ID))
         assertEquals(1, asked.count { it == "next" }, "$asked")
+    }
+
+    @Test fun theIndependentPartsOfThePageAreAskedForAtTheSameTime() = runBlocking {
+        together = java.util.concurrent.CountDownLatch(3)
+        val info = assertIs<ExtractorResult.Success<com.greenaltambe.vela.extractor.VideoInfo>>(extractor.videoInfo(ID)).value
+        assertEquals("An invented video", info.title)
+        assertEquals(listOf("next", "player", "player", "visitor_id", "visitor_id"), asked.sorted(), "the same five requests as before")
+    }
+
+    @Test fun aPartThatFailedAheadIsAskedForAgain() = runBlocking {
+        relatedFailure = IllegalStateException("a slip on the other thread")
+        assertIs<ExtractorResult.Success<*>>(extractor.videoInfo(ID))
+        assertEquals(2, asked.count { it == "next" }, "$asked")
     }
 
     @Test fun anIncognitoLookupIsNotKept() = runBlocking {

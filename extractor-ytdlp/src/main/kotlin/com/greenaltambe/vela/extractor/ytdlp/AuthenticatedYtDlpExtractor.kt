@@ -12,6 +12,9 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.UUID
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 
 /** The signed-in account tier 2 acts as; null from the provider means nobody is signed in. [label] is safe to log. */
 class AccountCookies(val accountId: String, val label: String, val jar: CookieJar)
@@ -37,6 +40,7 @@ class AuthenticatedYtDlpExtractor(
     private val binary: () -> String = { "yt-dlp" },
     private val extraArgs: () -> List<String> = { emptyList() },
     noFormatsArgs: (() -> List<String>)? = null,
+    private val time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : Extractor {
     private val lock = Mutex()
     @Volatile private var cookieFile: File? = null
@@ -49,16 +53,37 @@ class AuthenticatedYtDlpExtractor(
     private val inner = ytDlp(extraArgs)
     private val second = noFormatsArgs?.let(::ytDlp)
 
-    /** [call] with the usual arguments, and once more with [noFormatsArgs] when yt-dlp found nothing to select. */
-    private suspend fun <T> withSecondTry(call: suspend (Extractor) -> ExtractorResult<T>, adjust: (T) -> T = { it }): ExtractorResult<T> =
-        withAccount(CallKind.PLAYBACK) { first ->
-            val result = call(first)
+    /** A video with the usual arguments, and once more with [noFormatsArgs] when yt-dlp found nothing to select. */
+    private suspend fun run(videoId: String): ExtractorResult<VideoAnswer> =
+        withAccount(CallKind.PLAYBACK) {
+            val result = inner.video(videoId)
             if (second == null || result !is ExtractorResult.Failure || NO_FORMATS !in result.error.message) return@withAccount result
-            when (val retried = call(second)) {
-                is ExtractorResult.Success -> ExtractorResult.Success(adjust(retried.value))
+            when (val retried = second.video(videoId)) {
+                is ExtractorResult.Success -> ExtractorResult.Success(VideoAnswer(retried.value.streams.map { it.withoutEmbeddedPlayerUrls() }, retried.value.info))
                 is ExtractorResult.Failure -> retried
             }
         }
+
+    private class Kept(val accountId: String?, val videoId: String, val answer: ExtractorResult<VideoAnswer>, val since: ComparableTimeMark) { var streamsUsed = false }
+    private val oneVideo = Mutex()
+    private var kept: Kept? = null
+
+    /**
+     * Opening a video asks for its streams and its details at about the same time, and one run (up to half a minute on a phone) has both: whoever comes
+     * second gets the answer of the first. Later the details may still be that answer for [KEEP_DETAILS], but streams are handed out once: asking for them
+     * again means that they did not play.
+     */
+    private suspend fun answer(videoId: String, forStreams: Boolean): ExtractorResult<VideoAnswer> {
+        val asked = time.markNow()
+        val accountId = account()?.accountId
+        return oneVideo.withLock {
+            val now = kept?.takeIf { it.videoId == videoId && it.accountId == accountId && !(forStreams && it.streamsUsed) }
+                ?.takeIf { it.since >= asked || (it.answer is ExtractorResult.Success && it.since.elapsedNow() < if (forStreams) KEEP_STREAMS else KEEP_DETAILS) }
+                ?: Kept(accountId, videoId, run(videoId), time.markNow()).also { kept = it }
+            if (forStreams) now.streamsUsed = true
+            now.answer
+        }
+    }
 
     private suspend fun <T> withAccount(kind: CallKind = CallKind.BROWSE, call: suspend (Extractor) -> ExtractorResult<T>): ExtractorResult<T> {
         val acct = account() ?: return ExtractorResult.Failure(ExtractorError.TierUnavailable("No signed-in account"))
@@ -101,8 +126,8 @@ class AuthenticatedYtDlpExtractor(
 
     override val capabilities get() = inner.capabilities
     override suspend fun search(query: String, continuation: String?) = withAccount { it.search(query, continuation) }
-    override suspend fun videoInfo(videoId: String) = withSecondTry({ it.videoInfo(videoId) })
-    override suspend fun streams(videoId: String) = withSecondTry({ it.streams(videoId) }, { it.withoutEmbeddedPlayerUrls() })
+    override suspend fun videoInfo(videoId: String) = answer(videoId, forStreams = false).flatMap { it.info }
+    override suspend fun streams(videoId: String) = answer(videoId, forStreams = true).flatMap { it.streams }
     override suspend fun channel(channelId: String) = withAccount { it.channel(channelId) }
     override suspend fun channelVideos(channelId: String, continuation: String?) = withAccount { it.channelVideos(channelId, continuation) }
     override suspend fun comments(videoId: String, sort: CommentSort, continuation: String?) = withAccount { it.comments(videoId, sort, continuation) }
@@ -118,6 +143,13 @@ class AuthenticatedYtDlpExtractor(
     override suspend fun recentUploads(channelId: String) = withAccount { it.recentUploads(channelId) }
 }
 
+private inline fun <A, B> ExtractorResult<A>.flatMap(next: (A) -> ExtractorResult<B>): ExtractorResult<B> = when (this) {
+    is ExtractorResult.Success -> next(value)
+    is ExtractorResult.Failure -> this
+}
+
+private val KEEP_DETAILS = 5.minutes
+private val KEEP_STREAMS = 1.minutes
 private const val NO_FORMATS = "Requested format is not available"
 
 /**

@@ -135,12 +135,14 @@ class AccountGovernor(
      * reopens within [patience], it waits (through the injected sleeper) and tries again instead of failing the whole listing.
      * A kill switch, a cooling-down breaker, or a window further away than [patience] still refuses at once; only the final
      * refusal is audited, not the waits.
+     * A listing that can wait out a whole window ([LISTING]: history, playlists and subscriptions being synced) also leaves [KEPT_FREE] of the browse calls
+     * for requests someone is waiting for, so syncing right after the start does not make Home wait for its next videos.
      */
     suspend fun <T> call(kind: CallKind, host: String, inspect: (T) -> BlockSignal? = { null }, patience: Duration = Duration.ZERO, op: suspend () -> T): T {
         var waited = Duration.ZERO
         while (true) {
             try {
-                return callOnce(kind, host, inspect, op, logRefusal = patience <= Duration.ZERO)
+                return callOnce(kind, host, inspect, op, logRefusal = patience <= Duration.ZERO, listing = patience >= LISTING)
             } catch (d: GovernorDenied) {
                 val until = d.until
                 if (d.reason != DenyReason.BUDGET || until == null || patience <= Duration.ZERO) throw d
@@ -151,9 +153,9 @@ class AccountGovernor(
         }
     }
 
-    private suspend fun <T> callOnce(kind: CallKind, host: String, inspect: (T) -> BlockSignal?, op: suspend () -> T, logRefusal: Boolean): T = mutex.withLock {
+    private suspend fun <T> callOnce(kind: CallKind, host: String, inspect: (T) -> BlockSignal?, op: suspend () -> T, logRefusal: Boolean, listing: Boolean): T = mutex.withLock {
         val now0 = clock.now()
-        try { admit(kind, now0) } catch (d: GovernorDenied) { if (logRefusal) log(kind, host, "refused", d.reason.name); throw d }
+        try { admit(kind, now0, listing) } catch (d: GovernorDenied) { if (logRefusal) log(kind, host, "refused", d.reason.name); throw d }
         val wait = spacing()
         if (wait > 0) sleeper(wait)
         stamps.addLast(kind to clock.now().toEpochMilliseconds()); lastCallAt = clock.now().toEpochMilliseconds()
@@ -169,7 +171,7 @@ class AccountGovernor(
         result
     }
 
-    private fun admit(kind: CallKind, now: Instant) {
+    private fun admit(kind: CallKind, now: Instant, listing: Boolean) {
         val l = limits()
         if (l.killSwitch) throw GovernorDenied(DenyReason.KILL_SWITCH, null, "Account traffic is switched off")
         val s = _status.value
@@ -177,18 +179,19 @@ class AccountGovernor(
             if (s.openUntil != null && s.openUntil > now) throw GovernorDenied(DenyReason.COOLING_DOWN, s.openUntil, "Account cooling down until ${hhmm(s.openUntil)}")
             set(s.copy(state = BreakerState.HALF_OPEN, openUntil = null))
         }
-        val (window, cap) = when (kind) {
+        val (window, all) = when (kind) {
             CallKind.PLAYBACK -> 1.hours to l.playbackPerHour
             CallKind.WRITE -> 1.hours to l.writesPerHour
             CallKind.REPORT -> 1.hours to l.reportsPerHour
             CallKind.BROWSE, CallKind.SESSION_CHECK -> 1.minutes to l.browsePerMinute
         }
+        val cap = if (listing && kind == CallKind.BROWSE) all - minOf(KEPT_FREE, all / 3) else all
         val kinds = if (kind == CallKind.BROWSE || kind == CallKind.SESSION_CHECK) setOf(CallKind.BROWSE, CallKind.SESSION_CHECK) else setOf(kind)
         val from = now.toEpochMilliseconds() - window.inWholeMilliseconds
         while (stamps.isNotEmpty() && stamps.first().second < now.toEpochMilliseconds() - 1.hours.inWholeMilliseconds) stamps.removeFirst()
         val inWindow = stamps.filter { it.first in kinds && it.second >= from }
         if (inWindow.size >= cap) {
-            val until = Instant.fromEpochMilliseconds(inWindow.first().second + window.inWholeMilliseconds)
+            val until = Instant.fromEpochMilliseconds(inWindow[inWindow.size - cap.coerceAtLeast(1)].second + window.inWholeMilliseconds)
             throw GovernorDenied(DenyReason.BUDGET, until, "${kind.name.lowercase()} budget used up until ${hhmm(until)}")
         }
     }
@@ -217,6 +220,9 @@ class AccountGovernor(
         /** 1 h, then 6 h, then 24 h for every further trip. */
         val COOLDOWNS: List<Duration> = listOf(1.hours, 6.hours, 24.hours)
         const val SUSTAINED = 10
+        /** The patience from which a call counts as a listing: it can wait until the whole window has passed. */
+        val LISTING: Duration = 1.minutes
+        const val KEPT_FREE = 2
         private fun hhmm(t: Instant): String {
             val m = (t.toEpochMilliseconds() / 60_000) % (24 * 60)
             return "${(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')} UTC"

@@ -62,6 +62,7 @@ class ChunkingProxy(
     init {
         server.executor = executor
         server.createContext("/s/") { ex -> handle(ex) }
+        server.createContext("/live/") { ex -> handleLive(ex) }
         server.start()
     }
 
@@ -76,6 +77,42 @@ class ChunkingProxy(
         val id = nextId.getAndIncrement()
         streams[id] = Registered(url, headers, role, epoch.get())
         return "http://127.0.0.1:${server.address.port}/s/$id"
+    }
+
+    /** The loopback URL of the HLS stream [url] with only the quality that plays in it (see [LivePlaylist]). Its pictures and sound still come straight from YouTube. */
+    fun registerLive(url: String, headers: Map<String, String>): String {
+        val id = nextId.getAndIncrement()
+        streams[id] = Registered(url, headers, StreamRole.Muxed, epoch.get())
+        return "http://127.0.0.1:${server.address.port}/live/$id.m3u8"
+    }
+
+    private fun handleLive(ex: HttpExchange) {
+        val stream = ex.requestURI.path.removePrefix("/live/").removeSuffix(".m3u8").toIntOrNull()?.let { streams[it] }
+        try {
+            if (stream == null) { ex.sendResponseHeaders(404, -1); return }
+            val upstream = (URL(stream.url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000; readTimeout = 20_000
+                stream.headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                upstreamRequests.incrementAndGet()
+            }
+            val code = upstream.responseCode
+            if (code !in 200..299) { report(stream, code, "HTTP error $code ${upstream.responseMessage.orEmpty()}"); ex.sendResponseHeaders(code, -1); return }
+            val one = LivePlaylist.bestOnly(upstream.inputStream.use { it.readBytes() }.decodeToString(), upstream.url.toString())
+            if (one == null) { // Not a list of qualities: mpv reads the original.
+                ex.responseHeaders["Location"] = listOf(stream.url)
+                ex.sendResponseHeaders(302, -1)
+                return
+            }
+            val body = one.encodeToByteArray()
+            ex.responseHeaders["Content-Type"] = listOf("application/vnd.apple.mpegurl")
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.write(body)
+        } catch (e: Exception) {
+            report(stream, null, "live playlist: ${(e as? IOException)?.let(::describe) ?: e}")
+            runCatching { ex.sendResponseHeaders(502, -1) }
+        } finally {
+            ex.close()
+        }
     }
 
     override fun close() {

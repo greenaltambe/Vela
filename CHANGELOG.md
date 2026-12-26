@@ -17,6 +17,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Signed in, Home shows the videos of last time at once when the app starts, until the new ones are there, and asks for the new ones before anything else. Not in incognito.
 - What counts as watched is the same everywhere: the share you set at "Counts as watched at", in this device's history or in your YouTube history once Vela has read it. This goes for the bars on the pictures, "Hide watched videos", "Unwatched" and the suggestions on Home, "Not watched first" in playlists, and removing watched videos from Watch later. Home counted a video as watched after a few seconds, and Home and playlists did not look at your YouTube history.
 - Refreshing your subscriptions asks YouTube for less: finding out how long the new videos are takes two short requests for each instead of five.
+- The description, the likes and the related videos come in about half the time. Vela asks YouTube for the parts of the page at the same time instead of one after the other.
+- Live videos start in 2 to 3 seconds on a computer, most of them. They took 5 to 11, because the player opened every quality first.
+- Signed in, an age-restricted video goes to your account at once instead of trying the sources that cannot play it. On a phone, what takes longest there is now kept for the next such video, and the description no longer waits for a second round.
+- On a computer the window shows sooner, from the second start on.
 
 ### Fixed
 - What you remove from History, Downloads, a playlist or the notifications stays removed when you leave the page before the Undo message is gone. Undo works from the next page, too. A removal from History is also finished at the next start if Vela is closed before that.
@@ -37,6 +41,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - After you switch to another profile of your account, Home no longer shows the videos of the one before.
 - "Open setting" on an age-restricted video opens the switch for such videos. It opened the list of all settings. The video plays when you come back to it with the switch on, and the button is there in full screen, too.
 - After an age-restricted video, the other videos start as fast as before. For a quarter of an hour they were loaded through the slow way that only the restricted one needs, which took 5 to 15 seconds on a phone.
+- When a source for videos, search or channels does not answer, Vela asks the next one after 5 seconds. It could wait for up to a minute.
+- Signed in, the next videos on Home no longer wait for up to 15 seconds shortly after the start. Reading your YouTube history used up the requests that Vela allows itself in a minute; two of them are now kept for what you open.
 
 ## [0.9.4]
 
