@@ -33,6 +33,14 @@ class EmbeddedYtDlpTest {
     private fun updater(dl: Downloader, healthy: Boolean = true) = EmbeddedYtDlpUpdater(managed, {}, { healthy }, dl)
     private fun installOld() { managed.writeBytes(zipapp("2025.11.12")) }
 
+    @Test fun thePluginStandsWhereYtDlpLooksForItAndIsReplacedWhenItChanges() {
+        val root = File(dir, "plugins"); val file = File(root, "vela/yt_dlp_plugins/extractor/${EmbeddedYtDlp.PLUGIN}")
+        val code = File("src/main/assets/ytdlp/${EmbeddedYtDlp.PLUGIN}").readBytes()
+        assertEquals(root, EmbeddedYtDlp.writePlugin(root, "old".toByteArray())); assertEquals("old", file.readText())
+        EmbeddedYtDlp.writePlugin(root, code); assertTrue(file.readBytes().contentEquals(code)); assertEquals(1, root.walk().count { it.isFile })
+        assertTrue("_ENABLE_PREPROCESSED_PLAYER_CACHE = True" in file.readText())
+    }
+
     @Test fun theVersionIsReadFromAZipappWithAShebangInFront() {
         installOld(); assertEquals("2025.11.12", readYtDlpVersion(managed))
         File(dir, "junk").writeText("not a zip"); assertNull(readYtDlpVersion(File(dir, "junk")))

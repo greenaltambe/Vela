@@ -38,11 +38,16 @@ class EmbeddedYtDlp(context: Context) {
     val cookieDir: File by lazy { File(app.noBackupFilesDir, "ytdlp-cookies").also { it.mkdirs(); sweepCookies(it) } }
 
     /**
-     * yt-dlp's cache. It holds small pieces of YouTube's player code only, nothing about videos or accounts, and Android may clear it at any time. The
-     * script puzzle that takes most of a run is not in it: yt-dlp has that switched off (T81 in the guide). Files that have not been written for ten days
-     * are deleted, and so are scripts left by a run that was stopped.
+     * yt-dlp's cache. It holds pieces of YouTube's player code only, nothing about videos or accounts, and Android may clear it at any time. The largest
+     * is the prepared half of the script puzzle, kept by our plugin ([pluginDir]). Files that have not been written for ten days are deleted, and so are
+     * scripts left by a run that was stopped.
      */
     val cacheDir: File by lazy { File(app.cacheDir, "yt-dlp").also { it.mkdirs(); sweepCache(it, app.cacheDir, System.currentTimeMillis()) } }
+
+    /** The folder for `--plugin-dirs`, with the one plugin that makes yt-dlp keep the prepared half of the script puzzle. Null if it can't be written. */
+    val pluginDir: File? by lazy {
+        runCatching { writePlugin(File(app.noBackupFilesDir, "ytdlp-plugins"), app.assets.open("ytdlp/$PLUGIN").use { it.readBytes() }) }.getOrNull()
+    }
 
     suspend fun ensureInit() {
         if (ready) return
@@ -59,6 +64,14 @@ class EmbeddedYtDlp(context: Context) {
 
     companion object {
         private const val DAY = 24 * 60 * 60 * 1000L
+        const val PLUGIN = "vela_player_cache.py"
+
+        /** Puts the plugin where yt-dlp looks for it below [root], which it returns: `<root>/<any name>/yt_dlp_plugins/extractor/`. */
+        fun writePlugin(root: File, code: ByteArray): File {
+            val file = File(root, "vela/yt_dlp_plugins/extractor/$PLUGIN")
+            if (!file.isFile || !file.readBytes().contentEquals(code)) { file.parentFile!!.mkdirs(); file.writeBytes(code) }
+            return root
+        }
 
         /** Deletes what has not been written for ten days from [cache], and yt-dlp's own temporary scripts older than an hour from [temp]. */
         fun sweepCache(cache: File, temp: File, now: Long) {
@@ -76,7 +89,9 @@ class EmbeddedProcessRunner(private val yt: EmbeddedYtDlp) : ProcessRunner {
     override suspend fun run(command: List<String>, timeout: Duration, maxStdoutBytes: Int): ProcessOutput {
         yt.ensureInit()
         val id = "vela-${UUID.randomUUID()}"
-        val request = YoutubeDLRequest(emptyList()).addOption("--cache-dir", yt.cacheDir.path).addCommands(command.drop(1)) // without the option the library turns the cache off
+        val request = YoutubeDLRequest(emptyList()).addOption("--cache-dir", yt.cacheDir.path) // without the option the library turns the cache off
+        yt.pluginDir?.let { request.addOption("--plugin-dirs", it.path) }
+        request.addCommands(command.drop(1))
         return try {
             withTimeout(timeout) {
                 kotlinx.coroutines.runInterruptible(Dispatchers.IO) {

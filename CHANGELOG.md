@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Changed
+- On a phone, signed in, age-restricted videos start sooner from the second one on: Vela keeps the part of YouTube's player script that took longest to prepare. It is prepared again when YouTube changes the player.
 - History shows at the top how many videos are saved in all. It showed only how many the page had read so far. Older history on this device now comes by itself as you scroll; the button at the end is only for older history from YouTube.
 
 ## [0.9.5]
