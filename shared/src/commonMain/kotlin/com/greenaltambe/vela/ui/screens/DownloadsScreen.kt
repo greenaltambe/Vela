@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +45,6 @@ import com.greenaltambe.vela.downloads.DownloadWait
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.CardExtras
 import com.greenaltambe.vela.ui.components.CardMenuRequest
-import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.LocalCardMenuRequest
 import com.greenaltambe.vela.ui.components.MediaRow
@@ -132,9 +130,8 @@ fun DownloadsScreen(services: AppServices, navigator: Navigator, modifier: Modif
     val items by manager.items.collectAsState()
     val waiting by manager.waiting.collectAsState()
     val settingsRevision by services.settings.revision.collectAsState()
-    val scope = rememberCoroutineScope()
     val toasts = LocalUndoToasts.current
-    val removal = remember { DeferredRemoval<Long>(scope, toasts) }
+    val removal = remember(toasts) { toasts.removals<Long>("downloads") }
     val selected = remember { mutableStateListOf<Long>() }
     val chooseFolder = rememberFolderPicker { path -> if (path != null) services.settings.set(Settings.downloadsFolder, path) }
 

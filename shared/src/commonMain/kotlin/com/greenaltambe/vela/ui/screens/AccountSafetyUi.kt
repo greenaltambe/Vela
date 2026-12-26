@@ -70,18 +70,42 @@ fun rememberAccountBanner(services: AppServices, navigator: Navigator): (@Compos
     }
 }
 
-/** At start and then daily, ask Google (through the governor) whether the active account's session still works. A network error changes nothing. */
+/**
+ * At start and then daily, ask Google (through the governor) whether the active account's session still works. A network error changes nothing.
+ * At start it lets Home go first: requests of an account are spaced seconds apart, and Home's own answer already tells when the session is over.
+ */
 @Composable
 fun SessionCheckEffect(services: AppServices) {
     val account by services.accounts.active.collectAsState()
     val login = services.login ?: return
     LaunchedEffect(account.id) {
         if (account.kind != com.greenaltambe.vela.auth.AccountKind.GOOGLE || account.authState != AuthState.OK) return@LaunchedEffect
+        services.homeFirst.await()
         while (true) {
             runCatching { login.checkSession(account.id) }
             delay(24L * 60 * 60 * 1000)
         }
     }
+}
+
+/** Right after signing in: an account starts with an empty history here, so the one kept without an account is offered to it. Asked once per sign-in. */
+@Composable
+fun HistoryCopyOffer(services: AppServices) {
+    val id = services.accounts.signedInNow.collectAsState().value ?: return
+    val count = rememberAsync(id, first = { null as Long? }, compute = {
+        fun of(account: String) = com.greenaltambe.vela.data.HistoryLibrary(services.database, account)
+        if (services.isPrivate || of(id).count() > 0) 0L else of(com.greenaltambe.vela.data.LOCAL_ACCOUNT).count()
+    }) ?: return
+    if (count == 0L) { LaunchedEffect(id) { services.accounts.signInSeen() }; return }
+    VelaDialog(
+        "Keep your watch history?", { services.accounts.signInSeen() },
+        VelaAction("Copy history", tag = "history.copy") {
+            com.greenaltambe.vela.data.HistoryLibrary(services.database, com.greenaltambe.vela.data.LOCAL_ACCOUNT).copyTo(id)
+            services.accountHistory.revision.value++
+            services.accounts.signInSeen()
+        }, dismissLabel = "Start empty",
+        text = "What you watched before signing in is kept apart from this account. Copy it, and videos resume where you left them. It stays in Vela and isn't sent to YouTube.",
+    )
 }
 
 /**

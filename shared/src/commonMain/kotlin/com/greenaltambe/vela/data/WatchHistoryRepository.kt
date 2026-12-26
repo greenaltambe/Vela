@@ -19,6 +19,10 @@ class WatchRecord(
     val isShort: Boolean = false,
     /** From the YouTube account's history, not watched on this device: only the day of [watchedAt] is known, and there is no position. */
     val fromAccount: Boolean = false,
+    /** How far the watch got at its furthest; [positionMs] is where it stopped. */
+    val furthestMs: Long = 0,
+    /** Watched on another device, received through Sync. */
+    val fromSync: Boolean = false,
 )
 
 /** Local watch history, kept whether or not it is ever synced back to YouTube. One row per watch session. */

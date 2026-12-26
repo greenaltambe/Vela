@@ -5,6 +5,34 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- "Load older from YouTube" at the end of History goes past the latest 1,000 videos of your YouTube history.
+- After you sign in, Vela offers to copy the history you had without an account to the new one.
+
+### Changed
+- Signed in, Vela reads your YouTube history when the app starts. Until now it waited for you to ask. A video you remove from History is then removed on YouTube too, as the message says. "Read my YouTube history" in the settings changes this; a choice you made there stays.
+- A video counts as watched by how far you got in it. Playing the same minute again and again no longer adds up to a watched video.
+- Videos start about a second sooner. Vela plays as soon as YouTube has sent the video's addresses, and reads the description and the related videos meanwhile.
+- A video you open no longer waits behind other loading, such as a refresh of your subscriptions.
+- Signed in, Home shows the videos of last time at once when the app starts, until the new ones are there, and asks for the new ones before anything else. Not in incognito.
+- What counts as watched is the same everywhere: the share you set at "Counts as watched at", in this device's history or in your YouTube history once Vela has read it. This goes for the bars on the pictures, "Hide watched videos", "Unwatched" and the suggestions on Home, "Not watched first" in playlists, and removing watched videos from Watch later. Home counted a video as watched after a few seconds, and Home and playlists did not look at your YouTube history.
+- Refreshing your subscriptions asks YouTube for less: finding out how long the new videos are takes two short requests for each instead of five.
+
+### Fixed
+- What you remove from History, Downloads, a playlist or the notifications stays removed when you leave the page before the Undo message is gone. Undo works from the next page, too. A removal from History is also finished at the next start if Vela is closed before that.
+- Searching History looks through all of it, not only the latest 500 watches.
+- Sync between your devices no longer deletes the oldest videos of a history with more than 10,000. All your devices need this version for that.
+- Sync no longer counts the time of a video several times when it runs while you watch.
+- Lists that are open follow at once when a video is marked as watched, or when Vela has read your YouTube history. They did so only after a reload.
+- Reading your YouTube history no longer leaves videos out for good. That happened when you had watched an older video again, or when an earlier read had stopped partway. The first read after this update fills such gaps, up to the usual 1,000 videos.
+- On a computer, thumbnails are kept in your cache folder. They were in the folder for temporary files, which on many systems takes up memory and is emptied at every restart.
+- A video you open while Vela is getting the last one back after a lost connection is no longer replaced by it. Closing the player ends the attempt, too.
+- A download is no longer marked as complete with a cut-off file when joining its picture and sound failed or was interrupted. Losing the connection no longer stops the joining.
+- Pausing and resuming a download quickly no longer runs it twice at once.
+- The loading picture no longer stays over a video that went on by itself after a long wait.
+- Sync between your devices no longer deletes the oldest of more than 1,000 searches. All your devices need this version for that.
+- After you switch to another profile of your account, Home no longer shows the videos of the one before.
+
 ## [0.9.4]
 
 ### Added

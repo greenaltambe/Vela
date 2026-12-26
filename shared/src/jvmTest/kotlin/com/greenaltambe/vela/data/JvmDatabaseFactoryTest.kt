@@ -86,8 +86,22 @@ class JvmDatabaseFactoryTest {
     }
 
     /** Takes a current database back to what version 17 looked like: a channel does not know when its newest video came out. */
+    /** Undoes what migration 20 -> 21 added. */
+    private fun SqlDriver.dropVersion20Changes() { for (c in listOf("furthestMs", "fromSync")) execute(null, "ALTER TABLE WatchHistory DROP COLUMN $c", 0) }
+
+    @Test
+    fun versionTwentyKeepsWhatCountedAsWatched() {
+        val v20 = JvmDatabaseDriverFactory(file).create()
+        v20.dropVersion20Changes()
+        v20.execute(null, "PRAGMA user_version = 20", 0)
+        for ((id, position, watched) in listOf(Triple("far", 90, 10), Triple("long", 10, 95), Triple("looped", 10, 900)))
+            v20.execute(null, "INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs) VALUES ('local','$id','UC','T',5,$position,100,$watched)", 0)
+        v20.close()
+        assertEquals(mapOf("far" to 90, "long" to 95, "looped" to 100), HistoryLibrary(createDatabase(JvmDatabaseDriverFactory(file))).watchedPercents())
+    }
+
     /** Undoes what migration 19 -> 20 added. */
-    private fun SqlDriver.dropVersion19Changes() { for (c in listOf("isShort", "removeToken", "hiddenAt", "removed")) execute(null, "ALTER TABLE AccountWatched DROP COLUMN $c", 0) }
+    private fun SqlDriver.dropVersion19Changes() { dropVersion20Changes(); for (c in listOf("isShort", "removeToken", "hiddenAt", "removed")) execute(null, "ALTER TABLE AccountWatched DROP COLUMN $c", 0) }
 
     @Test
     fun versionNineteenKeepsTheAccountsHistoryAndShowsAllOfIt() {
@@ -161,7 +175,7 @@ class JvmDatabaseFactoryTest {
         val id = lists.all().single { it.name == "Local" }.id
         assertNull(lists.items(id).single().viewCount)
         lists.add(id, listOf(com.greenaltambe.vela.extractor.VideoSummary("new", "New", "UC1", "C", viewCount = 5)), kotlin.time.Instant.fromEpochSeconds(9))
-        assertEquals(listOf("new", "old"), com.greenaltambe.vela.data.sortVideos(lists.items(id), com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR, 90) { null }.map { it.videoId })
+        assertEquals(listOf("new", "old"), com.greenaltambe.vela.data.sortVideos(lists.items(id), com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR) { false }.map { it.videoId })
         assertEquals(VelaDatabase.Schema.version, JvmDatabaseDriverFactory(file).create().scalar("PRAGMA user_version"))
     }
 

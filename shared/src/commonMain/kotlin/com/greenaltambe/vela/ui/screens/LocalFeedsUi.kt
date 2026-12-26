@@ -58,7 +58,7 @@ import com.greenaltambe.vela.ui.theme.Spacing
  */
 @Composable
 internal fun LocalFeedPane(
-    services: AppServices, navigator: Navigator, feed: LocalFeed, filter: HomeFilter, watched: Set<String>, store: HomeFeedStore?, onShowAll: () -> Unit,
+    services: AppServices, navigator: Navigator, feed: LocalFeed, filter: HomeFilter, watched: com.greenaltambe.vela.data.WatchedRule, store: HomeFeedStore?, onShowAll: () -> Unit,
     onEdit: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val key = "${services.accounts.active.value.id}|${feed.id}"

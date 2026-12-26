@@ -83,7 +83,7 @@ fun HomeScreen(services: AppServices, navigator: Navigator, modifier: Modifier =
     // Digital wellbeing: Calm Home (switched on, or by Focus mode) replaces the whole feed.
     val wellbeingNow by services.wellbeing.now.collectAsState()
     val calm = remember(revision, wellbeingNow) { services.wellbeing.calmHome() }
-    if (calm) { LocalHomeFeed.current?.settled = true; CalmHome(services, navigator, modifier); return }
+    if (calm) { LocalHomeFeed.current?.settled = true; services.homeFirst.answered(); CalmHome(services, navigator, modifier); return }
     val region = remember(revision) { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion) }
     LocalHomeFeed.current?.forRegion(region)
     androidx.compose.runtime.key(region) { HomeContent(services, navigator, modifier) }
@@ -94,10 +94,13 @@ fun HomeScreen(services: AppServices, navigator: Navigator, modifier: Modifier =
 private fun HomeContent(services: AppServices, navigator: Navigator, modifier: Modifier) {
     val store = LocalHomeFeed.current
     val accountId = services.accounts.active.value.id
-    store?.forAccount(accountId)
+    // Each profile of an account has its own feed on YouTube: what is kept of the feed belongs to the two together.
+    val profile = services.profiles?.current()?.profile?.pageId
+    val feedOwner = if (profile == null) accountId else "$accountId/$profile"
+    store?.forAccount(feedOwner)
     // The chip the viewer was on (its label; null = All), and what that list held if it is still fresh.
     val startChip = store?.selectedChip
-    val cached = store != null && (if (startChip == null) store.usable(accountId, services.clock.now()) else store.chipUsable(startChip, services.clock.now()))
+    val cached = store != null && (if (startChip == null) store.usable(feedOwner, services.clock.now()) else store.chipUsable(startChip, services.clock.now()))
     var chips by remember { mutableStateOf(store?.chips.orEmpty()) }
     var chipLabel by remember { mutableStateOf(startChip) }
     var hiddenChips by remember { mutableStateOf<Set<String>>(store?.emptyChips.orEmpty().toSet()) }
@@ -110,6 +113,10 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     var note by remember { mutableStateOf<String?>(if (cached && startChip == null) store!!.note else null) }
     var feedFailed by remember { mutableStateOf(false) }    // the account feed could not be loaded at all: Explore is offered beside Retry
     val showAll = remember { arrayOfNulls<() -> Unit>(1) }   // "Show all" on an empty chip: set once selectChip exists
+    // The list is the one saved last time (SavedHome), shown while the first answer is on its way.
+    var fromLastTime by remember { mutableStateOf(false) }
+    val savedHome = remember(feedOwner) { com.greenaltambe.vela.home.SavedHome(services.database, accountId, services.clock, profile) }
+    val region = remember { services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.contentRegion) }
     val loadId = remember { intArrayOf(0) }                 // a load whose number is no longer current (another chip was chosen meanwhile) is dropped
     // Signed in, Home is the account's feed; signed out it is Trending.
     fun accountFeedOn() = services.reads != null && services.accounts.active.value.isSignedIn
@@ -144,12 +151,18 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
                 var follow = 0
                 while (page != null && page.videos.isEmpty() && page.continuation != null && follow++ < 3) { page = reads.home(continuation = page.continuation); page?.let(pages::add) }
                 if (myId != loadId[0]) return@launch   // another chip was chosen while this loaded: its own load owns the screen now
-                val next = pages.fold(if (more) feed else HomeList()) { list, p -> list.append(p) }
+                // Whoever has already scrolled into last time's list goes on in it, and the new videos follow; at its top the new list simply takes its place.
+                val reading = fromLastTime && store?.scroll?.let { it.index > 0 || it.offset > 0 } == true
+                val next = pages.fold(if (more || reading) feed else HomeList()) { list, p -> list.append(p) }
                 val groupsOn = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.homeYoutubeGroups)
                 val somethingToShow = next.videos.items.isNotEmpty() || next.groups.any { it.allowed(groupsOn, services.settings.shortsEnabled()) }
                 when {
                     page != null && (somethingToShow || more) -> {
-                        feed = next
+                        feed = next; fromLastTime = false
+                        if (chip == null && !more && !services.isPrivate) {
+                            val videos = pages.flatMap { it.videos }
+                            launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { savedHome.save(region, videos) } }
+                        }
                         if (chip == null && !more && first!!.chips.isNotEmpty()) { chips = first.chips; store?.chips = first.chips }
                         showing = "Recommended"; note = null; feedFailed = false
                         state = ListState.Ready
@@ -169,26 +182,26 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
                         } else if (feed.isEmpty) state = ListState.Empty("Your account has no recommendations yet.", "Browse Explore") { navigator.selectTab(Route.Explore) }
                     }
                     feed.isEmpty -> { feedFailed = chip == null; state = ListState.Error(if (chip == null) "Your feed could not be loaded right now." else "\"${chip.label}\" could not be loaded right now.") { load(false) } }
-                    !more -> note = "Could not refresh your feed. Showing what was loaded before."
+                    !more -> note = NOT_REFRESHED
                     // else: a later page failed; the list stays and its "Load more" button tries again.
                 }
-                loading = false; store?.settled = true
+                loading = false; store?.settled = true; services.homeFirst.answered()
                 return@launch
             }
             // Signed out: there is no feed (YouTube has no Trending page any more and shows no videos without an account). The list stays empty;
             // the shelves that work without an account and a sign-in card are what Home shows.
             feedFailed = false; note = null; showing = "None"
             feed = HomeList(); state = ListState.Ready
-            loading = false; store?.settled = true
+            loading = false; store?.settled = true; services.homeFirst.answered()
         }
     }
     /** Opens a chip (null = All): what it held a moment ago if that is fresh, otherwise its first page. The list that was open is kept for coming back to. */
     fun selectChip(label: String?) {
         if (label == chipLabel) return
         if (!feed.isEmpty) { if (chipLabel == null) store?.list = feed else store?.chipEntry(chipLabel!!)?.list = feed }
-        loadId[0]++; loading = false; pulling = false
+        loadId[0]++; loading = false; pulling = false; fromLastTime = false
         chipLabel = label; store?.selectedChip = label; feedFailed = false
-        val fresh = store != null && (if (label == null) store.usable(accountId, services.clock.now()) else store.chipUsable(label, services.clock.now()))
+        val fresh = store != null && (if (label == null) store.usable(feedOwner, services.clock.now()) else store.chipUsable(label, services.clock.now()))
         feed = if (!fresh) HomeList() else if (label == null) store!!.list else store!!.chipEntry(label).list
         note = if (label == null && fresh) store?.note else null
         state = if (fresh) ListState.Ready else ListState.Loading
@@ -211,14 +224,24 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     // Remember what is shown for the next visit; a good answer stamps the time.
     androidx.compose.runtime.SideEffect {
         if (store != null && !feed.isEmpty && state == ListState.Ready) {
-            if (chipLabel == null) { store.accountId = accountId; store.list = feed; store.showing = showing; store.note = note }
+            if (chipLabel == null) { store.accountId = feedOwner; store.list = feed; store.showing = showing; store.note = note }
             else store.chipEntry(chipLabel!!).list = feed
         }
     }
-    LaunchedEffect(accountId) {
+    LaunchedEffect(feedOwner) {
         // Back on Home with a recent feed: show it as it was. Otherwise (first visit, another account, too old, nothing loaded) fetch.
-        if (cached && (startChip != null || store!!.accountId == accountId)) return@LaunchedEffect
+        if (cached && (startChip != null || store!!.accountId == feedOwner)) return@LaunchedEffect
         feed = HomeList(); load(more = false)
+        // The first request is out; until it is answered, what Home showed last time is better than placeholders.
+        if (!accountFeedOn() || services.isPrivate || startChip != null) return@LaunchedEffect
+        val mine = loadId[0]
+        val last = withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { savedHome.load(region) }.getOrDefault(HomeList()) }
+        // Without a network the answer can be back already, and it is a failure.
+        val failed = !loading && state is ListState.Error
+        if (!last.isEmpty && (loading || failed) && mine == loadId[0] && feed.isEmpty) {
+            feed = last; fromLastTime = true; showing = "Recommended"; state = ListState.Ready; feedFailed = false; store?.settled = true
+            if (failed) note = NOT_REFRESHED
+        }
     }
 
     val toasts = LocalUndoToasts.current
@@ -289,7 +312,7 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     }
     var dismissed by remember(accountId) { mutableStateOf(services.homePrefs.dismissed()) }
     var filter by remember { mutableStateOf(HomeFilter.ALL) }
-    val watched = rememberAsync(accountId, navigator.current, keepWhileLoading = true, first = { emptySet<String>() }, compute = { services.history.watchedVideoIds() })
+    val watched = rememberWatchedRule(services)
     // The visit before this one, for the "New" marker on the subscription shelf; this visit is recorded at once.
     val lastOpened = remember(accountId) { services.homePrefs.lastOpened() }
     LaunchedEffect(accountId) { if (!services.isPrivate) services.homePrefs.markOpened(services.clock.now()) }
@@ -495,6 +518,8 @@ private fun HomeContent(services: AppServices, navigator: Navigator, modifier: M
     } else Column(modifier.fillMaxSize()) { header(); body(Modifier.weight(1f)) }
 }
 
+private const val NOT_REFRESHED = "Could not refresh your feed. Showing what was loaded before."
+
 /** After a change to a custom feed: how often the chips are read before giving up on seeing it, and the pause between. */
 private const val CHIP_READS = 4
 private const val CHIP_WAIT_MS = 2_000L
@@ -598,7 +623,8 @@ private fun ContinueBlock(records: List<WatchRecord>, channelNames: Map<String, 
                     val undo = services.history.removeVideo(v.id)
                     onRemoved()
                     val undone = kotlinx.coroutines.flow.MutableStateFlow(false)
-                    toasts.show(historyRemovedText(services, 1)) { undone.value = true; undo(); onRemoved() }
+                    services.accountHistory.noteRemovals(listOf(v.id))
+                    toasts.show(historyRemovedText(services, 1)) { undone.value = true; services.accountHistory.forgetRemovals(listOf(v.id)); undo(); onRemoved() }
                     removeFromYouTubeHistory(services, listOf(v.id), toasts, { undone.value }, MARK_WATCHED_UNDO_MS)
                 },
                 onMarkedWatched = onRemoved,

@@ -28,4 +28,32 @@ class PacedExtractorTest {
         PacedExtractor(StubExtractor(), clock = clock, sleeper = { slept += it }).search("q")
         assertEquals(0, slept)
     }
+
+    @Test fun aTappedVideoDoesNotWaitForBackgroundCalls() = runTest {
+        val order = mutableListOf<String>(); val hold = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val inner = object : Extractor by StubExtractor() {
+            override suspend fun recentUploads(channelId: String): ExtractorResult<List<VideoSummary>> { order += channelId; hold.await(); return ExtractorResult.Success(emptyList()) }
+            override suspend fun streams(videoId: String): ExtractorResult<StreamSet> { order += videoId; return ExtractorResult.Success(StreamSet(emptyList(), emptyList(), client = "t")) }
+        }
+        val p = PacedExtractor(inner, maxConcurrent = 2, minSpacingMs = 100, clock = FakeClock(), sleeper = { delay(it) })
+        val background = List(5) { async { p.recentUploads("c$it") } }
+        testScheduler.advanceTimeBy(500)
+        val before = order.toList()
+        p.streams("tapped")
+        assertEquals(before + "tapped", order, "every place is taken, and the tapped video still starts")
+        hold.complete(Unit); background.awaitAll()
+    }
+
+    @Test fun onlyOneCallAtATimeGoesPastTheQueue() = runTest {
+        var running = 0; var peak = 0
+        val inner = object : Extractor by StubExtractor() {
+            override suspend fun streams(videoId: String): ExtractorResult<StreamSet> {
+                running++; peak = maxOf(peak, running); delay(10); running--
+                return ExtractorResult.Success(StreamSet(emptyList(), emptyList(), client = "t"))
+            }
+        }
+        val p = PacedExtractor(inner, maxConcurrent = 1, minSpacingMs = 0, clock = FakeClock())
+        List(6) { async { p.streams("v$it") } }.awaitAll()
+        assertEquals(2, peak, "the one in front, and one in its turn")
+    }
 }

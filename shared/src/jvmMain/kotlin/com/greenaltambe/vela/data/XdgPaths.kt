@@ -20,6 +20,16 @@ object XdgPaths {
     fun databaseFile(env: (String) -> String? = System::getenv, home: String = System.getProperty("user.home"), windows: Boolean = isWindows): File =
         File(dataDir(env, home, windows), "vela.db")
 
+    /**
+     * What can be fetched again: `$XDG_CACHE_HOME/vela`, or `~/.cache/vela`, by the same rules as [dataDir]. On Windows, which has no folder for this,
+     * a `cache` folder beside the data. Created if missing.
+     */
+    fun cacheDir(env: (String) -> String? = System::getenv, home: String = System.getProperty("user.home"), windows: Boolean = isWindows): File {
+        val base = env("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() && File(it).isAbsolute }
+        val dir = if (base != null) File(base, "vela") else if (windows) File(dataDir(env, home, windows = true), "cache") else File(home, ".cache/vela")
+        return dir.also { it.mkdirs() }
+    }
+
     /** The user's videos folder: `XDG_VIDEOS_DIR` from `user-dirs.dirs` (as `$HOME/Videos` or an absolute path), else `~/Videos`. Not created. */
     fun videosDir(env: (String) -> String? = System::getenv, home: String = System.getProperty("user.home")): File {
         val config = env("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() && File(it).isAbsolute } ?: "$home/.config"

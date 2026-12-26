@@ -54,7 +54,7 @@ class DownloadManagerTest {
     private val repo = DownloadRepository(db)
     private val slept = mutableListOf<Duration>()
 
-    private fun manager(scope: CoroutineScope, maxRetries: Int = 5, mergerOverride: FakeMerger = merger) = DownloadManager(
+    private fun manager(scope: CoroutineScope, maxRetries: Int = 5, mergerOverride: MediaMerger = merger) = DownloadManager(
         repo, StreamLeases(extractor), { storage }, fetcher, mergerOverride,
         OfflineCollector(extractor, modules, fetcher, { storage }, settings),
         settings, network, scope, notifier, chunkBytes = CHUNK, maxRetries = maxRetries, sleep = { slept += it },
@@ -502,6 +502,75 @@ class DownloadManagerTest {
         assertEquals(DownloadState.COMPLETED, m.state(id))
         val streamRequests = fetcher.requests.filter { it.url.startsWith("https://v/") || it.url.startsWith("https://a/") }
         assertTrue(streamRequests.isEmpty(), "both streams were already complete on disk: ${streamRequests.size} stream requests")
+    }
+
+    /** Like the real ones: writes to the output as it goes, and leaves what it wrote when it is cut off or fails. The second merge works. */
+    private inner class CutOffMerger(private val fails: Boolean) : MediaMerger {
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        override val available = true
+        override val description = "cut off"
+        override suspend fun merge(job: MergeJob) {
+            fun name(path: String) = path.removePrefix("/work/")
+            val whole = storage.work.getValue(name(job.videoPath)) + storage.work.getValue(name(job.audioPath))
+            if (calls++ == 0) {
+                storage.work[name(job.outputPath)] = whole.copyOf(100)
+                if (fails) throw MergeException("no space left")
+                gate.await()
+            }
+            storage.work[name(job.outputPath)] = whole
+        }
+    }
+
+    @Test fun whatAFailedMergeLeftBehindIsNotTakenForTheDownload() = test {
+        val m = started(manager(managerScope(), mergerOverride = CutOffMerger(fails = true)))
+        val id = m.enqueue(DownloadRequest(SomeVideo, preferAvc = true))
+        advanceUntilIdle()
+        assertEquals(DownloadState.FAILED, m.state(id))
+        assertEquals(2, storage.work.size, "only the two streams are kept: ${storage.work.keys}")
+        m.retry(id)
+        advanceUntilIdle()
+        assertEquals(DownloadState.COMPLETED, m.state(id))
+        assertContentEquals(video + audio, storage.published.values.single())
+    }
+
+    @Test fun losingTheConnectionWhileMergingDoesNotStopTheMerge() = test {
+        val slow = CutOffMerger(fails = false)
+        val m = started(manager(managerScope(), mergerOverride = slow))
+        val id = m.enqueue(DownloadRequest(SomeVideo, preferAvc = true))
+        testScheduler.advanceTimeBy(5_000); runCurrent()
+        assertEquals(DownloadState.MERGING, m.state(id))
+        network.set(NetworkType.OFFLINE); runCurrent()
+        assertEquals(DownloadState.MERGING, m.state(id))
+        assertTrue(storage.published.isEmpty())
+        slow.gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(DownloadState.COMPLETED, m.state(id))
+        assertEquals(1, slow.calls)
+        assertContentEquals(video + audio, storage.published.values.single())
+    }
+
+    @Test fun aQuickPauseAndResumeNeverWritesTheSameFileTwiceAtOnce() = test {
+        val slow = CompletableDeferred<Unit>()
+        var now = 0; var most = 0; var first = true
+        fetcher.script = { r ->
+            if (r.url.startsWith("https://v/")) {
+                most = maxOf(most, ++now)
+                // The first request goes on for a while after it was told to stop, as a read from the network does.
+                try { if (first) { first = false; kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { slow.await() } } } finally { now-- }
+            }
+            null
+        }
+        val m = started()
+        val id = m.enqueue(DownloadRequest(SomeVideo, preferAvc = true)); runCurrent()
+        assertEquals(1, now)
+        repeat(3) { m.pause(id); runCurrent(); m.resume(id); runCurrent() }
+        assertEquals(1, most, "the stopped one is still writing")
+        slow.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, most)
+        assertEquals(DownloadState.COMPLETED, m.state(id))
+        assertContentEquals(video + audio, storage.published.values.single())
     }
 
     @Test fun aFailedPublishIsRetriedWithoutDownloadingAnythingAgain() = test {

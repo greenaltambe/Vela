@@ -61,8 +61,8 @@ class HomeSources(private val services: AppServices) {
         val lists = coroutineScope {
             seeds.map { s -> async { (services.extractor.related(s.videoId) as? ExtractorResult.Success)?.value.orEmpty() } }.awaitAll()
         }
-        val watched = services.history.watchedVideoIds()
-        val videos = becauseYouWatched(lists, watched + seeds.map { it.videoId }, perChannel = 2, limit = 16)
+        val watched = services.watchedRule()
+        val videos = becauseYouWatched(lists.map { l -> l.filterNot(watched) }, seeds.mapTo(HashSet()) { it.videoId }, perChannel = 2, limit = 16)
             .filterNot { it.channelId in dismissed.channels }
         val name = seeds.first().title
         return ShelfData("Because you watched", videos, subtitle = name)
@@ -73,9 +73,9 @@ class HomeSources(private val services: AppServices) {
         val subscribed = services.subscriptions.all().mapTo(HashSet()) { it.channelId }
         val top = channelsWatchedALot(services.history.recent(300), subscribed, hidden = dismissed.channels)
         if (top.isEmpty()) return null
-        val watched = services.history.watchedVideoIds()
+        val watched = services.watchedRule()
         val lists = coroutineScope {
-            top.map { id -> async { (services.extractor.channelVideos(id) as? ExtractorResult.Success)?.value?.items.orEmpty().filter { !it.isShort && it.id !in watched }.take(5) } }.awaitAll()
+            top.map { id -> async { (services.extractor.channelVideos(id) as? ExtractorResult.Success)?.value?.items.orEmpty().filter { !it.isShort && !watched(it) }.take(5) } }.awaitAll()
         }
         return ShelfData(null, interleave(lists).take(16))
     }
@@ -84,9 +84,9 @@ class HomeSources(private val services: AppServices) {
     private suspend fun interests(dismissed: HomeDismissed): ShelfData? {
         val topics = topKeywords(services.history.recent(150).map { it.title }, n = 3)
         if (topics.isEmpty()) return null
-        val watched = services.history.watchedVideoIds()
+        val watched = services.watchedRule()
         val lists = coroutineScope {
-            topics.take(2).map { t -> async { (services.extractor.search(t) as? ExtractorResult.Success)?.value?.items.orEmpty().filter { !it.isShort && it.id !in watched && it.channelId !in dismissed.channels }.take(8) } }.awaitAll()
+            topics.take(2).map { t -> async { (services.extractor.search(t) as? ExtractorResult.Success)?.value?.items.orEmpty().filter { !it.isShort && !watched(it) && it.channelId !in dismissed.channels }.take(8) } }.awaitAll()
         }
         return ShelfData(null, interleave(lists).distinctBy { it.id }.take(16), topics)
     }

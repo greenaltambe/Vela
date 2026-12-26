@@ -34,10 +34,9 @@ enum class PlaylistListSort(val label: String) {
 
 /**
  * [items] (in playlist order) as [sort] shows them. The sort is stable: videos that tie keep their playlist order. Unknown durations go last
- * in both directions. [watchedPercent] is the history's figure for a video (null = never watched); "Not watched first" puts finished videos
- * (at least [finishedPercent]) last and keeps the rest in playlist order.
+ * in both directions. "Not watched first" puts the videos [isWatched] knows last and keeps the rest in playlist order.
  */
-fun sortVideos(items: List<PlaylistVideo>, sort: PlaylistVideoSort, finishedPercent: Int, watchedPercent: (String) -> Int?): List<PlaylistVideo> = when (sort) {
+fun sortVideos(items: List<PlaylistVideo>, sort: PlaylistVideoSort, isWatched: (String) -> Boolean): List<PlaylistVideo> = when (sort) {
     PlaylistVideoSort.PLAYLIST -> items
     PlaylistVideoSort.ADDED_NEWEST -> items.sortedByDescending { it.addedAt }
     PlaylistVideoSort.ADDED_OLDEST -> items.sortedBy { it.addedAt }
@@ -47,7 +46,7 @@ fun sortVideos(items: List<PlaylistVideo>, sort: PlaylistVideoSort, finishedPerc
     PlaylistVideoSort.LONGEST -> items.sortedWith(compareBy<PlaylistVideo> { it.durationSeconds == null }.thenByDescending { it.durationSeconds ?: 0 })
     // Unknown view counts go last.
     PlaylistVideoSort.POPULAR -> items.sortedWith(compareBy<PlaylistVideo> { it.viewCount == null }.thenByDescending { it.viewCount ?: 0 })
-    PlaylistVideoSort.UNWATCHED -> items.sortedBy { (watchedPercent(it.videoId) ?: 0) >= finishedPercent }
+    PlaylistVideoSort.UNWATCHED -> items.sortedBy { isWatched(it.videoId) }
 }
 
 /** [playlists] (as the database lists them) in [sort] order, with Watch later and Liked videos first as they were. */

@@ -15,6 +15,7 @@ class WrappersForwardEverythingTest {
         private fun <T> hit(name: String): ExtractorResult<T> { calls += name; return notSupported() }
         override suspend fun search(query: String, continuation: String?) = hit<Page<VideoSummary>>("search")
         override suspend fun videoInfo(videoId: String) = hit<VideoInfo>("videoInfo")
+        override suspend fun duration(videoId: String) = hit<Long>("duration")
         override suspend fun streams(videoId: String) = hit<StreamSet>("streams")
         override suspend fun streamsPreferringOther(videoId: String) = hit<StreamSet>("streamsPreferringOther")
         override suspend fun channel(channelId: String) = hit<ChannelPage>("channel")
@@ -43,14 +44,14 @@ class WrappersForwardEverythingTest {
     }
 
     private val all = setOf(
-        "search", "videoInfo", "streams", "streamsPreferringOther", "channel", "channelVideos",
+        "search", "videoInfo", "duration", "streams", "streamsPreferringOther", "channel", "channelVideos",
         "channelVideosSorted", "comments", "replies", "trending", "kiosk", "related", "videoChannels", "channelShorts",
         "channelLive", "channelPlaylists", "playlistVideos", "playlistPage", "suggestions", "recentUploads",
         "channelLanding", "channelTab", "channelTabByContinuation", "channelAbout", "channelSearch", "postDetail", "shortsFeed"
     )
 
     private suspend fun callAll(x: Extractor) {
-        x.search("q"); x.videoInfo("v"); x.streams("v"); x.streamsPreferringOther("v"); x.channel("c"); x.channelVideos("c"); x.channelVideosSorted("c", ChannelVideoSort.POPULAR); x.comments("v"); x.replies("v", "id")
+        x.search("q"); x.videoInfo("v"); x.duration("v"); x.streams("v"); x.streamsPreferringOther("v"); x.channel("c"); x.channelVideos("c"); x.channelVideosSorted("c", ChannelVideoSort.POPULAR); x.comments("v"); x.replies("v", "id")
         x.trending(); x.kiosk("live"); x.related("v"); x.videoChannels("v"); x.channelShorts("c"); x.channelLive("c"); x.channelPlaylists("c"); x.playlistVideos("p"); x.playlistPage("p"); x.suggestions("q"); x.recentUploads("c")
         x.channelLanding("c"); x.channelTab("c", ChannelTab(ChannelTabKind.VIDEOS, "Videos")); x.channelTabByContinuation("t"); x.channelAbout("c"); x.channelSearch("c", "q"); x.postDetail("p"); x.shortsFeed()
     }

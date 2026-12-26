@@ -167,15 +167,24 @@ class AppServices(
     val accountWatched get() = com.greenaltambe.vela.data.AccountWatchedRepository(db, activeId)
     /** Reads that history by the `history.accountSync` setting; one per app so its status is shared by the screens. */
     val accountHistory: com.greenaltambe.vela.auth.AccountHistoryService = origin?.accountHistory ?: com.greenaltambe.vela.auth.AccountHistoryService(accountReads, database, accounts, settings, clock, paused = { incognito.on }, actions = accountActions, utcOffsetMinutes = utcOffsetMinutes)
-    /** What counts as watched right now: this device's history by progress and the synced account history. Reads the database; call off the main thread. */
-    fun watchedLookup(): com.greenaltambe.vela.feed.WatchedLookup =
-        com.greenaltambe.vela.feed.WatchedLookup.progress(history.watchedPercents(), if (accounts.active.value.isSignedIn) accountWatched.percents() else emptyMap())
+    private val watchedMaps = HashMap<String, com.greenaltambe.vela.data.WatchedMap>()
+    /** How far the active account's videos were watched, by both histories: one map per account, shared by every window and tab. */
+    val watched: com.greenaltambe.vela.data.WatchedMap
+        get() = origin?.watched ?: activeId.let { id -> synchronized(watchedMaps) { watchedMaps.getOrPut(id) { com.greenaltambe.vela.data.WatchedMap(db, id) { accounts.active.value.let { it.id == id && it.isSignedIn } } } } }
+    /** What counts as watched right now. Can read the database; call off the main thread. */
+    fun watchedLookup(): com.greenaltambe.vela.feed.WatchedLookup = watched.now()
+    /** The setting "Counts as watched at", in percent: the one rule for every list. */
+    fun watchedThreshold(): Int = settings.resolve(Settings.watchedThresholdPercent).toInt().coerceIn(1, 100)
+    /** The rule as it stands. Can read the database; call off the main thread. */
+    fun watchedRule(): com.greenaltambe.vela.data.WatchedRule = watchedThreshold().let { com.greenaltambe.vela.data.WatchedRule(watched.now().ids(it), it) }
     val playlists get() = PlaylistRepository(db, activeId)
     /** The one place playlists are changed (add, remove, rename, delete, sync with YouTube, overflow); every screen goes through it. */
     val playlistService: com.greenaltambe.vela.auth.PlaylistService by lazy {
         origin?.playlistService?.incognitoView(this.extractor)
             ?: com.greenaltambe.vela.auth.PlaylistService(database, accounts, accountActions, accountReads, clock, settings, extractor = this.extractor, incognito = { isPrivate })
     }
+    /** Lets Home's first request go before the account's background work at start. */
+    val homeFirst: com.greenaltambe.vela.home.HomeFirst = origin?.homeFirst ?: com.greenaltambe.vela.home.HomeFirst()
     /** What Home remembers (dismissed videos and channels, last visit) for the active account. */
     val homePrefs get() = com.greenaltambe.vela.home.HomePrefs(homeStore, activeId)
     /** Channels and title words the viewer blocked everywhere (shared by all accounts). */
@@ -214,12 +223,7 @@ class AppServices(
             feed.entries.value.map { it.video.copy(uploadedAt = it.video.uploadedAt ?: it.publishedAt) }
         },
         history = { history.recent(500) },
-        watched = {
-            val lookup = watchedLookup()
-            val threshold = settings.resolve(com.greenaltambe.vela.core.settings.Settings.watchedThresholdPercent).toInt().coerceIn(1, 100)
-            val known: (com.greenaltambe.vela.extractor.VideoSummary) -> Boolean = { v -> (v.watchedPercent ?: -1) >= threshold || lookup.isWatched(v.id, threshold) }
-            known
-        },
+        watched = { watchedRule() },
         clock = clock, isPrivate = { isPrivate },
     )
     /**

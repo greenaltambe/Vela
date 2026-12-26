@@ -1,6 +1,7 @@
 package com.greenaltambe.vela.extractor.newpipe
 
 import com.greenaltambe.vela.extractor.*
+import com.greenaltambe.vela.privacy.isPrivateRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -18,6 +19,7 @@ import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonObject
@@ -78,12 +80,45 @@ class NewPipeExtractor(downloader: () -> Downloader = { OkHttpDownloader() }, pr
 
     override suspend fun suggestions(query: String): ExtractorResult<List<String>> = guarded { youtube.suggestionExtractor.suggestionList(query).take(8) }
 
-    override suspend fun videoInfo(videoId: String): ExtractorResult<VideoInfo> = guarded {
-        StreamInfo.getInfo(youtube, videoUrl(videoId)).toVideoInfo()
+    override suspend fun videoInfo(videoId: String): ExtractorResult<VideoInfo> = details(videoId) { it.info }
+
+    /** The addresses alone come about a second sooner than the whole page, which is only read when they are not there or could not be understood. */
+    override suspend fun streams(videoId: String): ExtractorResult<StreamSet> = guarded {
+        quickly(videoId) { it.toStreamSet() }?.takeIf { it.videoStreams.isNotEmpty() || it.audioStreams.isNotEmpty() || it.hlsUrl != null }
+            ?: StreamInfo.getInfo(youtube, videoUrl(videoId)).toStreamSet()
     }
 
-    override suspend fun streams(videoId: String): ExtractorResult<StreamSet> = guarded {
-        StreamInfo.getInfo(youtube, videoUrl(videoId)).toStreamSet()
+    override suspend fun duration(videoId: String): ExtractorResult<Long> = guarded {
+        quickly(videoId) { it.length.coerceAtLeast(0) } ?: StreamInfo.getInfo(youtube, videoUrl(videoId)).duration.coerceAtLeast(0)
+    }
+
+    /**
+     * [read] from a lookup that stops at the `player` answer ([AddressesOnly]), or null when that answer could not be read. YouTube's own verdict on the
+     * video (age-restricted, removed, a request for a sign-in) and network trouble are thrown: the whole page would only run into the same.
+     */
+    private fun <T : Any> quickly(videoId: String, read: (StreamExtractor) -> T): T? = try {
+        AddressesOnly.run { read(youtube.getStreamExtractor(videoUrl(videoId)).also { it.fetchPage() }) }
+    } catch (e: Exception) {
+        if (e is InterruptedException || e.toExtractorError() !is ExtractorError.ParseFailure) throw e
+        null
+    }
+
+    private class Details(val info: Result<VideoInfo>, val related: Result<List<VideoSummary>>)
+    private val detailLookups = SharedLookup<Details>()
+
+    /** The video page asks for the details and the related videos separately; one lookup answers both. Nothing of an incognito lookup is kept. */
+    private suspend fun <T> details(videoId: String, part: (Details) -> Result<T>): ExtractorResult<T> {
+        val private = isPrivateRequest()
+        val found = detailLookups.get(Triple(videoId, region(), private), keep = !private) {
+            guarded {
+                val page = StreamInfo.getInfo(youtube, videoUrl(videoId))
+                Details(runCatching { page.toVideoInfo() }, runCatching { page.relatedItems.orEmpty().toVideoSummaries() })
+            }
+        }
+        return when (found) {
+            is ExtractorResult.Failure -> found
+            is ExtractorResult.Success -> part(found.value).fold({ ExtractorResult.Success(it) }, { ExtractorResult.Failure(it.toExtractorError()) })
+        }
     }
 
     override suspend fun channel(channelId: String): ExtractorResult<ChannelPage> = guarded {
@@ -259,9 +294,7 @@ class NewPipeExtractor(downloader: () -> Downloader = { OkHttpDownloader() }, pr
             result.items.toVideoSummaries() to result.nextPage
         }.map { (items, next) -> Page(items, next.toTokenOrNull()) }
 
-    override suspend fun related(videoId: String): ExtractorResult<List<VideoSummary>> = guarded {
-        StreamInfo.getInfo(youtube, videoUrl(videoId)).relatedItems.orEmpty().toVideoSummaries()
-    }
+    override suspend fun related(videoId: String): ExtractorResult<List<VideoSummary>> = details(videoId) { it.related }
 
     override suspend fun channelShorts(channelId: String, continuation: String?): ExtractorResult<Page<VideoSummary>> =
         withPage(continuation) { page ->

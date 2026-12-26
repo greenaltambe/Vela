@@ -8,9 +8,9 @@ import kotlin.time.Instant
 enum class HomeFilter(val label: String) {
     ALL("All"), UNWATCHED("Unwatched"), SHORT("Under 10 min"), LIVE("Live"), MUSIC("Music");
 
-    fun matches(v: VideoSummary, watched: Set<String>): Boolean = when (this) {
+    fun matches(v: VideoSummary, watched: (VideoSummary) -> Boolean): Boolean = when (this) {
         ALL -> true
-        UNWATCHED -> v.id !in watched
+        UNWATCHED -> !watched(v)
         SHORT -> v.durationSeconds?.let { it in 1 until SHORT_SECONDS } == true
         LIVE -> v.isLive
         MUSIC -> isMusic(v)

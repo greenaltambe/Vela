@@ -276,6 +276,35 @@ class SyncServiceTest {
         assertTrue(HistoryLibrary(b.db).recent().isEmpty(), "the other device cleared it too")
     }
 
+    @Test fun aWatchThatGoesOnBetweenSyncsIsCountedOnceOnTheOtherDevice() = runTest {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        val repo = SqlDelightWatchHistoryRepository(a.db)
+        fun min(n: Int) = n * 60_000L
+        fun at(m: Int) = Instant.fromEpochMilliseconds(1_700_000_000_000 + min(m))
+        suspend fun both() { a.service.syncNow(); b.service.syncNow() }
+        fun onB() = HistoryLibrary(b.db).recent().map { it.watchedMs / 60_000 }.sorted()
+        val first = repo.begin(LOCAL_ACCOUNT, "v", "UC", "T", at(2), min(2), min(60), min(2)); both()
+        repo.update(first, at(4), min(4), min(60), min(4)); both()
+        repo.update(first, at(200), min(6), min(60), min(6)); both() // after a long pause
+        assertEquals(listOf(6L), onB())
+        // Opened again later: a viewing of its own, on both devices.
+        repo.begin(LOCAL_ACCOUNT, "v", "UC", "T", at(400), min(9), min(60), min(3)); both()
+        repo.begin(LOCAL_ACCOUNT, "v", "UC", "T", at(800), min(19), min(60), min(10)); both()
+        assertEquals(listOf(3L, 6L, 10L), onB())
+        // Watched on B itself, then on A: B's own watch is never written over.
+        SqlDelightWatchHistoryRepository(b.db).begin(LOCAL_ACCOUNT, "w", "UC", "T", at(900), min(5), min(60), min(5)); b.service.syncNow(); a.service.syncNow()
+        repo.begin(LOCAL_ACCOUNT, "w", "UC", "T", at(903), min(11), min(60), min(6)); both()
+        assertEquals(2, HistoryLibrary(b.db).recent().count { it.videoId == "w" })
+    }
+
+    @Test fun aVeryLongHistoryIsKeptWholeOnBothDevices() = runTest(timeout = kotlin.time.Duration.parse("2m")) {
+        val a = Device("Phone", folder, clock, "AAAA-BBBB-CCCC-DDDD"); val b = Device("PC", folder, clock, "AAAA-BBBB-CCCC-DDDD")
+        fun add(ids: IntRange) = a.db.transaction { for (i in ids) a.db.watchHistoryQueries.insert(LOCAL_ACCOUNT, "v$i", "UC", "T", 1_700_000_000_000 + i, 1, 10, 1, 0, 0) }
+        add(1..10_000); a.service.syncNow(); b.service.syncNow()
+        add(10_001..10_050); a.service.syncNow(); b.service.syncNow(); a.service.syncNow()
+        for (d in listOf(a, b)) assertEquals(10_050L, HistoryLibrary(d.db).count())
+    }
+
     @Test fun deletingTheLatestWatchOfAVideoRemovesTheWholeVideo() = runTest {
         val db = createDatabase(JvmDatabaseDriverFactory()); val repo = SqlDelightWatchHistoryRepository(db)
         for (ms in listOf(1_000L, 2_000L)) { val id = repo.begin(LOCAL_ACCOUNT, "v", "UC", "T", Instant.fromEpochMilliseconds(ms), 0, 10_000, 0); repo.update(id, Instant.fromEpochMilliseconds(ms), 0, 10_000, 0) }

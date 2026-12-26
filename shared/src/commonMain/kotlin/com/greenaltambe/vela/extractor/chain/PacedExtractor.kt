@@ -11,7 +11,7 @@ import kotlin.time.Clock
 /**
  * Anonymous pacing: at most [maxConcurrent] calls in flight and at least [minSpacingMs] between the starts of two calls,
  * so a feed refresh or a burst of searches from one IP does not look like a scraper. Wraps a tier; the account tier has
- * its own, stricter governor instead.
+ * its own, stricter governor instead. Only the streams of a video being opened go past the queue ([ahead]).
  */
 class PacedExtractor(
     private val inner: Extractor,
@@ -22,7 +22,9 @@ class PacedExtractor(
 ) : Extractor {
     private val slots = Semaphore(maxConcurrent)
     private val gate = Mutex()
-    private var lastStart = 0L
+    @kotlin.concurrent.Volatile private var lastStart = 0L
+    /** The one extra place for the video someone is waiting to see (see [ahead]). */
+    private val front = Semaphore(1)
 
     override val capabilities get() = inner.capabilities
 
@@ -35,9 +37,22 @@ class PacedExtractor(
         call()
     }
 
+    /**
+     * A video's streams: someone is waiting for the picture, so this starts at once instead of queuing behind a feed refresh. One at a time: a second
+     * one meanwhile (a Short looked up ahead, a download) takes its turn like any other call.
+     */
+    private suspend fun <T> ahead(call: suspend () -> T): T {
+        if (!front.tryAcquire()) return paced(call)
+        try {
+            lastStart = maxOf(lastStart, clock.now().toEpochMilliseconds())
+            return call()
+        } finally { front.release() }
+    }
+
     override suspend fun search(query: String, continuation: String?) = paced { inner.search(query, continuation) }
     override suspend fun videoInfo(videoId: String) = paced { inner.videoInfo(videoId) }
-    override suspend fun streams(videoId: String) = paced { inner.streams(videoId) }
+    override suspend fun duration(videoId: String) = paced { inner.duration(videoId) }
+    override suspend fun streams(videoId: String) = ahead { inner.streams(videoId) }
     override suspend fun channel(channelId: String) = paced { inner.channel(channelId) }
     override suspend fun channelVideos(channelId: String, continuation: String?) = paced { inner.channelVideos(channelId, continuation) }
     override suspend fun channelVideosSorted(channelId: String, sort: ChannelVideoSort, continuation: String?) = paced { inner.channelVideosSorted(channelId, sort, continuation) }
@@ -56,7 +71,7 @@ class PacedExtractor(
     override suspend fun playlistVideos(playlistId: String, continuation: String?) = paced { inner.playlistVideos(playlistId, continuation) }
     override suspend fun playlistPage(playlistId: String, continuation: String?) = paced { inner.playlistPage(playlistId, continuation) }
     override suspend fun suggestions(query: String) = paced { inner.suggestions(query) }
-    override suspend fun streamsPreferringOther(videoId: String) = paced { inner.streamsPreferringOther(videoId) }
+    override suspend fun streamsPreferringOther(videoId: String) = ahead { inner.streamsPreferringOther(videoId) }
     override suspend fun recentUploads(channelId: String) = paced { inner.recentUploads(channelId) }
     override suspend fun channelLanding(channelId: String) = paced { inner.channelLanding(channelId) }
     override suspend fun channelTab(channelId: String, tab: ChannelTab, filterOption: ChannelFilterOption?, continuation: String?) = paced { inner.channelTab(channelId, tab, filterOption, continuation) }

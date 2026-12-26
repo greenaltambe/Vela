@@ -184,35 +184,25 @@ class SavedPlaylistsDomain(private val db: VelaDatabase, private val now: () -> 
     }
 }
 
-/** One record per video: the latest watch. Its time is when the video was watched, so an old edit found late cannot beat a newer watch elsewhere. */
-class HistoryDomain(private val db: VelaDatabase, private val now: () -> Instant, private val accountId: String = LOCAL_ACCOUNT, private val limit: Long = 10_000) : SyncDomain {
+/** One record per video, all of them (one left out would count as deleted, here and then on every device): the latest watch. Its time is when the video was watched, so an old edit found late cannot beat a newer watch elsewhere. */
+class HistoryDomain(private val db: VelaDatabase, private val now: () -> Instant, private val accountId: String = LOCAL_ACCOUNT) : SyncDomain {
     override val prefix = scopePrefix(accountId) + "hist/"
     private val lib get() = HistoryLibrary(db, accountId)
 
-    private fun latestByVideo(): Map<String, WatchRecord> {
-        val out = LinkedHashMap<String, WatchRecord>()
-        for (r in lib.recent(limit * 3)) { val cur = out[r.videoId]; if (cur == null || r.watchedAt > cur.watchedAt) out[r.videoId] = r }
-        return out
-    }
-
-    override fun read(): Map<String, String> = latestByVideo().entries.take(limit.toInt()).associate { (id, r) ->
-        "$prefix${esc(id)}" to join(r.watchedAt.toEpochMilliseconds(), r.positionMs, r.durationMs, r.watchedMs, r.channelId, r.title)
+    override fun read(): Map<String, String> = lib.latestPerVideo().associate { r ->
+        "$prefix${esc(r.videoId)}" to join(r.watchedAt.toEpochMilliseconds(), r.positionMs, r.durationMs, r.watchedMs, r.channelId, r.title)
     }
 
     override fun happenedAt(value: String) = value.substringBefore('\t').toLongOrNull()
 
     override fun apply(changes: Map<String, String?>) {
         val lib = lib
-        val repo = SqlDelightWatchHistoryRepository(db)
-        val have = latestByVideo()
         for ((k, v) in changes) {
             val id = unesc(k.removePrefix(prefix))
             if (v == null) { lib.deleteVideo(id); continue }
             val f = fields(v)
             val at = Instant.fromEpochMilliseconds(f[0].toLongOrNull() ?: continue)
-            if (have[id]?.watchedAt?.let { it >= at } == true && have[id]?.watchedAt != at) continue
-            val row = repo.begin(accountId, id, f.getOrElse(4) { "" }, f.getOrElse(5) { "" }, at, f[1].toLongOrNull() ?: 0, f[2].toLongOrNull() ?: 0, f[3].toLongOrNull() ?: 0)
-            repo.update(row, at, f[1].toLongOrNull() ?: 0, f[2].toLongOrNull() ?: 0, f[3].toLongOrNull() ?: 0)
+            lib.received(id, f.getOrElse(4) { "" }, f.getOrElse(5) { "" }, at, f[1].toLongOrNull() ?: 0, f[2].toLongOrNull() ?: 0, f[3].toLongOrNull() ?: 0)
         }
     }
 }
@@ -241,18 +231,24 @@ class SearchHistoryDomain(private val db: VelaDatabase, private val now: () -> I
     override val prefix = scopePrefix(accountId) + "srch/"
     private val repo get() = SearchHistoryRepository(db, accountId)
 
-    override fun read(): Map<String, String> = repo.recentWithTime(1000).associate { (q, at) -> "$prefix${esc(q.lowercase())}" to join(q, at) }
+    /** All of them: one left out would count as deleted, and then be deleted on every other device. */
+    private fun all() = repo.recentWithTime(Long.MAX_VALUE)
+    private fun key(query: String) = "$prefix${esc(query.lowercase())}"
+
+    // Newest last, so of one search kept in two spellings the newest is the one that counts.
+    override fun read(): Map<String, String> = all().asReversed().associate { (q, at) -> key(q) to join(q, at) }
 
     override fun happenedAt(value: String) = fields(value).getOrNull(1)?.toLongOrNull()
 
     override fun apply(changes: Map<String, String?>) {
         val r = repo
+        val have = all().map { it.first }.groupBy(::key)
         for ((k, v) in changes) {
-            if (v == null) { val have = r.recentWithTime(1000).firstOrNull { "$prefix${esc(it.first.lowercase())}" == k }; if (have != null) r.remove(have.first); continue }
+            if (v == null) { have[k]?.forEach(r::remove); continue }
             val f = fields(v)
             val at = f.getOrNull(1)?.toLongOrNull() ?: continue
             // the same query in another case is the same search: keep one row
-            r.recentWithTime(1000).firstOrNull { it.first.equals(f[0], ignoreCase = true) && it.first != f[0] }?.let { r.remove(it.first) }
+            have[k]?.forEach { if (it != f[0]) r.remove(it) }
             r.add(f[0], Instant.fromEpochMilliseconds(at))
         }
     }

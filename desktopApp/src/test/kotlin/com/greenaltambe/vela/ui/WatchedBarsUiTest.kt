@@ -62,4 +62,38 @@ class WatchedBarsUiTest {
         waitForIdle(); mainClock.advanceTimeBy(1_500); waitForIdle()
         waitUntil("a bar on the search result; progress ${f.services.history.progress()[FakeData.videos[6].id]} writes ${f.services.player!!.session.historyWrites.value} route ${f.navigator.current} playing ${f.services.player!!.session.media.value?.videoId} state ${f.controller.state.value}", 5_000) { bars("search.list") > 0 }
     }
+
+    /** A search page that stays open, with a video that was never watched. */
+    private fun ComposeUiTest.openSearch(f: Fixture) {
+        f.navigator.push(Route.Search("anything"))
+        setContent { AppUnderTest(f) }; waitForIdle()
+        mainClock.advanceTimeBy(1_500); waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { shown() }
+        assertTrue(bars("search.list") == 0, "not watched yet")
+    }
+    private fun ComposeUiTest.shown() = onAllNodes(hasText(FakeData.videos[6].title, substring = true) and hasAnyAncestor(hasTestTag("search.list")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun oneResult() = object : Extractor by FakeExtractor() {
+        override suspend fun search(query: String, continuation: String?) = ExtractorResult.Success(Page(listOf(FakeData.videos[6]), null))
+    }
+
+    @Test fun anOpenListFollowsMarkAsWatchedAndItsUndo() = runDesktopComposeUiTest(1280, 1000) {
+        val f = buildFixture(withDownloads = false, extractorOverride = oneResult()); openSearch(f)
+        val v = FakeData.videos[6]
+        val undo = f.services.history.markWatched(v.id, v.channelId, v.title, 600_000, f.services.clock.now())
+        waitUntil("a bar at once", timeoutMillis = 5_000) { bars("search.list") == 1 }
+        undo()
+        waitUntil("no bar after Undo", timeoutMillis = 5_000) { bars("search.list") == 0 }
+        f.services.settings.set(com.greenaltambe.vela.core.settings.Settings.hideWatched, true); waitForIdle()
+        f.services.history.markWatched(v.id, v.channelId, v.title, 600_000, f.services.clock.now())
+        waitUntil("hidden at once with Hide watched videos", timeoutMillis = 5_000) { !shown() }
+    }
+
+    @Test fun anOpenListFollowsTheAccountsHistory() = runDesktopComposeUiTest(1280, 1000) {
+        val f = buildFixture(withDownloads = false, extractorOverride = oneResult())
+        f.services.accounts.addGoogle(com.greenaltambe.vela.auth.GoogleIdentity("P", "p@example.com", null, "UC1"), com.greenaltambe.vela.auth.CookieJar(listOf(com.greenaltambe.vela.auth.Cookie("SID", "s", ".google.com"))))
+        openSearch(f)
+        val v = FakeData.videos[6]
+        f.services.accountWatched.upsert(com.greenaltambe.vela.data.AccountWatchedEntry(v.id, v.title, v.channelId, 55, f.services.clock.now()))
+        waitUntil("a bar from YouTube's history", timeoutMillis = 5_000) { bars("search.list") == 1 }
+    }
 }

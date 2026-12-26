@@ -38,6 +38,9 @@ UPDATE AccountWatched SET hiddenAt = NULL, removed = 0 WHERE accountId = ? AND v
 idsSince:
 SELECT videoId FROM AccountWatched WHERE accountId = ? AND seenAt >= ?;
 
+oldest:
+SELECT MIN(seenAt) AS at FROM AccountWatched WHERE accountId = ?;
+
 delete:
 DELETE FROM AccountWatched WHERE accountId = ? AND videoId = ?;
 
@@ -48,8 +51,8 @@ exists:
 SELECT COUNT(*) FROM AccountWatched WHERE accountId = ? AND videoId = ?;
 
 -- An entry taken out of the list does not count as watched any more.
-selectIdsAndPercent:
-SELECT videoId, percent FROM AccountWatched WHERE accountId = ? AND hiddenAt IS NULL;
+selectForWatched:
+SELECT videoId, percent, seenAt FROM AccountWatched WHERE accountId = ? AND hiddenAt IS NULL;
 
 clearForAccount:
 DELETE FROM AccountWatched WHERE accountId = ?;

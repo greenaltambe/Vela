@@ -26,7 +26,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +44,6 @@ import com.greenaltambe.vela.data.NotificationKind
 import com.greenaltambe.vela.data.DownloadState
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.ui.components.ChipRow
-import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.colorEmoji
 import com.greenaltambe.vela.ui.components.formatAge
@@ -121,9 +119,8 @@ internal fun noteRows(entries: List<NotificationEntry>, day: String, fold: Int =
 fun NotificationsScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     val revision by services.notificationsRevision.collectAsState()
     val blockedRevision by services.blocklist.revision.collectAsState()
-    val scope = rememberCoroutineScope()
     val toasts = com.greenaltambe.vela.ui.look.LocalUndoToasts.current
-    val removal = remember { DeferredRemoval<Long>(scope, toasts) }
+    val removal = remember(toasts) { toasts.removals<Long>("notifications") }
     var filter by remember { mutableStateOf(NoteFilter.ALL) }
     var open by remember { mutableStateOf(setOf<String>()) }
     val all = remember(revision, services.activeId, blockedRevision) { services.notifications.recent().filterNot { it.channelId.isNotBlank() && services.blocklist.isBlocked(it.channelId) } }

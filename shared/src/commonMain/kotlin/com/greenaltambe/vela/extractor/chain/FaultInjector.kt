@@ -41,6 +41,7 @@ class FaultInjectingExtractor(private val inner: Extractor, private val injector
         return r
     }
     override suspend fun videoInfo(videoId: String) = failing<VideoInfo>() ?: inner.videoInfo(videoId)
+    override suspend fun duration(videoId: String) = failing<Long>() ?: inner.duration(videoId)
     override suspend fun search(query: String, continuation: String?) = failing<Page<VideoSummary>>() ?: inner.search(query, continuation)
     override suspend fun shortsFeed(seed: String?, continuation: String?) = failing<Page<VideoSummary>>() ?: inner.shortsFeed(seed, continuation)
 }

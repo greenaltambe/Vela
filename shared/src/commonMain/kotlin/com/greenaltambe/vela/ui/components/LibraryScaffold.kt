@@ -189,24 +189,6 @@ private fun BoxScope.FloatingHeading(state: LazyListState, headingOf: (Any) -> S
     heading?.let { com.greenaltambe.vela.ui.screens.DayLabel(it, Modifier.align(Alignment.TopCenter).widthIn(max = widest).padding(top = top).padding(horizontal = Spacing.gutter).testTag("list.heading"), floating = true) }
 }
 
-/**
- * Removing rows with a way back: the rows are hidden at once and an Undo toast shows; the real delete runs after the toast is gone, unless Undo
- * was pressed. Replaces swipe-to-delete and instant deletes.
- */
-class DeferredRemoval<K>(private val scope: kotlinx.coroutines.CoroutineScope, private val toasts: com.greenaltambe.vela.ui.look.UndoToasts) {
-    val hidden = androidx.compose.runtime.mutableStateListOf<K>()
-
-    fun remove(keys: List<K>, message: String, commit: () -> Unit) {
-        hidden.addAll(keys)
-        toasts.show(message) { hidden.removeAll(keys.toSet()) }
-        scope.launch {
-            kotlinx.coroutines.delay(5_600)
-            if (keys.all { it in hidden }) commit()
-            hidden.removeAll(keys.toSet())
-        }
-    }
-}
-
 /** The overflow button of a page's top bar. Its [menu] opens as the app's action menu: a card at the button with a mouse, a sheet with a thumb. [tag] names the button. */
 @Composable
 fun PageMenuButton(menu: List<PageAction>, title: String?, tag: String, modifier: Modifier = Modifier) {

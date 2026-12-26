@@ -11,6 +11,7 @@ class IncognitoExtractor(private val inner: Extractor, private val isPrivate: ()
 
     override suspend fun search(query: String, continuation: String?) = scoped { inner.search(query, continuation) }
     override suspend fun videoInfo(videoId: String) = scoped { inner.videoInfo(videoId) }
+    override suspend fun duration(videoId: String) = scoped { inner.duration(videoId) }
     override suspend fun streams(videoId: String) = scoped { inner.streams(videoId) }
     override suspend fun streamsPreferringOther(videoId: String) = scoped { inner.streamsPreferringOther(videoId) }
     override suspend fun channel(channelId: String) = scoped { inner.channel(channelId) }

@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.greenaltambe.vela.AppServices
 import com.greenaltambe.vela.extractor.VideoSummary
-import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.HeaderAction
 import com.greenaltambe.vela.ui.components.MediaRow
@@ -51,10 +50,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long, modifier: Modifier = Modifier) {
     var localRevision by remember { mutableStateOf(0) }
-    val revision = localRevision + playlistRevision(services)
     val scope = rememberCoroutineScope()
     val toasts = LocalUndoToasts.current
-    val removal = remember { DeferredRemoval<String>(scope, toasts) }
+    val removal = remember(toasts) { toasts.removals<String>("playlist-$playlistId") }
+    val revision = localRevision + playlistRevision(services) + removal.carriedOut
     val selected = remember { mutableStateListOf<String>() }
     val summary = remember(revision) { services.playlists.all().firstOrNull { it.id == playlistId } }
     val items = remember(revision) { services.playlists.items(playlistId) }
@@ -73,9 +72,9 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
     // In playlist order, for moving videos; the page shows them as this playlist is sorted (and Play all, Shuffle, Download follow the page).
     val all = remember(items) { items.map { it.toSummary() } }
     val sort = summary?.sort ?: com.greenaltambe.vela.data.PlaylistVideoSort.PLAYLIST
-    val sorted = remember(items, sort) {
-        val watched = if (sort == com.greenaltambe.vela.data.PlaylistVideoSort.UNWATCHED) services.history.watchedPercents() else emptyMap()
-        com.greenaltambe.vela.data.sortVideos(items, sort, com.greenaltambe.vela.data.ResumeRule.FINISHED_PERCENT) { watched[it] }.map { it.toSummary() }
+    val watched = rememberWatchedRule(services)
+    val sorted = remember(items, sort, watched.takeIf { sort == com.greenaltambe.vela.data.PlaylistVideoSort.UNWATCHED }) {
+        com.greenaltambe.vela.data.sortVideos(items, sort, watched::has).map { it.toSummary() }
     }
     // "Most popular" needs the views of every video: the ones not known here are read, and what still has none is said to come last.
     val noViews = if (sort == com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR) items.count { it.viewCount == null } else 0
@@ -87,11 +86,8 @@ fun PlaylistScreen(services: AppServices, navigator: Navigator, playlistId: Long
     downloadFor?.let { DownloadDialog(services, it, onDismiss = { downloadFor = null; selected.clear() }) }
     val extras = rememberCardExtras(services, all)
 
-    // Watch later keeps what is still to be watched: the videos seen to the end can go in one step.
-    val finished = remember(all, revision) {
-        if (summary?.isWatchLater != true) emptyList()
-        else services.history.watchedPercents().let { seen -> all.filter { (seen[it.id] ?: 0) >= com.greenaltambe.vela.data.ResumeRule.FINISHED_PERCENT }.map { it.id } }
-    }
+    // Watch later keeps what is still to be watched: the watched ones can go in one step.
+    val finished = remember(all, watched, summary?.isWatchLater) { if (summary?.isWatchLater != true) emptyList() else all.filter { watched.has(it.id) }.map { it.id } }
     fun toggle(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
     fun remove(ids: List<String>) {
         selected.clear()

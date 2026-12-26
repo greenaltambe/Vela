@@ -11,7 +11,11 @@ CREATE TABLE WatchHistory (
     watchedMs INTEGER NOT NULL,
     syncedToYoutube INTEGER NOT NULL DEFAULT 0,
     -- 1 = a Short; 0 = it is not, or not known
-    isShort INTEGER NOT NULL DEFAULT 0
+    isShort INTEGER NOT NULL DEFAULT 0,
+    -- how far this watch got at its furthest; positionMs is where it stopped
+    furthestMs INTEGER NOT NULL DEFAULT 0,
+    -- 1 = watched on another device, received through Sync
+    fromSync INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX WatchHistory_account_time ON WatchHistory(accountId, watchedAt DESC);
@@ -28,8 +32,8 @@ selectLastForVideo:
 SELECT * FROM WatchHistory WHERE accountId = ? AND videoId = ? ORDER BY watchedAt DESC LIMIT 1;
 
 insert:
-INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube, isShort)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube, isShort, furthestMs)
+VALUES (:accountId, :videoId, :channelId, :title, :watchedAt, :positionMs, :durationMs, :watchedMs, :syncedToYoutube, :isShort, :positionMs);
 
 -- The latest watch of every video, newest first.
 latestPerVideo:
@@ -37,17 +41,36 @@ SELECT * FROM WatchHistory AS w WHERE w.accountId = ?
 AND w.id = (SELECT l.id FROM WatchHistory AS l WHERE l.accountId = w.accountId AND l.videoId = w.videoId ORDER BY l.watchedAt DESC, l.id DESC LIMIT 1)
 ORDER BY w.watchedAt DESC, w.id DESC;
 
+-- Where the latest watch of every video stopped (the bar on its picture).
+latestPosition:
+SELECT w.videoId, w.watchedAt, w.positionMs, w.durationMs FROM WatchHistory AS w WHERE w.accountId = ?
+AND w.id = (SELECT l.id FROM WatchHistory AS l WHERE l.accountId = w.accountId AND l.videoId = w.videoId ORDER BY l.watchedAt DESC, l.id DESC LIMIT 1);
+
 selectForVideo:
 SELECT * FROM WatchHistory WHERE accountId = ? AND videoId = ?;
 
 -- Undo of removing a video: the row comes back as it was, with its id, so a session still playing it keeps writing to it.
 restore:
-INSERT OR IGNORE INTO WatchHistory(id, accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube, isShort)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO WatchHistory(id, accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, syncedToYoutube, isShort, furthestMs, fromSync)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- A session's row is written once and then kept current while the video plays.
 updateSession:
-UPDATE WatchHistory SET watchedAt = ?, positionMs = ?, durationMs = ?, watchedMs = ? WHERE id = ?;
+UPDATE WatchHistory SET watchedAt = :watchedAt, positionMs = :positionMs, durationMs = :durationMs, watchedMs = :watchedMs, furthestMs = MAX(furthestMs, :positionMs) WHERE id = :id;
+
+setFurthest:
+UPDATE WatchHistory SET furthestMs = MAX(furthestMs, ?) WHERE id = ?;
+
+markFromSync:
+UPDATE WatchHistory SET fromSync = 1 WHERE id = ?;
+
+countForAccount:
+SELECT COUNT(*) FROM WatchHistory WHERE accountId = ?;
+
+-- Signing in: the watches of one account also become another's, which has none yet.
+copyToAccount:
+INSERT INTO WatchHistory(accountId, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, isShort, furthestMs)
+SELECT :to, videoId, channelId, title, watchedAt, positionMs, durationMs, watchedMs, isShort, furthestMs FROM WatchHistory WHERE accountId = :from;
 
 -- Rows saved without a title (a video opened from a link has none until it is looked up) get it, and the channel if that was blank too.
 healMissing:
@@ -76,5 +99,5 @@ SELECT DISTINCT videoId FROM WatchHistory WHERE accountId = ?;
 
 -- Best progress per video over all its sessions, for the watched threshold.
 watchedProgress:
-SELECT videoId, MAX(positionMs) AS maxPositionMs, MAX(watchedMs) AS maxWatchedMs, MAX(durationMs) AS maxDurationMs
+SELECT videoId, MAX(MAX(positionMs, furthestMs)) AS maxPositionMs, MAX(durationMs) AS maxDurationMs
 FROM WatchHistory WHERE accountId = ? GROUP BY videoId;

@@ -89,6 +89,10 @@ class AccountManager(
     /** The id a Google account gets: stable for the same channel / e-mail, so signing in again finds the same rows. */
     fun idFor(identity: GoogleIdentity): String = "google-" + Sha256.hex(identity.channelId ?: identity.email ?: identity.displayName).take(16)
 
+    /** The account the viewer has just signed in to, until [signInSeen]: the app then offers what goes with it. Not set by a restored or shared sign-in. */
+    val signedInNow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    fun signInSeen() { signedInNow.value = null }
+
     /**
      * Adds (or re-signs-in) a Google account: stores its credentials, creates the row (or refreshes it, keeping its data
      * and its original creation time) and makes it the active account.
@@ -156,6 +160,7 @@ class AccountManager(
             db.accountAuditQueries.clearForAccount(id)
             db.pendingAccountWriteQueries.clearForAccount(id)
             db.continueDismissedQueries.clearForAccount(id)
+            db.apiCacheQueries.deleteEntry(com.greenaltambe.vela.home.SavedHome.key(id))
             q.delete(id)
         }
         if (_active.value.id == id) switchTo(LOCAL_ACCOUNT)

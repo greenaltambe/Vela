@@ -241,4 +241,73 @@ class HomeSourceUiTest {
         assertTrue(skeletons <= 3, "list placeholders: $skeletons")
         assertTrue(shelves == 0 || skeletons == 0, "shelf placeholders ($shelves) must not sit over list placeholders ($skeletons)")
     }
+
+    /** Serves [page] once [hold] is completed. */
+    private class SlowReads(private val page: HomePage?) : AccountReads {
+        val hold = kotlinx.coroutines.CompletableDeferred<Unit>()
+        override suspend fun home(chip: String?, continuation: String?): HomePage? { hold.await(); return page }
+        override suspend fun recommended(): List<VideoSummary>? = null
+        override suspend fun playlists(): List<AccountPlaylist>? = null
+        override suspend fun playlistVideos(playlistId: String): List<VideoSummary>? = null
+    }
+    private fun saved(f: Fixture) = com.greenaltambe.vela.home.SavedHome(f.services.database, f.services.activeId, f.services.clock)
+
+    @Test fun lastTimesListShowsUntilTheNewOneIsThere() = runDesktopComposeUiTest(800, 1000) {
+        val reads = SlowReads(HomePage(rec, null)); val f = buildFixture(withDownloads = false, reads = reads); signIn(f)
+        saved(f).save("US", listOf(VideoSummary("old1", "A video from last time", "UCr", "Rec Channel")))
+        setContent { AppUnderTest(f) }
+        waitUntil(timeoutMillis = 3_000) { onAllNodesWithText("A video from last time").fetchSemanticsNodes().isNotEmpty() }
+        reads.hold.complete(Unit)
+        waitUntil(timeoutMillis = 3_000) { onAllNodesWithText("A recommended one").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, onAllNodesWithText("A video from last time").fetchSemanticsNodes().size, "the new list took its place")
+        waitUntil(timeoutMillis = 3_000) { saved(f).load("US").videos.items.map { it.id } == listOf("rec1") }
+    }
+
+    @Test fun lastTimesListStaysWithANoteWhenTheNewOneCannotBeLoaded() = runDesktopComposeUiTest(800, 1000) {
+        val reads = SlowReads(null); val f = buildFixture(withDownloads = false, reads = reads); signIn(f)
+        saved(f).save("US", listOf(VideoSummary("old1", "A video from last time", "UCr", "Rec Channel")))
+        setContent { AppUnderTest(f) }
+        waitUntil(timeoutMillis = 3_000) { onAllNodesWithText("A video from last time").fetchSemanticsNodes().isNotEmpty() }
+        reads.hold.complete(Unit)
+        waitUntil(timeoutMillis = 3_000) { onAllNodesWithTag("home.note", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("A video from last time").assertIsDisplayed()
+    }
+
+    private class Profiles(var page: String? = null) : com.greenaltambe.vela.auth.AccountProfiles {
+        override fun current() = page?.let { com.greenaltambe.vela.auth.ChosenProfile(com.greenaltambe.vela.auth.AccountProfile("Second", it), verified = true) }
+        override suspend fun list(): List<com.greenaltambe.vela.auth.AccountProfile>? = null
+        override suspend fun select(profile: com.greenaltambe.vela.auth.AccountProfile?) = com.greenaltambe.vela.auth.ActionResult.Ok
+    }
+
+    @Test fun anotherProfileDoesNotSeeTheListOfTheOneBefore() = runDesktopComposeUiTest(800, 1000) {
+        val profiles = Profiles()
+        var answer = HomePage(rec, null); var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val reads = object : AccountReads {
+            override suspend fun home(chip: String?, continuation: String?): HomePage? { hold?.await(); return answer }
+            override suspend fun recommended(): List<VideoSummary>? = null
+            override suspend fun playlists(): List<AccountPlaylist>? = null
+            override suspend fun playlistVideos(playlistId: String): List<VideoSummary>? = null
+        }
+        val f = buildFixture(withDownloads = false, reads = reads, profiles = profiles); signIn(f)
+        setContent { AppUnderTest(f) }
+        waitUntil(timeoutMillis = 3_000) { onAllNodesWithText("A recommended one").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 3_000) { !saved(f).load("US").isEmpty }
+        f.navigator.selectTab(com.greenaltambe.vela.ui.nav.Route.Library); waitForIdle()
+        profiles.page = "page2"
+        val slow = kotlinx.coroutines.CompletableDeferred<Unit>(); hold = slow
+        answer = HomePage(listOf(VideoSummary("p2", "For the second profile", "UCr", "Rec Channel")), null)
+        f.navigator.selectTab(com.greenaltambe.vela.ui.nav.Route.Home); waitForIdle(); mainClock.advanceTimeBy(1_000); waitForIdle()
+        assertEquals(0, onAllNodesWithText("A recommended one").fetchSemanticsNodes().size)
+        slow.complete(Unit)
+        waitUntil(timeoutMillis = 3_000) { onAllNodesWithText("For the second profile").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun incognitoNeitherShowsNorKeepsTheList() = runDesktopComposeUiTest(800, 1000) {
+        val f = buildFixture(withDownloads = false, reads = Reads(rec)); signIn(f)
+        saved(f).save("US", listOf(VideoSummary("old1", "A video from last time", "UCr", "Rec Channel")))
+        f.services.incognito.set(true)
+        setContent { AppUnderTest(f) }; waitForIdle()
+        assertEquals(0, onAllNodesWithText("A video from last time").fetchSemanticsNodes().size)
+        assertEquals(listOf("old1"), saved(f).load("US").videos.items.map { it.id })
+    }
 }

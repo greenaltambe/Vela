@@ -107,7 +107,8 @@ class AccountHistoryServiceTest {
         val clock = Ticking(Instant.fromEpochSeconds(1_700_000_000))
         val reads = Pages(listOf(listOf(v("a"))))
         val svc = service(reads, clock)
-        // MANUAL (the default): only an explicit read.
+        // MANUAL: only an explicit read.
+        settings.set(Settings.historyAccountSync, AccountHistorySync.MANUAL)
         assertNull(svc.syncIfDue(HistorySyncTrigger.START)); assertNull(svc.syncIfDue(HistorySyncTrigger.PERIODIC)); assertEquals(0, reads.requests)
         settings.set(Settings.historyAccountSync, AccountHistorySync.EVERY_6H)
         assertNotNull(svc.syncIfDue(HistorySyncTrigger.PERIODIC)); assertEquals(1, reads.requests)
@@ -143,13 +144,16 @@ class AccountHistoryServiceTest {
     /** A history as YouTube has it: day (0 = today, 1 = yesterday) to video ids, [size] to a page. */
     private class Days(val today: Long, var days: List<Pair<Int, List<String>>>, val size: Int = 100) : AccountReads {
         var requests = 0
+        /** The page that cannot be read. */
+        var failsAt: Int? = null
         override suspend fun recommended() = null
         override suspend fun playlists() = null
         override suspend fun playlistVideos(playlistId: String) = null
-        override suspend fun historyPage(continuation: String?): HistoryPage {
+        override suspend fun historyPage(continuation: String?): HistoryPage? {
             requests++
             val pages = days.flatMap { (d, ids) -> ids.map { it to HistoryNote(today - d, "t-$it") } }.chunked(size)
             val i = continuation?.toInt() ?: 0
+            if (i == failsAt) return null
             val page = pages.getOrElse(i) { emptyList() }
             return HistoryPage(page.map { VideoSummary(it.first, "T", "UC", "C") }, if (i + 1 < pages.size) "${i + 1}" else null, page.toMap())
         }
@@ -189,7 +193,83 @@ class AccountHistoryServiceTest {
         service(Pages(listOf(listOf(v("a"), v("b"), v("c"))))).sync()   // stored before Vela knew days
         val reads = Days(today, listOf(0 to listOf("a"), 1 to listOf("b"), 2 to listOf("c")), size = 1)
         service(reads, null).sync(); assertEquals(3, reads.requests)
-        service(reads, null).sync(); assertEquals(4, reads.requests)
+        service(reads, null).sync(); assertEquals(5, reads.requests, "today again, and the page that shows today is over")
+    }
+
+    @Test fun aKnownVideoWatchedAgainDoesNotHideTheNewOnesBelowIt() = runBlocking {
+        google("UC1")
+        val reads = Days(today, listOf(3 to listOf("old1", "old2")), size = 2)
+        service(reads, null).sync()
+        reads.days = listOf(0 to listOf("old2", "n1", "n2", "n3"), 1 to listOf("n4", "n5"), 3 to listOf("old1"))
+        service(reads, null).sync()
+        assertEquals(listOf("old2", "n1", "n2", "n3", "n4", "n5", "old1"), shown())
+    }
+
+    @Test fun whatAFailedReadDidNotReachIsReadByTheNextOne() = runBlocking {
+        google("UC1")
+        val reads = Days(today, listOf(3 to listOf("old1", "old2")), size = 2)
+        service(reads, null).sync()
+        reads.days = listOf(0 to listOf("n1", "n2", "n3", "n4", "n5"), 3 to listOf("old1", "old2"))
+        reads.failsAt = 1
+        assertEquals(HistorySyncStatus.Failed, service(reads, null).sync()); assertEquals(listOf("n1", "n2", "old1", "old2"), shown())
+        reads.failsAt = null
+        service(reads, null).sync()
+        assertEquals(listOf("n1", "n2", "n3", "n4", "n5", "old1", "old2"), shown())
+    }
+
+    @Test fun gapsLeftByAnEarlierVersionAreFilledOnce() = runBlocking {
+        val g = google("UC1")
+        val reads = Days(today, listOf(1 to listOf("a", "b"), 2 to listOf("c", "d"), 3 to listOf("e")), size = 2)
+        service(reads, null).sync()
+        AccountWatchedRepository(db, g.id).delete("d")
+        com.greenaltambe.vela.data.SqlDelightSettingsStore(db).put("history.accountSync.days.${g.id}", com.greenaltambe.vela.core.settings.SettingLayer.Global, "true") // what 0.9.4 stored
+        service(reads, null).sync(); assertEquals(listOf("a", "b", "c", "d", "e"), shown())
+        reads.requests = 0; service(reads, null).sync(); assertEquals(2, reads.requests, "and then it stops early again")
+    }
+
+    @Test fun loadOlderReadsOnFromWhereTheLimitStoppedAndKeepsTheOrder() = runBlocking {
+        google("UC1")
+        val reads = Days(today, listOf(0 to listOf("a", "b"), 1 to listOf("c", "d", "e"), 2 to listOf("a", "f")), size = 2)
+        val svc = service(reads, null, max = 4)
+        assertFalse(svc.hasOlder(), "nothing was read yet")
+        svc.sync(); assertEquals(listOf("a", "b", "c", "d"), shown()); assertTrue(svc.hasOlder())
+        svc.loadOlder()
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), shown(), "a stays on the day it was watched last"); assertFalse(svc.hasOlder())
+        svc.sync(); assertFalse(svc.hasOlder(), "reading the newest again changes nothing about that")
+    }
+
+    @Test fun loadOlderFindsItsPlaceAgainWhenYouTubeForgotIt() = runBlocking {
+        val g = google("UC1")
+        val reads = Days(today, listOf(0 to listOf("a", "b"), 1 to listOf("c", "d"), 2 to listOf("e")), size = 1)
+        val svc = service(reads, null, max = 2); svc.sync()
+        com.greenaltambe.vela.data.SqlDelightSettingsStore(db).put("history.accountSync.older.${g.id}", com.greenaltambe.vela.core.settings.SettingLayer.Global, "99")
+        svc.loadOlder(); assertEquals(listOf("a", "b", "c", "d"), shown()); assertTrue(svc.hasOlder())
+        reads.failsAt = 4
+        assertEquals(HistorySyncStatus.Failed, svc.loadOlder()); assertEquals(listOf("a", "b", "c", "d"), shown())
+    }
+
+    @Test fun aRemovalTheAppDidNotLiveToCarryOutIsCarriedOutAtTheNextStart() = runBlocking {
+        val g = google("UC1")
+        val here = com.greenaltambe.vela.data.HistoryLibrary(db, g.id)
+        here.markWatched("a", "UC", "T", 1_000, noon - 1.hours); here.markWatched("b", "UC", "T", 1_000, noon - 1.hours)
+        val writer = Writer(); val reads = Days(today, listOf(0 to listOf("a", "b", "c")))
+        val first = service(reads, writer); first.sync()
+        first.noteRemovals(listOf("a", "b", "c")); first.forgetRemovals(listOf("c"))
+        settings.set(Settings.historyAccountSync, AccountHistorySync.MANUAL)
+        service(reads, writer).syncIfDue(HistorySyncTrigger.PERIODIC); assertTrue(writer.removed.isEmpty(), "it may still be undone")
+        ticking.now += 1.hours
+        here.markWatched("b", "UC", "T", 1_000, ticking.now) // watched again before the app got to it
+        service(reads, writer).syncIfDue(HistorySyncTrigger.START)
+        assertEquals(listOf("a"), writer.removed.map { it.first }); assertEquals(setOf("b"), here.watchedVideoIds()); assertEquals(listOf("b", "c"), shown())
+        writer.removed.clear(); service(reads, writer).syncIfDue(HistorySyncTrigger.START); assertTrue(writer.removed.isEmpty(), "once")
+    }
+
+    @Test fun anAccountAddedAgainIsReadInFull() = runBlocking {
+        val g = google("UC1")
+        val reads = Days(today, listOf(0 to listOf("a"), 1 to listOf("b"), 2 to listOf("c")), size = 1)
+        service(reads, null).sync()
+        accounts.remove(g.id); google("UC1")
+        service(reads, null).sync(); assertEquals(listOf("a", "b", "c"), shown())
     }
 
     @Test fun aVideoRemovedOnYouTubeLeavesTheListOnlyWhenItsDayWasReadToTheEnd() = runBlocking {

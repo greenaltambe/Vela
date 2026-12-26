@@ -95,9 +95,12 @@ private class FakeExtractor(private val clock: FakeClock) : Extractor by StubExt
 
     override suspend fun streams(videoId: String): ExtractorResult<StreamSet> {
         streamCalls++
+        streamsGate?.await()
         return results.removeFirstOrNull() ?: ExtractorResult.Success(fresh())
     }
 
+    /** While set, a lookup of streams waits until it is completed. */
+    var streamsGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var preferOtherCalls = 0
     override suspend fun streamsPreferringOther(videoId: String): ExtractorResult<StreamSet> { preferOtherCalls++; return streams(videoId) }
 
@@ -149,6 +152,68 @@ class PlaybackSessionTest {
         val next = session()
         assertEquals(com.greenaltambe.vela.core.settings.VolumeBoost.MEDIUM, next.boost.value, "the next session picks it up")
         assertEquals(6, controller.boosts.last())
+    }
+
+    // ---- a recovery and what the viewer does meanwhile ----
+
+    private fun TestScope.failing(kind: PlaybackErrorKind = PlaybackErrorKind.Network): PlaybackSession {
+        val s = session()
+        s.start("vid", hint); runCurrent()
+        controller.playing(42_000); runCurrent()
+        controller.error(kind); runCurrent()
+        return s
+    }
+
+    @Test fun aVideoOpenedDuringARecoveryIsNotReplacedByTheOldOne() = runTest {
+        val s = failing()
+        s.start("new", VideoSummary("new", "New", "UC2", "C")); runCurrent()
+        advanceTimeBy(60.seconds); runCurrent()
+        assertEquals(2, controller.loads.size, "one load each")
+        assertEquals("New", controller.loads.last().metadata.title)
+        assertEquals("new", ready(s).videoId)
+        assertTrue(history.rows.none { it.videoId == "new" && it.positionMs == 42_000L })
+    }
+
+    @Test fun aDownloadOpenedDuringARecoveryKeepsPlaying() = runTest {
+        val s = failing()
+        s.startLocal("dl", PlaybackPlan.Local("/library/dl.webm", hasVideo = true), "Saved", "UC2"); runCurrent()
+        advanceTimeBy(60.seconds); runCurrent()
+        assertIs<PlaybackPlan.Local>(controller.loads.last().plan)
+        assertEquals("dl", ready(s).videoId)
+    }
+
+    @Test fun closingThePlayerEndsARecovery() = runTest {
+        val s = failing()
+        s.stop(); advanceTimeBy(60.seconds); runCurrent()
+        assertEquals(SessionState.Idle, s.state.value)
+        assertEquals(1, controller.loads.size)
+    }
+
+    @Test fun anExpiredAddressLookedUpAgainDoesNotComeBackOverTheNextVideo() = runTest {
+        extractor.streamsGate = null
+        val s = session()
+        s.start("vid", hint); runCurrent(); controller.playing(42_000); runCurrent()
+        val slow = kotlinx.coroutines.CompletableDeferred<Unit>().also { extractor.streamsGate = it }
+        controller.error(PlaybackErrorKind.StreamExpiredOrForbidden, 403); runCurrent()
+        extractor.streamsGate = null
+        s.start("new", VideoSummary("new", "New", "UC2", "C")); runCurrent()
+        slow.complete(Unit); runCurrent()
+        assertEquals(2, controller.loads.size)
+        assertEquals("new", ready(s).videoId)
+    }
+
+    @Test fun aStallThatEndsByItselfPutsThePlayingVideoBack() = runTest {
+        val s = session()
+        s.start("vid", hint); runCurrent(); controller.playing(30_000); runCurrent()
+        val before = ready(s)
+        extractor.streamsGate = kotlinx.coroutines.CompletableDeferred()
+        controller.state.value = controller.state.value.copy(status = PlaybackStatus.BUFFERING); runCurrent()
+        advanceTimeBy(60.seconds); runCurrent()
+        assertIs<SessionState.Resolving>(s.state.value)
+        controller.playing(31_000); runCurrent()
+        assertEquals(before, ready(s))
+        extractor.streamsGate!!.complete(Unit); advanceTimeBy(60.seconds); runCurrent()
+        assertEquals(before, ready(s)); assertEquals(1, controller.loads.size, "it is not interrupted")
     }
 
     // ---- start ----

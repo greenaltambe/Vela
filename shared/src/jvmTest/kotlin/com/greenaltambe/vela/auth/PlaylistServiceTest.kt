@@ -83,7 +83,7 @@ class PlaylistServiceTest {
         cut = false
         assertTrue(svc.readMissingViews(id)!!.ok, "and may be tried again")
         val items = repo(g.id).items(id)
-        assertEquals((250 downTo 1).map { "v$it" }, com.greenaltambe.vela.data.sortVideos(items, com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR, 90) { null }.map { it.videoId })
+        assertEquals((250 downTo 1).map { "v$it" }, com.greenaltambe.vela.data.sortVideos(items, com.greenaltambe.vela.data.PlaylistVideoSort.POPULAR) { false }.map { it.videoId })
         assertEquals((1..250).map { "v$it" }, items.map { it.videoId }, "bringing videos in is the sync's work")
         assertEquals(emptyList(), remote.calls, "nothing is written")
         assertNull(svc.readMissingViews(id)); assertEquals(2, reads)

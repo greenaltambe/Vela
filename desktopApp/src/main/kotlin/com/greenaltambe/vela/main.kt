@@ -216,6 +216,7 @@ fun main(args: Array<String>) {
         // Reading the account's watch history by the `history.accountSync` setting (ON_START at launch, EVERY_6H on this timer); nothing runs when it is Off or Manual.
         androidx.compose.runtime.LaunchedEffect(services) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                services.homeFirst.await()
                 runCatching { services.accountHistory.syncIfDue(com.greenaltambe.vela.auth.HistorySyncTrigger.START) }
                 while (true) {
                     kotlinx.coroutines.delay(30 * 60_000L)
@@ -227,6 +228,7 @@ fun main(args: Array<String>) {
         // Playlists synced with the account: what waits in the outbox is sent (whatever the setting says), and the read follows `library.accountSync` (ON_START, EVERY_6H).
         androidx.compose.runtime.LaunchedEffect(services) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                services.homeFirst.await()
                 runCatching { services.playlistService.runScheduled(com.greenaltambe.vela.auth.LibrarySyncTrigger.START) }
                 while (true) {
                     kotlinx.coroutines.delay(30 * 60_000L)

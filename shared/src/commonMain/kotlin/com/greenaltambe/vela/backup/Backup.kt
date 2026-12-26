@@ -19,7 +19,7 @@ const val BACKUP_SCHEMA_VERSION = 2
 @Serializable data class BackupVideo(val videoId: String, val title: String, val channelId: String, val channelName: String, val thumbnailUrl: String? = null, val durationSeconds: Long? = null)
 /** [sort] is how its videos are shown (a PlaylistVideoSort name); null = playlist order, and in backups made before it existed. */
 @Serializable data class BackupPlaylist(val name: String, val watchLater: Boolean = false, val videos: List<BackupVideo> = emptyList(), val sort: String? = null)
-@Serializable data class BackupHistory(val videoId: String, val channelId: String, val title: String, val watchedAt: Long, val positionMs: Long, val durationMs: Long, val watchedMs: Long)
+@Serializable data class BackupHistory(val videoId: String, val channelId: String, val title: String, val watchedAt: Long, val positionMs: Long, val durationMs: Long, val watchedMs: Long, /** Missing in files of up to 0.9.4. */ val furthestMs: Long? = null)
 @Serializable data class BackupSearch(val query: String, val at: Long = 0)
 /** A saved playlist (somebody else's): which one, not its videos, which are read from the original again. */
 @Serializable data class BackupSaved(val sourceId: String, val title: String, val ownerName: String? = null, val ownerChannelId: String? = null, val coverUrl: String? = null, val onAccount: Boolean = false)
@@ -79,7 +79,7 @@ class BackupService(private val db: VelaDatabase, private val clock: Clock = Clo
                     if (unsent.isEmpty()) null else BackupPlaylist(p.name + " (not yet on YouTube)", false, unsent.map(::video))
                 }
         }
-        val history = if (includeHistory) HistoryLibrary(db, accountId).recent(100_000).map { BackupHistory(it.videoId, it.channelId, it.title, it.watchedAt.toEpochMilliseconds(), it.positionMs, it.durationMs, it.watchedMs) } else emptyList()
+        val history = if (includeHistory) HistoryLibrary(db, accountId).recent(100_000).map { BackupHistory(it.videoId, it.channelId, it.title, it.watchedAt.toEpochMilliseconds(), it.positionMs, it.durationMs, it.watchedMs, it.furthestMs) } else emptyList()
         val searches = if (includeSearchHistory) SearchHistoryRepository(db, accountId).recent(1000).map { BackupSearch(it) } else emptyList()
         val saved = PlaylistRepository(db, accountId).all().mapNotNull { p -> p.sourceId?.let { BackupSaved(it, p.name, p.ownerName, p.ownerChannelId, p.coverUrl, p.onAccount) } }
         val settings = store.entries().filter { backedUp(it.key) }.map { BackupSetting(it.key, it.scope, it.id, it.value) }
@@ -168,7 +168,7 @@ class BackupService(private val db: VelaDatabase, private val clock: Clock = Clo
         if (file.history.isNotEmpty()) {
             val have = HistoryLibrary(db, accountId).recent(100_000).map { it.videoId to it.watchedAt.toEpochMilliseconds() }.toHashSet()
             val repo = com.greenaltambe.vela.data.SqlDelightWatchHistoryRepository(db)
-            for (h in file.history) if (have.add(h.videoId to h.watchedAt)) { newHist++; if (apply) { val id = repo.begin(accountId, h.videoId, h.channelId, h.title, Instant.fromEpochMilliseconds(h.watchedAt), h.positionMs, h.durationMs, h.watchedMs); repo.update(id, Instant.fromEpochMilliseconds(h.watchedAt), h.positionMs, h.durationMs, h.watchedMs) } }
+            for (h in file.history) if (have.add(h.videoId to h.watchedAt)) { newHist++; if (apply) { val id = repo.begin(accountId, h.videoId, h.channelId, h.title, Instant.fromEpochMilliseconds(h.watchedAt), h.positionMs, h.durationMs, h.watchedMs); repo.update(id, Instant.fromEpochMilliseconds(h.watchedAt), h.positionMs, h.durationMs, h.watchedMs); db.watchHistoryQueries.setFurthest(h.furthestMs ?: minOf(h.watchedMs, h.durationMs), id) } }
         }
         // search history
         val searches = SearchHistoryRepository(db, accountId); val haveQ = searches.recent(100_000).toHashSet(); var newQ = 0
@@ -180,7 +180,7 @@ class BackupService(private val db: VelaDatabase, private val clock: Clock = Clo
 
     companion object {
         /** Settings rows that are state, caches, secrets or per-device flags and so are neither saved nor restored. */
-        private val excluded = listOf("health.", "release.", "remoteConfig.file", "remoteConfig.version", "session.", "battery.", "sponsorblock.userId", "captcha.", "governor.", "profile.", "sync.", "backup.", "device.", "incognito.")
+        private val excluded = listOf("health.", "release.", "remoteConfig.file", "remoteConfig.version", "session.", "battery.", "sponsorblock.userId", "captcha.", "governor.", "profile.", "sync.", "backup.", "device.", "incognito.", "history.accountSync.")
         fun backedUp(key: String) = excluded.none { key.startsWith(it) }
     }
 }

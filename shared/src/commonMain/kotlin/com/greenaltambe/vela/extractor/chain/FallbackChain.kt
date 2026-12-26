@@ -67,6 +67,7 @@ class FallbackChain(
     override suspend fun searchPlaylists(query: String, continuation: String?) =
         run("searchPlaylists($query${page(continuation)})", AccountOp.NEVER) { it.searchPlaylists(query, continuation) }
     override suspend fun videoInfo(videoId: String) = run("videoInfo($videoId)", AccountOp.DETAILS) { it.videoInfo(videoId) }
+    override suspend fun duration(videoId: String) = run("duration($videoId)", AccountOp.DETAILS) { it.duration(videoId) }
     override suspend fun streams(videoId: String) = run("streams($videoId)", AccountOp.PLAYBACK) { it.streams(videoId) }
     override suspend fun channel(channelId: String) = run("channel($channelId)", AccountOp.CHANNELS) { it.channel(channelId) }
     override suspend fun channelVideos(channelId: String, continuation: String?) =

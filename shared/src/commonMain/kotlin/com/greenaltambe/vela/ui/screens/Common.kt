@@ -207,11 +207,16 @@ internal fun historyRemovedText(services: AppServices, count: Int): String =
 /** The YouTube part of removing [videoIds] from the history, after the Undo has had its time: YouTube has none. A failure there is shown. */
 internal fun removeFromYouTubeHistory(services: AppServices, videoIds: List<String>, toasts: com.greenaltambe.vela.ui.look.UndoToasts, undone: () -> Boolean = { false }, undoWindowMs: Long = 0L) {
     val account = services.activeId
-    if (!services.accountHistory.removesOnYouTube()) return
+    val history = services.accountHistory
+    if (!history.removesOnYouTube()) { history.forgetRemovals(videoIds, account); return }
     markWatchedScope.launch {
         kotlinx.coroutines.delay(undoWindowMs)
-        if (undone() || services.activeId != account) return@launch
-        services.accountHistory.remove(videoIds)?.let { toasts.show("Not removed on YouTube: $it") }
+        // Another account by now: the note stays, and the removal is carried out when this one is used again.
+        if (services.activeId != account) return@launch
+        if (undone()) { history.forgetRemovals(videoIds, account); return@launch }
+        val problem = history.remove(videoIds)
+        history.forgetRemovals(videoIds, account)
+        if (problem != null) toasts.show("Not removed on YouTube: $problem")
     }
 }
 
@@ -266,12 +271,13 @@ fun <T> rememberAsync(vararg keys: Any?, keepWhileLoading: Boolean = false, firs
 fun rememberFiltered(services: AppServices, videos: List<VideoSummary>, surface: DeArrowSurface): List<VideoSummary> {
     val branding by services.modules.dearrow.revision.collectAsState()
     val blocked by services.blocklist.revision.collectAsState()
+    val watched = rememberWatchedRule(services)
     val ids = remember(videos) { videos.take(PREFETCH_LIMIT).map { it.id } }
     LaunchedEffect(ids) {
         launch { services.modules.dearrow.prefetch(ids) }
         if (services.settings.resolve(Settings.rydInFeed)) launch { services.modules.ryd.prefetch(ids) }
     }
-    return rememberAsync(videos, branding, blocked, keepWhileLoading = true, first = { services.filterFeedQuick(videos, surface) }, compute = { services.filterFeed(videos, surface) })
+    return rememberAsync(videos, branding, blocked, watched, keepWhileLoading = true, first = { services.filterFeedQuick(videos, surface) }, compute = { services.filterFeed(videos, surface) })
 }
 
 /** Only the ids this many deep are prefetched (DeArrow, RYD): the rest are fetched when the list is scrolled that far. */

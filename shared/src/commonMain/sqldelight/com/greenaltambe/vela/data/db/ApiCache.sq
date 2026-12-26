@@ -17,6 +17,9 @@ SELECT * FROM ApiCache WHERE cacheKey = ?;
 upsertEntry:
 INSERT OR REPLACE INTO ApiCache(cacheKey, status, body, fetchedAt) VALUES (?, ?, ?, ?);
 
+deleteEntry:
+DELETE FROM ApiCache WHERE cacheKey = ?;
+
 deleteOlderThan:
 DELETE FROM ApiCache WHERE fetchedAt < ?;
 

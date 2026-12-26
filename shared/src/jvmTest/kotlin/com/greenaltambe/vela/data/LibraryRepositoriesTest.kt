@@ -11,6 +11,24 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class LibraryRepositoriesTest {
+    @Test fun watchedGoesByHowFarAWatchGotNotByTheTimeSpent() {
+        val db = createDatabase(JvmDatabaseDriverFactory()); val repo = SqlDelightWatchHistoryRepository(db); val t = Instant.fromEpochSeconds(1)
+        repo.begin(LOCAL_ACCOUNT, "loop", "UC", "T", t, 10, 100, 1_000)
+        val far = repo.begin(LOCAL_ACCOUNT, "far", "UC", "T", t, 95, 100, 95)
+        repo.update(far, t, 5, 100, 100) // back to the start after nearly all of it
+        assertEquals(mapOf("loop" to 10, "far" to 95), HistoryLibrary(db).watchedPercents())
+        assertEquals(5L, repo.lastForVideo(LOCAL_ACCOUNT, "far")!!.positionMs, "and it resumes where it stopped")
+    }
+
+    @Test fun aCopiedHistoryIsWholeAndNeverMixedIntoOneThatExists() {
+        val db = createDatabase(JvmDatabaseDriverFactory()); val here = HistoryLibrary(db); val t = Instant.fromEpochSeconds(1)
+        SqlDelightWatchHistoryRepository(db).begin(LOCAL_ACCOUNT, "v", "UC", "T", t, 600_000, 1_200_000, 5); here.dismissContinue("v")
+        here.copyTo("g1"); here.copyTo("g1")
+        val there = HistoryLibrary(db, "g1")
+        assertEquals(1L, there.count()); assertEquals(1L, here.count()); assertEquals(600_000L, there.recent().single().positionMs)
+        assertTrue(there.continueWatching().isEmpty()); there.restoreContinue("v"); assertEquals(1, there.continueWatching().size)
+    }
+
     private val db = createDatabase(JvmDatabaseDriverFactory())
     private fun at(s: Long) = Instant.fromEpochSeconds(s)
     private fun v(id: String) = VideoSummary(id, "title $id", "UC1", "Chan", durationSeconds = 100)
@@ -240,6 +258,6 @@ class LibraryRepositoriesTest {
         // A saved copy read again with the same videos still takes the new counts.
         p.replaceItems(id, listOf(VideoSummary("x", "X", "UC1", "C", viewCount = 99), VideoSummary("y", "Y", "UC1", "C", viewCount = 7)), at(9))
         assertEquals(listOf(99L, 7L), p.items(id).map { it.viewCount })
-        assertEquals(listOf("x", "y"), sortVideos(p.items(id), PlaylistVideoSort.POPULAR, 90) { null }.map { it.videoId })
+        assertEquals(listOf("x", "y"), sortVideos(p.items(id), PlaylistVideoSort.POPULAR) { false }.map { it.videoId })
     }
 }

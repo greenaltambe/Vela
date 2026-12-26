@@ -37,7 +37,7 @@ class InnertubeAccountLogin(
             return LoginResult.Failure(Redaction.redact(e.message ?: "sign-in check failed"))
         }
         val keep = CookieJar(jar.cookies.filter { it.domain.trimStart('.').let { d -> d.endsWith("youtube.com") || d.endsWith("google.com") || d.endsWith("googleapis.com") } })
-        return LoginResult.Success(accounts.addGoogle(GoogleIdentity(info.displayName, info.email, info.avatarUrl, info.channelId), keep))
+        return LoginResult.Success(accounts.addGoogle(GoogleIdentity(info.displayName, info.email, info.avatarUrl, info.channelId), keep).also { accounts.signedInNow.value = it.id })
     }
 
     override suspend fun checkSession(accountId: String): AuthState {

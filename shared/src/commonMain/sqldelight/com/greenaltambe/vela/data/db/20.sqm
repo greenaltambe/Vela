@@ -1,0 +1,5 @@
+-- 20 -> 21: how far a watch got at its furthest (its position can go back), and watches that came from another device through Sync.
+ALTER TABLE WatchHistory ADD COLUMN furthestMs INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE WatchHistory ADD COLUMN fromSync INTEGER NOT NULL DEFAULT 0;
+-- What counted as watched until now (the time watched, too) stays so.
+UPDATE WatchHistory SET furthestMs = MAX(positionMs, MIN(watchedMs, durationMs));

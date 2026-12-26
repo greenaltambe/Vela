@@ -36,9 +36,10 @@ class HomeFeedStore {
     /** A custom feed that was renamed or deleted: what was kept under its name goes. */
     fun forgetChip(label: String) { chipEntries.remove(label); emptyChips.remove(label) }
     fun chipUsable(label: String, now: Instant) = chipEntry(label).let { it.list.videos.items.isNotEmpty() && it.loadedAt?.let { at -> (now - at).inWholeMilliseconds < MAX_AGE_MS } == true }
-    /** Called by Home on every visit: another account starts with no chips and no chosen one. */
+    /** Called by Home on every visit: another account, or another profile of it, starts at the top with no list, no chips and no chosen one. */
     fun forAccount(account: String) {
         if (chipsAccount == account) return
+        if (chipsAccount != null) { accountId = null; list = com.greenaltambe.vela.home.HomeList(); loadedAt = null; note = null; scroll = ScrollMemory() }
         chipsAccount = account; chips = emptyList(); selectedChip = null; emptyChips.clear(); chipEntries.clear(); selectedLocal = null
     }
     /** The viewer's own feed that is open (its id; null = YouTube's chips), and what each held when it last loaded, with the rules it was loaded for. */

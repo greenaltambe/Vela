@@ -16,6 +16,9 @@ interface Extractor {
     suspend fun videoInfo(videoId: String): ExtractorResult<VideoInfo>
     suspend fun streams(videoId: String): ExtractorResult<StreamSet>
 
+    /** Only how long the video is, in seconds (0 when it has no length, such as a live stream), for lists whose source leaves it out. Tiers that can ask for less than the whole page do. */
+    suspend fun duration(videoId: String): ExtractorResult<Long> = videoInfo(videoId).map { it.durationSeconds }
+
     /** Like [streams], but asks for a different source than the one that served this video last (a stream that keeps buffering). Single-source extractors just resolve again. */
     suspend fun streamsPreferringOther(videoId: String): ExtractorResult<StreamSet> = streams(videoId)
 

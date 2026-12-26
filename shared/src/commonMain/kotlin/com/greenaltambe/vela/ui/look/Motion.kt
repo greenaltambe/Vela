@@ -155,8 +155,12 @@ fun Modifier.shimmer(): Modifier {
     }
 }
 
-/** One toast: [message] and an optional Undo. */
-class UndoToast(val message: String, val onUndo: (() -> Unit)?, val action: String = "Undo")
+/** One toast: [message] and an optional Undo. [onGone] runs once when the toast ends without it: its time is up, it was closed, or another took its place. */
+class UndoToast(val message: String, val onUndo: (() -> Unit)?, val action: String = "Undo", private val onGone: (() -> Unit)? = null) {
+    private var ended = false
+    fun undo() { if (!ended) { ended = true; onUndo?.invoke() } }
+    fun gone() { if (!ended) { ended = true; onGone?.invoke() } }
+}
 
 /** Where undo toasts are raised from: `LocalUndoToasts.current.show("Corners → Round", undo)`. */
 @Stable
@@ -164,8 +168,31 @@ class UndoToasts {
     var current by mutableStateOf<UndoToast?>(null)
         private set
     /** [action] is the word on its button, for a toast that offers something other than Undo. */
-    fun show(message: String, action: String = "Undo", onUndo: (() -> Unit)? = null) { current = UndoToast(message, onUndo, action) }
-    fun dismiss() { current = null }
+    fun show(message: String, action: String = "Undo", onGone: (() -> Unit)? = null, onUndo: (() -> Unit)? = null) = replace(UndoToast(message, onUndo, action, onGone))
+    fun dismiss() = replace(null)
+    private fun replace(next: UndoToast?) { val last = current; current = next; last?.gone() }
+
+    private val removals = HashMap<String, DeferredRemoval<*>>()
+    /** The removals of the page [page]. They belong to the app, not to the page: one still waiting for its Undo is carried out after the page was left. */
+    @Suppress("UNCHECKED_CAST")
+    fun <K> removals(page: String): DeferredRemoval<K> = removals.getOrPut(page) { DeferredRemoval<K>(this) } as DeferredRemoval<K>
+}
+
+/**
+ * Removing rows with a way back: the rows are hidden at once and an Undo toast shows; the real delete runs when the toast is gone, unless Undo
+ * was pressed. Get one from [UndoToasts.removals].
+ */
+@Stable
+class DeferredRemoval<K>(private val toasts: UndoToasts) {
+    val hidden = androidx.compose.runtime.mutableStateListOf<K>()
+    /** Counts the removals carried out: a page that reads its rows once reads them again when it moves. */
+    var carriedOut by mutableStateOf(0)
+        private set
+
+    fun remove(keys: List<K>, message: String, onUndo: () -> Unit = {}, commit: () -> Unit) {
+        hidden.addAll(keys)
+        toasts.show(message, onGone = { commit(); carriedOut++; hidden.removeAll(keys.toSet()) }) { onUndo(); hidden.removeAll(keys.toSet()) }
+    }
 }
 val LocalUndoToasts = compositionLocalOf { UndoToasts() }
 
@@ -188,7 +215,7 @@ fun UndoSnackbarHost(toasts: UndoToasts, modifier: Modifier = Modifier, seconds:
     LaunchedEffect(toast) {
         if (toast == null) { host.currentSnackbarData?.dismiss(); return@LaunchedEffect }
         val result = withTimeoutOrNull(seconds * 1000L) { host.showSnackbar(toast.message, actionLabel = if (toast.onUndo != null) toast.action else null, duration = SnackbarDuration.Indefinite) }
-        if (result == SnackbarResult.ActionPerformed) toast.onUndo?.invoke()
+        if (result == SnackbarResult.ActionPerformed) toast.undo()
         if (toasts.current === toast) toasts.dismiss()
     }
     SnackbarHost(host, modifier) { data ->

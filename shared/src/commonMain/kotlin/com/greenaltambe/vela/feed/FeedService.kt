@@ -151,8 +151,8 @@ class FeedService(
             missing.map { id ->
                 async {
                     gate.withPermit {
-                        val info = (extractor.videoInfo(id) as? ExtractorResult.Success)?.value
-                        if (info != null && info.durationSeconds > 0) synchronized(found) { found[id] = info.durationSeconds }
+                        val seconds = (extractor.duration(id) as? ExtractorResult.Success)?.value ?: 0
+                        if (seconds > 0) synchronized(found) { found[id] = seconds }
                     }
                 }
             }.awaitAll()

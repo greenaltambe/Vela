@@ -32,14 +32,14 @@ class HomeLogicTest {
     }
 
     @Test fun filtersWorkOnWhatIsLoaded() {
-        val watched = setOf("seen")
-        assertFalse(HomeFilter.UNWATCHED.matches(v("seen"), watched)); assertTrue(HomeFilter.UNWATCHED.matches(v("new"), watched))
-        assertTrue(HomeFilter.SHORT.matches(v("a", seconds = 599), emptySet())); assertFalse(HomeFilter.SHORT.matches(v("a", seconds = 600), emptySet()))
-        assertFalse(HomeFilter.SHORT.matches(v("a", seconds = null), emptySet()))
-        assertTrue(HomeFilter.LIVE.matches(v("a", live = true), emptySet()))
-        assertTrue(HomeFilter.MUSIC.matches(v("a", title = "Artist - Song (Official Video)"), emptySet()))
-        assertTrue(HomeFilter.MUSIC.matches(v("a", channel = "x").copy(channelName = "Some Artist - Topic"), emptySet()))
-        assertFalse(HomeFilter.MUSIC.matches(v("a", title = "How to cook rice"), emptySet()))
+        val watched = setOf("seen"); val never = { _: VideoSummary -> false }
+        assertFalse(HomeFilter.UNWATCHED.matches(v("seen"), { it.id in watched })); assertTrue(HomeFilter.UNWATCHED.matches(v("new"), { it.id in watched }))
+        assertTrue(HomeFilter.SHORT.matches(v("a", seconds = 599), never)); assertFalse(HomeFilter.SHORT.matches(v("a", seconds = 600), never))
+        assertFalse(HomeFilter.SHORT.matches(v("a", seconds = null), never))
+        assertTrue(HomeFilter.LIVE.matches(v("a", live = true), never))
+        assertTrue(HomeFilter.MUSIC.matches(v("a", title = "Artist - Song (Official Video)"), never))
+        assertTrue(HomeFilter.MUSIC.matches(v("a", channel = "x").copy(channelName = "Some Artist - Topic"), never))
+        assertFalse(HomeFilter.MUSIC.matches(v("a", title = "How to cook rice"), never))
         assertTrue(matchesTopic(v("a", title = "Learning Kotlin fast"), "kotlin")); assertFalse(matchesTopic(v("a"), ""))
     }
 

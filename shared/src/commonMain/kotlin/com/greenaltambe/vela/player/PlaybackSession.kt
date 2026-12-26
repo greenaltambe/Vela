@@ -24,7 +24,9 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -239,7 +241,7 @@ class PlaybackSession(
         audioKeyOverride = key; _audioKey.value = key
         val wasPlaying = controller.state.value.status != PlaybackStatus.PAUSED
         val position = controller.state.value.positionMs
-        work?.cancel()
+        cancelWork()
         work = sessionScope.launch { if (needsRefresh() || streams == null) refresh(id, position, wasPlaying) else { persist(); loadPlan(position, wasPlaying) } }
     }
     private val _caption = MutableStateFlow<com.greenaltambe.vela.extractor.CaptionTrack?>(null)
@@ -282,6 +284,8 @@ class PlaybackSession(
     private var lastGood = PlayerState()
     private var slowFailovers = 0
     private var stallJob: Job? = null
+    /** What was playing when a stall made the session look for another source: put back if the player goes on by itself before that is found. */
+    private var beforeStall: SessionState.Ready? = null
     private val _recoveryNote = MutableStateFlow<String?>(null)
     /** Why playback was re-resolved last ("network error, retry 1/3 ..."), for Diagnostics; null when nothing happened. */
     val recoveryNote: StateFlow<String?> = _recoveryNote
@@ -302,6 +306,8 @@ class PlaybackSession(
     private var lastStatus = PlaybackStatus.IDLE
 
     private var work: Job? = null
+    /** The [work] that brings the player back after an error, while it runs. */
+    private var recovery: Job? = null
     /** The title and channel lookup running beside [work] for a start that does not wait for it. Its own job: a re-resolve must not cancel it. */
     private var lookUp: Job? = null
     private var observers: List<Job> = emptyList()
@@ -409,7 +415,7 @@ class PlaybackSession(
     fun play() {
         if (needsRefresh()) {
             val id = videoId ?: return
-            work?.cancel()
+            cancelWork()
             work = sessionScope.launch { refresh(id, controller.state.value.positionMs, playWhenReady = true) }
         } else {
             controller.play()
@@ -467,7 +473,7 @@ class PlaybackSession(
         val id = videoId ?: return
         val wasPlaying = controller.state.value.status != PlaybackStatus.PAUSED
         val position = positionMs ?: controller.state.value.positionMs
-        work?.cancel()
+        cancelWork()
         work = sessionScope.launch { if (needsRefresh() || streams == null) refresh(id, position, wasPlaying) else { persist(); loadPlan(position, wasPlaying) } }
     }
 
@@ -479,7 +485,7 @@ class PlaybackSession(
         publishOverrides()
         val wasPlaying = controller.state.value.status != PlaybackStatus.PAUSED
         val position = controller.state.value.positionMs
-        work?.cancel()
+        cancelWork()
         work = sessionScope.launch {
             if (needsRefresh() || streams == null) refresh(id, position, wasPlaying)
             else {
@@ -582,10 +588,13 @@ class PlaybackSession(
     private suspend fun refresh(id: String, positionMs: Long, playWhenReady: Boolean, preferOther: Boolean = false) {
         persist()
         _state.value = SessionState.Resolving(id, refresh = true)
-        when (val result = if (preferOther) extractor.streamsPreferringOther(id) else extractor.streams(id)) {
+        val result = if (preferOther) extractor.streamsPreferringOther(id) else extractor.streams(id)
+        currentCoroutineContext().ensureActive() // an answer for a video that is no longer on is dropped
+        when (result) {
             is ExtractorResult.Success -> {
                 streams = result.value; _captions.value = result.value.captions; _audioTracks.value = result.value.audioChoices()
                 leases.awaitAvailable(result.value)
+                currentCoroutineContext().ensureActive()
                 loadPlan(positionMs, playWhenReady)
             }
             is ExtractorResult.Failure -> fail(id, result.error)
@@ -643,7 +652,11 @@ class PlaybackSession(
         if (st.status == PlaybackStatus.PLAYING) hasPlayed = true
         if (st.status == PlaybackStatus.BUFFERING && settled && localPlan == null) {
             if (stallJob?.isActive != true) stallJob = sessionScope.launch { delay(stallAfter); onStall() }
-        } else if (st.status != PlaybackStatus.BUFFERING) { stallJob?.cancel(); stallJob = null }
+        } else if (st.status != PlaybackStatus.BUFFERING) {
+            stallJob?.cancel(); stallJob = null
+            beforeStall?.let { if (_state.value is SessionState.Resolving) _state.value = it }
+            beforeStall = null
+        }
         if (st.status == PlaybackStatus.PLAYING || st.status == PlaybackStatus.PAUSED || st.status == PlaybackStatus.ENDED) settled = true
         if (previous == PlaybackStatus.PLAYING && st.status != PlaybackStatus.PLAYING) {
             persist() // accrues the time played so far
@@ -665,24 +678,29 @@ class PlaybackSession(
         val position = controller.state.value.positionMs
         _recoveryNote.value = "stream buffering for ${stallAfter.inWholeSeconds}s at ${position / 1000}s; re-resolved once preferring another source"
         work?.cancel()
+        beforeStall = _state.value as? SessionState.Ready
         refresh(id, position, playWhenReady = true, preferOther = true)
+        beforeStall = null
     }
 
-    private suspend fun onPlayerError(error: PlaybackError) {
+    /** Recovers in [work], which the next start, stop or pick by the viewer cancels: the old video must not come back over what is on then. */
+    private fun onPlayerError(error: PlaybackError) {
         val id = videoId ?: return
+        if (recovery?.isActive == true) return // the failed load is being replaced already
         persist()
         if (localPlan == null && error.kind == PlaybackErrorKind.Network && networkRecoveries < maxNetworkRecoveries) {
             // A handoff changes the client's IP, which also invalidates URLs bound to it, so the streams are resolved again, not just resumed.
             networkRecoveries++
             _recoveryNote.value = "network error (${error.message.take(80)}); re-resolving, try $networkRecoveries/$maxNetworkRecoveries"
             val position = controller.state.value.positionMs
-            work?.cancel()
-            delay(networkBackoff * networkRecoveries)
-            // Offline: wait (bounded) for a connection before spending a try on the network.
-            var waited = 0
-            while (network.type.value == NetworkType.OFFLINE && waited < 30) { delay(1.seconds); waited++ }
-            _state.value = SessionState.Resolving(id, refresh = true)
-            refresh(id, position, playWhenReady = true)
+            val wait = networkBackoff * networkRecoveries
+            recover {
+                delay(wait)
+                // Offline: wait (bounded) for a connection before spending a try on the network.
+                var waited = 0
+                while (network.type.value == NetworkType.OFFLINE && waited < 30) { delay(1.seconds); waited++ }
+                refresh(id, position, playWhenReady = true)
+            }
             return
         }
         val urlsDead = localPlan == null && (error.kind == PlaybackErrorKind.StreamExpiredOrForbidden || needsRefresh())
@@ -691,9 +709,22 @@ class PlaybackSession(
             return
         }
         reResolves++
-        work?.cancel()
         val position = controller.state.value.positionMs
-        refresh(id, position, playWhenReady = true)
+        recover { refresh(id, position, playWhenReady = true) }
+    }
+
+    private fun recover(block: suspend () -> Unit) {
+        cancelWork()
+        val job = sessionScope.launch(start = CoroutineStart.LAZY) { block() }
+        work = job; recovery = job
+        job.start()
+    }
+
+    /** Stops whatever is resolving or recovering for the current video. */
+    private fun cancelWork() {
+        work?.cancel()
+        stallJob?.cancel(); stallJob = null
+        beforeStall = null
     }
 
     // ---- history ----
@@ -736,7 +767,7 @@ class PlaybackSession(
 
     private fun finishCurrent() {
         persist()
-        work?.cancel()
+        cancelWork()
         lookUp?.cancel()
     }
 

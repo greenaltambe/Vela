@@ -14,7 +14,7 @@ class PlaylistSortTest {
         v("c", "cherry", "Beta", 60, added = 30),
         v("d", "apple", "alpha", 300, added = 10),
     )
-    private fun ids(sort: PlaylistVideoSort, watched: Map<String, Int> = emptyMap()) = sortVideos(items, sort, 90) { watched[it] }.map { it.videoId }
+    private fun ids(sort: PlaylistVideoSort, watched: Map<String, Int> = emptyMap()) = sortVideos(items, sort) { (watched[it] ?: 0) >= 90 }.map { it.videoId }
 
     @Test fun playlistOrderIsUntouched() = assertEquals(listOf("a", "b", "c", "d"), ids(PlaylistVideoSort.PLAYLIST))
 
@@ -36,7 +36,7 @@ class PlaylistSortTest {
     @Test fun mostPopularPutsTheMostViewedFirstAndUnknownCountsLast() {
         val views = mapOf("a" to 500L, "c" to 9_000L, "d" to 500L)
         val withViews = items.map { it.copy(viewCount = views[it.videoId]) }
-        assertEquals(listOf("c", "a", "d", "b"), sortVideos(withViews, PlaylistVideoSort.POPULAR, 90) { null }.map { it.videoId })
+        assertEquals(listOf("c", "a", "d", "b"), sortVideos(withViews, PlaylistVideoSort.POPULAR) { false }.map { it.videoId })
     }
 
     @Test fun finishedVideosGoLastAndTheRestKeepPlaylistOrder() {

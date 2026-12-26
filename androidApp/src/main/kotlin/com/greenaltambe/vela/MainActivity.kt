@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
     private val healthSchedule by lazy { com.greenaltambe.vela.playback.HealthWorker.schedule(applicationContext); com.greenaltambe.vela.playback.AutoDownloadWorker.schedule(applicationContext); com.greenaltambe.vela.playback.FeedRefreshWorker.schedule(applicationContext); com.greenaltambe.vela.playback.AccountHistoryWorker.schedule(applicationContext); com.greenaltambe.vela.playback.PlaylistSyncWorker.schedule(applicationContext); com.greenaltambe.vela.playback.SyncWorker.schedule(applicationContext); com.greenaltambe.vela.playback.AutoBackupWorker.schedule(applicationContext) }
     /** Reads the account's history at start when the setting says so (ON_START, or EVERY_6H when six hours have passed). */
     private val historyOnStart by lazy {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { runCatching { services.accountHistory.syncIfDue(com.greenaltambe.vela.auth.HistorySyncTrigger.START) } }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { services.homeFirst.await(); runCatching { services.accountHistory.syncIfDue(com.greenaltambe.vela.auth.HistorySyncTrigger.START) } }
     }
     /** Sync between devices: shortly after start, then periodically while the app is open (nothing happens until the viewer sets it up). */
     private val syncAuto by lazy { val s = CoroutineScope(SupervisorJob() + Dispatchers.IO); services.syncService.startAuto(s); services.autoBackups.startAuto(s) }

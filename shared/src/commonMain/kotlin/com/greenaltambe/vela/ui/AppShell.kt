@@ -215,6 +215,8 @@ fun AppShell(services: AppServices, navigator: Navigator = remember { Navigator(
     remember(navigator, settingsNow, computer) { navigator.follow(NavConfig.of(services.settings, computer, compact = false)) }
     // Every settings change raises an undo toast from here, over whatever page is open.
     val toasts = remember { UndoToasts() }
+    // The window closes or is made anew: what waited for its Undo is carried out now.
+    androidx.compose.runtime.DisposableEffect(toasts) { onDispose { toasts.dismiss() } }
     UndoHost(toasts, Modifier.fillMaxSize(), showHost = false) { Box(Modifier.fillMaxSize()) {
         val accountScope = rememberCoroutineScope()
         CompositionLocalProvider(LocalAccountScope provides accountScope) { IncognitoFrame(services, navigator, homeFeed) }
@@ -673,6 +675,7 @@ private fun AppShellContent(services: AppServices, navigator: Navigator, homeFee
                     }
                     if (!overlayTop) topArea(false)
                     SessionCheckEffect(services)
+                    com.greenaltambe.vela.ui.screens.HistoryCopyOffer(services)
                     HealthStartEffect(services)
                     // Keyed by the active account, so switching rebuilds every screen on the new account's data.
                     val activeAccount by services.accounts.active.collectAsState()

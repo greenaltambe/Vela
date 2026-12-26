@@ -22,11 +22,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -93,6 +96,10 @@ class DownloadManager(
 
     private val lock = Any()
     private val jobs = HashMap<Long, Job>()
+    /** Jobs that were told to stop and may still be writing: the next one for the same download waits for them. */
+    private val stopping = HashMap<Long, List<Job>>()
+    /** Downloads that have all their bytes and are being joined, published or completed: a lost connection does not stop them. */
+    private val finishing = HashSet<Long>()
     private val live = HashMap<Long, LiveProgress>()
     private val kicks = Channel<Unit>(Channel.CONFLATED)
 
@@ -158,6 +165,7 @@ class DownloadManager(
     fun pause(id: Long) {
         val row = repo.get(id) ?: return
         if (row.state != DownloadState.QUEUED && row.state != DownloadState.DOWNLOADING) return
+        if (synchronized(lock) { id in finishing }) return
         stopJob(id)
         repo.setState(id, DownloadState.PAUSED, null)
         refresh(); kick()
@@ -207,9 +215,14 @@ class DownloadManager(
     }
 
     private fun stopJob(id: Long) {
-        val job = synchronized(lock) { jobs.remove(id) }
-        job?.cancel()
-        synchronized(lock) { live.remove(id) }
+        val job = synchronized(lock) {
+            live.remove(id); finishing.remove(id)
+            jobs.remove(id)?.also { j -> stopping[id] = stopping[id].orEmpty().filter { !it.isCompleted } + j }
+        } ?: return
+        job.cancel()
+        job.invokeOnCompletion {
+            synchronized(lock) { stopping[id].orEmpty().filter { it !== job }.let { left -> if (left.isEmpty()) stopping.remove(id) else stopping[id] = left } }
+        }
     }
 
     private fun schedule() {
@@ -222,8 +235,8 @@ class DownloadManager(
         }
         _waiting.value = blocked?.takeIf { repo.notCompleted().any { it.state == DownloadState.QUEUED || it.state == DownloadState.DOWNLOADING } }
         if (blocked != null) {
-            // Running transfers stop and wait in the queue; their partial files stay.
-            val running = synchronized(lock) { jobs.keys.toList() }
+            // Running transfers stop and wait in the queue; their partial files stay. One that has all its bytes is left to finish.
+            val running = synchronized(lock) { jobs.keys.filter { it !in finishing } }
             for (id in running) { stopJob(id); repo.setState(id, DownloadState.QUEUED, null) }
             refresh()
             return
@@ -233,7 +246,10 @@ class DownloadManager(
         if (free <= 0) { refresh(); return }
         val next = repo.notCompleted().filter { it.state == DownloadState.QUEUED }.filter { synchronized(lock) { it.id !in jobs } }.take(free)
         for (row in next) {
-            synchronized(lock) { jobs[row.id] = scope.launch { run(row.id) } }
+            synchronized(lock) {
+                val before = stopping[row.id].orEmpty()
+                jobs[row.id] = scope.launch { before.forEach { it.join() }; run(row.id) }
+            }
         }
         if (next.isNotEmpty()) ensureTicker()
         refresh()
@@ -242,6 +258,7 @@ class DownloadManager(
     // ---- one download ----
 
     private suspend fun run(id: Long) {
+        val self = currentCoroutineContext().job
         try {
             repo.setState(id, DownloadState.DOWNLOADING, null)
             synchronized(lock) { live[id] = LiveProgress() }
@@ -264,7 +281,8 @@ class DownloadManager(
         } catch (e: Exception) {
             fail(id, "${e::class.simpleName}: ${e.message}")
         } finally {
-            synchronized(lock) { jobs.remove(id); live.remove(id) }
+            // Stopped and started again meanwhile: the entries are the new job's.
+            synchronized(lock) { if (jobs[id] === self) { jobs.remove(id); live.remove(id); finishing.remove(id) } }
             refresh(); kick()
         }
     }
@@ -322,13 +340,15 @@ class DownloadManager(
 
         val st = storage()
         val finalName = plan.finalName ?: error("plan has no final name")
+        currentCoroutineContext().ensureActive()
+        synchronized(lock) { finishing += row.id }
         if (plan.streams.size == 2) {
             repo.setState(row.id, DownloadState.MERGING, null)
             val video = plan.streams.first { it.role == "video" }
             val audio = plan.streams.first { it.role == "audio" }
             if (!merger.available) throw MergeException(merger.description)
             val container = Container.entries.firstOrNull { it.extension == plan.container } ?: merger.containerFor(video.codec, audio.codec)
-            merger.merge(MergeJob(st.localPath(video.fileName), st.localPath(audio.fileName), st.localPath(finalName), container))
+            st.writeWhole(finalName, row.id) { part -> merger.merge(MergeJob(st.localPath(video.fileName), st.localPath(audio.fileName), st.localPath(part), container)) }
             st.delete(video.fileName); st.delete(audio.fileName)
         } else {
             val source = plan.streams.single().fileName
@@ -338,10 +358,9 @@ class DownloadManager(
                 // The viewer asked for another container (Opus out of WebM into .opus): a stream copy, or the original if that is not possible.
                 try {
                     if (!merger.available) throw MergeException(merger.description)
-                    merger.remux(st.localPath(source), st.localPath(finalName))
+                    st.writeWhole(finalName, row.id) { part -> merger.remux(st.localPath(source), st.localPath(part)) }
                     st.delete(source)
                 } catch (e: MergeException) {
-                    st.delete(finalName)
                     val fallback = finalName.substringBeforeLast('.') + "." + source.substringAfterLast('.')
                     st.rename(source, fallback)
                     return st.publish(fallback)
@@ -349,6 +368,17 @@ class DownloadManager(
             }
         }
         return st.publish(finalName)
+    }
+
+    /**
+     * Has [write] make the working file [name] under another name, which it gets only once it is whole: a file called [name] is published as it is,
+     * so one that was cut off must never carry it. The extension stays (ffmpeg goes by it).
+     */
+    private suspend fun DownloadStorage.writeWhole(name: String, id: Long, write: suspend (part: String) -> Unit) {
+        val part = "joining-$id." + name.substringAfterLast('.')
+        delete(part)
+        try { write(part) } catch (e: Throwable) { delete(part); throw e }
+        rename(part, name)
     }
 
     private fun saveProgress(id: Long, plan: StoredPlan, totals: Map<String, Long?>) {

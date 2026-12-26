@@ -16,14 +16,6 @@ fun interface WatchedLookup {
 
         /** Every id counts as watched whatever the threshold (progress unknown). */
         fun of(ids: Set<String>) = WatchedLookup { id, _ -> id in ids }
-
-        /**
-         * [local]: percent reached per video in this device's history. [account]: the synced account history; a null percent means
-         * YouTube listed the video without a progress figure, which counts as watched.
-         */
-        fun progress(local: Map<String, Int>, account: Map<String, Int?> = emptyMap()) = WatchedLookup { id, threshold ->
-            (local[id]?.let { it >= threshold } ?: false) || (account.containsKey(id) && (account[id]?.let { it >= threshold } ?: true))
-        }
     }
 }
 

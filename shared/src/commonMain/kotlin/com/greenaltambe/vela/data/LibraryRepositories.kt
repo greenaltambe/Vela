@@ -63,13 +63,41 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
     /** Gives the rows of [videoId] that were saved without a title their title (and channel where blank). */
     fun healMissing(videoId: String, title: String, channelId: String) { if (title.isNotBlank()) q.healMissing(title, channelId, accountId, videoId) }
 
+    fun count(): Long = q.countForAccount(accountId).executeAsOne()
+
+    /** Gives [other], which has no history, a copy of this one, with what was taken off Continue watching. This one stays. */
+    fun copyTo(other: String) = db.transaction {
+        if (q.countForAccount(other).executeAsOne() > 0) return@transaction
+        q.copyToAccount(to = other, from = accountId)
+        for (r in dq.selectForAccount(accountId).executeAsList()) dq.upsert(other, r.videoId, r.dismissedAt)
+    }
+
+    /** The latest watch of every video, newest first. */
+    fun latestPerVideo(): List<WatchRecord> = q.latestPerVideo(accountId).executeAsList().map {
+        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L, furthestMs = it.furthestMs, fromSync = it.fromSync != 0L)
+    }
+
+    /** A watch that another device tells of. One it told of before and that has gone on since is brought up to date instead of counted again. */
+    fun received(videoId: String, channelId: String, title: String, at: Instant, positionMs: Long, durationMs: Long, watchedMs: Long) = db.transaction {
+        val have = q.selectLastForVideo(accountId, videoId).executeAsOneOrNull()
+        val ms = at.toEpochMilliseconds()
+        if (have != null && have.watchedAt > ms) return@transaction
+        val more = watchedMs - (have?.watchedMs ?: 0L)
+        // The same viewing when more was watched than time has passed since, or when the place moved on by just what was watched since.
+        val goesOn = have != null && (have.watchedAt == ms || (have.fromSync != 0L && more >= 0 &&
+            (watchedMs > ms - have.watchedAt || kotlin.math.abs(positionMs - have.positionMs - more) < 5_000)))
+        if (have != null && goesOn) { q.updateSession(ms, positionMs, durationMs, watchedMs, have.id); return@transaction }
+        q.insert(accountId, videoId, channelId, title, ms, positionMs, durationMs, watchedMs, 0, 0)
+        q.markFromSync(q.lastInsertRowId().executeAsOne())
+    }
+
     fun recent(limit: Long = 500): List<WatchRecord> = q.selectAll(accountId, limit).executeAsList().map {
-        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L)
+        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L, furthestMs = it.furthestMs, fromSync = it.fromSync != 0L)
     }
 
     /** Every watch since [at], newest first. */
     fun since(at: Instant): List<WatchRecord> = q.selectSince(accountId, at.toEpochMilliseconds()).executeAsList().map {
-        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L)
+        WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L, furthestMs = it.furthestMs, fromSync = it.fromSync != 0L)
     }
 
     /**
@@ -94,7 +122,7 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
         db.transaction { deleteVideo(videoId) }
         return {
             db.transaction {
-                for (r in rows) q.restore(r.id, r.accountId, r.videoId, r.channelId, r.title, r.watchedAt, r.positionMs, r.durationMs, r.watchedMs, r.syncedToYoutube, r.isShort)
+                for (r in rows) q.restore(r.id, r.accountId, r.videoId, r.channelId, r.title, r.watchedAt, r.positionMs, r.durationMs, r.watchedMs, r.syncedToYoutube, r.isShort, r.furthestMs, r.fromSync)
                 if (dismissedAt != null) dq.upsert(accountId, videoId, dismissedAt)
             }
         }
@@ -130,12 +158,13 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
     fun watchedVideoIds(): Set<String> = q.watchedVideoIds(accountId).executeAsList().toSet()
 
     /**
-     * How far (0..100) each video in the history was watched: the larger of the furthest position and the time watched, over the duration.
+     * How far (0..100) each video in the history was watched: the furthest position of all its watches, over the duration. Not the time watched: the same
+     * minute ten times over is still one minute.
      * A video whose duration was never recorded counts as 100 (played at all, as before the threshold existed).
      */
     fun watchedPercents(): Map<String, Int> = q.watchedProgress(accountId).executeAsList().associate { r ->
         val dur = r.maxDurationMs ?: 0L
-        val reached = maxOf(r.maxPositionMs ?: 0L, r.maxWatchedMs ?: 0L)
+        val reached = r.maxPositionMs ?: 0L
         r.videoId to if (dur > 0) (reached * 100 / dur).toInt().coerceIn(0, 100) else 100
     }
 
@@ -152,7 +181,7 @@ class HistoryLibrary(private val db: VelaDatabase, private val accountId: String
     fun continueWatching(limit: Int = 10, hidden: (WatchRecord) -> Boolean = { false }): List<WatchRecord> {
         val dismissed = dq.selectForAccount(accountId).executeAsList().associate { it.videoId to it.dismissedAt }
         return q.latestPerVideo(accountId).executeAsList().asSequence()
-            .map { WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L) }
+            .map { WatchRecord(it.id, it.accountId, it.videoId, it.channelId, it.title, Instant.fromEpochMilliseconds(it.watchedAt), it.positionMs, it.durationMs, it.watchedMs, it.isShort != 0L, furthestMs = it.furthestMs, fromSync = it.fromSync != 0L) }
             // Removed by the viewer and not watched since: the latest watch is not newer than the one that was current at removal.
             .filterNot { r -> dismissed[r.videoId]?.let { r.watchedAt.toEpochMilliseconds() <= it } == true }
             .filter { ResumeRule.onShelf(it.positionMs, it.durationMs) && !hidden(it) }
@@ -192,12 +221,14 @@ class AccountWatchedRepository(private val db: VelaDatabase, private val account
     fun show(videoId: String) { q.show(accountId, videoId) }
     /** The stored videos seen at [at] or later, hidden ones too. */
     fun idsSince(at: Instant): Set<String> = q.idsSince(accountId, at.toEpochMilliseconds()).executeAsList().toSet()
+    /** The time of the oldest stored video, hidden ones too. */
+    fun oldest(): Instant? = q.oldest(accountId).executeAsOne().at?.let(Instant::fromEpochMilliseconds)
     fun delete(videoId: String) { q.delete(accountId, videoId) }
 
     fun contains(videoId: String): Boolean = q.exists(accountId, videoId).executeAsOne() > 0
 
     /** Every video of the list with its percent (null = unknown), for the watched lookup. */
-    fun percents(): Map<String, Int?> = q.selectIdsAndPercent(accountId).executeAsList().associate { it.videoId to it.percent?.toInt() }
+    fun percents(): Map<String, Int?> = q.selectForWatched(accountId).executeAsList().associate { it.videoId to it.percent?.toInt() }
 
     fun upsert(e: AccountWatchedEntry, hidden: HiddenEntry? = null) {
         q.upsert(accountId, e.videoId, e.title, e.channelId, e.percent?.toLong(), e.seenAt.toEpochMilliseconds(), if (e.isShort) 1 else 0, e.removeToken, hidden?.at?.toEpochMilliseconds(), if (hidden?.removed == true) 1 else 0)

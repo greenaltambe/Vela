@@ -12,7 +12,7 @@ internal object NewPipeBootstrap {
     @Synchronized
     fun ensureInitialised(downloader: () -> Downloader) {
         if (initialised) return
-        NewPipe.init(downloader(), Localization("en", "US"), ContentCountry("US"))
+        NewPipe.init(AddressesOnly(downloader()), Localization("en", "US"), ContentCountry("US"))
         initialised = true
     }
 

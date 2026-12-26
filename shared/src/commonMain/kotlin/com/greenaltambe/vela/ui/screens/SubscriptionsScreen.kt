@@ -157,14 +157,15 @@ fun SubscriptionsScreen(services: AppServices, navigator: Navigator, modifier: M
         val unread = rememberAsync(notifRevision, keepWhileLoading = true, first = { emptySet<String>() }, compute = { services.notifications.unreadUploadChannels() })
         // The pipeline (watched lookup included) runs off the main thread; the cached rows show at once through the quick pass.
         val blocked by services.blocklist.revision.collectAsState()
-        val filtered = rememberAsync(entries, failures, branding, blocked, members, keepWhileLoading = true,
+        val watched = rememberWatchedRule(services)
+        val filtered = rememberAsync(entries, failures, branding, blocked, watched, members, keepWhileLoading = true,
             first = { quickShown(services, entries, members, store.pageSize) },
             compute = {
                 standardFeedPipeline(services.watchedLookup(), services.blocklist.rules()).with(DeArrowStep(services.modules.dearrow, DeArrowSurface.FEED))
                     .run(entries.map { it.video }, FeedContext(services.settings)).filter { !it.isShort && (members == null || it.channelId in members) }
             })
         val all = remember(filtered, gone) { if (gone.isEmpty()) filtered else filtered.filter { it.channelId !in gone } }
-        val allShorts = rememberAsync(entries, shortsOn, blocked, members, keepWhileLoading = true, first = { emptyList<VideoSummary>() },
+        val allShorts = rememberAsync(entries, shortsOn, blocked, watched, members, keepWhileLoading = true, first = { emptyList<VideoSummary>() },
             compute = { if (!shortsOn) emptyList() else shortsFeedPipeline(services.watchedLookup(), services.blocklist.rules()).run(entries.map { it.video }, FeedContext(services.settings)).filter { members == null || it.channelId in members }.take(SHORTS_IN_ROW) })
         val shorts = remember(allShorts, gone) { if (gone.isEmpty()) allShorts else allShorts.filter { it.channelId !in gone } }
         // Only the first page is handed to the list and prefetched; the next page is appended when the end is reached.

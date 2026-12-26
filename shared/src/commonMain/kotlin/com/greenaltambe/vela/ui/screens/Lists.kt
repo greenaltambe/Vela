@@ -39,6 +39,9 @@ import com.greenaltambe.vela.ui.layout.WindowSizeClass
 import com.greenaltambe.vela.ui.layout.LocalWindowSize
 import com.greenaltambe.vela.ui.nav.Navigator
 import com.greenaltambe.vela.ui.nav.Route
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 /** Where a list of videos is in its life: the screens show a skeleton, the items, an empty state or an error row from this. */
 sealed interface ListState {
@@ -48,19 +51,37 @@ sealed interface ListState {
     data class Error(val message: String, val onRetry: (() -> Unit)?) : ListState
 }
 
+/** How far everything was watched, following every change to either history (see [com.greenaltambe.vela.data.WatchedMap]). */
+@Composable
+fun rememberWatched(services: AppServices): com.greenaltambe.vela.data.Watched {
+    val map = services.watched
+    val watched by remember(map) { map.live(services.accounts.active) }.collectAsState(map.last())
+    return watched
+}
+
+/** The rule for "watched" ([com.greenaltambe.vela.data.WatchedRule]); a new one only when a video crosses the threshold or the setting changes. */
+@Composable
+fun rememberWatchedRule(services: AppServices): com.greenaltambe.vela.data.WatchedRule {
+    val map = services.watched
+    val revision by services.settings.revision.collectAsState()
+    val threshold = remember(revision) { services.watchedThreshold() }
+    val ids by remember(map, threshold) {
+        map.live(services.accounts.active).map { it.ids(threshold) }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.Default)
+    }.collectAsState(remember(map, threshold) { map.last().ids(threshold) })
+    return remember(ids, threshold) { com.greenaltambe.vela.data.WatchedRule(ids, threshold) }
+}
+
 /** What the cards of a list need to know that is not in the video: downloaded, how far watched, RYD numbers. Read off the main thread; cards fill in as the answers arrive. */
 @Composable
 fun rememberCardExtras(services: AppServices, videos: List<VideoSummary>): (VideoSummary) -> CardExtras {
     val downloaded = rememberAsync(videos.size, keepWhileLoading = true, first = { emptySet<String>() }, compute = { services.downloads?.completedIds().orEmpty() })
-    // Read again whenever the player writes the history (every few seconds while playing, and when a video stops or changes): a list kept in
-    // the back stack (search results, a channel, related videos) shows how far the video just watched got when it is returned to.
-    val writes by (services.player?.session?.historyWrites ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsState()
-    val progress = rememberAsync(videos.size, writes, keepWhileLoading = true, first = { emptyMap<String, Float>() }, compute = { services.history.progress() })
+    // Follows both histories: a list that is open, or kept in the back stack, shows how far a video got as soon as that changes.
+    val watched = rememberWatched(services)
     val rydRevision by services.modules.ryd.revision.collectAsState()
     val rydOn = services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.rydInFeed) && services.modules.ryd.isEnabled(services.settings)
     // One lookup per list change, not one composable (and one revision collector) per card.
     val ryd = remember(rydRevision, videos, rydOn) { if (rydOn) videos.associate { it.id to services.modules.ryd.cached(it.id)?.summary() } else emptyMap() }
-    return { v -> CardExtras(watched = progress[v.id] ?: v.watchedPercent?.let { it / 100f }, downloaded = v.id in downloaded, badge = ryd[v.id]) }
+    return { v -> CardExtras(watched = watched.bar(v), downloaded = v.id in downloaded, badge = ryd[v.id]) }
 }
 
 /** A list screen's remembered scroll position (see [VideoCollection]); held by whoever outlives the screen. */

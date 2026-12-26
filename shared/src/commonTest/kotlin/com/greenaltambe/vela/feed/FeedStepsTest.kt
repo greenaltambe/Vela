@@ -53,14 +53,6 @@ class FeedStepsTest {
     }
 
     @Test
-    fun localAndAccountProgressBothCountAndAnUnknownAccountPercentIsWatched() {
-        resolver.set(Settings.hideWatched, true)
-        val lookup = WatchedLookup.progress(local = mapOf("l95" to 95, "l40" to 40), account = mapOf("a100" to 100, "a30" to 30, "aNull" to null))
-        val items = listOf("l95", "l40", "a100", "a30", "aNull", "none").map { v(it) }
-        assertEquals(listOf("l40", "a30", "none"), run(listOf(HideWatched(lookup)), items))
-    }
-
-    @Test
     fun minLengthDropsShortOnesButKeepsUnknownDurations() {
         resolver.set(Settings.minLengthSeconds, 120f)
         val items = listOf(v("short", seconds = 60), v("long", seconds = 600), v("unknown", seconds = null), v("edge", seconds = 120))

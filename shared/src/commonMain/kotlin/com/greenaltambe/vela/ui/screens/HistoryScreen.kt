@@ -35,7 +35,6 @@ import com.greenaltambe.vela.data.WatchRecord
 import com.greenaltambe.vela.extractor.VideoSummary
 import com.greenaltambe.vela.library.groupHistoryByDay
 import com.greenaltambe.vela.library.mergeHistory
-import com.greenaltambe.vela.ui.components.DeferredRemoval
 import com.greenaltambe.vela.ui.components.LibraryScaffold
 import com.greenaltambe.vela.ui.components.MediaRow
 import com.greenaltambe.vela.ui.components.mediaItems
@@ -82,26 +81,29 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     }
     val scope = rememberCoroutineScope()
     val toasts = LocalUndoToasts.current
-    val removal = remember { DeferredRemoval<String>(scope, toasts) }
+    val removal = remember(toasts) { toasts.removals<String>("history") }
     val selected = remember { mutableStateListOf<String>() }   // video ids
     var saveFor by remember { mutableStateOf<List<VideoSummary>?>(null) }
     var downloadFor by remember { mutableStateOf<List<VideoSummary>?>(null) }
 
+    val accountRevision by services.accountHistory.revision.collectAsState()
     // Read off the main thread; null until the first answer (placeholders meanwhile, never a false "Nothing watched yet").
-    val loaded: List<WatchRecord>? = rememberAsync(revision, limit, keepWhileLoading = true, first = { null as List<WatchRecord>? }, compute = { services.history.recent(limit.toLong()) })
-    val progress = rememberAsync(revision, limit, keepWhileLoading = true, first = { emptyMap<String, Float>() }, compute = { services.history.progress() })
+    // A search looks through all of it, however little the list shows.
+    val reach = if (query.isBlank()) limit else Int.MAX_VALUE
+    val answer = rememberAsync(revision, removal.carriedOut, accountRevision, services.activeId, reach, keepWhileLoading = true, first = { null as Pair<Int, List<WatchRecord>>? }, compute = { reach to services.history.recent(reach.toLong()) })
+    val loaded = answer?.second
+    val progress = rememberAsync(revision, removal.carriedOut, reach, keepWhileLoading = true, first = { emptyMap<String, Float>() }, compute = { services.history.progress() })
     // The account's own history as stored by the sync (setting history.accountSync); a failed read keeps what is stored and says so here only.
     val signedIn = services.accounts.active.value.isSignedIn
     val syncStatus by services.accountHistory.status.collectAsState()
-    val accountRevision by services.accountHistory.revision.collectAsState()
-    val accountRows = rememberAsync(revision, accountRevision, services.activeId, keepWhileLoading = true, first = { emptyList<AccountWatchedEntry>() }, compute = { if (signedIn && services.accountHistory.mode() != AccountHistorySync.OFF) services.accountWatched.recent(ACCOUNT_ROWS) else emptyList() })
+    val accountRows = rememberAsync(revision, removal.carriedOut, accountRevision, services.activeId, keepWhileLoading = true, first = { emptyList<AccountWatchedEntry>() }, compute = { if (signedIn && services.accountHistory.mode() != AccountHistorySync.OFF) services.accountWatched.recent(ACCOUNT_ROWS) else emptyList() })
     var askedHere by remember { mutableStateOf(false) }   // the "N on your account" line is only for a read the viewer asked for on this screen
     val hereIds = remember(loaded) { loaded.orEmpty().mapTo(HashSet()) { it.videoId } }
     val offset = services.utcOffsetMinutes()
-    val merged = remember(loaded, accountRows, limit) {
+    val merged = remember(loaded, accountRows, reach) {
         val here = loaded ?: return@remember null
         // While older rows of this device wait behind "Load older", the account's list ends where they begin: rows would appear in the middle otherwise.
-        val end = here.lastOrNull()?.watchedAt?.takeIf { here.size >= limit }
+        val end = here.lastOrNull()?.watchedAt?.takeIf { here.size >= reach }
         mergeHistory(here, if (end == null) accountRows else accountRows.filter { it.seenAt >= end }, offset)
     }
     val accountPercent = remember(accountRows) { accountRows.associate { it.videoId to it.percent } }
@@ -120,7 +122,14 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     fun toggle(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
     fun delete(ids: List<String>) {
         selected.clear()
-        removal.remove(ids, historyRemovedText(services, ids.size)) { if (ids.size >= 10) services.syncService.markIntentionalDelete(); ids.forEach { services.history.deleteVideo(it) }; removeFromYouTubeHistory(services, ids, toasts); revision++ }
+        val account = services.activeId
+        val history = services.history
+        services.accountHistory.noteRemovals(ids)
+        removal.remove(ids, historyRemovedText(services, ids.size), onUndo = { services.accountHistory.forgetRemovals(ids, account) }) {
+            if (ids.size >= 10) services.syncService.markIntentionalDelete()
+            services.database.transaction { ids.forEach(history::deleteVideo) }
+            if (services.activeId == account) removeFromYouTubeHistory(services, ids, toasts)
+        }
     }
 
     LibraryScaffold(
@@ -152,7 +161,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
         if (syncStatus is HistorySyncStatus.Failed) item(key = "account-failed") { AccountNote("Could not read your YouTube history right now.", "history.accountFailed") }
         else if (askedHere && syncStatus is HistorySyncStatus.Done)
             item(key = "account-done") { AccountNote("${accountRows.size} on your account, ${accountRows.count { it.videoId in hereIds }} also watched here.", "history.accountDone") }
-        if (loaded == null) mediaItems((0 until 5).toList(), columns, { "sk-$it" }, "skeleton") { MediaRowSkeleton() }
+        if (loaded == null || (records.isEmpty() && answer.first < reach)) mediaItems((0 until 5).toList(), columns, { "sk-$it" }, "skeleton") { MediaRowSkeleton() }
         else if (records.isEmpty()) item(key = "empty") { EmptyState(if (query.isBlank()) "Nothing watched yet." else "Nothing in your history matches \"$query\".") }
         days.forEach { day ->
             listHeading("day-${day.label}", underBar) { DayLabel(day.label) }
@@ -162,8 +171,15 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
                     onRemove = { delete(listOf(r.videoId)) })
             }
         }
-        if (loaded != null && loaded.size >= limit) item(key = "load-older") {
-            VelaButton("Load older history (showing the latest $limit)", { limit += 500 }, Modifier.testTag("history.older"), ButtonKind.TEXT)
+        if (loaded != null && query.isBlank()) {
+            if (loaded.size >= limit) item(key = "load-older") {
+                VelaButton("Load older history (showing the latest $limit)", { limit += 500 }, Modifier.testTag("history.older"), ButtonKind.TEXT)
+            } else if (accountRows.isNotEmpty() && services.accountHistory.hasOlder()) item(key = "load-older-account") {
+                val busy = syncStatus is HistorySyncStatus.Running
+                VelaButton(if (busy) "Loading…" else "Load older from YouTube", {
+                    scope.launch { if (services.accountHistory.loadOlder() is HistorySyncStatus.Failed) toasts.show("Could not read your YouTube history right now.") }
+                }, Modifier.testTag("history.olderAccount"), ButtonKind.TEXT, enabled = !busy)
+            }
         }
     }
 
@@ -182,8 +198,8 @@ private fun AccountNote(text: String, tag: String) {
     VelaNotice(text, Modifier.padding(vertical = Spacing.xs).testTag(tag))
 }
 
-/** More than the sync ever keeps in reach of a scroll; the rows are small. */
-private const val ACCOUNT_ROWS = 5_000L
+/** All of them: "Load older" adds to them a thousand at a time, and the rows are small. */
+private const val ACCOUNT_ROWS = 1_000_000L
 
 /** A day label that stays at the top while its rows scroll: a small tonal pill. [floating] over the rows, it is the pill alone, without the strip behind it. */
 @Composable

@@ -19,6 +19,7 @@ class TimeoutExtractor(private val inner: Extractor, private val timeout: Durati
 
     override suspend fun search(query: String, continuation: String?) = bounded("Search") { inner.search(query, continuation) }
     override suspend fun videoInfo(videoId: String) = bounded("Loading the video") { inner.videoInfo(videoId) }
+    override suspend fun duration(videoId: String) = bounded("Loading the length") { inner.duration(videoId) }
     override suspend fun streams(videoId: String) = bounded("Resolving the stream") { inner.streams(videoId) }
     override suspend fun streamsPreferringOther(videoId: String) = bounded("Resolving the stream") { inner.streamsPreferringOther(videoId) }
     override suspend fun channel(channelId: String) = bounded("Loading the channel") { inner.channel(channelId) }

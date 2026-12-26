@@ -381,7 +381,7 @@ object Settings {
 
     /** When the account's watch history is read into the app. */
     val historyAccountSync = Setting(
-        key = "history.accountSync", default = AccountHistorySync.MANUAL, scope = SettingScope.GLOBAL,
+        key = "history.accountSync", default = AccountHistorySync.ON_START, scope = SettingScope.GLOBAL,
         label = "Read my YouTube account's watch history into Vela",
         keywords = listOf("history", "account", "sync", "youtube", "watched", "import", "merge"),
         codec = SettingCodecs.enum(AccountHistorySync.entries), section = SettingSection.LIBRARY,
