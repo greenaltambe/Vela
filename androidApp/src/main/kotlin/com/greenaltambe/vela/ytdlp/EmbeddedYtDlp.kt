@@ -130,6 +130,17 @@ fun readYtDlpVersion(zipapp: File): String? = runCatching {
     }
 }.getOrNull()
 
+/** What [read] says about [file], read again only when the file has changed. */
+class ReadOnChange(private val file: File, private val read: () -> String?) {
+    private var seen: Pair<Long, Long>? = null
+    private var value: String? = null
+    @Synchronized fun get(): String? {
+        val now = file.lastModified() to file.length()
+        if (now != seen) { value = read(); seen = now }
+        return value
+    }
+}
+
 /** The version in use: the managed copy once it exists, else the one bundled in the APK. */
 fun EmbeddedYtDlp.installedVersion(context: Context): String? =
     ytDlpFile.takeIf { it.isFile }?.let(::readYtDlpVersion) ?: runCatching {

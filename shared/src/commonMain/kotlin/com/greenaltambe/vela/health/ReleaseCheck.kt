@@ -46,7 +46,7 @@ data class ReleaseStatus(val name: String, val bundled: String, val latest: Stri
  */
 class ReleaseCheck(
     private val name: String,
-    private val bundled: String,
+    private var bundled: String,
     private val repo: String,
     private val client: ApiClient,
     private val store: SettingsStore,
@@ -62,6 +62,9 @@ class ReleaseCheck(
         fun s(k: String) = raw?.get(k)?.jsonPrimitive?.content
         return ReleaseStatus(name, bundled, s("latest"), s("date"), s("at")?.let { runCatching { Instant.parse(it) }.getOrNull() }, null)
     }
+
+    /** Another version was installed while the app runs. */
+    fun installed(version: String) { bundled = version; _status.value = _status.value.copy(bundled = version) }
 
     /** [force] ignores the daily limit (the Health button). */
     suspend fun check(force: Boolean = false): ReleaseStatus {
@@ -91,7 +94,16 @@ class ReleaseCheck(
 data class ToolCopy(val path: String, val version: String?, val used: Boolean, val updateHint: String)
 
 /** A project watched for newer releases, plus any installed copies to compare with it. */
-class ReleaseWatch(val check: ReleaseCheck, val copies: List<ToolCopy> = emptyList()) {
+class ReleaseWatch(val check: ReleaseCheck, copies: List<ToolCopy> = emptyList()) {
+    var copies: List<ToolCopy> = copies
+        private set
+
+    /** The copy in use was replaced by [version] while the app runs. */
+    fun installed(version: String) {
+        copies = copies.map { if (it.used) it.copy(version = version) else it } // first, since the screen follows the status
+        check.installed(version)
+    }
+
     /** Lines for each copy: which is stale (older than the newest release) and the command to fix it. Copies are never changed by the app. */
     fun copyLines(): List<String> {
         val latest = check.status.value.latest
@@ -112,9 +124,15 @@ interface ManagedUpdater {
     val status: StateFlow<String>
     /** Installs release [tag]; true when it is now the one in use. */
     suspend fun install(tag: String): Boolean
+    /** The version in use right now, or null where an update only counts from the next start (desktop). */
+    suspend fun installedVersion(): String? = null
     /** True where the copy that ships with the app is older than what the app needs (Android): the first start then installs [GeneratedVersions.YTDLP_VERIFIED] by itself. */
     val installsVerifiedMinimum: Boolean get() = false
 }
+
+/** Installs [tag] and tells [watch], so that Health names the version now in use and an automatic update does not fetch it again. */
+suspend fun ManagedUpdater.installFor(watch: ReleaseWatch?, tag: String): Boolean =
+    install(tag).also { installedVersion()?.let { v -> watch?.installed(v) } }
 
 /** The tag to install on start, or null: only for an updater that asks for it, when the installed version is below the verified one and the user did not turn updates Off. */
 fun verifiedMinimumToInstall(installed: String?, updater: ManagedUpdater, mode: com.greenaltambe.vela.core.settings.YtDlpAutoUpdate, verified: String = GeneratedVersions.YTDLP_VERIFIED): String? =

@@ -126,7 +126,8 @@ class PlaybackRuntime private constructor(context: Context) {
     }
     // Cookie files of a call that was killed mid-flight are deleted as soon as the process starts again (not when the tier is first used).
     init { Thread { runCatching { embeddedYtDlp.cookieDir } }.start() }
-    private val ytDlpLabel by lazy { "yt-dlp ${embeddedYtDlp.installedVersion(appContext) ?: "?"} (embedded Python 3.12 + QuickJS; client picked by yt-dlp itself)" }
+    private val ytDlpVersion = com.greenaltambe.vela.ytdlp.ReadOnChange(embeddedYtDlp.ytDlpFile) { embeddedYtDlp.installedVersion(appContext) }
+    private val ytDlpLabel = { "yt-dlp ${ytDlpVersion.get() ?: "?"} (embedded Python 3.12 + QuickJS; client picked by yt-dlp itself)" }
     /** Simulated failures (Diagnostics) exist only in debuggable builds. */
     val faults: com.greenaltambe.vela.extractor.chain.FaultInjector? =
         if (appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) com.greenaltambe.vela.extractor.chain.FaultInjector() else null

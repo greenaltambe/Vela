@@ -10,8 +10,10 @@ import kotlin.time.Instant
 
 enum class TierId { ANONYMOUS, AUTHENTICATED, ALT_CLIENT, YT_DLP }
 
-/** [version] names the code behind the tier for Diagnostics, e.g. "NewPipeExtractor v0.26.5" or "yt-dlp 2026.10.26 (/home/u/.local/bin/yt-dlp)". */
-class ExtractorTier(val id: TierId, val extractor: Extractor, val version: String? = null) {
+/** [version] names the code behind the tier for Diagnostics, e.g. "NewPipeExtractor v0.26.5" or "yt-dlp 2026.10.26 (/home/u/.local/bin/yt-dlp)". It is asked for each time, because yt-dlp can be updated while the app runs. */
+class ExtractorTier(val id: TierId, val extractor: Extractor, private val versionNow: () -> String?) {
+    constructor(id: TierId, extractor: Extractor, version: String? = null) : this(id, extractor, { version })
+    val version: String? get() = versionNow()
     val capabilities get() = extractor.capabilities
 }
 

@@ -2,6 +2,7 @@
 
 package com.greenaltambe.vela.ui.screens
 
+import com.greenaltambe.vela.health.installFor
 import com.greenaltambe.vela.ui.designsystem.VelaButton
 import com.greenaltambe.vela.ui.designsystem.VelaListItem
 import com.greenaltambe.vela.ui.designsystem.EmptyState
@@ -55,7 +56,7 @@ fun HealthScreen(services: AppServices, navigator: Navigator, modifier: Modifier
                 w.copyLines().forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("health.copy")) }
                 if (st.name == "yt-dlp" && services.managedYtDlp != null) {
                     if (st.newerAvailable && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.ytDlpAutoUpdate) != com.greenaltambe.vela.core.settings.YtDlpAutoUpdate.OFF)
-                        VelaButton("Install yt-dlp ${st.latest}", { scope.launch { services.managedYtDlp.install(st.latest!!) } }, modifier = Modifier.fillMaxWidth().testTag("health.installYtDlp"))
+                        VelaButton("Install yt-dlp ${st.latest}", { scope.launch { services.managedYtDlp.installFor(w, st.latest!!) } }, modifier = Modifier.fillMaxWidth().testTag("health.installYtDlp"))
                     // Also when nothing is newer: the last update (or rollback) stays visible.
                     if (ytdlpMessage.isNotEmpty()) Text("Last yt-dlp update: $ytdlpMessage", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("health.ytdlpStatus"))
                 }
@@ -128,15 +129,17 @@ fun HealthStartEffect(services: AppServices) {
         while (true) {
             // A fresh install ships a yt-dlp too old for age-restricted videos: install the verified release without anyone pressing a button (checksum, version check, canary and rollback as always).
             services.managedYtDlp?.let { up ->
-                val installed = services.releases.firstOrNull { it.check.status.value.name == "yt-dlp" }?.check?.status?.value?.bundled
+                val watch = services.releases.firstOrNull { it.check.status.value.name == "yt-dlp" }
+                val installed = watch?.check?.status?.value?.bundled
                 if (!verifiedMinimumDone) com.greenaltambe.vela.health.verifiedMinimumToInstall(installed, up, services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.ytDlpAutoUpdate))
-                    ?.let { tag -> verifiedMinimumDone = runCatching { up.install(tag) }.getOrDefault(false) }
+                    ?.let { tag -> verifiedMinimumDone = runCatching { up.installFor(watch, tag) }.getOrDefault(false) }
             }
             services.releases.forEach { runCatching { it.check.check() } } // at most once a day, see ReleaseCheck
             // AUTO: install a newer yt-dlp into the app's own folder; the updater rolls back if the yt-dlp source regresses.
             services.managedYtDlp?.let { up ->
-                val st = services.releases.firstOrNull { it.check.status.value.name == "yt-dlp" }?.check?.status?.value
-                if (st != null && st.newerAvailable && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.ytDlpAutoUpdate) == com.greenaltambe.vela.core.settings.YtDlpAutoUpdate.AUTO) runCatching { up.install(st.latest!!) }
+                val watch = services.releases.firstOrNull { it.check.status.value.name == "yt-dlp" }
+                val st = watch?.check?.status?.value
+                if (st != null && st.newerAvailable && services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.ytDlpAutoUpdate) == com.greenaltambe.vela.core.settings.YtDlpAutoUpdate.AUTO) runCatching { up.installFor(watch, st.latest!!) }
             }
             if (health.isStale()) runCatching { health.run() }
             delay(6L * 60 * 60 * 1000)

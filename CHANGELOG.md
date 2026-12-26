@@ -11,6 +11,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 - The videos under "Recently watched" in the Library have the three-dot menu that videos have elsewhere, with "Remove from watch history" in it. So do "Continue watching" and "Watch later" on Calm Home, where "Continue watching" now also leaves out blocked channels.
+- On a phone, Diagnostics and the Health page show the new version of yt-dlp right after an update. They showed the old one until the next start, and with automatic updates on, Vela could download the same update again.
 
 ## [0.9.5]
 

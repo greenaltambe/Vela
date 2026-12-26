@@ -52,6 +52,7 @@ class EmbeddedYtDlpUpdater(
     private val _status = MutableStateFlow(initialStatus)
     override val status: StateFlow<String> = _status
     override val installsVerifiedMinimum: Boolean get() = true
+    override suspend fun installedVersion(): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readYtDlpVersion(managed) }
     private val previous get() = File(managed.parentFile, "yt-dlp.previous")
 
     override suspend fun install(tag: String): Boolean {

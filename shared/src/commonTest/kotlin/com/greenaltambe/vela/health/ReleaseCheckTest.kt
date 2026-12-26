@@ -70,4 +70,20 @@ class ReleaseCheckTest {
         assertTrue("STALE" in lines[0] && "sudo dnf upgrade yt-dlp" in lines[0])
         assertTrue("[in use]" in lines[1] && "up to date" in lines[1])
     }
+
+    @Test fun anUpdateWhileTheAppRunsIsShownAndNotOfferedAgain() = runTest {
+        answer = { HttpResponse(200, """{"tag_name":"2026.10.26","published_at":"2026-10-26T22:25:26Z"}""") }
+        val c = ReleaseCheck("yt-dlp", "2025.11.12", "yt-dlp/yt-dlp", ApiClient(transport, InMemoryApiCache(), clock, retries = 0), store, clock); c.check()
+        val watch = ReleaseWatch(c, listOf(ToolCopy("embedded", "2025.11.12", true, "Health")))
+        var version: String? = null
+        val updater = object : ManagedUpdater {
+            override val status = kotlinx.coroutines.flow.MutableStateFlow("")
+            override suspend fun install(tag: String): Boolean { version = tag; return true }
+            override suspend fun installedVersion() = version
+        }
+        assertTrue(c.status.value.newerAvailable)
+        assertTrue(updater.installFor(watch, "2026.10.26"))
+        assertTrue(c.status.value.upToDate); assertTrue("up to date (2026.10.26)" in watch.copyLines().single())
+        assertTrue(c.check(force = true).upToDate, "a later look keeps the new version")
+    }
 }

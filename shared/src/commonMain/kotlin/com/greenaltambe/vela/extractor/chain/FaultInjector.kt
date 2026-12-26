@@ -47,4 +47,4 @@ class FaultInjectingExtractor(private val inner: Extractor, private val injector
 }
 
 fun List<ExtractorTier>.withFaults(injector: FaultInjector?): List<ExtractorTier> =
-    if (injector == null) this else map { if (it.id == TierId.AUTHENTICATED) it else ExtractorTier(it.id, FaultInjectingExtractor(it.extractor, injector), it.version) }
+    if (injector == null) this else map { if (it.id == TierId.AUTHENTICATED) it else ExtractorTier(it.id, FaultInjectingExtractor(it.extractor, injector), { it.version }) }

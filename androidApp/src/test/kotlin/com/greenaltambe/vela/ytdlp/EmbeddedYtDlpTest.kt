@@ -52,6 +52,13 @@ class EmbeddedYtDlpTest {
         assertEquals(setOf("yt-dlp", "yt-dlp.previous"), dir.list()!!.toSet(), "no temp files left")
     }
 
+    @Test fun theVersionFollowsAnUpdateWhileTheAppRuns() = runBlocking<Unit> {
+        installOld(); var reads = 0; val shown = ReadOnChange(managed) { reads++; readYtDlpVersion(managed) }; val u = updater(release("2026.10.26"))
+        assertEquals("2025.11.12", shown.get()); assertEquals("2025.11.12", shown.get()); assertEquals(1, reads); assertEquals("2025.11.12", u.installedVersion())
+        managed.setLastModified(1_000_000); assertTrue(u.install("2026.10.26"))
+        assertEquals("2026.10.26", shown.get()); assertEquals("2026.10.26", u.installedVersion())
+    }
+
     @Test fun aWrongChecksumChangesNothing() = runBlocking<Unit> {
         installOld(); val u = updater(release("2026.10.26", sums = { "0".repeat(64) }))
         assertFalse(u.install("2026.10.26")); assertEquals("2025.11.12", readYtDlpVersion(managed)); assertTrue("checksum mismatch" in u.status.value)
