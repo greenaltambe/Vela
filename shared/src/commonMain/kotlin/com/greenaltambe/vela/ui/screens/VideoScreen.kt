@@ -364,6 +364,22 @@ fun VideoScreen(
     }
     PlatformBackHandler(enabled = fullscreenNow) { leaveFullscreen() }
 
+    // What a video that would not play offers, in the page and in fullscreen alike.
+    val openAgeSetting: () -> Unit = {
+        if (window?.isFullscreen == true) window.exitFullscreenKeepOrientation()
+        val setting = com.greenaltambe.vela.core.settings.Settings.allowAgeRestricted
+        navigator.push(com.greenaltambe.vela.ui.nav.Route.SettingsPage(com.greenaltambe.vela.core.settings.SettingsPages.pageOf(setting)?.id ?: "safety", highlight = setting.key))
+    }
+    val incognitoActions = com.greenaltambe.vela.ui.LocalIncognitoActions.current
+    val openNormally: (() -> Unit)? = incognitoActions?.takeIf { services.isPrivate }?.let { a -> { a.openNormally(video) } }
+    val tryAccountNow: (() -> Unit)? = services.accounts.active.value.takeIf { it.isSignedIn && !services.isPrivate }?.let { a -> { services.governors.forAccount(a.id).tryNow() } }
+    // Back from switching the setting on: the video that was refused for it starts, without a button to find.
+    LaunchedEffect(video.id, minimised) {
+        val refused = host?.session?.state?.value as? com.greenaltambe.vela.player.SessionState.Failed ?: return@LaunchedEffect
+        if (!minimised && refused.videoId == video.id && refused.extractorError is com.greenaltambe.vela.extractor.ExtractorError.AgeRestrictedDisabled &&
+            services.settings.resolve(com.greenaltambe.vela.core.settings.Settings.allowAgeRestricted)) host?.session?.start(video.id, video)
+    }
+
     // The page reads the player state rounded to 2 s: the seek bar and the time have their own live reads, and the rest of this big page
     // (lists, cards, panels) is not rebuilt twice a second while a video plays.
     val playerRaw = host?.controllerState?.collectAsState()
@@ -562,6 +578,7 @@ fun VideoScreen(
                     },
                 ))
                 .graphicsLayer { translationY = fsDrag; alpha = 1f - (fsDrag / (leaveAt * 4f)).coerceIn(0f, 0.4f) },
+            openAgeSetting = openAgeSetting, openNormally = openNormally, tryAccountNow = tryAccountNow,
             fullscreen = true, controlsEnabled = !inPip, onBack = if (inPip) null else minimiseVideo,
             onClose = if (inPip) null else closeVideo,
         )
@@ -633,7 +650,6 @@ fun VideoScreen(
     // Out of full screen the window turns and the picture finds its new place first; the captions come back after that.
     var captionsBack by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(CAPTIONS_WAIT_MS); captionsBack = true }
-    val incognitoActions = com.greenaltambe.vela.ui.LocalIncognitoActions.current
     val playerBox: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().testTag("video.player")) {
             if (host != null) PlayerView(
@@ -646,9 +662,7 @@ fun VideoScreen(
                 boost = host?.takeIf { it.session.canBoost }?.session?.boost?.collectAsState()?.value, onBoostChange = { host?.session?.setBoost(it) },
                 controlsEnabled = (fullyExpanded && !inPip),
                 isLive = liveNow, resolvingNote = resolvingNote, storyboard = info?.storyboard,
-                openAgeSetting = { navigator.selectTab(com.greenaltambe.vela.ui.nav.Route.Settings) },
-                openNormally = incognitoActions?.takeIf { services.isPrivate }?.let { a -> { a.openNormally(video) } },
-                tryAccountNow = services.accounts.active.value.takeIf { it.isSignedIn && !services.isPrivate }?.let { a -> { services.governors.forAccount(a.id).tryNow() } },
+                openAgeSetting = openAgeSetting, openNormally = openNormally, tryAccountNow = tryAccountNow,
                 wide = wide, onToggleWide = if (canWiden) ({ navigator.wideVideo = !wide }) else null, onOpenPanel = if (wide && shownPart == null) ({ show(openFirst) }) else null, watching = watching,
                 overlay = skipOverlay, overlayShown = prompt != null || notice != null,
             ) else Box(Modifier.fillMaxSize().padding(Spacing.gutter), contentAlignment = Alignment.Center) {

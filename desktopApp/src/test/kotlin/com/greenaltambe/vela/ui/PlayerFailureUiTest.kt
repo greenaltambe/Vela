@@ -103,6 +103,31 @@ class PlayerFailureUiTest {
         System.getenv("VELA_SHOT")?.let { javax.imageio.ImageIO.write(onRoot(useUnmergedTree = true).captureToImage().toAwtImage(), "png", java.io.File(it)) }
     }
 
+    /** On a phone and on a computer: the button opens the page with the switch, at the switch, and the video plays once it is on. */
+    @Test fun openSettingLeadsToTheSwitchAndTheVideoPlaysAfterwards() {
+        for ((w, h) in listOf(400 to 860, 1300 to 860)) runDesktopComposeUiTest(w, h) {
+            lateinit var f: Fixture
+            val setting = com.greenaltambe.vela.core.settings.Settings.allowAgeRestricted
+            val fake = FakeExtractor()
+            val extractor = object : Extractor by fake {
+                override suspend fun streams(videoId: String) = if (f.settings.resolve(setting)) fake.streams(videoId) else ExtractorResult.Failure(ExtractorError.AgeRestrictedDisabled())
+            }
+            f = buildFixture(withDownloads = false, extractorOverride = extractor)
+            setContent { AppUnderTest(f) }; waitForIdle()
+            f.navigator.push(com.greenaltambe.vela.ui.nav.Route.Video(FakeData.videos[0]))
+            waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("player.openAgeSetting", useUnmergedTree = true).assertIsDisplayed() }.isSuccess }
+            onNodeWithTag("player.openAgeSetting", useUnmergedTree = true).performClick()
+            waitUntil(timeoutMillis = 5_000) { f.navigator.playerSheetState!!.isCollapsed }
+            assertEquals(com.greenaltambe.vela.ui.nav.Route.SettingsPage("safety", highlight = setting.key), f.navigator.current)
+            waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("setting.${setting.key}").assertIsDisplayed() }.isSuccess }
+            f.settings.set(setting, true); waitForIdle()
+            val session = f.services.player!!.session
+            assertTrue(session.state.value is com.greenaltambe.vela.player.SessionState.Failed, "nothing starts behind the settings")
+            f.navigator.playerSheetState!!.expand()
+            waitUntil(timeoutMillis = 5_000) { session.state.value is com.greenaltambe.vela.player.SessionState.Ready }
+        }
+    }
+
     @Test fun ageRestrictedDisabledShowsTheClearMessageAndAButtonToTheSetting() = runDesktopComposeUiTest(800, 600) {
         val (s, host) = session(ExtractorError.AgeRestrictedDisabled())
         var opened = 0

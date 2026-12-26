@@ -142,7 +142,7 @@ fun PlayerView(
     openNormally: (() -> Unit)? = null,
     /** One line shown under the spinner while resolving takes long (see [resolveNote]); null shows nothing. */
     resolvingNote: String? = null,
-    /** Opens Settings (the age-restricted switch lives there); null hides the button. */
+    /** Opens Settings at the age-restricted switch; null hides the button. */
     openAgeSetting: (() -> Unit)? = null,
     /** The page knows the video is live even when the summary did not say so. */
     isLive: Boolean = false,

@@ -32,6 +32,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The loading picture no longer stays over a video that went on by itself after a long wait.
 - Sync between your devices no longer deletes the oldest of more than 1,000 searches. All your devices need this version for that.
 - After you switch to another profile of your account, Home no longer shows the videos of the one before.
+- "Open setting" on an age-restricted video opens the switch for such videos. It opened the list of all settings. The video plays when you come back to it with the switch on, and the button is there in full screen, too.
 
 ## [0.9.4]
 
