@@ -4,8 +4,8 @@ package com.greenaltambe.vela.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -43,10 +43,14 @@ class LargeListsUiTest {
         println("LARGE history first frame ${firstFrameMs} ms, composed rows=${composedRows("card.title")}")
         assertTrue(composedRows("card.title") in 1..60, "only visible rows are composed, not 2000")
         assertTrue(firstFrameMs < 15_000, "opens in a sane time: $firstFrameMs ms")
-        onNodeWithTag("history.list").performScrollToNode(androidx.compose.ui.test.hasTestTag("history.older")); waitForIdle()
-        onNodeWithTag("history.older").assertIsDisplayed()
-        onNodeWithTag("history.older").performClick(); waitForIdle()
-        assertTrue(composedRows("card.title") in 1..60, "still lazy after loading 500 more")
+        // The number counts every saved video, not the 500 rows read so far, and stays the same while more are read.
+        val total = "${f.services.history.watchedPercents().size} videos"
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(total).fetchSemanticsNodes().isNotEmpty() }
+        fun scrollTo(title: String) = runCatching { onNodeWithTag("history.list").performScrollToNode(androidx.compose.ui.test.hasText(title)) }.isSuccess
+        assertTrue(runCatching { onNodeWithTag("history.list").performScrollToIndex(1500) }.isFailure, "not all read at once")
+        waitUntil(timeoutMillis = 60_000) { waitForIdle(); scrollTo("Title number 1999") }   // each time the end is reached, more has come by itself
+        onNodeWithText(total).assertIsDisplayed()
+        assertTrue(composedRows("card.title") in 1..60, "still lazy with all of them read")
     }
 
     @Test fun aPlaylistWith2000VideosIsLazy() = runDesktopComposeUiTest(800, 1000) {

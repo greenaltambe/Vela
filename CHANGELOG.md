@@ -5,6 +5,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- History shows at the top how many videos are saved in all. It showed only how many the page had read so far. Older history on this device now comes by itself as you scroll; the button at the end is only for older history from YouTube.
+
 ## [0.9.5]
 
 ### Added

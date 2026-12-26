@@ -54,6 +54,7 @@ import com.greenaltambe.vela.ui.nav.Route
 import com.greenaltambe.vela.ui.theme.AppIcons
 import com.greenaltambe.vela.ui.theme.Spacing
 import com.greenaltambe.vela.ui.theme.pageGround
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -66,7 +67,7 @@ import kotlinx.coroutines.launch
 fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifier = Modifier) {
     var revision by remember { mutableStateOf(0) }
     var confirmClear by remember { mutableStateOf(false) }
-    var limit by remember { mutableStateOf(500) }   // older history is loaded 500 rows at a time, never all at once
+    var limit by remember { mutableStateOf(PAGE) }   // older history is loaded a page of rows at a time as the list is scrolled, never all at once
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     // Opening the search goes to the top, where the field is, and puts the cursor in it: in a long history scrolled down, the field opened out of
@@ -92,6 +93,8 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     val reach = if (query.isBlank()) limit else Int.MAX_VALUE
     val answer = rememberAsync(revision, removal.carriedOut, accountRevision, services.activeId, reach, keepWhileLoading = true, first = { null as Pair<Int, List<WatchRecord>>? }, compute = { reach to services.history.recent(reach.toLong()) })
     val loaded = answer?.second
+    // This device has more than the list holds. Told by what was asked for when the rows were read, not by what is being asked for now.
+    val more = answer != null && answer.second.size >= answer.first
     val progress = rememberAsync(revision, removal.carriedOut, reach, keepWhileLoading = true, first = { emptyMap<String, Float>() }, compute = { services.history.progress() })
     // The account's own history as stored by the sync (setting history.accountSync); a failed read keeps what is stored and says so here only.
     val signedIn = services.accounts.active.value.isSignedIn
@@ -100,12 +103,15 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     var askedHere by remember { mutableStateOf(false) }   // the "N on your account" line is only for a read the viewer asked for on this screen
     val hereIds = remember(loaded) { loaded.orEmpty().mapTo(HashSet()) { it.videoId } }
     val offset = services.utcOffsetMinutes()
-    val merged = remember(loaded, accountRows, reach) {
+    val merged = remember(loaded, accountRows, more) {
         val here = loaded ?: return@remember null
-        // While older rows of this device wait behind "Load older", the account's list ends where they begin: rows would appear in the middle otherwise.
-        val end = here.lastOrNull()?.watchedAt?.takeIf { here.size >= reach }
+        // While older rows of this device are not in the list yet, the account's list ends where they begin: rows would appear in the middle otherwise.
+        val end = here.lastOrNull()?.watchedAt?.takeIf { more }
         mergeHistory(here, if (end == null) accountRows else accountRows.filter { it.seenAt >= end }, offset)
     }
+    // Every video saved on this device, from either history, in the list yet or not.
+    val hereAll = rememberAsync(revision, removal.carriedOut, accountRevision, services.activeId, keepWhileLoading = true, first = { null as Set<String>? }, compute = { services.history.watchedPercents().keys })
+    val total = remember(hereAll, accountRows, removal.hidden.size) { hereAll?.let { ids -> (ids + accountRows.map { it.videoId }).count { it !in removal.hidden } } }
     val accountPercent = remember(accountRows) { accountRows.associate { it.videoId to it.percent } }
 
     val records = remember(merged, removal.hidden.size, query) {
@@ -114,6 +120,13 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     val days = remember(records) { groupHistoryByDay(records, services.clock.now(), offset) }
     fun summary(r: WatchRecord) = VideoSummary(r.videoId, r.title, r.channelId, "", durationSeconds = (r.durationMs / 1000).takeIf { !r.fromAccount }, isShort = r.isShort)
     fun keyOf(r: WatchRecord): String = if (r.fromAccount) "a-${r.videoId}" else "h-${r.id}"
+    // The next page of rows is read before the end is reached, so scrolling does not stop there.
+    androidx.compose.runtime.LaunchedEffect(answer, query.isBlank()) {
+        if (!more || query.isNotBlank()) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos {}   // the rows just read are laid out first, or their end would still be the old one
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.let { l -> l.totalItemsCount > 0 && (l.visibleItemsInfo.lastOrNull()?.index ?: 0) >= l.totalItemsCount - AHEAD } }.first { it }
+        limit = maxOf(limit, answer.first + PAGE)
+    }
     val underBar = com.greenaltambe.vela.ui.nav.LocalTranslucentBars.current
     // Which heading each row sits under, by the row's key.
     val headings: Map<Any, String> = remember(days) {
@@ -133,7 +146,7 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
     }
 
     LibraryScaffold(
-        "History", modifier, subtitle = merged?.let { "${it.map { r -> r.videoId }.distinct().size} videos" }, onBack = { navigator.back() }, listTag = "history.list", state = listState,
+        "History", modifier, subtitle = total?.let { if (it == 1) "1 video" else "$it videos" }, onBack = { navigator.back() }, listTag = "history.list", state = listState,
         headingOf = { headings[it] }, videos = true,
         barActions = { IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.testTag("history.search")) { Icon(AppIcons.search, "Search history") } },
         menu = buildList {
@@ -172,9 +185,8 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
             }
         }
         if (loaded != null && query.isBlank()) {
-            if (loaded.size >= limit) item(key = "load-older") {
-                VelaButton("Load older history (showing the latest $limit)", { limit += 500 }, Modifier.testTag("history.older"), ButtonKind.TEXT)
-            } else if (accountRows.isNotEmpty() && services.accountHistory.hasOlder()) item(key = "load-older-account") {
+            if (more) mediaItems(listOf("loading-older"), columns, { it }, "skeleton") { MediaRowSkeleton() }
+            else if (accountRows.isNotEmpty() && services.accountHistory.hasOlder()) item(key = "load-older-account") {
                 val busy = syncStatus is HistorySyncStatus.Running
                 VelaButton(if (busy) "Loading…" else "Load older from YouTube", {
                     scope.launch { if (services.accountHistory.loadOlder() is HistorySyncStatus.Failed) toasts.show("Could not read your YouTube history right now.") }
@@ -197,6 +209,10 @@ fun HistoryScreen(services: AppServices, navigator: Navigator, modifier: Modifie
 private fun AccountNote(text: String, tag: String) {
     VelaNotice(text, Modifier.padding(vertical = Spacing.xs).testTag(tag))
 }
+
+/** Rows of this device's history read at a time, and how many rows before the end the next ones are asked for. */
+private const val PAGE = 500
+private const val AHEAD = 60
 
 /** All of them: "Load older" adds to them a thousand at a time, and the rows are small. */
 private const val ACCOUNT_ROWS = 1_000_000L
